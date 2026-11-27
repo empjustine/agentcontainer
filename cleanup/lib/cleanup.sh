@@ -110,9 +110,14 @@ is_in_repo() {
 	[ -n "$top" ]
 }
 
-# consider <path> — measure, log and (with --apply) remove under the guards.
+# rm_rf <path> — the default removal primitive; a cleaner can pass its own
+# remover to consider when a project owns a better way to clean itself.
+rm_rf() { rm -rf "$1"; }
+
+# consider <path> [remover] — measure, log and (with --apply) remove under the guards.
 consider() {
 	p=$1
+	remover=${2:-rm_rf}
 	# shellcheck disable=SC2310  # the guard's status is the answer, not an error
 	if is_tracked "$p"; then
 		SKIPPED_TRACKED=$((SKIPPED_TRACKED + 1))
@@ -131,7 +136,7 @@ consider() {
 	FREED_KB=$((FREED_KB + kb))
 	size=$(human_kb "$kb")
 	if [ "$APPLY" = 1 ]; then
-		if rm -rf "$p"; then
+		if "$remover" "$p"; then
 			log_info "removed" path="$p" size="$size" size_kb="$kb"
 		else
 			FAILED=$((FAILED + 1))

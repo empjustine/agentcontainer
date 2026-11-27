@@ -53,10 +53,21 @@ cd ~/some/work-tree
 | `clean-node-modules.sh`    | `node_modules` (npm/pnpm/yarn)                                                                                                                                        |
 | `clean-pnpm-store.sh`      | top-level `.pnpm-store`, `.pnpm`, `.yarn`, `.npm`                                                                                                                     |
 | `clean-js-builds.sh`       | `dist`, `build`, `out`, `.next`, `.nuxt`, `.output`, `.svelte-kit`, `.angular`, `.vite`, `.turbo`, `.cache`, `.parcel-cache`, `.swc`, `*.tsbuildinfo`, `.eslintcache` |
+| `clean-maven-target.sh`    | Maven `target/` beside a `pom.xml` (`mvn clean` when available)                                                                                                       |
 | `clean-coverage.sh`        | `coverage`, `htmlcov`, `nyc_output`, `.nyc_output`, `.coverage`                                                                                                       |
 | `clean-os-junk.sh`         | `.DS_Store`, `Thumbs.db`, `desktop.ini`, `*~`, `._*` files; `._*` directories are reported only                                                                       |
 | `clean-zone-identifier.sh` | `*:Zone.Identifier` sidecars (NTFS/WSL)                                                                                                                               |
 | `git-gc.sh`                | `git gc` per repository; maintenance, intentionally outside `run-all.sh`                                                                                              |
+
+## Maven cleanup
+
+`clean-maven-target.sh` runs the project's own `mvn clean` when a working
+executable is available; `MVN` overrides the executable. The invocation is
+non-recursive, so a multi-module tree is cleaned once per module. Maven
+resolves its own clean plugin. A failed clean is logged and the `target/`
+directory is removed directly.
+Without a working `mvn`, the `target/`-beside-`pom.xml` heuristic is the only
+path.
 
 ## Why the maintenance split
 
