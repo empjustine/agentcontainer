@@ -20,8 +20,14 @@
 # formatter.
 #
 # Usage: agent-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
-#                                [--spool FILE] [--route URL] [--print-roots]
-#                                [--dry] [--report-orphans]
+#                                [--vibe-dir DIR] [--spool FILE] [--route URL]
+#                                [--print-roots] [--dry] [--report-orphans]
+#
+# WHY the vibe stores are read by node and not here (docs/d221): the unified
+# generation is a chunked, digest-checked private store, which shell reads badly,
+# and the node the launcher image already carries runs the same code inside a
+# sandbox as on the host. This script keeps only the side-effecting edge — the
+# lock, the spool rotation, the transport and --rm.
 #
 # WHY the route is the default (docs/d181): the sync runs both inside a sandbox
 # and on the host, and the daemon sink is the one transport both can use. Posting
@@ -30,6 +36,8 @@
 # Env:   motherduck_token   MotherDuck access token (MOTHERDUCK_TOKEN accepted)
 #        AGENT_WAREHOUSE_DB target md: database (default: agent)
 #        PI_CODING_AGENT_SESSION_DIR / PI_CODING_AGENT_DIR / XDG_DATA_HOME
+#        VIBE_HOME / VIBE_SESSION_LOGGING__SAVE_DIR (resolved by harness-read.mjs)
+#        AGENT_WAREHOUSE_NODE  the reader's interpreter (default: ./node-run.sh)
 # Needs: duckdb v1.4-v1.5 (MotherDuck refuses other versions; ./dev-tools.sh duckdb), jq.
 set -euo pipefail
 umask 077
@@ -82,6 +90,17 @@ UNIT=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 # The sender is the unit's only uploader (docs/d221): this script reads sources
 # and hands rows over, so no schema, version gate or insert lives here.
 SENDER="$UNIT/agent-warehouse-spool-send.sh"
+# The vibe reader is node (docs/d221). node-run.sh is the repo-root pin (d138); a
+# folder copied out of the tree keeps the code and not the runner, so a bare node
+# is the fallback rather than a hard failure.
+READER="$UNIT/harness-read.mjs"
+NODE_RUN="$(dirname "$UNIT")/node-run.sh"
+[ -x "$NODE_RUN" ] || NODE_RUN=node
+# AGENT_WAREHOUSE_NODE names the interpreter outright. A test runs under env -i
+# with a throwaway HOME, where the pinned runner would install node into that
+# HOME on every case; a host without mise needs the same escape.
+READER_NODE=$(printenv AGENT_WAREHOUSE_NODE 2>/dev/null || true)
+[ -n "$READER_NODE" ] || READER_NODE="$NODE_RUN"
 
 usage() {
 	cat >&2 <<'EOF'
@@ -90,6 +109,8 @@ usage: agent-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
   --session-dir      pi session root (default PI_CODING_AGENT_SESSION_DIR, else ~/.pi/agent/sessions)
   --agent-dir        pi agent dir; its delegation/ subdir is the second root
                      (default PI_CODING_AGENT_DIR, else ~/.pi/agent)
+  --vibe-dir         mistral-vibe save directory (default: read by
+                     harness-read.mjs from VIBE_HOME and config.toml)
   --spool            pushed rows from the daemon route (default XDG data dir/agent-warehouse/spool.ndjson)
   --route URL        daemon sink base URL; the default transport, needing no token
                      or duckdb (default env AGENT_WAREHOUSE_ROUTE, else http://127.0.0.1:8787)
@@ -133,6 +154,7 @@ env_int() { # $1 = var name, $2 = default
 
 SESSION_DIR=""
 AGENT_DIR=""
+VIBE_DIR=""
 SPOOL=""
 ROUTE=""
 DIRECT=0
@@ -144,11 +166,12 @@ PRINT_ROWS=0
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--session-dir | --agent-dir | --spool | --route)
+	--session-dir | --agent-dir | --vibe-dir | --spool | --route)
 		[ $# -ge 2 ] || { echo "flag needs a value: $1" >&2; exit 64; }
 		case "$1" in
 		--session-dir) SESSION_DIR="$2" ;;
 		--agent-dir) AGENT_DIR="$2" ;;
+		--vibe-dir) VIBE_DIR="$2" ;;
 		--spool) SPOOL="$2" ;;
 		--route) ROUTE="$2" ;;
 		esac
@@ -222,6 +245,11 @@ fi
 if [ "$PRINT_ROOTS" = 1 ]; then
 	printf 'session_root=%s\n' "$SESSION_ROOT"
 	printf 'delegation_root=%s\n' "$DELEGATION_ROOT"
+	if [ -n "$VIBE_DIR" ]; then
+		"$READER_NODE" "$READER" --print-roots --vibe-dir "$VIBE_DIR"
+	else
+		"$READER_NODE" "$READER" --print-roots
+	fi
 	printf 'spool=%s\n' "$spool_base"
 	if [ "$DIRECT" = 1 ]; then
 		printf 'route=(direct)\n'
@@ -271,6 +299,30 @@ remove_processed() {
 		fi
 	done <"$removable"
 	printf 'agent-warehouse-sync: --rm removed %s file(s), kept %s\n' "$removed" "$kept" >&2
+}
+
+# A vibe legacy session is a directory, so --rm removes the folder as one unit
+# (docs/d221): messages.jsonl alone is a session that cannot be read back. A
+# unified store is never a candidate — it is the harness's authoritative private
+# state, and the sweep exists to preserve what the store could lose. The module
+# reports each folder's newest FILE time, because a directory's own mtime says
+# nothing about a log appended inside it.
+remove_vibe_folders() {
+	[ "$RM" = 1 ] || return 0
+	[ -s "$vibe_removable" ] || return 0
+	local removed=0 kept=0 now newest dir age
+	now=$(date +%s)
+	while IFS=$'\t' read -r newest dir; do
+		[ -n "$dir" ] || continue
+		age=$((now - newest / 1000))
+		if [ "$GRACE" -gt 0 ] && [ "$age" -lt "$GRACE" ]; then
+			kept=$((kept + 1))
+			printf 'agent-warehouse-sync: --rm kept %s (modified within %ss; live?)\n' "$dir" "$GRACE" >&2
+			continue
+		fi
+		rm -rf -- "$dir" && removed=$((removed + 1))
+	done <"$vibe_removable"
+	printf 'agent-warehouse-sync: --rm removed %s vibe folder(s), kept %s\n' "$removed" "$kept" >&2
 }
 
 # shellcheck disable=SC2094  # the read loop's source and the two append targets
@@ -345,6 +397,27 @@ while IFS= read -r f; do
 	fi
 done < <(find "$SESSION_ROOT" "$DELEGATION_ROOT" -type f -name '*.jsonl' 2>/dev/null || true)
 
+# The vibe stores are a separate read (docs/d167): both generations, gated on
+# their own path shape and refused rather than guessed when a store declares a
+# newer minor. The module writes rows already in the wire shape, so this script
+# only appends them — a foreign row never passes through pi's columns.
+vibe_out="$tmp/vibe"
+if [ -n "$VIBE_DIR" ]; then
+	"$READER_NODE" "$READER" --out "$vibe_out" --vibe-dir "$VIBE_DIR"
+else
+	"$READER_NODE" "$READER" --out "$vibe_out"
+fi
+for part in sessions entries; do
+	[ -s "$vibe_out/$part.ndjson" ] || continue
+	cat "$vibe_out/$part.ndjson" >>"$tmp/$part.ndjson"
+done
+vibe_legacy_sessions=$(jq -r '.sources.vibe_legacy.sessions' "$vibe_out/summary.json")
+vibe_legacy_entries=$(jq -r '.sources.vibe_legacy.entries' "$vibe_out/summary.json")
+vibe_unified_sessions=$(jq -r '.sources.vibe_unified.sessions' "$vibe_out/summary.json")
+vibe_unified_entries=$(jq -r '.sources.vibe_unified.entries' "$vibe_out/summary.json")
+vibe_removable="$vibe_out/removable"
+found=$((found + vibe_legacy_sessions + vibe_unified_sessions))
+
 # The spool is the daemon's own tail (docs/d184): its rows are already stored
 # host-side, so this sweep neither re-parses nor re-posts them (docs/d221). A
 # direct run hands the tails to the sender, which normalises by source and by
@@ -360,7 +433,7 @@ done
 [ "$spool_seen" = 0 ] || found=$((found + 1))
 
 if [ "$found" -eq 0 ]; then
-	printf 'agent-warehouse-sync: no session files under %s or %s\n' "$SESSION_ROOT" "$DELEGATION_ROOT" >&2
+	printf 'agent-warehouse-sync: no session files under %s, %s or the vibe save directory\n' "$SESSION_ROOT" "$DELEGATION_ROOT" >&2
 	exit 66
 fi
 
@@ -373,7 +446,7 @@ if [ "$REPORT_ORPHANS" = 1 ]; then
 		cwd=$(printf '%s' "$row" | jq -r '.cwd // empty')
 		[ -n "$cwd" ] || continue
 		if [ ! -d "$cwd" ]; then
-			printf 'orphan: %s (cwd gone: %s)\n' "$(printf '%s' "$row" | jq -r '.session_file')" "$cwd"
+			printf 'orphan: %s (cwd gone: %s)\n' "$(printf '%s' "$row" | jq -r '.session_file // .session_id')" "$cwd"
 		fi
 	done <"$sessions_rows"
 	# The orphan view is a report: print and exit so it needs no token.
@@ -388,6 +461,10 @@ fi
 if [ "$DRY" = 1 ]; then
 	if [ "$DIRECT" = 1 ]; then route_desc="(direct)"; else route_desc=$route; fi
 	printf 'session_root=%s sessions=%s entries=%s spool=%s route=%s\n' "$SESSION_ROOT" "$session_count" "$entry_count" "$spool_lines" "$route_desc"
+	# Counts per source, so a fixture asserts one source while another changes
+	# (docs/d221).
+	printf 'source=vibe_legacy sessions=%s entries=%s\n' "$vibe_legacy_sessions" "$vibe_legacy_entries"
+	printf 'source=vibe_unified sessions=%s entries=%s\n' "$vibe_unified_sessions" "$vibe_unified_entries"
 	exit 0
 fi
 
@@ -452,6 +529,7 @@ if [ -n "$route" ]; then
 	done < <(cat "$sessions_rows" "$entries_rows")
 	post_batch || exit 1
 	remove_processed
+	remove_vibe_folders
 	jq -n --arg route "$route" --argjson accepted "$accepted_total" --argjson duplicates "$duplicates_total" \
 		'{route:$route, accepted:$accepted, duplicates:$duplicates}'
 	exit 0
@@ -483,6 +561,7 @@ if ! bash "$SENDER" --spool "$direct" --deadlog "$spool_base.dead.ndjson"; then
 	exit 1
 fi
 remove_processed
+remove_vibe_folders
 # A direct run folded every tail it read, and the sender deleted the file it was
 # handed; the tails listed before the fold go only after the ack.
 while IFS= read -r sp; do

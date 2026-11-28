@@ -2,10 +2,10 @@
 id: d167
 type: module-design
 status: draft
-title: "d167 — harness session persistence formats: guaranteed columns plus a JSON catch-all, mistral-vibe pending"
+title: "d167 — harness session persistence formats: guaranteed columns plus a JSON catch-all"
 parent: datalakehouse
 depends-on: [coding-harness-persistence, d148]
-references: [d046, d054, d116, d124, d179, d182, d183, d184, d203, d221]
+references: [d046, d054, d116, d124, d179, d182, d183, d184, d203, d221, d250]
 tags:
   [
     "datalakehouse",
@@ -21,24 +21,27 @@ tags:
 
 # d167 — harness session persistence formats
 
-This record captures how each coding harness the warehouse targets persists
-its session data, and the storage shape the `datalakehouse` unit takes from
-those formats: promote only each source's guaranteed fields into columns, and
-keep every other field verbatim in a JSON payload column. It is not an
-implementation — no session reader exists yet — and not a format
-specification for any upstream harness; Verification names where every fact
-was checked. Whoever writes a session reader for `datalakehouse/`, or
-extends `coding-agent/run.mjs` staging, reads this first. Mistral-vibe
-support is pending in both `coding-agent/run.mjs` and `datalakehouse/`.
+This record captures how each coding harness the warehouse targets persists its
+session data, and the storage shape the `datalakehouse` unit takes from those
+formats: promote only each source's guaranteed fields into columns, and keep
+every other field verbatim in a JSON payload column. It is not an implementation
+— the readers are d221's work — and not a format specification for any upstream
+harness; Verification names where every fact was checked. Whoever writes a
+session reader for `datalakehouse/`, or extends `coding-agent/run.mjs` staging,
+reads this first.
 
 ## Status
 
-Findings verified at the date of this record; the session readers are
-unwritten, and mistral-vibe support is pending in both units named in the
-opening block. How these formats match the warehouse's push-side flows is
-[d179](d179-coding-agent-session-leg.md); the transport contract a reader posts
-to, and the work each reader needs, is
-[d221](d221-multi-harness-session-ingestion.md).
+The format facts here come from the reference mirrors named in Verification,
+plus the pi corpus measured on this host. Mistral-vibe's launcher mount and its
+persistence row have landed (`coding-agent/coding-harness-persistence.md`, d216),
+so both of its generations are in scope — verified against the mirror at
+`fb7511a7` (v3.1.5), because no host in scope carries `~/.vibe` (d116 keeps the
+harness best-effort). The mistral-vibe readers have landed, as
+[d221](d221-multi-harness-session-ingestion.md)'s one node module; the promoted
+views below are not created yet, and the sender still keys a row without the
+revision stamp. How these formats match the warehouse's push-side flows is
+[d179](d179-coding-agent-session-leg.md).
 
 ## Findings
 
@@ -132,53 +135,90 @@ pi JSONL is the only ThinkRail-origin payload
 
 ### mistral-vibe
 
-No host in scope carries `~/.vibe`, and d116 puts mistral-vibe in the
-best-effort tier. The mirror shows why a reader must be written against a
-format generation, not against a folder convention: vibe persists two
-generations, and only one of them is JSONL.
+Vibe persists two generations side by side under one save directory, and only one
+of them is JSONL.
 
-The legacy generation is `<save_dir>/session_<id>/{meta.json,
-messages.jsonl}` (`save_dir` is `SessionLoggingConfig.save_dir`, default
-`~/.vibe/logs/session`). Each `messages.jsonl` line is an `LLMMessage`
-(`vibe/core/types.py`, `extra="ignore"`). The legacy writer was removed
-from the current checkout — the store is now read-only import material
-(`_legacy_import.py`, ADR 0006, the CHANGELOG) — so the surviving contract
-is the model's write-time validators, and they guarantee exactly three
-fields:
+**The save directory is configuration, not a constant.**
+`SessionLoggingConfig.save_dir` resolves the harness's own way: `VIBE_HOME` (a
+set value through `expanduser().resolve()`, default `~/.vibe`), then
+`[session_logging] save_dir` in that home's `config.toml`, then the
+`VIBE_SESSION_LOGGING__SAVE_DIR` environment layer, which outranks every TOML
+layer, and finally the default `<VIBE_HOME>/logs/session`. A set value is
+`expanduser().resolve()` too, so `~` expands and a relative path resolves
+against the process CWD — the one place this unit follows the harness rather than
+the launcher's literal-value rule (d250). A sweep cannot consult vibe's project
+layer (a trusted `config.toml` found by walking up from CWD), so it deviates
+there exactly as the atuin mirror deviates on TOML semantics.
 
-- `role` — the `system`/`user`/`assistant`/`tool` enum, defaulted;
-- `content` — defaulted to `""`, with content part lists coerced to a
-  single string at write time;
-- `message_id` — a UUID injected for every non-tool role, so it is
-  nullable on `tool` rows.
+**Legacy generation — `session_*/{meta.json, messages.jsonl}`.** The legacy
+writer is gone from the current checkout — the folders are read-only import
+material (`_legacy_import.py`, ADR 0006) — so the surviving contract is the
+model's write-time validators, and they guarantee exactly three fields per line:
 
-There is no per-message timestamp: physical line order is the only timeline.
-Everything else on the line is optional and belongs in the payload —
-`images`, `reasoning_*`, `tool_calls`, `tool_call_id`,
-`tool_result`, `resources`, `manual_shell`, `context_boundary`, and
-the rest. `meta.json` is `SessionMetadata`: its fields are annotated
-"absent from sessions written before this field existed", and
-`SessionProject` sets `extra="ignore"` deliberately, so a field a newer
-build adds cannot invalidate an older file. The one hard requirement is
-`session_id` — the session index drops a session that lacks it.
+- `role` — defaulted to `assistant`;
+- `content` — defaulted to `""`, with content part lists coerced to a string;
+- `message_id` — a UUID injected for every non-`tool` role, so it is nullable on
+  `tool` rows.
 
-The current generation is `<save_dir>/unified/<session_id>/`, a private
-store: `STORE_FORMAT = "mistral.vibe.unified-session-store/v1"`, minor
-10, with additive-only evolution ("an additive field needs no bump"). Each
-session holds a generation `manifest.json` plus `checkpoint.json`,
-`runtime-state.json`, and `projection-state.json`; transcript bodies sit
-in content-addressed `chunks/<sha256>.json` files of about 64 KB, sealed
-so that appending rewrites only the open tail. History is
-`snapshot/history/entries`, mutated by append, replace, and remove
-operations keyed on the entry's `id`, with `history_positions` mapping
-entry id to the session's history index.
+No per-message timestamp exists: physical line order is the only timeline.
+Everything else is optional and belongs in the payload — `images`,
+`reasoning_*`, `tool_calls`, `tool_call_id`, `tool_result`, `resources`,
+`manual_shell`, `context_boundary`, and the rest.
 
-Two consequences for a reader: physical line numbers mean nothing across
-runs — chunks are digested and generations rewritten — so the stable
-identity is the entry `id` and the stable order is the envelope's history
-index; and the reader must gate on the store format and its minor version,
-because a newer minor is refused outright
-(`HarnessStoreRequiresNewerReaderError`).
+`meta.json` is `SessionMetadata` (`session_id`, `parent_session_id`,
+`start_time`, `end_time`, `environment.working_directory`, `origin_directory`,
+`title`, and more), and `SessionProject` sets `extra="ignore"` deliberately, so a
+field a newer build adds cannot invalidate an older file. Vibe's listing drops a
+directory that lacks `meta.json`, `messages.jsonl` or `session_id`, and treats an
+empty `messages.jsonl` as loadable only when the metadata records
+`total_messages == 0`; a reader mirrors those three rules so its skip set matches
+the harness's. `.session_index.json` is a cache that reconciles against the
+directories on every read and rebuilds after any structural corruption — never a
+source.
+
+**Unified generation — `unified/<session_id>/`.** A private, versioned store:
+
+| path                                           | what it holds                                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `CURRENT`                                      | the pointer: `session_id`, `store_format_minor`, `generation`, `snapshot_sequence`, `manifest_sha256`  |
+| `generations/<16-digit>/manifest.json`         | `checkpoint.json`, `runtime-state.json` and `projection-state.json` with their digests and chunk lists |
+| `generations/<16-digit>/checkpoint.json`       | the Core checkpoint; its `context.messages` is model context, not the transcript                       |
+| `generations/<16-digit>/runtime-state.json`    | `session_metadata`: `cwd`, `origin_cwd`, `root_session_id`, `parent_session_id`, `active_model`        |
+| `generations/<16-digit>/projection-state.json` | `snapshot.history.entries`, with its transcripts detached into chunks                                  |
+| `chunks/<sha256>.json[.gz]`                    | transcript runs: a JSON array of canonical-JSON entries                                                |
+| `journal/<16-digit>.jsonl`                     | the recovery journal of projection ops (`append_entry`, `replace_entry`, `remove_entry`)               |
+| `quarantine/`                                  | entries a writer refused                                                                               |
+| `meta.json`                                    | the app server's `SessionMetadata`; a CLI-only session may lack it                                     |
+
+The gate is the pointer's minor. `STORE_FORMAT` is
+`mistral.vibe.unified-session-store/v1`; this build writes minor 10, reads up to
+11, and refuses a higher one outright (`HarnessStoreRequiresNewerReaderError`) —
+minor 11 exists because a generation may name a chunk held only as `.json.gz`,
+which a reader before 11 cannot find. Evolution is additive otherwise: a field
+this reader does not understand is kept and written back by the harness.
+
+A history entry carries `id`, `index`, `type`, `role`, `created_at`/`updated_at`
+(unix milliseconds), `turn_id` and `generation_status`. An **encrypted** session
+seals the body: only `id`, `index`, `turn_id`, `generation_status`, the
+timestamps, `entry_type` and `role`/`tool_call_id`/`name` when present stay in
+plain text. History is mutated by append, replace and remove keyed on the entry
+`id`, so a physical position means nothing across generations.
+
+`meta.json` is written by the app server when it opens or imports a session, so
+a reader takes the session's cwd and parent from it when present and falls back
+to `runtime-state.json`'s `session_metadata`; the store is authoritative for
+both.
+
+**Deleting a session is tolerated, but it is not free.** Both generations keep a
+rebuildable index (`.session_index.json` for the legacy folders,
+`unified/.session-index.json` for the stores) that reconciles against the
+directories, so a removed session disappears from the listing instead of
+corrupting it — the opposite of ThinkRail, whose whole-document state the sweep
+must never delete from. What a removal leaves behind is dangling: a parent's
+`meta.json` keeps `child_sessions` links to the deleted child,
+`local_projects.toml` keeps a project link, and `$VIBE_HOME/worktrees` keeps the
+session's worktree until housekeeping reclaims it. The harness tolerates all
+three.
 
 ## Decision
 
@@ -194,12 +234,31 @@ backed by that source's own contract — and the contract differs per source:
 | vibe legacy  | `role`, `content`, `message_id` (nullable); no timestamp          | pydantic write-time validators       |
 | vibe unified | entry `id`; order from the history index                          | store's keyed mutation API           |
 
-**Payloads land without shredding, sanitizing, or revision** (user decision):
-the warehouse stores exactly what the source wrote, because a reader that
-rewrites private data is a second, silent formatter. Secret files are
-excluded by path only — opencode's `auth.json`, ThinkRail's
-`installation.json`/`environment.json`, vibe's `.env` — never by
-editing rows.
+**Payloads land without shredding or sanitizing** (user decision): the
+warehouse stores exactly what the source wrote, because a reader that rewrites
+private data is a second, silent formatter. A secret file stays out because the
+reader opens named files only — opencode's `auth.json`, ThinkRail's
+`installation.json`/`environment.json` and vibe's `.env` are never in that set —
+never because rows were filtered.
+
+**A mutating source's rows are preserved as revisions, never overwritten and
+never tombstoned.** d203's first-write-wins keeps the first spelling of a row
+forever, which is wrong for a source that mutates (OpenCode's title and token
+counters, the unified store's replace op), and last-write-wins is worse: a row
+its source removed would either resurrect or need a tombstone, and this
+warehouse preserves what the source wrote. So a revision-capable source appends
+a row per state it wrote, keyed on `(source, session_id, id, rev)`, where `rev`
+is the source's own mutation stamp (`updated_at` for the unified store) or,
+absent one, the digest of the canonical row. "Current state" is then a query
+over the newest revision, never a destructive write, and a removal stores
+nothing: the absence is the store's fact and the archive keeps the last state it
+saw. A reader that cannot name a `rev` keeps d203's first-write-wins unchanged.
+The sender's key does not carry `rev` yet, so the unified reader emits the stamp
+and the warehouse keeps the first state it sees until that migration lands — a
+schema change, not a reader decision. The key is not lost meanwhile: the sender
+stages a fixed column list and ignores an unknown row key, while the entry object
+in `payload` still holds `updated_at`, so the migration can backfill from what
+the archive already stores.
 
 **OpenCode gets one MotherDuck database and two schemas** — `opencode_v1`
 and `opencode_v2` beside `atuin` and the session sources. The shared
@@ -209,23 +268,24 @@ and the atuin README document while splitting cross-source joins. The
 per-run introspection from the Findings section routes each run to its
 lineage; ALTER-to-match applies within a lineage only.
 
-The row shapes that follow, for the readers this record anticipates:
+The row shapes that follow are the readers' target. The landing shape is the
+envelope d221 owns — `mdw.harness.session`/`mdw.harness.entry` — because a source's
+promoted shape cannot be known from the row; the tables below are what a view
+derives over the envelope, at no extra ingest cost:
 
 ```
-pi_entry(session_file, line_no, id, parent_id, type, ts, store, payload json)
-pi_session(session_file, session_id, cwd, version, parent_session, started_at)
-vibe_entry(session_id, seq, role, message_id, payload json)
-vibe_session(session_id, parent_session_id, cwd, started_at, ended_at,
-             store_kind, payload json)
+vibe_session(session_id, parent_session_id, cwd, started_at, ended_at, store_kind, payload json)
+vibe_entry(session_id, id, seq, role, message_id, rev, payload json)
 ```
 
-For pi, `store` distinguishes staged sessions, worktree sessions, and
-delegation transcripts; the upsert key is `(session_file, id)`. For vibe,
-`seq` is the line number in the legacy store and the history index in the
-unified store, and `store_kind` names which generation was read. ThinkRail gets no
-table: the decision stores none of its fields, because the worktree, the name and
-the branch are derivable from the pi rows above
-([d183](d183-thinkrail-and-delegated-loop-capture.md)).
+For pi the two landed tables are `mdw.pi.session`/`mdw.pi.entry`; `store`
+distinguishes staged sessions, worktree sessions and delegation transcripts, and
+the upsert key is `(session_file, id)`. For vibe, `seq` is the line number in the
+legacy store and the history index in the unified store, `store_kind` names the
+generation read, and `rev` carries the mutation stamp of the revision decision
+above. ThinkRail gets no table at all: the decision stores none of its fields,
+because the worktree, the name and the branch are derivable from the pi rows
+above ([d183](d183-thinkrail-and-delegated-loop-capture.md)).
 
 ## Deferred - splitting the message content array
 
@@ -249,6 +309,17 @@ rows v1 already wrote. It must also pin the part-type set, the
 split is 1% larger in native MotherDuck storage and 4% smaller in Parquet, so
 the split's reason is column pruning and query shape, not native compression.
 
+## Deferred — entry ordering
+
+`seq` is stored but not yet an ordering contract. The legacy store's line number
+is total and stable, because the writer that could reorder a file is gone; the
+unified store's `index` is the Session API position, and a tool entry holds one
+index for its call and one for its result, so `history_positions` rather than
+`index` is what a strict order would read. Nothing depends on the distinction
+while every row keeps its payload verbatim and its `id`, which is what makes the
+transcript recoverable. Resolve it when a query needs a total order across both
+generations, as a named TODO rather than a schema guess.
+
 ## Consequences
 
 - An upstream format change — a new entry type, an additive field, a version
@@ -260,23 +331,29 @@ the split's reason is column pruning and query shape, not native compression.
   where a reader of the schema meets it.
 - One `md:` database keeps cross-source queries possible; the two opencode
   schemas are the one deliberate partition inside it.
-- Every source's reader keys on that source's own natural key — file plus
-  entry id for pi, document for ThinkRail, entry id for the unified vibe
-  store — so prune and upsert semantics mirror the atuin pattern.
+- A mutating source costs one row per state it wrote, so the archive holds states
+  the harness no longer shows. That is the price of never losing a state, and it
+  is one query away from the current one.
+- Counts are state counts, not entry counts, once a revision-capable source
+  lands.
+- Every source's reader keys on that source's own natural key — file plus entry
+  id for pi, document for ThinkRail, entry id for the unified vibe store — so
+  prune and upsert semantics mirror the atuin pattern.
 
-## Mistral-vibe support is pending
+## Mistral-vibe support
 
-- `coding-agent/run.mjs` gives vibe no stage directory, no mount, and no
-  env pin: the persistence table in `coding-harness-persistence` has no
-  vibe row, and adding that row is the pending leg on that side.
-- `datalakehouse/` reads no vibe data: atuin is the unit's only synced
-  source, and no session reader exists yet on any side.
-- The unblock condition is a host that actually carries `~/.vibe` data,
-  plus the choice between the legacy JSONL reader — near the atuin and pi
-  pattern — and the unified-store reader, which parses manifests and chunks;
-  the installed build decides which generation a host holds.
-- The tier terms stand (d116): vibe is best-effort, and this pending state
-  never blocks a pi-first design.
+- The launcher leg has landed: `coding-agent/run.mjs` mounts `$VIBE_HOME`
+  (default `~/.vibe`) at the container's own `~/.vibe` and pins the variable only
+  when the host set it, and `coding-harness-persistence` carries the row
+  (d216, d250).
+- `datalakehouse/` reads both generations: d221's `harness-read.mjs` is wired
+  into the sweep, and it is verified against fixtures because no host in scope
+  carries the data.
+- The unblock condition for a real check stays a host that carries `~/.vibe`; a
+  reader written against the mirror is verified against this record's facts and
+  nothing else.
+- The tier terms stand (d116): vibe is best-effort, and that state never blocks a
+  pi-first design.
 
 ## Alternatives rejected
 
@@ -310,12 +387,25 @@ the split's reason is column pruning and query shape, not native compression.
 - **ThinkRail**: `packages/server/src/persistence/persistence.ts`
   (`dataDir()`) from the mirror; d124 holds the session and subagent
   boundary findings.
-- **mistral-vibe**: `vibe/core/session/session_loader.py`,
-  `session_index.py`, `vibe/core/types.py`, `vibe/core/config/models.py`,
-  `harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py`,
-  `vibe/app_server/_legacy_import.py`, `docs/adr/0006-local-sessions.md`,
-  and the CHANGELOG were read from the mirror; no live corpus exists on the
-  hosts in scope.
+- **mistral-vibe**: read from the mirror at `fb7511a7` (v3.1.5) —
+  `vibe/core/session/session_loader.py` and `session_index.py` (the folder
+  contract, the three listing rules, the index cache),
+  `vibe/core/types.py` (`LLMMessage`, `SessionMetadata`),
+  `vibe/core/config/models.py` and `vibe/core/config/default_orchestrator.py` (the
+  layer order that puts the environment above the TOML layers),
+  `vibe/core/paths/_vibe_home.py` and `vibe/utils/vibe_home.py` (the home and the
+  save directory), `harness/runtimes/python/python/mistralai_vibe_local_harness/vibe/_storage.py`
+  (the store format, the minor table, the generation layout, the chunk and
+  journal names), `vibe/_session_catalog.py` (the rebuildable unified
+  catalogue), `vibe/app_server/_unified_harness_backend_adapter.py`
+  (`_unified_session_dir` and the `meta.json` writer), and
+  `docs/adr/0006-local-sessions.md`. No live corpus exists on the hosts in scope.
+- **Timestamp promotion**: measured against the pinned duckdb v1.5.6
+  (`./dev-tools.sh duckdb`). `try_cast('1735689600000' AS TIMESTAMP)` answers
+  NULL, an ISO-8601 string casts, and `to_timestamp(ms / 1000.0)` reproduces the
+  instant to the millisecond. A promotion therefore decides by shape instead of
+  hoping a cast works, because a failed cast here is silent.
+
 - The reference mirrors under `~/Downloads/references/` are a convenience
   cache, not the canonical source — the same caveat
   `coding-harness-persistence` records.

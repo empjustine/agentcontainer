@@ -44,30 +44,30 @@ cat >"$agentdir/delegation/default/parent-1/.resources/res-1/res.jsonl" <<JSON
 JSON
 
 # 1 - explicit roots
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --print-roots)
 has 'explicit session root' "$out" "session_root=$sessdir"
 has 'explicit delegation root' "$out" "delegation_root=$agentdir/delegation"
 
 # 2 - env roots (pi's own vars)
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" \
 	PI_CODING_AGENT_SESSION_DIR="$sessdir" PI_CODING_AGENT_DIR="$agentdir" \
 	bash "$SCRIPT" --print-roots)
 has 'env session root' "$out" "session_root=$sessdir"
 
 # 3 - defaults
-out=$(env -i PATH="$PATH" HOME="$tmp/h3" bash "$SCRIPT" --print-roots)
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/h3" bash "$SCRIPT" --print-roots)
 has 'default session root' "$out" "session_root=$tmp/h3/.pi/agent/sessions"
 has 'default delegation root' "$out" "delegation_root=$tmp/h3/.pi/agent/delegation"
 
 # 4 - parse counts (4 sessions, 5 entries)
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --dry)
 has 'dry session count' "$out" 'sessions=4'
 has 'dry entry count' "$out" 'entries=5'
 
 # 5 - store classification (worktree marker, delegation root, plain session)
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --print-rows)
 has 'worktree store' "$out" '"store":"worktree"'
 has 'delegation store' "$out" '"store":"delegation"'
@@ -76,27 +76,27 @@ has 'payload lands verbatim' "$out" '"payload":'
 has 'entries carry the session id' "$out" '"session_id":"sess-1"'
 
 # 6 - orphan report needs no token
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --report-orphans)
 has 'orphan reported' "$out" 'orphan:'
 has 'orphan names the gone cwd' "$out" "$gone"
 
 # 7 - unknown flag is a usage error
 rc=0
-env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --frobnicate >/dev/null 2>&1 || rc=$?
+env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" --frobnicate >/dev/null 2>&1 || rc=$?
 check 'unknown flag exits 64' 64 "$rc"
 
 # 8 - nothing to read exits 66
 mkdir -p "$tmp/empty"
 rc=0
-env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$tmp/empty" --agent-dir "$tmp/empty" --dry >/dev/null 2>&1 || rc=$?
 check 'no roots exits 66' 66 "$rc"
 
 # 9 - the daemon spool is a third source
 : >"$tmp/spool.ndjson"
 printf '%s\n' '{"session_file":"spool","store":"session","line_no":1,"id":"p1","type":"custom","payload":{"from":"spool"}}' >"$tmp/spool.ndjson"
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --spool "$tmp/spool.ndjson" --dry)
 has 'spool rows are counted on their own' "$out" 'spool=1'
 has 'spool rows are not parsed as file entries' "$out" 'entries=5'
@@ -122,14 +122,14 @@ while [ "$i" -lt 25 ]; do
 done
 if [ "$ready" = 1 ]; then
 	route="http://127.0.0.1:$port"
-	out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+	out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 		--session-dir "$sessdir" --agent-dir "$agentdir" --route "$route")
 	has 'route post accepted rows' "$out" '"accepted"'
-	out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+	out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 		--session-dir "$sessdir" --agent-dir "$agentdir" --route "$route")
 	has 'route re-post reports duplicates' "$out" '"duplicates"'
 	n1=$(wc -l <"$rspool")
-	env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+	env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 		--session-dir "$sessdir" --agent-dir "$agentdir" --route "$route" >/dev/null
 	n2=$(wc -l <"$rspool")
 	check 'dedupe keeps the spool stable' "$n1" "$n2"
@@ -155,7 +155,7 @@ if [ "$ready" = 1 ]; then
 	rmroot="$tmp/rm-sessions"
 	mkdir -p "$rmroot/--x--"
 	cp "$sessdir/proj--worktree/s1.jsonl" "$rmroot/--x--/old.jsonl"
-	env -i PATH="$PATH" HOME="$tmp/nohome" AGENT_WAREHOUSE_RM_GRACE=0 bash "$SCRIPT" \
+	env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" AGENT_WAREHOUSE_RM_GRACE=0 bash "$SCRIPT" \
 		--session-dir "$rmroot" --agent-dir "$tmp/no-agent" --route "$route" --rm >/dev/null 2>&1
 	if [ -f "$rmroot/--x--/old.jsonl" ]; then
 		bad 'rm should remove a processed file past the grace window'
@@ -164,7 +164,7 @@ if [ "$ready" = 1 ]; then
 	fi
 	mkdir -p "$rmroot/--y--"
 	cp "$sessdir/proj--worktree/s1.jsonl" "$rmroot/--y--/fresh.jsonl"
-	env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+	env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 		--session-dir "$rmroot" --agent-dir "$tmp/no-agent" --route "$route" --rm >/dev/null 2>&1
 	if [ -f "$rmroot/--y--/fresh.jsonl" ]; then
 		ok 'rm kept a file inside the grace window (possibly live)'
@@ -173,7 +173,7 @@ if [ "$ready" = 1 ]; then
 	fi
 	# 15 - without --rm nothing is removed
 	cp "$sessdir/proj--worktree/s1.jsonl" "$rmroot/--y--/keep.jsonl"
-	env -i PATH="$PATH" HOME="$tmp/nohome" AGENT_WAREHOUSE_RM_GRACE=0 bash "$SCRIPT" \
+	env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" AGENT_WAREHOUSE_RM_GRACE=0 bash "$SCRIPT" \
 		--session-dir "$rmroot" --agent-dir "$tmp/no-agent" --route "$route" >/dev/null 2>&1
 	if [ -f "$rmroot/--y--/keep.jsonl" ]; then
 		ok 'no --rm leaves files alone'
@@ -197,7 +197,7 @@ if [ "$ready" = 1 ]; then
 			i=$((i + 1))
 		done
 	} >"$broot/s.jsonl"
-	out=$(env -i PATH="$PATH" HOME="$tmp/nohome" AGENT_WAREHOUSE_BATCH_BYTES=800 bash "$SCRIPT" \
+	out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" AGENT_WAREHOUSE_BATCH_BYTES=800 bash "$SCRIPT" \
 		--session-dir "$broot" --agent-dir "$tmp/no-agent" --route "$route")
 	has 'batched route post accepts every row' "$out" '"accepted": 9'
 else
@@ -206,12 +206,12 @@ fi
 kill "$daemon_pid" 2>/dev/null || true
 
 # 11 - the route is the default transport; --direct opts into MotherDuck
-out=$(env -i PATH="$PATH" HOME="$tmp/h11" bash "$SCRIPT" --print-roots)
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/h11" bash "$SCRIPT" --print-roots)
 has 'route defaults to the local daemon' "$out" 'route=http://127.0.0.1:8787'
-out=$(env -i PATH="$PATH" HOME="$tmp/h11" AGENT_WAREHOUSE_ROUTE="http://example:9000/" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/h11" AGENT_WAREHOUSE_ROUTE="http://example:9000/" \
 	bash "$SCRIPT" --print-roots)
 has 'route env override, trailing slash stripped' "$out" 'route=http://example:9000'
-out=$(env -i PATH="$PATH" HOME="$tmp/h11" bash "$SCRIPT" --print-roots --direct)
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/h11" bash "$SCRIPT" --print-roots --direct)
 has '--direct disables the route' "$out" 'route=(direct)'
 
 # 13 - a concatenated file carries a second header; each header opens a session
@@ -223,7 +223,7 @@ cat >"$csess/concat.jsonl" <<JSON
 {"type":"session","version":3,"id":"cat-b","timestamp":"2026-11-13T10:00:00.000Z","cwd":"$wt"}
 {"type":"message","id":"b1","parentId":null,"timestamp":"2026-11-13T10:00:01.000Z","message":{"role":"user","content":"b"}}
 JSON
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$csess" --agent-dir "$tmp/no-agent" --print-rows)
 has 'second header opens its own session' "$out" '"session_id":"cat-b"'
 has 'cat-b entries keep their own id' "$out" '"session_id":"cat-b","session_file"'
@@ -235,7 +235,7 @@ fi
 
 # 17 - a dry run has no side effect: it must not rotate the spool
 printf '%s\n' '{"session_file":"x","id":"x1","payload":{}}' >"$tmp/dry-spool.ndjson"
-env -i PATH="$PATH" HOME="$tmp/nohome" motherduck_token=dummy bash "$SCRIPT" \
+env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" motherduck_token=dummy bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$tmp/no-agent" --spool "$tmp/dry-spool.ndjson" \
 	--direct --dry >/dev/null 2>&1
 if ls "$tmp/dry-spool.ndjson".rm.* >/dev/null 2>&1; then
@@ -250,7 +250,7 @@ cat >"$sessdir/nonpi/messages.jsonl" <<JSON
 {"role":"assistant","content":"hi","message_id":"m1"}
 {"role":"user","content":"yo","message_id":"m2"}
 JSON
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --dry 2>/dev/null)
 has 'non-pi file adds no entries' "$out" 'entries=5'
 has 'non-pi file adds no session' "$out" 'sessions=4'
@@ -258,14 +258,14 @@ has 'non-pi file adds no session' "$out" 'sessions=4'
 # 19 - the sweep leaves a spool row to the sender (docs/d221): its rows are the
 # daemon's, so this run neither re-parses them into pi's shape nor re-posts them.
 printf '%s\n' '{"id":"mtvu4plvxvbbzm","type":"search","timestamp":"2026-11-15T00:00:00Z","queries":["a"]}' >"$tmp/foreign-spool.ndjson"
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" \
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 	--session-dir "$sessdir" --agent-dir "$agentdir" --spool "$tmp/foreign-spool.ndjson" --print-rows 2>/dev/null)
 if printf '%s' "$out" | grep -q 'mtvu4plvxvbbzm'; then
 	bad 'the sweep must not re-parse a spool row'
 else
 	ok 'the sweep leaves spool rows to the sender'
 fi
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SENDER" --spool "$tmp/foreign-spool.ndjson" --print-rows 2>/dev/null)
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SENDER" --spool "$tmp/foreign-spool.ndjson" --print-rows 2>/dev/null)
 has 'the sender normalises the spool row' "$out" '"id":"mtvu4plvxvbbzm"'
 has 'the sender keeps the row body as payload' "$out" '"queries"'
 

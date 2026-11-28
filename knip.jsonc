@@ -65,6 +65,9 @@
 		// the ingest daemon: exec'd by agent-warehouse-daemon.sh, whose tests
 		// are shell — no import graph reaches either
 		"datalakehouse/agent-warehouse-daemon.mjs",
+		// the vibe reader (docs/d221): agent-warehouse-sync.sh execs it, and the
+		// tests that reach it are shell, so no import graph exists
+		"datalakehouse/harness-read.mjs",
 		// the slurp contract driver: browse-daemon.sh executes it, nothing imports
 		// it (the test is a shell script, so the *.test.mjs glob cannot see it)
 		"datalakehouse/tests/slurp-contract.mjs",

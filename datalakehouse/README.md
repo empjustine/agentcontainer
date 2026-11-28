@@ -15,14 +15,12 @@ Syncs atuin's local `history.db` into the MotherDuck database `md:atuin`
 stays what d046 scopes it to — connection info, one-off queries, docs — and the
 scheduled path itself is a plain shell script plus a duckdb binary, delivered
 through the repo's toolchain and vault chain (`./environment.sh`).
-pi is the only harness with a reader. The transport carries any of them: a row
-names its `source`, and the sender lands a source it has no promoted table for in
-the `mdw.harness` envelope with the row verbatim (d221). d167 records every
-harness's persistence format and the guaranteed-fields shapes; d221 records the
-OpenCode and mistral-vibe readers still to write and what each needs. The session
-collection leg, its read side, its ingest route and its postmortem sweep span
-d179 to d184. Mistral-vibe support is pending in both this unit and
-`coding-agent/run.mjs`.
+pi and mistral-vibe have readers. The transport carries any harness: a row names
+its `source`, and the sender lands a source it has no promoted table for in the
+`mdw.harness` envelope with the row verbatim (d221). d167 records every harness's
+persistence format and the guaranteed-fields shapes; d221 records the reader
+contract and the OpenCode reader still to write. The session collection leg, its
+read side, its ingest route and its postmortem sweep span d179 to d184.
 
 The browsing-history side has both halves. `browse-daemon.py` serves the stock
 Promnesia and hister extensions from one hot store, and
@@ -86,7 +84,8 @@ relies on those must pass the path explicitly.
 
 ```sh
 ./environment.sh ./datalakehouse/agent-warehouse-sync.sh \
-  [--session-dir DIR] [--agent-dir DIR] [--spool FILE] [--dry] [--print-rows] [--report-orphans]
+  [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--spool FILE] [--dry] \
+  [--print-rows] [--report-orphans]
 ./environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
 ./environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
 ```
@@ -104,6 +103,19 @@ read-scaling token cannot create one, so create it once in the MotherDuck UI if 
 run refuses. The resolver, `--print-roots`, `--dry`, `--print-rows` and
 `--report-orphans` need no token, and resolution precedes the vault round-trip
 exactly as the atuin sibling's does.
+The **mistral-vibe** read is `harness-read.mjs`, a node module the sweep calls
+(d221): both of vibe's persistence generations, each gated on its own shape and
+refused rather than guessed when a store declares a newer minor (d167). It
+resolves the save directory the way vibe does — `--vibe-dir`, else
+`VIBE_SESSION_LOGGING__SAVE_DIR`, else `[session_logging] save_dir` in
+`$VIBE_HOME/config.toml`, else `$VIBE_HOME/logs/session`, with `~` expanded and
+the path resolved — reports counts per source on `--dry`, and writes rows the
+sender lands in `mdw.harness`. `--rm` removes a legacy `session_*/` folder as one
+unit past the grace window, and never touches a unified store: that store is the
+harness's authoritative private state, and the sweep exists to preserve what it
+could lose. `AGENT_WAREHOUSE_NODE` names the reader's interpreter when
+`./node-run.sh` is not the one to use (a test under `env -i`, or a host without
+mise).
 Cold Parquet archiving of session rows is a pending task of this unit (d203):
 export rows outside the hot window to zstd Parquet, keep the hot window in
 MotherDuck, and verify the archive before pruning.
@@ -200,8 +212,10 @@ The roots are searched **recursively** for `*.jsonl`, so `--session-dir` may
 point at any tree: pi's `--<cwd>--/` shape is not assumed, and a historic pile with
 sessions at mixed depths (or several `agentcontainer-<ts>` revisions) is read as-is.
 A `.jsonl` whose first line is not a pi session header is **skipped** (another
-tool's stream, such as mistral-vibe's `messages.jsonl`, or a fragment), so it
-contributes no rows and is never a `--rm` candidate.
+tool's stream, or a fragment), so it contributes no rows and is never a `--rm`
+candidate. A vibe session is read by its own path shape instead —
+`session_*/{meta.json,messages.jsonl}` under the save directory — so a
+`messages.jsonl` that merely sits in a pi tree stays skipped.
 The route post is batched under `AGENT_WAREHOUSE_BATCH_BYTES` (default 4 MiB) so a
 row's large content array cannot overflow the daemon's `AGENT_INGEST_MAX_BODY`
 (default 8 MiB) or its `AGENT_INGEST_MAX_ROWS` (default 10000) in a single

@@ -50,6 +50,21 @@ has 'an explicit kind makes a session row' "$out" '"source":"opencode_v2"'
 has 'an unidentified row is keyed by its content' "$out" '"id":"spool-'
 id_plain=$(printf '%s\n' "$out" | sed -n 2p | jq -r .id)
 
+# A producer that already named the source object in payload keeps it (docs/d221):
+# the reader knows where the object begins, so the normaliser must not bury it one
+# level deeper by wrapping the whole envelope.
+cat >"$tmp/produced.ndjson" <<'EOF'
+{"source":"vibe_unified","session_id":"u1","id":"e1","seq":3,"rev":1767225604000,"store":"unified","payload":{"id":"e1","role":"user","index":3}}
+EOF
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --spool "$tmp/produced.ndjson" --print-rows 2>/dev/null)
+has 'a producer-supplied payload is kept' "$out" '"payload":{"id":"e1","role":"user","index":3}'
+if printf '%s' "$out" | grep -q '"payload":{"source"'; then
+	bad 'a producer-supplied payload must not be wrapped again'
+else
+	ok 'a producer-supplied payload is not wrapped twice'
+fi
+has 'an unknown row key is ignored, not refused' "$out" '"id":"e1"'
+
 # The identity is content-addressed, not the file and line: a rotated tail (the
 # sender renames the live spool to .rm.<pid>) and a direct fold that concatenates
 # rows into a differently named temp file must reproduce the same key, or every

@@ -244,6 +244,11 @@ normalise() { # $1 = line, $2 = line number, $3 = content hash
       or ((.session_id != null) and (.id == null) and (.payload == null)
           and ((.session_file != null) or (.store != null) or (.version != null)
                or (.parent_session != null) or (.started_at != null)));
+    # A producer that already named the source object in payload keeps it: the
+    # reader knows where the object begins, while a normaliser that only sees the
+    # row would land the whole envelope as the payload and bury the object one
+    # level deeper (docs/d221).
+    def body: (.payload // .);
     (.source // "pi") as $src
     | if $src == "pi" then
         if pi_session then
@@ -254,9 +259,9 @@ normalise() { # $1 = line, $2 = line number, $3 = content hash
           ["pi", "entry", {session_id:(.session_id // ""), session_file:(.session_file // "spool"), store:(.store // "spool"), line_no:(.line_no // $n), id:(.id // ("spool-" + $hash)), parent_id:(.parent_id // null), type:(.type // null), ts:(.ts // .timestamp // null), payload:.}]
         end
       elif said_session then
-        ["harness", "session", {source:$src, session_id:(.session_id // .id // ("spool-" + $hash)), parent_session:(.parent_session // null), cwd:(.cwd // null), started_at:(.started_at // .ts // .timestamp // null), payload:.}]
+        ["harness", "session", {source:$src, session_id:(.session_id // .id // ("spool-" + $hash)), parent_session:(.parent_session // null), cwd:(.cwd // null), started_at:(.started_at // .ts // .timestamp // null), payload:body}]
       else
-        ["harness", "entry", {source:$src, session_id:(.session_id // ""), id:(.id // .message_id // ("spool-" + $hash)), parent_id:(.parent_id // null), seq:(.seq // .line_no // $n), type:(.type // .kind // null), ts:(.ts // .timestamp // null), store:(.store // "spool"), payload:.}]
+        ["harness", "entry", {source:$src, session_id:(.session_id // ""), id:(.id // .message_id // ("spool-" + $hash)), parent_id:(.parent_id // null), seq:(.seq // .line_no // $n), type:(.type // .kind // null), ts:(.ts // .timestamp // null), store:(.store // "spool"), payload:body}]
       end
     | .[0], .[1], (.[2] | tojson)'
 }
