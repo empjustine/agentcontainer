@@ -7,6 +7,7 @@
 	"byteshape/Qwen3.6-35B-A3B-GGUF": "served",
 	"byteshape/Qwen3.8-27B-GGUF": "served",
 	"ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF": "served",
+	"ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF": "served",
 	"ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF": "audit-only",
 	"ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF": "served",
 	"ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF": "audit-only",

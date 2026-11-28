@@ -1,0 +1,13 @@
+{
+  "repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+  "manifestCommit": "f0da1097633dd7c2f5733e4077cff861be122245",
+  "entries": [
+    "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF"
+  ],
+  "files": [
+    "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+    "mmproj-Inkling-2-Mini-BF16.gguf"
+  ],
+  "optional": [],
+  "bytes": 12067065824
+}

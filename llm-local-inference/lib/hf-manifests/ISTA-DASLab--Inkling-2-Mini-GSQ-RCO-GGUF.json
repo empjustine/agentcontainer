@@ -1,0 +1,82 @@
+{
+	"repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+	"commit": "f0da1097633dd7c2f5733e4077cff861be122245",
+	"fetched_at": "2026-11-28T01:50:10+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "27fcaf9655143130c467e2a4b17b8fa6c6604031",
+			"size": 2146
+		},
+		{
+			"path": "Inkling-2-Mini-GSQ-RCO-IQ2_S.gguf",
+			"oid": "3a94bfe6e8f2741a438c0356fdc6a96ced55d453c3215e7b10a7bedcc470bd26",
+			"size": 8975863424
+		},
+		{
+			"path": "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+			"oid": "8a3515374c3cd9b65a1677b17e805bb1e32df8e98756e5f0d2fe1837d62aa4cb",
+			"size": 11425259648
+		},
+		{
+			"path": "Inkling-2-Mini-GSQ-RCO-IQ3_XXS.gguf",
+			"oid": "f6533d05a0f01d6187160a51dc43e136b39dcc69485c2b819fda7ade0f4611ea",
+			"size": 10608205952
+		},
+		{
+			"path": "Inkling-2-Mini-GSQ-RCO-Q2_K_XL.gguf",
+			"oid": "df264db473adf61660f1968726646a73599e295e882d6a120f675363bd8179e0",
+			"size": 9792516224
+		},
+		{
+			"path": "README.md",
+			"oid": "9eb3f63709ac93cb1a55a1afff12605053458019",
+			"size": 14478
+		},
+		{
+			"path": "assets/banner.webp",
+			"oid": "f954043f7bedff793247d7deffb83d8742c3408dbaef45b9f6101221298e6dd6",
+			"size": 1304962
+		},
+		{
+			"path": "assets/plots/Inkling-2-Mini-benchmarks_bars.png",
+			"oid": "488f431dc552fe7eaf1aeecc5553fc1ff4b56a288a28b858d3faf41c3030d4f9",
+			"size": 294481
+		},
+		{
+			"path": "dspark-Inkling-2-Mini-BF16.gguf",
+			"oid": "04bc541efc0d0f2088838d827f38df2c22fcfea74aa860eb0d8d4153993f18ae",
+			"size": 749372160
+		},
+		{
+			"path": "dspark-Inkling-2-Mini-Q8_0.gguf",
+			"oid": "7cca0010feae71c25c8530b202e05fd9d1eae09f635ae4f5f31b9f20470e8c48",
+			"size": 404128576
+		},
+		{
+			"path": "mmproj-Inkling-2-Mini-BF16.gguf",
+			"oid": "4f8608d079a581c585b502b456630d935066e2382c53aa4b2aef0a231505b4ba",
+			"size": 641806176
+		},
+		{
+			"path": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ2_S.rco-allocation.txt",
+			"oid": "d0f8907672770f67d77b4d6c78aba5e147b692d5",
+			"size": 23542
+		},
+		{
+			"path": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ3_S.rco-allocation.txt",
+			"oid": "13925e5034cbb2d5a1e7fc00394d2f5e41bf3fc5",
+			"size": 23490
+		},
+		{
+			"path": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+			"oid": "83bca05a5e5333b0e1e4a389eabbc8e499854310",
+			"size": 23537
+		},
+		{
+			"path": "tensor-allocation/Inkling-2-Mini-GSQ-RCO-Q2_K_XL.rco-allocation.txt",
+			"oid": "7a16ee1019b7b03f8e3efca43f4a105c0f75d6a5",
+			"size": 23537
+		}
+	]
+}
