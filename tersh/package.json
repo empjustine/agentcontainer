@@ -1,0 +1,22 @@
+{
+	"name": "@agentcontainer/tersh",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "pi extension: a sh tool that rewrites a closed subset of read-only bash idioms into the harness's own tools",
+	"keywords": ["pi-package", "pi-extension", "pi"],
+	"pi": {
+		"extensions": ["./index.mjs"]
+	},
+	"scripts": {
+		"test": "node --test tests/*.test.mjs"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-coding-agent": ">=1.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-coding-agent": {
+			"optional": true
+		}
+	}
+}

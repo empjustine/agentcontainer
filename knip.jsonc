@@ -98,7 +98,11 @@
 		"docs/spec-check.mjs",
 		// the codemode2 enumeration (docs/d194): a CLI over the reference farm,
 		// run by hand — nothing imports it
-		"codemode2/enumerate.mjs"
+		"codemode2/enumerate.mjs",
+		// tersh (docs/d251): the pi host loads index.mjs from package.json's
+		// pi.extensions, and tersh.mjs is the by-hand CLI — neither has an importer
+		"tersh/index.mjs",
+		"tersh/tersh.mjs"
 	],
 	// The pi host package is provided by the runtime environment and is
 	// deliberately never a dependency of this repo (tsconfig.json's NOTE).

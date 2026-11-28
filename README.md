@@ -248,6 +248,12 @@ agentcontainer/
 │   ├── taxonomy.json / attack-corpus.json  # → the corpus rows the enumeration answers to
 │   ├── tests/                          #   → this folder's own tests
 │
+├── tersh/                               # A sh tool that REWRITES a closed subset of read-only bash idioms into the harness's own tools (read/grep/find/ls); it executes nothing (d251)
+│   ├── README.md                       #   → the module doc: the subset, the deltas, the measurements, the open items
+│   ├── tersh.mjs                       #   → the lexer, parser, planner, runPlan and the by-hand CLI (SUBSET is the table of record)
+│   ├── index.mjs / package.json         #   → the pi entry (one sh tool) and its pi.extensions manifest
+│   ├── tests/                          #   → the differential corpus against bash, the entry's contracts, and the reference tools
+│
 ├── sbex/                                # Spring Boot best-practice example — unrelated to the pi workload; its own Maven reactor (Boot 3.5, Java 21)
 │   ├── pom.xml                         #   → parent: the Boot BOM, the enforcer floor, one module per stack (sbex-core, sbex-servlet, sbex-reactive)
 │   ├── README.md                       #   → module doc: requirement→file map, build/run/test, the conventions the code follows
