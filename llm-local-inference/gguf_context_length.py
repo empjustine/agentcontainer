@@ -31,7 +31,61 @@ import os
 import pathlib as _pl
 import sys
 
-from gguf import GGUFReader
+import numpy as np
+from gguf import GGUFReader, GGUFValueType
+
+
+class ScalarsOnlyReader(GGUFReader):
+    """Walk a header's field table without materializing what sits behind it.
+
+    GGUFReader's constructor builds two things this script cannot use. Every
+    tensor: each tensor-info dtype goes through GGMLQuantizationType, so an
+    artifact carrying a quant newer than the PyPI enum knows (np.uint32(42) is
+    Q2_0, past its Q1_0) fails a read that wants no weight. And every array
+    payload: tokenizer vocab/merges and the engram maps are walked element by
+    element, 5.3 s of the 5.4 s a multi-GB header takes to open.
+
+    Both are skipped by advancing the same byte offsets, so the package keeps
+    doing the field parsing. An array field keeps its place in `fields` with
+    the span walked and no parts, so its contents() is None -- the values are
+    not read, only the header scalars are
+    (llm-local-inference/gguf-model-tooling.md).
+    """
+
+    def _build_tensors(self, start_offs, fields):
+        self.tensors = []
+
+    def _get_field_parts(self, orig_offs, raw_type):
+        if GGUFValueType(raw_type) != GGUFValueType.ARRAY:
+            return super()._get_field_parts(orig_offs, raw_type)
+        # An ARRAY is a uint32 element type, a uint64 count, then the payload.
+        elem_type = GGUFValueType(self._get(orig_offs, np.uint32)[0])
+        count = int(self._get(orig_offs + 4, np.uint64)[0])
+        elem_np = self.gguf_scalar_to_np.get(elem_type)
+        if elem_np is not None:
+            return 12 + count * np.dtype(elem_np).itemsize, [], [], []
+        if elem_type == GGUFValueType.STRING:
+            # Length-prefixed, so the count alone does not give the span: the
+            # lengths are still walked, the string bodies are not.
+            offs = orig_offs + 12
+            for _ in range(count):
+                offs += 8 + int(self._get(offs, np.uint64)[0])
+            return offs - orig_offs, [], [], []
+        return super()._get_field_parts(orig_offs, raw_type)
+
+
+def read_header(path):
+    """The three header scalars both modes report."""
+    reader = ScalarsOnlyReader(path)
+
+    def scalar(key):
+        field = reader.fields.get(key)
+        return field.contents() if field else None
+
+    arch = scalar("general.architecture")
+    ctx_key = f"{arch}.context_length"
+    return arch, scalar("general.name"), scalar(ctx_key) if arch else None
+
 
 sys.path.insert(0, str(_pl.Path(__file__).resolve().parent / "lib"))
 import dep_log
@@ -56,19 +110,15 @@ def first_cached(repo):
 
 def show(path):
     try:
-        r = GGUFReader(path)
-        # gguf.GGUFReader exposes metadata as `fields` (OrderedDict of ReaderField);
-        # ReaderField.contents() returns the parsed value. Build a flat dict once.
-        md = {k: f.contents() for k, f in r.fields.items()}
+        arch, name, ctx = read_header(path)
     except Exception as e:  # noqa: BLE001 — unreadable headers are skipped with a note; that IS the scan
         print(f"FILE: {path}\n   (skipped: not a readable GGUF header: {e})\n")
         return
-    arch = md.get("general.architecture")
     print(f"FILE: {path}")
     print(f"   general.architecture = {arch}")
-    print(f"   general.name         = {md.get('general.name')}")
+    print(f"   general.name         = {name}")
     if arch:
-        print(f"   {arch}.context_length = {md.get(arch + '.context_length')}")
+        print(f"   {arch}.context_length = {ctx}")
     print()
 
 # --- lib/gguf-facts.json: the hard facts, from real headers (docs/d197) ------
@@ -116,10 +166,7 @@ def cached_file(repo, filename):
 
 
 def header_facts(path):
-    r = GGUFReader(path)
-    md = {k: f.contents() for k, f in r.fields.items()}
-    arch = md.get('general.architecture')
-    ctx = md.get(str(arch) + '.context_length') if arch else None
+    arch, _name, ctx = read_header(path)
     return {'arch': str(arch), 'ctx-native': int(ctx)} if ctx else None
 
 

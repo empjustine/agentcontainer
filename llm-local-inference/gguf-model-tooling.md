@@ -37,7 +37,11 @@ llama.cpp inference. They share two design constraints:
    talks to the Hub. Tested versions are recorded in each tool's PEP 723
    header; a `gguf` bump can change quant-type coverage, so the archived
    tools' unknown-type warning (its drift canary) has no replacement yet —
-   watch `gguf_context_length.py` for read failures after an upgrade.
+   `gguf_context_length.py` reads only the header scalars it reports (its
+   `ScalarsOnlyReader` skips the tensor walk and the array payloads, walking
+   their byte spans instead), so neither a quant type nor a tokenizer size
+   newer than the pinned enum assumes can fail it; a metadata field type or a
+   GGUF version it cannot parse still does.
 
 | Tool                        | Purpose                                                                                                                                                                                                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
