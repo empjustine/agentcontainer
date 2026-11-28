@@ -18,7 +18,7 @@ access or not) and the tree adapts along those functional lines:
   ONE llama-swap dir, `llm-local-inference/` — live again per docs/d238
   (generation emits only the
   `config.d/` layers the current host can use — local inference wherever a
-  GPU + container backend exist; there is no peers-only llama-swap mode),
+  GPU + podman exist (d249); there is no peers-only llama-swap mode),
   and cloud-provider relay is `estige/` — the SSL-VPN tunnel family
   (one binary, two roles — exit node and relay node, docs/d073/d077/d088),
   deployed as a package on every host that can reach the cloud (docs/d120).
@@ -49,7 +49,7 @@ names.
 GPU host (local inference only) — two serving processes, one concern each (docs/d027):
 
 - `llm-local-inference/` — generation (`generate.mjs`, docs/d041) detects the
-  container backend + GPU devices and emits the local GGUF layer (`10-local-llm-inference.yaml` + its
+  podman + GPU devices and emits the local GGUF layer (`10-local-llm-inference.yaml` + its
   `.paths` staleness manifest; snapshot paths baked at generation, docs/d029);
   `run.sh` launches the `unified-vulkan` image with GPU
   passthrough + the HF cache on LAN port **9292** (container 8080).
@@ -181,7 +181,7 @@ See [container-tooling.md](container-tooling.md) for the full `workload_*` API.
 ## Image / mode per instance
 
 There is ONE llama-swap serving folder (`llm-local-inference/`) with ONE
-mode: the local GGUF layer. A host without the container backend + GPU
+mode: the local GGUF layer. A host without podman + GPU
 cannot serve llama-swap at all — `generate.sh` fails hard (`LOCAL_INFERENCE=1`
 forces generation for debug/parity only) — and its cloud relay, when any,
 runs estige's packaged service instead (docs/d027; the `run.sh`, `vpn-exit.sh`

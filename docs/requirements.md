@@ -95,8 +95,8 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   capability gets no llama-swap at all — serving is never delegated to
   another host's instance.
 - **FR-S2** — Local inference config is capability-gated: generated only where
-  a container backend AND GPU devices are detected; generation fails hard
-  elsewhere.
+  podman AND GPU devices are detected (d249: the serving flow is podman-only),
+  and generation fails hard elsewhere.
 - **FR-S3** — The instance is published on LAN :9292 (upstream llama-swap's own
   example port, docs/d224) and reachable from outside the host only through its
   tsnet `tailscale serve` hostname, which maps onto that port (a tailnet-only

@@ -3,8 +3,8 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""run.py — llama-swap launcher for LOCAL GGUF inference (container hosts
-only; podman/docker). Entered as::
+"""run.py — llama-swap launcher for LOCAL GGUF inference (rootless podman
+hosts only, d249). Entered as::
 
     ./environment.sh uv run llm-local-inference/run.py
 
@@ -30,17 +30,22 @@ client or outside host ever names one.
 d170 folded the former shell runner (run.sh + lib/workload-runtime.sh + the
 lib/workload-*.jq filters) into this file: the description API existed
 because shell has no arrays; Python does, so the jq layer is gone. The runner
-also no longer inspects the host beyond the container backend and the GPU
+also no longer inspects the host beyond podman's presence and the GPU
 device nodes (d170 Decisions 5-6): the mount-source checks, the env
 allowlist machinery, and the .paths staleness preflight are all removed —
 stale baked paths surface as a swap-time 127 from llama-server, and their
 offline re-verify is upkeep.py's open follow-up (d170, Consequences).
 
+d249 dropped the docker fallback this runner used to carry: the whole mount
+contract — rootless `--userns=keep-id` plus the `z,U` relabel-and-idmap — is
+podman's, and a second backend nobody exercised was a second place for it to
+drift. The generator's endpoint gate asks for podman for the same reason.
+
 Env overrides:
     HOST_PORT          container published port (default 9292, upstream's example)
     LLAMA_SWAP_IMAGE   container image override
-    HF_HUB_CACHE       HF cache override (default XDG_CACHE_HOME/huggingface/hub;
-                       must match the cache the generator baked model paths from)
+    HF_HOME            host HF cache root (default XDG_CACHE_HOME/huggingface);
+                       the launcher binds HF_HOME, not its hub child
 
 Secrets: arrive as plain environment — loaded by the explicit chain
 (./environment.sh, the ONE infisical round-trip). TLALOCAYOTL_API_KEY is the
@@ -73,11 +78,12 @@ log.set_stream(sys.stderr)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 CONFIG_D = SCRIPT_DIR / "config.d"
-# Guest path = the generator's HUB_GUEST constant — changing one means
-# changing both in the same edit. Read-only: nothing in-container writes the
-# cache anymore (no launch-time downloads); provisioning/pruning happen on
-# the host (uv run llm-local-inference/run_all.py).
-HUB_GUEST = "/home/ubuntu/.cache/huggingface/hub"
+# The image's own HF_HOME. Baked cmd paths live under its hub child (the
+# generator's HUB_GUEST); binding the root keeps both sides' mountpoints off
+# the hub directory. Read-only: nothing in-container writes the cache anymore
+# (no launch-time downloads); provisioning/pruning happen on the host
+# (uv run llm-local-inference/run_all.py).
+HF_HOME_GUEST = "/home/ubuntu/.cache/huggingface"
 CONTAINER_NAME = "llama-swap"
 DEFAULT_IMAGE = "ghcr.io/mostlygeek/llama-swap:unified-vulkan"
 
@@ -87,19 +93,18 @@ def die(code: int, msg: str, **fields: object) -> NoReturn:
 	raise SystemExit(code)
 
 
-def pick_backend() -> tuple[str, list[str]]:
-	"""The container backend (podman preferred, docker fallback) plus the
-	per-backend run prefixes. Rootless podman maps the invoking user
-	(--userns=keep-id, --group-add keep-groups); docker runs rootful as-is —
-	the same split the retired workload-runtime.sh carried."""
-	if shutil.which("podman"):
-		return "podman", ["--userns=keep-id", "--group-add", "keep-groups"]
-	if shutil.which("docker"):
-		return "docker", []
-	die(
-		91,
-		"no container tool (podman/docker) — local inference requires the container backend",
-	)
+# The launcher's whole mount contract, in one place: rootless podman maps the
+# invoking identity instead of container root, and `z,U` relabels the mounts
+# into the container's SELinux type AND chowns them to that mapped uid. Type
+# enforcement is not a DAC bit, so an unlabelled mount reads as EACCES over
+# world-readable mode bits — the "can't read" this workload surfaced on the
+# cached GGUFs and config.d, depending on whose out-of-band relabel happened to
+# still be in place (d249). The label walk is metadata-only, so its cost tracks
+# file COUNT, not store size: ~1000 inodes over 1.8 TB here, nothing like the
+# 1.66M-file mirror that put `z,U` on trial (docs/d056).
+PODMAN = "podman"
+USERNS_FLAGS = ["--userns=keep-id", "--group-add", "keep-groups"]
+MOUNT_OPTS = "z,U"
 
 
 def collect_gpu_devs() -> list[str]:
@@ -144,35 +149,35 @@ def main() -> None:
 	if not api_key:
 		die(91, "TLALOCAYOTL_API_KEY is empty — load it through ./environment.sh")
 
-	backend, backend_flags = pick_backend()
-	hub_cache = Path(
-		os.environ.get("HF_HUB_CACHE")
+	if not shutil.which(PODMAN):
+		die(
+			91,
+			"podman is not installed — local inference serves through rootless podman only (d249)",
+		)
+	hf_home = Path(
+		os.environ.get("HF_HOME")
 		or Path(os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache")))
 		/ "huggingface"
-		/ "hub"
 	)
 	host_port = os.environ.get("HOST_PORT", "9292")
 	image = os.environ.get("LLAMA_SWAP_IMAGE", DEFAULT_IMAGE)
 
-	log.info("serving local inference", image=image, port=host_port, backend=backend)
+	log.info("serving local inference", image=image, port=host_port)
 
-	# Remove by name through every backend, not just the one picked for run:
-	# podman and docker keep separate stores, so a stale container left by the
-	# other tool would collide with --name at run time.
-	for tool in ("podman", "docker"):
-		if shutil.which(tool):
-			subprocess.run(
-				[tool, "container", "rm", "-f", CONTAINER_NAME],
-				stdout=subprocess.DEVNULL,
-				stderr=subprocess.DEVNULL,
-				check=False,
-			)
+	# A stale container collides with --name, and it survives reboots: the
+	# launcher owns its one name, so it clears it before every launch.
+	subprocess.run(
+		[PODMAN, "container", "rm", "-f", CONTAINER_NAME],
+		stdout=subprocess.DEVNULL,
+		stderr=subprocess.DEVNULL,
+		check=False,
+	)
 
 	argv = [
-		backend,
+		PODMAN,
 		"container",
 		"run",
-		*backend_flags,
+		*USERNS_FLAGS,
 		"--name",
 		CONTAINER_NAME,
 		"--detach",
@@ -190,9 +195,9 @@ def main() -> None:
 		argv += ["--device", dev]
 	argv += [
 		"--volume",
-		f"{hub_cache}:{HUB_GUEST}:ro",
+		f"{hf_home}:{HF_HOME_GUEST}:{MOUNT_OPTS},ro",
 		"--volume",
-		f"{CONFIG_D}:/etc/llama-swap/config.d:ro",
+		f"{CONFIG_D}:/etc/llama-swap/config.d:{MOUNT_OPTS},ro",
 		"--security-opt",
 		"no-new-privileges",
 		"--cap-drop",
@@ -218,7 +223,7 @@ def main() -> None:
 
 	time.sleep(5)
 	logs = subprocess.run(
-		[backend, "logs", CONTAINER_NAME],
+		[PODMAN, "logs", CONTAINER_NAME],
 		check=False,
 		capture_output=True,
 		text=True,

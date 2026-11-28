@@ -22,15 +22,16 @@ import { existsSync, readdirSync } from "node:fs";
 import { totalmem } from "node:os";
 
 /**
- * @returns {"podman" | "docker" | null} the host's container backend, or
- *   null when neither binary is installed
+ * Whether this host can run the serving image. podman only: the launcher's
+ * mount contract (rootless `--userns=keep-id` plus the `z,U`
+ * relabel-and-idmap) is podman's, and the docker fallback that used to answer
+ * here was a second home for it to drift (d249). An absolute path, not a PATH
+ * walk: the launcher asks `shutil.which` at launch time and is the authority
+ * either way, so the gate only has to be right about the common install.
+ * @returns {boolean} true when podman is installed
  */
-export function detectContainerTool() {
-	return existsSync("/usr/bin/podman")
-		? "podman"
-		: existsSync("/usr/bin/docker")
-			? "docker"
-			: null;
+export function hasPodman() {
+	return existsSync("/usr/bin/podman");
 }
 
 /**

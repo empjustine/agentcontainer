@@ -74,7 +74,7 @@ import { fileURLToPath } from "node:url";
 import { writeArtifact, writeJsonArtifact } from "./lib/artifact.mjs";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import {
-	detectContainerTool,
+	hasPodman,
 	detectGpuDevices,
 	INFERENCE_MIN_RAM_GIB,
 	totalMemGiB,
@@ -1293,11 +1293,11 @@ function main() {
 	// definitions build.mjs gates its llama-swap pull on (the device probes port
 	// workload-runtime.sh's detect_workload_tool/detect_gpu_devs), so this
 	// layer's viability and the builder's target set cannot drift apart.
-	const containerTool = detectContainerTool();
+	const podman = hasPodman();
 	const gpuDevices = detectGpuDevices();
 	const hostRamGiB = totalMemGiB();
 	const inferenceViable =
-		containerTool !== null &&
+		podman &&
 		gpuDevices.length > 0 &&
 		hostRamGiB >= INFERENCE_MIN_RAM_GIB;
 
@@ -1306,7 +1306,7 @@ function main() {
 		// Stale resolver copies from pre-d029 generate.sh versions.
 		rmSync(join(configDir, "launch-gguf.sh"), { force: true });
 		logInfo("local-inference layer generated", {
-			containerTool,
+			podman,
 			gpuDevices: gpuDevices.length,
 			ramGiB: hostRamGiB,
 		});
@@ -1315,10 +1315,10 @@ function main() {
 		rmSync(join(configDir, "10-local-llm-inference.paths"), { force: true });
 		rmSync(join(configDir, "launch-gguf.sh"), { force: true });
 		throw failure(
-			"host is not an inference endpoint (no container backend, no inference devices, or RAM below the floor) — cannot serve local inference (LOCAL_INFERENCE=1 forces generation for debug)",
+			"host is not an inference endpoint (no podman, no inference devices, or RAM below the floor) — cannot serve local inference (LOCAL_INFERENCE=1 forces generation for debug)",
 			94,
 			{
-				containerTool,
+				podman,
 				gpuDevices: gpuDevices.length,
 				ramGiB: hostRamGiB,
 				minRamGiB: INFERENCE_MIN_RAM_GIB,

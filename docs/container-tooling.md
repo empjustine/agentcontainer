@@ -42,7 +42,7 @@ the llama-swap serving container and the pi coding-agent container.
 
 The reference environment. Runs **one** multipurpose llama-swap instance,
 `llm-local-inference/` — generation (docs/d041: `generate.mjs`, via
-`./node-run.sh llm-local-inference/30-generate.mjs`) detects the container backend + GPU
+`./node-run.sh llm-local-inference/30-generate.mjs`) detects podman + GPU
 devices and emits the layers it can into
 `config.d/`; `run.py` launches the `unified-vulkan` image with GPU passthrough
 
@@ -258,7 +258,7 @@ layers, and only the layers that work on the current host land in `config.d/`
 - `00-general.yaml` — always (globals + macros; harmless when no local models
   reference them).
 - `10-local-llm-inference.yaml` — only
-  when the container backend is available AND GPU devices (`/dev/kfd`,
+  when podman is installed (d249) AND GPU devices (`/dev/kfd`,
   `/dev/dri/renderD*`) are present (the sibling `.paths` staleness manifest
   retired with its preflight, d170). The GGUF layer is built from
   its own `lib/llamacpp-model-data.json` (docs/d041 fold), which resolves each model to an HF snapshot dir and bakes the
@@ -274,6 +274,15 @@ layers, and only the layers that work on the current host land in `config.d/`
 - **Image**: `ghcr.io/mostlygeek/llama-swap:unified-vulkan` (local llama.cpp
   needs the GPU/Vulkan runtime; `LLAMA_SWAP_IMAGE` overrides) — and `run.py`
   refuses to start without the local layer, so there is no other mode.
+- **Mounts**: rootless podman only — the launcher dies (91) on a host without
+  it (d249). Both binds are read-only and carry `z,U`: the relabel into the
+  container's SELinux type plus the idmap chown, under `--userns=keep-id` +
+  `--user <uid>:<gid>` so the container runs as the invoking identity. Type
+  enforcement is not a DAC bit, so an unlabelled mount fails as EACCES over
+  world-readable mode bits; the same contract the workload API states for
+  every other unit, emitted inline because this runner keeps no copy of the
+  API (d170). The label walk is metadata-only, so its cost tracks file count
+  (~1000 inodes over a 1.8 TB cache), not store size (docs/d056).
 - **HF cache**: mounted read-only — nothing in-container writes it
   (provisioning/pruning are the cache pipeline's host-side job, FR-S4). A
   model path baked at generation time that no longer exists surfaces as a

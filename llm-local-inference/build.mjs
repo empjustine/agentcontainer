@@ -25,7 +25,7 @@ import { spawn } from "node:child_process";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import {
 	INFERENCE_MIN_RAM_GIB,
-	detectContainerTool,
+	hasPodman,
 	detectGpuDevices,
 	totalMemGiB,
 } from "./lib/host-capabilities.mjs";
@@ -125,13 +125,12 @@ async function main() {
 		process.env.LLAMA_SWAP_IMAGE ??
 		"ghcr.io/mostlygeek/llama-swap:unified-vulkan";
 
-	const containerTool = detectContainerTool();
 	const renderDevices = detectGpuDevices();
 	const hostRamGiB = totalMemGiB();
 
-	if (containerTool === null) {
+	if (!hasPodman()) {
 		throw failure(
-			"no container tool — the llama-swap image needs podman or docker",
+			"podman is not installed — the llama-swap image needs the podman backend (d249)",
 			91,
 		);
 	}
@@ -153,9 +152,9 @@ async function main() {
 	logInfo("building", { target });
 	// The label names the subcommand, not just the backend: every podman line
 	// in a merged stream is otherwise the same `cmd` (docs/d151).
-	const imagePullCmd = `${containerTool} image pull`;
+	const imagePullCmd = "podman image pull";
 	const ok = await run(
-		containerTool,
+		"podman",
 		["image", "pull", llamaSwapImage],
 		imagePullCmd,
 		target,
