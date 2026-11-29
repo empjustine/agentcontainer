@@ -119,6 +119,7 @@ function entriesFor(libDir, repo) {
  */
 function propose(scriptDir) {
 	const libDir = join(scriptDir, "lib");
+	/** @type {string[]} */
 	const listed = JSON.parse(
 		readFileSync(join(scriptDir, "05-repos.json"), "utf-8"),
 	).repos;
