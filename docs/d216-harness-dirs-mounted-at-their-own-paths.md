@@ -156,3 +156,13 @@ only the individually-named harness dirs cross the boundary, and an `XDG_*`
 override naming HOME or `$HOME/.ssh` is refused at the same exit 90 as a HOME
 bind. The mount targets are created by the runtime inside the image's own
 writable home; `~/.cache` stays the image's own, ephemeral with the rootfs.
+
+## Amendment: installation.json is not a credential file
+
+ThinkRail writes `installation.json` as installation metadata — a random
+installation UUID plus an optional `appInstalled` flag (upstream
+`packages/server/src/persistence/installation.ts`) — so the warning this
+record introduced does not name it. `environment.json` (the host environment
+variables, saved mode 0600) stays on the list beside Cline's `providers.json`
+and Vibe's `.env`. The mount and its read-write exposure are unchanged; the
+warning narrows to the files that carry a key.

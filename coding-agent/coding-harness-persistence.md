@@ -81,14 +81,14 @@ Notes:
   tolerates partial config from both: a missing opencode overlay is warned
   about, and a missing or hand-edited pi artifact is not even read — the
   artifact gate and its exit 94 retired (docs/d227). A populated
-  `auth.json` in the pi agent dir or the opencode data dir aborts the run —
-  an empty `{}` is ignored (pi re-creates it on every start; opencode writes
-  the file only on login) (d052/d054/d216). Cline's
-  `data/settings/providers.json` and ThinkRail's `installation.json` are
-  credential-shaped with no empty form to test; their presence is warned about,
-  not gated. Cline and ThinkRail have no committed fallback config — they
-  self-initialize on first in-container use (`cline auth`, first ThinkRail
-  launch), and the RW mount persists the result.
+  `auth.json` in the pi agent dir or the opencode data dir is host state the
+  mount exposes, not a refusal: it carries the keys the forwarded env already
+  does (d227's amendment). Cline's `data/settings/providers.json`, ThinkRail's
+  `environment.json` and Vibe's `.env` carry keys and are reported at launch,
+  not gated. ThinkRail's `installation.json` holds an installation UUID and an
+  `appInstalled` flag, so it is not reported. Cline and ThinkRail have no
+  committed fallback config — they self-initialize on first in-container use
+  (`cline auth`, first ThinkRail launch), and the RW mount persists the result.
 - **VS Code Cline extension state is intentionally out of scope**: the IDE
   extension's globalStorage (`~/.config/Code/User/globalStorage/saoudrizwan.claude-dev`)
   is irrelevant in this headless container; the CLI's `~/.cline` root is the

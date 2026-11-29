@@ -100,7 +100,8 @@ env pin: the generator's install target, the host harness and the sandboxed
 harness are one directory. A populated `auth.json` in the pi agent dir or the
 opencode data dir is host state the mount exposes, not a launch refusal — it
 carries the same keys the forwarded env already does (d227's amendment). The
-Cline/ThinkRail credential-shaped files are still reported at launch. It NEVER
+credential files these mounts expose — Cline's `providers.json`, ThinkRail's
+`environment.json` and Vibe's `.env` — are reported at launch. It NEVER
 generates (d232, docs/d056):
 the generator tree is NOT mounted into the container, so an in-container
 session works against the host-generated config mounted above. `run.mjs` takes

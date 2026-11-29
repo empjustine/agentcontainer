@@ -184,3 +184,14 @@ What stays true: no credential file is staged (docs/d052), keys still arrive on
 the env chain, and a host that keeps keys in these dirs still makes them
 sandbox-readable — the warning is the signal, and the launcher's job ends
 there.
+
+## Amendment: installation.json is not a credential store
+
+R3 grouped `installation.json` with the credential stores the warning reports.
+It is not one: ThinkRail persists a random installation UUID and an
+`appInstalled` flag there and nothing else (upstream
+`packages/server/src/persistence/installation.ts`), so `coding-agent/run.mjs`
+reports Cline's `providers.json`, ThinkRail's `environment.json` and Vibe's
+`.env` and leaves `installation.json` out (docs/d216's amendment). The rest of
+R3 and the exit-93 amendment stand: credentials on a read-write mount are
+reported, never refused, and no credential file is staged (docs/d052).

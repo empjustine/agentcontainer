@@ -629,17 +629,17 @@ function hostStateDirs(launch) {
 /**
  * Files the sandbox can now read because the harness dir is mounted directly
  * (docs/d216), carrying credentials instead of the config this launcher knows:
- * Cline's providers.json, ThinkRail's installation/environment documents and
- * Vibe's .env. A warning, not a stop — they are the operator's files, and the
- * mount decision is the one being reported (auth.json left this list with its
- * abort; docs/d227's amendment).
+ * Cline's providers.json, ThinkRail's environment.json and Vibe's .env. A
+ * warning, not a stop — they are the operator's files, and the mount decision
+ * is the one being reported (auth.json left this list with its abort; docs/d227's
+ * amendment). ThinkRail's installation.json stays out: it holds an installation
+ * UUID and an appInstalled flag, no secret (docs/d216's amendment).
  * @param {Launch} launch
  * @returns {string[]}
  */
 function credentialWarnings(launch) {
 	return [
 		join(launch.clineDataDir, "settings", "providers.json"),
-		join(launch.thinkrailDir, "installation.json"),
 		join(launch.thinkrailDir, "environment.json"),
 		join(launch.vibeDir, ".env"),
 	].filter((file) => hostFs.exists(file));
@@ -711,16 +711,16 @@ function ensureHostState(launch) {
 }
 
 /**
- * Report the credential-shaped files the direct mounts expose (docs/d216). A
- * warning, not a stop: these are the operator's files, and the mount decision
- * is the one being reported.
+ * Report the credential files the direct mounts expose (docs/d216). A warning,
+ * not a stop: these are the operator's files, and the mount decision is the one
+ * being reported.
  * @param {Launch} launch
  * @returns {void}
  */
 function warnCredentialFiles(launch) {
 	for (const file of credentialWarnings(launch)) {
 		logWarn(
-			"host credential-shaped file is readable in the sandbox (docs/d216)",
+			"host credential file is readable in the sandbox (docs/d216)",
 			{ file },
 		);
 	}

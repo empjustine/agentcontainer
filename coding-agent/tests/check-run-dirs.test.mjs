@@ -265,6 +265,37 @@ suite("the DIRECTORY argv is the d068 mount manifest", () => {
 		rmSync(models);
 	});
 
+	// installation.json is ThinkRail's installation UUID and appInstalled flag, not a
+	// credential store (packages/server/src/persistence/installation.ts), so the
+	// mount warning names only the files that carry keys. environment.json does,
+	// and keeps its line.
+	test("installation.json is not reported as a credential, environment.json is", () => {
+		const thinkrail = join(home, ".thinkrail");
+		const installation = join(thinkrail, "installation.json");
+		const environment = join(thinkrail, "environment.json");
+		mkdirSync(thinkrail, { recursive: true });
+		writeFileSync(
+			installation,
+			'{\n\t"id": "cd74da36-d9b3-4444-97e1-35b2c92cb4f6",\n\t"appInstalled": true\n}\n',
+		);
+		writeFileSync(environment, '{"vars":[]}\n');
+		try {
+			const { status, stdout } = launch([]);
+			assert.equal(status, 0, stdout);
+			assert.ok(
+				!stdout.includes(installation),
+				`installation.json warned as a credential: ${stdout}`,
+			);
+			assert.ok(
+				stdout.includes(environment),
+				`environment.json not warned: ${stdout}`,
+			);
+		} finally {
+			rmSync(installation);
+			rmSync(environment);
+		}
+	});
+
 	test("a missing VIBE_HOME directory is created before launch", () => {
 		const env = {
 			...launcherEnv(),
