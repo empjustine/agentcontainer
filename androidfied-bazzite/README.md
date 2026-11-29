@@ -24,7 +24,9 @@ user profiles** rather than rootless-container mount shenanigans: an ephemeral
 workload isolation helper for applications that are not completely trustworthy.
 Each class gets its own unprivileged account — the kernel's user separation does
 the isolating, and rootless podman runs inside the profile for the
-container-shaped parts — with a small per-user tmpfs for a home, a bucket in
+container-shaped parts — with a small per-user tmpfs for a home at Android's depth
+(real holder `/var/home/u0`, tmpfs leaf `/var/home/u0/a301`, so a full home cannot
+starve the user manager's own runtime directory), a bucket in
 object storage reached by a secret issued against that workload's identity (nothing
 is ambient: a workload with no capability reaches no store) and a slow
 POSIX-compatible mount, and a systemd user unit as the start path rather than a

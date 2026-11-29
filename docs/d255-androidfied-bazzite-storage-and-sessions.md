@@ -63,14 +63,17 @@ What crosses the boundary, concretely:
   supplies a POSIX-compatible FUSE mountpoint belonging to the workload's own user,
   slow on purpose: compatibility over speed, and no host-wide grant or
   `allow_other` question because the host mounts nothing for anybody.
-- **The workload's own home is a small per-user tmpfs.** systemd sizes only
-  `$XDG_RUNTIME_DIR`, so the home is a mount something else provides before
-  `user@<uid>.service` runs, with the user manager ordered behind it: a failed mount
-  stops the workload rather than letting it write to a disk home. The hook that
-  carries the mount is a measurement's to choose; what this record fixes is that the
-  cap holds before the workload starts. Fast, small, gone on reboot: a checkout lives
-  there and is disposable, and a working tree that does not fit is out of scope for
-  this side rather than a spill to disk.
+- **The workload's own home is a small per-user tmpfs, nested under a real
+  holder.** systemd sizes only `$XDG_RUNTIME_DIR`, so the home is a mount something
+  else provides before `user@<uid>.service` runs, with the user manager ordered
+  behind it. Android's depth is kept: a real root-owned holder per Android user
+  (`/var/home/u0`) that stores nothing and is writable by nobody, and the workload's
+  tmpfs leaf beneath it (`/var/home/u0/a301`). Nesting is the point rather than
+  decoration — the home and the runtime dir stay on separate filesystems with
+  separate size and inode budgets, so a full home cannot starve the user manager's
+  own sockets and the runtime dir cannot be exhausted through the home. Fast, small,
+  gone on reboot: a checkout lives there and is disposable, and a working tree that
+  does not fit is out of scope for this side rather than a spill to disk.
 - **A workload is a systemd user unit of its profile** — a container or a VM —
   running under `user@<uid>.service` because lingering made that manager exist,
   not because anyone logged in. An interactive `sudo machinectl shell` stays

@@ -113,17 +113,21 @@ path.
   `user@<uid>.service` exist without a login. No device group, no library group, no
   shared group, no capability: a workload that would want one loses performance
   instead (d255).
-- **R4 — the profile's home is a small per-user tmpfs.** Not the user manager's: it
-  sizes only `$XDG_RUNTIME_DIR`. Something mounts a sized tmpfs at the account's
-  home before `user@<uid>.service` runs, and the manager waits on that mount, so a
+- **R4 — the profile's home is a small per-user tmpfs, at a nested path.** Not the
+  user manager's: it sizes only `$XDG_RUNTIME_DIR`. Something mounts a sized tmpfs
+  before `user@<uid>.service` runs, and the manager waits on that mount, so a
   missing or failed one stops the workload instead of letting it write into a disk
-  home — the fail-closed direction, using the `BindsTo=`/`After=` a
-  `user@<uid>.service.d/` drop-in can add per account. Which hook carries the mount
-  is [OPEN-POINTS](OPEN-POINTS.md)'s `A full home` entry; the mount's path is the
-  real one (`/var/home/…`), and its SELinux label is the host family's problem to
-  hold. A checkout lives there and is disposable. Performant disk access is a
-  privileged layer this contract does not define, so a working tree that does not
-  fit is out of scope rather than a spill to disk. `(unconfirmed)`
+  home. The shape is Android's: a real, root-owned holder exists per Android user
+  (`/var/home/u0`, mode 0700, storing nothing and writable by nobody) and the
+  workload's home is a tmpfs leaf under it (`/var/home/u0/a101`), which is what keeps
+  the home and `$XDG_RUNTIME_DIR` on separate filesystems with separate size and
+  inode budgets — a full home then cannot starve the manager's own sockets, and the
+  runtime dir cannot be exhausted through the home. The leaf mount carries a size and
+  an inode cap, and the workload's unit carries a memory cap so its tmpfs pages are
+  charged to the workload rather than to the host. A checkout lives there and is
+  disposable; performant disk access is a privileged layer this contract does not
+  define, so a working tree that does not fit is out of scope rather than a spill to
+  disk. `(unconfirmed)`
 - **R5 — no persistence by default; persistence is a capability.** A workload
   starts with no store access: no mount, no bucket, no key. Persistence becomes
   available only as a capability granted to its identity, and a grant names that
@@ -171,8 +175,10 @@ path.
 - **R16 — state reads back from the host.** A helper answers from accounts, the
   home and the user manager's units, not from a private bookkeeping file.
 - **R17 — a profile is named the way Android names one** (`u0_a301`), and the
-  workload class is a label the operator keeps, not part of the account name.
-  Where that label lives is [OPEN-POINTS](OPEN-POINTS.md)'s naming entry.
+  workload class is a label the operator keeps, not part of the account name. The
+  home path reuses both numbers (`/var/home/u0/a301`), so the account, its home and
+  Android's own `/data/data/<pkg>/files` layout all read as one thing. Where the
+  class label lives is [OPEN-POINTS](OPEN-POINTS.md)'s naming entry.
   `(unconfirmed)`
 
 ## Inherited conventions
@@ -238,6 +244,9 @@ The checks that decide whether the contract holds, each in one line for a test:
   (R10).
 - its checkout does not survive a reboot, and nothing it needed was durable in
   the home (R4).
+- filling its home until writes fail leaves `$XDG_RUNTIME_DIR` usable, the user
+  manager alive and the workload the first casualty; writing into the holder
+  directory fails for the account (R4).
 - it holds no device group, no capability and no raw disk, and every workload it
   runs works under that limit (R3).
 - deleting the workload removes the account, its home and its units, and the

@@ -104,20 +104,25 @@ saw, and the VM's startup figure. That is M2.
 **Kind:** missing — two questions under one heading, and they rank together because
 the second cannot be measured until the first is chosen.
 
-**What mounts the tmpfs.** R4 says the account's home is a sized tmpfs, and no
-systemd facility makes a `HOME`: it sizes only `$XDG_RUNTIME_DIR`. The ordering is
-available either way — `user@<uid>.service` sits behind
+**What mounts the tmpfs, and what that buys.** R4 says the account's home is a sized
+tmpfs at a nested path, and no systemd facility makes a `HOME`: it sizes only
+`$XDG_RUNTIME_DIR`. Ordering is available — `user@<uid>.service` sits behind
 `BindsTo=user-runtime-dir@<uid>.service`, and a `user@<uid>.service.d/` drop-in can
-add one more dependency — so the open part is which of three hooks carries the mount:
-`HOME` under `/run/user/<uid>`, whose tmpfs is created and sized before the user
-manager starts and costs no host file; a per-account `.mount` unit with
-`RequiresMountsFor=` on that drop-in, which is a real home at the real path and costs
-two host files per profile; or a tmpfs mounted in the unit's own namespace, which is
-cheap and puts the cap in the unit file, where access is ambient again.
+add one more dependency (`RequiresMountsFor=` plus `After=`) — so the mount happens
+before the manager and a failure stops the workload rather than letting it write into
+a disk home. The nesting is what keeps the home off the runtime directory's
+filesystem: one `size=` and one `nr_inodes=` per leaf, against logind's single
+`RuntimeDirectorySize=` covering the runtime dir, so a full home cannot starve the
+manager's sockets and the runtime dir cannot be exhausted through the home.
 
-Whichever wins, the mount's failure has to stop the workload rather than let it
-write into a disk home, and the mount is a host file R14's list does not yet hold —
-so this entry also decides what `profile create` is allowed to write.
+What that does not yet buy, and the entry keeps open: the two figures; whether the
+workload's own `MemoryMax=`/`MemoryHigh=` is enough to make it `systemd-oomd`'s first
+victim when a full tmpfs becomes memory pressure (shmem pages are charged to the
+faulting process's cgroup, which is what makes the cap the right lever); whether the
+holder directory is genuinely unwritable to the account, since a writable real parent
+is a bypass straight to the disk; the SELinux label the mount needs under enforcing;
+and what `profile create` may therefore write — the mount unit and the drop-in are
+host files R14's list does not yet hold.
 
 **What a full home does.** R4 makes the home small, which buys a clean reclaim story
 and owes an answer to what happens when it fills: a workload that runs out mid-write,
@@ -130,11 +135,11 @@ reports when it happens.
 The answer is not a ruling so much as a decision about that report, and it decides
 whether a build-heavy workload is merely slow or impossibly so.
 
-**What settles it:** one measurement: mount the tmpfs the chosen way, confirm the
-user manager waited for it, fill it with a checkout-shaped tree, and record what the
-workload sees — `ENOSPC` at the writer or an OOM kill, which are different failures
-with different reports — whether the unit survives, what its SELinux label is under
-enforcing, and what the operator can read afterwards. That is M3.
+**What settles it:** one measurement: mount the leaf the nested way, confirm the user
+manager waited for it, fill it with a checkout-shaped tree, and record who fails
+first — `ENOSPC` at the writer or an OOM kill by `systemd-oomd`, and in either case
+whether `$XDG_RUNTIME_DIR` and the manager survived — with the home's SELinux label
+recorded under the host family's enforcing mode. That is M3.
 
 ## Where the unit's tests run
 
