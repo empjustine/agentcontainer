@@ -33,11 +33,11 @@ farm_mutation_lock_path() {
 
 # How long a mutation waits when its entry states no policy of its own
 # (seconds): long enough to ride out a hiccup, short enough that a busy entry
-# never reads as a hang (docs/d166). Deliberately NOT exported — an inherited
-# value must survive this line, and the align path's queue default is a
-# node-side policy this shell must not flatten (forge-mirror.mjs resolves
-# FG_FARM_MUTATION_LOCK_TIMEOUT_S, or --lock-timeout, and passes it down).
-FG_FARM_MUTATION_LOCK_TIMEOUT_S=${FG_FARM_MUTATION_LOCK_TIMEOUT_S:-10}
+# never reads as a hang (docs/d166). A CONSTANT, never a read of the
+# environment (docs/d060 rule 2): each entry assigns it from its own
+# --lock-timeout before calling the wrapper, so an exported value cannot
+# re-pace a run.
+FG_FARM_MUTATION_LOCK_TIMEOUT_S=10
 
 # The holder's self-description beside the lock: printed as two lines (where
 # the lock is, who says they hold it) and left raw in $_flock_held_by for the
@@ -80,7 +80,7 @@ farm_lock_unlock_hint() {
 # with_farm_mutation_lock CMD [ARG...] — run CMD while holding the farm-wide
 # advisory lock; the exit status is CMD's.
 #
-# The wait is bounded by FG_FARM_MUTATION_LOCK_TIMEOUT_S (0 = no deadline),
+# The wait is bounded by the entry's --lock-timeout (0 = no deadline),
 # polls once a second so the hold-back can be reported, and gives up with
 # 75 (EX_TEMPFAIL): the mutation is safe to retry later. Lines appear only
 # for a caller that actually waited: what held the lock before it, how many
@@ -110,7 +110,7 @@ with_farm_mutation_lock() {
 	# misconfigured". 64 is EX_USAGE, the argv-error code the entries share.
 	case "$FG_FARM_MUTATION_LOCK_TIMEOUT_S" in
 	''|*[!0-9]*)
-		printf 'farm mutation lock: FG_FARM_MUTATION_LOCK_TIMEOUT_S must be a whole number of seconds (got %s)\n' \
+		printf 'farm mutation lock: --lock-timeout must be a whole number of seconds (got %s)\n' \
 			"$FG_FARM_MUTATION_LOCK_TIMEOUT_S" >&2
 		return 64
 		;;
@@ -139,7 +139,7 @@ with_farm_mutation_lock() {
 					"$_flock_waited" "$*" >&2
 				farm_lock_describe "$_flock_lock"
 				farm_lock_unlock_hint "$_flock_lock"
-				printf '  extend:  pass --lock-timeout SECONDS to this entry, or set FG_FARM_MUTATION_LOCK_TIMEOUT_S=SECONDS; 0 waits indefinitely.\n' >&2
+				printf '  extend:  pass --lock-timeout SECONDS to this entry; 0 waits indefinitely.\n' >&2
 				return 75 # EX_TEMPFAIL
 			fi
 			if [ "$_flock_waited" -ge "$_flock_next_beat" ]; then

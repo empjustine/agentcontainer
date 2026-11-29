@@ -11,6 +11,14 @@ tags: ["git", "mirror", "lock", "flock", "maintenance", "cli"]
 
 # d166 — the farm mutation lock guards the align and the sweep
 
+> **Superseded in part (2026-11-29).** The environment spelling
+> `FG_FARM_MUTATION_LOCK_TIMEOUT_S` is retired (docs/d060's rule that the
+> environment is not a configuration surface): the wait is set by
+> `--lock-timeout` on either lock-taking entry and by nothing else. The align
+> sub-run receives it as its own flag instead of through the environment, and
+> `farm-lock.sh`'s variable is now a shell-internal value that both entries
+> assign from argv — a constant default, never an inherited one.
+
 **Status:** draft · the mechanism is implemented and probed against the
 shipped entries (see the Verification section); a full-farm run of
 `maintain.sh --lock-timeout` is the check still owed.

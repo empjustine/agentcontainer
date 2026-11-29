@@ -44,16 +44,9 @@ if [ -n "$_skip" ]; then
 	printf 'maintain.sh: --lock-timeout needs a value — a whole number of seconds (0 = wait indefinitely)\n' >&2
 	exit 64
 fi
-# The flag's value is validated here, not left to farm-lock.sh: that check
-# can only name the environment variable, and this entry was given a flag.
+# Validated by farm-lock.sh, whose message names --lock-timeout: the one
+# spelling both lock-taking entries share.
 if [ -n "$_flock_timeout" ]; then
-	case "$_flock_timeout" in
-	*[!0-9]*)
-		printf 'maintain.sh: --lock-timeout must be a whole number of seconds (got %s)\n' \
-			"$_flock_timeout" >&2
-		exit 64
-		;;
-	esac
 	FG_FARM_MUTATION_LOCK_TIMEOUT_S=$_flock_timeout
 fi
 

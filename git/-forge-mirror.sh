@@ -21,6 +21,43 @@ repo=${unit%/*}
 # mechanism, and node names, probes and describes the lock only (docs/d121).
 if [ "${1:-}" = "--align" ]; then
 	shift
+	# --lock-timeout is the WAIT, and the wait happens in this shell, so it is
+	# consumed here and never read from the environment (docs/d060 rule 2). The
+	# scan is maintain.sh's, for the same reason: the for-list expands once,
+	# before the first iteration, so emptying "$@" inside cannot cut the
+	# iteration short.
+	_flock_timeout=''
+	_skip=''
+	_drained=''
+	for _arg in "$@"; do
+		if [ -z "$_drained" ]; then
+			set --
+			_drained=1
+		fi
+		if [ -n "$_skip" ]; then
+			# the word after --lock-timeout is its value, not an argv word
+			_flock_timeout=$_arg
+			_skip=''
+			continue
+		fi
+		case "$_arg" in
+		--lock-timeout)
+			_skip=1
+			;;
+		*)
+			set -- "$@" "$_arg"
+			;;
+		esac
+	done
+	if [ -n "$_skip" ]; then
+		printf '%s\n' '-forge-mirror.sh: --lock-timeout needs a whole number of seconds (0 = wait indefinitely)' >&2
+		exit 64
+	fi
+	# Validated by farm-lock.sh, whose message names the flag both entries take.
+	if [ -n "$_flock_timeout" ]; then
+		FG_FARM_MUTATION_LOCK_TIMEOUT_S=$_flock_timeout
+	fi
+	unset _arg _skip _drained
 	with_farm_mutation_lock "$repo/node-run.sh" "$unit/forge-mirror.mjs" --align "$@"
 	exit $?
 fi
