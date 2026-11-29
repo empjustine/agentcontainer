@@ -4,10 +4,13 @@ jq = "latest"
 ripgrep = "latest"
 uv = "latest"
 
+# The fedora base ships no node, so node comes from mise here — node 24,
+# matching the pin node-run.sh execs (docs/d051) and the node the retired
+# node:24-trixie base used to bake. 24 stays installed because ./node-run.sh
+# (repo root) deliberately pins node@24 for repo scripts (docs/d051).
 # mise resolves a multi-version array in order, so the FIRST entry is the
-# default `node` on PATH (shims). 24 stays installed because
-# ./node-run.sh (repo root) deliberately pins node@24 for repo scripts (docs/d051).
-# node = ["26", "24"] #"22"
+# default `node` on PATH (shims).
+node = ["24"]
 
 # python = ["3.14"]
 

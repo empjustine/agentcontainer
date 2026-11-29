@@ -1,73 +1,37 @@
-# FROM docker.io/library/debian:13-slim
-FROM docker.io/library/node:24-trixie
+# FROM docker.io/library/node:24-trixie
+FROM registry.fedoraproject.org/fedora:45
 
 ARG BUILD_DATE
 ARG UID=1000
 ARG GID=1000
 ARG USER=dev
 
-# RUN apt-get update && \
-# apt-get -y --no-install-recommends upgrade && \
-# apt-get -y --no-install-recommends install \
-# && \
-# apt-get autoremove && \
-# apt-get clean && \
-# rm -rf /var/lib/apt/lists/*
-
-# RUN install -dm 755 /etc/apt/keyrings && \
-# curl -fSs https://mise.en.dev/gpg-key.pub | tee /etc/apt/keyrings/mise-archive-keyring.asc 1>/dev/null && \
-# echo "deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.asc] https://mise.en.dev/deb stable main" | tee /etc/apt/sources.list.d/mise.list
-# WORKDIR /usr/local/bin
-
-# FROM base-debian-slim
-
-# COPY --from=intermediate /etc/apt/keyrings/mise-archive-keyring.asc /etc/apt/keyrings/mise-archive-keyring.asc
-# COPY --from=intermediate /etc/apt/sources.list.d/mise.list  /etc/apt/sources.list.d/mise.list
-
-# RUN dnf copr enable jdxcode/mise && sudo dnf install mise
-
 # Build-time output is captured line-orientation by build.mjs (docs/d045);
 # every tool in a RUN layer must stay line-appendable in non-tty stdout.
-# -qq drops update/upgrade chatter. The apt.conf.d drop-in below is the ONE
-# edit point for Dpkg::Use-Pty=0: without it apt wraps dpkg in a pty (apt's
-# default), dpkg then renders "(Reading database ... N%)" as raw \r redraw
-# frames that leak into captured build logs — -o= per call was tried and one
-# missed apt-get line (upgrade) leaked anyway. DEBIAN_FRONTEND keeps prompts
-# from stalling layers.
-# libatomic1 is the one runtime debian:13-slim does NOT ship that node 26's
-# binary links (libatomic.so.1) — without it `mise install` fails its
-# post-install version probe with exit 127 (missing shared library). node 24
-# doesn't link libatomic, which is why the omission survived until 26.
-ENV DEBIAN_FRONTEND=noninteractive
-RUN echo 'Dpkg::Use-Pty "0";' > /etc/apt/apt.conf.d/99-no-dpkg-pty && \
-apt-get update -qq && \
-apt-get -y -qq --no-install-recommends upgrade && \
-apt-get -y -qq --no-install-recommends install extrepo ca-certificates curl git libatomic1 sudo vim-tiny && \
-extrepo enable mise && \
-apt-get update -qq && \
-apt-get -y -qq --no-install-recommends install mise && \
-apt-get -qq autoremove && \
-apt-get -qq clean && \
-rm -rf /var/lib/apt/lists/*
+# dnf5 renders append-only progress lines on its own, and its copr plugin is
+# built in, so mise arrives in one install — no extrepo/keyring dance, no
+# Dpkg::Use-Pty drop-in, and no node userdel guard: the fedora base ships no
+# node user to collide with the forwarded UID (the node:24-trixie base baked
+# user/group `node` at 1000:1000 and needed them removed first).
+# mise is also the ONLY node provider: the base ships none, so config.toml
+# installs node@24 (the pin ./node-run.sh execs, docs/d051).
+RUN dnf copr enable -y jdxcode/mise && \
+dnf install -y --setopt=install_weak_deps=False \
+mise git curl ca-certificates findutils && \
+dnf clean all
 
-# node:24-trixie bakes user/group `node` at 1000:1000, and build.mjs forwards
-# the host uid/gid as UID/GID (build.mjs:234) — 1000 on most dev machines — so
-# the dev identities below collide unless node's are removed first. The getent
-# guards keep the layer valid on a debian:13-slim revert, where node does not
-# exist; removal itself is unguarded so a real userdel/groupdel failure still
-# fails the build instead of silently leaving 1000 taken.
-RUN if getent passwd node >/dev/null; then userdel --remove node; fi && \
-    if getent group node >/dev/null; then groupdel node; fi
-
+# NO sudoers entry: the image deliberately carries no root path for the
+# runtime agent. The old NOPASSWD:ALL hatch (docs/d067) paid for itself only
+# while the launcher needed `workload_hardening` to stay off; hardening is
+# back on (d067's amendment). An agent that needs a system package gets it
+# added to this file and rebuilt. User-space tool installs keep working
+# without it — mise's data dir is the user's own home, and the launcher binds
+# no part of the home but the harness dirs (d250's amendment).
 RUN groupadd --gid ${GID} ${USER} && \
     useradd --uid ${UID} --gid ${GID} --create-home --shell /bin/bash ${USER} && \
-    echo "${USER} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/${USER} && \
     mkdir -p -- /home/${USER}/.config/mise /home/${USER}/.pi
-# /home/${USER}/.cache/huggingface/hub
 
 COPY config.toml /home/${USER}/.config/mise/config.toml
-
-RUN chmod 0440 /etc/sudoers.d/${USER} && chown ${UID}:${GID} -R /home/${USER}
 
 USER ${USER}
 
