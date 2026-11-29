@@ -5,7 +5,16 @@ status: draft
 title: "d254 — the serving flow is one numbered list: config data at 03/05/07, tools to 80"
 parent: architecture
 depends-on: [d212, d213, d214]
-references: [d117, d197, d218, d230, llm-local-inference, hf-cache-upkeep, refresh-llm-local-inference-manifest]
+references:
+  [
+    d117,
+    d197,
+    d218,
+    d230,
+    llm-local-inference,
+    hf-cache-upkeep,
+    refresh-llm-local-inference-manifest,
+  ]
 tags: ["flow", "numbering", "hf-cache", "curation", "proposal"]
 ---
 

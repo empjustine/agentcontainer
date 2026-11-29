@@ -85,4 +85,4 @@ tooling left in this unit (docs/d212).
 - Everything is flat here — no `local-llm/` subfolder, and no import from a
   sibling unit; the only lib reads are this folder's own `lib/`
   (`log.py`, `hf-manifests/`, `curated/`); the hand-edited surfaces (03/05/07)
-sit at the folder root (docs/d254).
+  sit at the folder root (docs/d254).
