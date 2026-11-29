@@ -216,7 +216,8 @@ git -C repo.git log --all -S'needle'                     # no pathspec: filters 
 Other properties worth remembering:
 
 - `-S` (pickaxe) needs the **blobs**, so a partial/blobless clone destroys it —
-  keep full objects, or run the search server-side.
+  keep full objects, or run the search server-side. The measured cost of every
+  alternative layout is d253.
 - Shallow clones lose deep history — never migrate them as-is.
 - `repack -adb` + the commit graph also speed `git log`, `git blame` and
   `rev-list`, so the maintenance pass is not pickaxe-specific.

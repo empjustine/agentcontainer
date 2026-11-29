@@ -5,7 +5,22 @@ status: active
 title: "git — the host-side reference farm: bare mirrors, their upkeep, and search over them"
 parent: architecture
 references:
-  [git-non-bare-issues, d043, d044, d062, d075, d076, d089, d099, d113, d121, d164, d166, d229]
+  [
+    git-non-bare-issues,
+    d043,
+    d044,
+    d062,
+    d075,
+    d076,
+    d089,
+    d099,
+    d113,
+    d121,
+    d164,
+    d166,
+    d229,
+    d253,
+  ]
 tags: ["mirrors", "search", "host-side", "tooling"]
 ---
 
@@ -70,6 +85,18 @@ unknown-flag error, and the report tail (docs/d121).
 The d099 MCP façade is the one piece still missing: the CLI surface it will
 wrap already exists, so it lands here beside the discovery it needs rather than
 as a new module.
+
+## What the storage layer actually costs
+
+d253 carries the measurements behind d089's deep rung and the format questions
+that follow it. Metadata — trees and commits — is 4% to 20% of a mirror's bytes;
+a columnar encoding of it is 2.9× smaller but has no git reader; a raw-blob
+store with rolling-hash dedup and zstd is 79% larger than the pack at 128× the
+write cost; and a pack is already nearly range-readable, since the median object
+needs one to three KiB and 89% to 92% of delta bases sit within 64 KiB of the
+object they serve. The record keeps packs as the store and names the one
+artifact object storage would need — a per-object chain sidecar beside the
+existing `.idx`, `.rev` and `commit-graph`.
 
 ## Working in this folder
 
