@@ -1,0 +1,618 @@
+/**
+ * @fileoverview lib/curation.mjs — the entry rules two tools must agree on: the
+ * quant-display thresholds, the projector and shard resolution, the defaults an
+ * entry omits, and the context facts. 30-curate.mjs writes the provisioning plan
+ * with them; 80-generate-config.mjs resolves the same files for the layer it
+ * renders. One home, because the pair drifting apart is what a curated manifest
+ * exists to prevent (docs/d212, d254).
+ *
+ * Nothing here reads the host or the Hub: the inputs are 07-model-entries.json,
+ * the committed repo manifests under lib/hf-manifests/ and lib/gguf-facts.json,
+ * so curation runs on a prep box with no GPU and no model cache (docs/d254).
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { logInfo, logWarn } from "./log.mjs";
+import {
+	FULL_PRECISION_BYTES_PER_PARAM,
+	FULL_PRECISION_NAME_RE,
+	GGUF_SHARD_RE,
+	allShards,
+	fullPrecisionTag,
+	mainGgufSizes,
+} from "./model-entries.mjs";
+
+/**
+ * Implicit entry defaults: keys an entry may omit because the generator owns
+ * them. `ctx-size` is NOT one of them — the window comes from the model's own
+ * GGUF header via lib/gguf-facts.json (docs/d197).
+ *
+ * There is no `cache-type-k` on purpose: the KEY cache stays at llama.cpp's f16
+ * default for every entry, because quantizing keys is the half of the KV-cache
+ * trade that moves KLD (docs/d206). Only values may be quantized, and an entry
+ * that quantizes them quantizes the drafter's cache with them.
+ * @type {Record<string, number|string>}
+ */
+export const DEFAULTS = {
+	"cache-type-v": "f16",
+	parallel: 1,
+};
+
+/**
+ * Spec type for an entry that declares a `model-draft` sidecar but no kind of
+ * its own (unsloth ships MTP sidecars under the repo's MTP/ subdir). A dflash
+ * or dspark sidecar must name its type in the model entry instead: llama.cpp refuses
+ * a type that does not match the drafter's head, and a DSpark drafter without a
+ * confidence head refuses `--spec-draft-p-min` (docs/d206).
+ * --model-draft ALONE is a no-op for speculation when the target model is a
+ * local path: the server only auto-infers the spec type on the --hf-repo
+ * download path, so --spec-type must be emitted explicitly.
+ * @type {string}
+ */
+export const DEFAULT_SPEC_TYPE = "draft-mtp";
+
+/**
+ * Image token budget for vision modes when an entry carries no
+ * `image-min-tokens`/`image-max-tokens` pair. The pair sits in the manifest
+ * only as a deviation from this value (gemma-4's 1120), so absence stays the
+ * compact spelling of "the default" instead of 40 identical entries.
+ * @type {number}
+ */
+export const IMAGE_TOKENS_DEFAULT = 1024;
+
+/**
+ * The card every size rule is measured against: the fleet's serving GPU, a
+ * 16 GiB-class board (15.98 GiB measured from
+ * `/sys/class/drm/card1/device/mem_info_vram_total` on tlalocayotl). A
+ * constant, not a probe: `config.d` is a committed artifact, so its contents
+ * must not change with the card of whichever host regenerates it (d050). A
+ * different fleet card moves this number and the shares below, together.
+ * @type {number}
+ */
+export const FLEET_VRAM_GIB = 16;
+
+/**
+ * Share of `FLEET_VRAM_GIB` a repo's weights are estimated to occupy when
+ * served, i.e. what is left for the KV cache on that card.
+ *
+ * Total parameters (not active) times the fleet's serving bytes per parameter:
+ * the Q4–Q8 ladder this manifest publishes averages ~1 GiB per billion, the round
+ * number every threshold below is set on. Total, not active, on purpose — a
+ * 35B-A3B still has to LOAD 35B of weights, and that is what competes with the
+ * KV cache for VRAM.
+ *
+ * Rules quote this share rather than a parameter count so one line reads the
+ * same on any card: ~4B ≈ 25%, ~8B ≈ 50%, ~12B ≈ 75% of a 16 GiB board
+ * (docs/d199).
+ * @param {number} paramsB total parameters, in billions
+ * @returns {number} estimated share of the fleet card (1 = the whole card)
+ */
+export function weightsVramShare(paramsB) {
+	return paramsB / FLEET_VRAM_GIB;
+}
+
+/**
+ * Share of the card a GGUF of these bytes claims once loaded — the one unit
+ * conversion the display rules measure a entry with, so a ceiling and the entry it
+ * judges cannot disagree. Decimal GB, the unit `totalParamsB` reports, so the
+ * two readings of one file agree.
+ * @param {number} bytes
+ * @returns {number} share of the fleet card (1 = the whole card)
+ */
+export function bytesVramShare(bytes) {
+	return bytes / 1e9 / FLEET_VRAM_GIB;
+}
+
+/**
+ * "Small model" line: weights under a quarter of the card. The cheap-quant
+ * cut reads it: below the line every quant is servable, so the cheapest ones
+ * are noise in a catalog this size (docs/d200).
+ * @type {number}
+ */
+export const SMALL_MODEL_VRAM_SHARE = 0.25;
+
+/**
+ * Projector quant preference, best first. BF16 is the fleet ceiling for a
+ * projector: the file is tiny, so the F16 half-precision buy is a lossy
+ * trade for nothing (docs/d197). F16 stays a valid explicit override; the
+ * rest are last resorts for repos that publish nothing better.
+ * @type {readonly string[]}
+ */
+export const MMPROJ_QUANT_PRIORITY = ["bf16", "f16", "f32", "q8_0"];
+
+/**
+ * @param {string} path a manifest file path
+ * @returns {number} index into MMPROJ_QUANT_PRIORITY, or the list length
+ */
+export function mmprojRank(path) {
+	const quant = /mmproj-(.+)\.gguf$/i.exec(path)?.[1]?.toLowerCase() ?? "";
+	const rank = MMPROJ_QUANT_PRIORITY.indexOf(quant);
+	return rank === -1 ? MMPROJ_QUANT_PRIORITY.length : rank;
+}
+
+/**
+ * The projector a repo should serve, straight from its committed manifest.
+ * This is the ONE home of vision capability: a per-entry `mmproj` key drifted
+ * (2 of gemma-4-12b's 21 entries carried it) because the capability is a repo
+ * fact, not a quant fact (docs/d197).
+ * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ *   the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @param {string} repo "org/repo"
+ * @returns {string|null} manifest path of the best projector, or null
+ */
+export function repoMmproj(manifests, libDir, repo) {
+	const candidates = repoManifest(manifests, libDir, repo)
+		.files.map((f) => f.path)
+		.filter((path) => /(^|\/)mmproj-.*\.gguf$/i.test(path));
+	if (candidates.length === 0) {
+		return null;
+	}
+	candidates.sort((a, b) => mmprojRank(a) - mmprojRank(b) || a.localeCompare(b));
+	return candidates[0] ?? null;
+}
+
+/**
+ * Index the image-token budget declared anywhere in this repo, so an entry
+ * that gains vision by the projector fill inherits its family's budget
+ * (gemma-4: 1120) instead of silently dropping to the generic default.
+ * Returns the index; it is state of the RUN, created and passed by main.
+ * @param {Record<string, any>[]} entries the RAW models array (the record of
+ * every quant, so pruning cannot empty a repo of its declared pair)
+ * @returns {Map<string, {min: number, max: number}>} repo -> budget
+ */
+export function indexImageTokens(entries) {
+	/** @type {Map<string, {min: number, max: number}>} */
+	const imageTokens = new Map();
+	for (const entry of entries) {
+		const repo = entry["hf-repo"].split(":")[0];
+		const min = entry["image-min-tokens"];
+		const max = entry["image-max-tokens"];
+		if (typeof min !== "number" || typeof max !== "number") {
+			continue;
+		}
+		const seen = imageTokens.get(repo);
+		if (seen && (seen.min !== min || seen.max !== max)) {
+			logWarn("repo declares two image-token budgets — keeping the first", {
+				repo,
+				kept: seen,
+				ignored: { min, max },
+			});
+			continue;
+		}
+		imageTokens.set(repo, { min, max });
+	}
+	return imageTokens;
+}
+
+/**
+ * The shard paths an entry actually serves. Some upstreams upload the final
+ * shard under another name (the DeepSeek Coder's Engram table is shard 6); the
+ * committed manifest is still the authority, so ONE missing trailing shard
+ * falls back to that repo's single Engram GGUF. The emitted --shard is already
+ * a comma list of these paths (docs/d210), so no per-entry alias encoding or
+ * cache symlink is involved (docs/d197).
+ * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
+ * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ *   the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @returns {string[]} repo-relative shard paths in serving order
+ */
+export function entryShards(m, manifests, libDir) {
+	const repo = m["hf-repo"].split(":")[0];
+	const shipped = repoManifest(manifests, libDir, repo).files.map((f) => f.path);
+	const declared = allShards(m.model);
+	if (declared.length < 2) {
+		return declared;
+	}
+	const present = new Set(shipped);
+	const missing = declared.filter((f) => !present.has(f));
+	if (missing.length === 0) {
+		return declared;
+	}
+	const last = declared.at(-1);
+	if (missing.length !== 1 || missing[0] !== last || last === undefined) {
+		throw new Error(
+			`model ${m["hf-repo"]} is missing shards ${missing.join()} from its committed hf-manifest — the Engram fallback replaces one trailing shard only`,
+		);
+	}
+	const engrams = shipped.filter((path) => {
+		const base = path.split("/").pop() ?? "";
+		return base.toLowerCase().includes("engram") && base.endsWith(".gguf");
+	});
+	const engram = engrams.at(0);
+	if (engrams.length !== 1 || engram === undefined) {
+		throw new Error(
+			`model ${m["hf-repo"]} needs exactly one Engram GGUF in its hf-manifest to replace missing shard ${last} (found ${engrams.length})`,
+		);
+	}
+	return [...declared.slice(0, -1), engram];
+}
+
+/**
+ * Validate an entry against its committed manifest, then fill what the
+ * manifest proves. A declared file the manifest does not carry is a HARD
+ * ERROR — except for one trailing shard that entryShards resolves from the
+ * repo's Engram GGUF: the manifest is committed truth, so any other miss is a
+ * typo or a stale entry, never a host state (docs/d197).
+ * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
+ * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ *   the run's manifest cache (main owns it)
+ * @param {string} libDir this folder's own lib/
+ * @param {Map<string, {min: number, max: number}>} imageTokens repo -> budget
+ * @returns {void} mutates m: resolves `mmproj`, fills the image-token pair
+ */
+export function resolveEntryFiles(m, manifests, libDir, imageTokens) {
+	const repo = m["hf-repo"].split(":")[0];
+	const shipped = new Set(
+		repoManifest(manifests, libDir, repo).files.map((f) => f.path),
+	);
+	const declared = entryShards(m, manifests, libDir);
+	const expected = allShards(m.model);
+	if (declared.at(-1) !== expected.at(-1)) {
+		logWarn("missing trailing shard replaced by the repo's Engram GGUF", {
+			repo,
+			missing: expected.at(-1),
+			engram: declared.at(-1),
+		});
+	}
+	if (m.mmproj) {
+		declared.push(m.mmproj);
+	}
+	if (m["model-draft"]) {
+		declared.push(m["model-draft"]);
+	}
+	for (const file of declared) {
+		if (!shipped.has(file)) {
+			throw new Error(
+				`model ${m["hf-repo"]} declares ${file}, which its committed hf-manifest does not carry (re-run 10-fetch-hf-manifests.py, then fix the model entry)`,
+			);
+		}
+	}
+
+	const preferred = repoMmproj(manifests, libDir, repo);
+	if (m.mmproj && preferred !== null && m.mmproj !== preferred) {
+		logWarn("projector is not this repo's BF16 pick — valid override, kept", {
+			repo,
+			declared: m.mmproj,
+			preferred,
+		});
+	}
+	const projector = m.mmproj ?? preferred;
+	if (projector) {
+		m.mmproj = projector;
+		const tokens = imageTokens.get(repo);
+		m["image-min-tokens"] ??= tokens?.min ?? IMAGE_TOKENS_DEFAULT;
+		m["image-max-tokens"] ??= tokens?.max ?? IMAGE_TOKENS_DEFAULT;
+	} else {
+		delete m.mmproj;
+	}
+}
+
+/**
+ * Generate the 10-local-llm-inference layer.
+ * Capability-gated by the CALLER (container backend + GPU devices; see the
+ * orchestration block in 80-generate-config.mjs), which takes that answer as its
+ * `deps.endpoint` port; this layer builder never re-checks viability itself.
+ * @returns {void}
+ */
+
+// --- quant-display pruning ---------------------------------------------------
+
+/**
+ * The tag a model entry serves, read from the file it points at and, failing
+ * that, from the entry's `:quant` label. The label is not a second derivation of
+ * the same fact: some repos upload full precision untagged (Spark's
+ * `Spark-X2.6-4B.gguf`, which 10-fetch-hf-manifests.py reports as label-only), and
+ * the label is the only place that survives. Reading the file first keeps the
+ * label from overriding a name that disagrees (docs/d202).
+ * @param {Record<string, any>} e one model entry
+ * @returns {string|null}
+ */
+export function entryFullPrecisionTag(e) {
+	const label = e["hf-repo"].split(":")[1];
+	return fullPrecisionTag(e.model) ?? (label ? fullPrecisionTag(label) : null);
+}
+
+/**
+ * FULL-PRECISION entries (BF16, F16, F32) are hidden where the entry itself would
+ * claim more than half the card: half the VRAM on weights alone leaves no room
+ * for the KV cache the same model needs, so the variant can only ever bloat the
+ * config. Measured on the entry's OWN bytes, never on a 2-byte-per-parameter
+ * estimate — an F32 is twice that size — and never to the point of deleting a
+ * repo that publishes nothing else: that repo keeps its smallest such entry.
+ * Below the line a full-precision variant is genuinely useful and stays.
+ * @type {number}
+ */
+export const FULL_PRECISION_MAX_VRAM_SHARE = 0.5;
+
+/**
+ * The low-quant rule's two numbers. A small model (SMALL_MODEL_VRAM_SHARE) has
+ * every quant servable, so its cheapest entries are noise in a catalog this size:
+ * cut at most CHEAP_QUANT_DROP_MAX of them, and never below
+ * CHEAP_QUANT_KEEP_MIN entries — a repo with few quants must keep a servable
+ * ladder, so the floor counts entries, not dropped quants (docs/d200 made this
+ * gentler than d170's four/two).
+ * @type {number}
+ */
+export const CHEAP_QUANT_DROP_MAX = 3;
+
+/**
+ * @type {number}
+ */
+export const CHEAP_QUANT_KEEP_MIN = 3;
+
+/**
+ * Fleet context ceiling. Every entry serves its model's NATIVE context up to
+ * this line: the fleet's priority is correct behaviour — the widest window the
+ * weights and the KV cache can honestly claim — over fast execution, so the
+ * old small-model-only raise and the 65k default are gone (docs/d197).
+ * `--fit on` in the LLAMA_SERVER macro still reconciles a host too small for
+ * the window at launch.
+ * @type {number}
+ */
+export const CTX_CAP = 262_144;
+
+/**
+ * Context used only when neither the entry pins one nor lib/gguf-facts.json
+ * knows the model — a freshly added entry, before `gguf_context_length.py
+ * records them. Conservative on purpose: an unknown window must not claim a
+ * bigger one than the fleet default has always served.
+ * @type {number}
+ */
+export const CTX_FALLBACK = 65_536;
+
+/**
+ * GGUF header truth for the files these entries serve, keyed by repo — a repo
+ * whose served files disagree drops to a per-file map (`files`). Written by
+ * `40-provision-models.py` from the GGUFs it provisioned, pruned
+ * to configured files, normalized (sorted, integers, no timestamp) so a refresh
+ * re-writes the same bytes. A hand value here would be a second home for a
+ * header fact, which is how "marketing" 256K claims leaked into the manifest
+ * (docs/d197).
+ * @type {Record<string, Fact|{files: Record<string, Fact>}>}
+ * @typedef {{arch?: string, "ctx-native"?: number}} Fact
+ */
+/**
+ * @param {Record<string, Fact|{files: Record<string, Fact>}>} ggufFacts the
+ *   committed GGUF header facts (read by main)
+ * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
+ * @returns {number|null} this entry's file's header `context_length`, or null
+ * when the facts file has nothing for it
+ */
+export function factsCtxNative(ggufFacts, m) {
+	const fact = ggufFacts[m["hf-repo"].split(":")[0]];
+	const perFile = /** @type {any} */ (fact)?.files?.[m.model] ?? fact;
+	return typeof perFile?.["ctx-native"] === "number" ? perFile["ctx-native"] : null;
+}
+
+/**
+ * The committed hf-manifest for one repo — the ONE loader for every fact
+ * generation takes from it: which files the repo ships (entry validation and
+ * the projector choice), the total parameter count (d170's rule) and the
+ * resolved commit (the bake fallback when the host cache lacks the entry).
+ * Throws when the manifest is absent: a repo with no manifest is a model entry
+ * whose files nothing can vouch for. The cache is the RUN's (main creates it),
+ * so a second run never answers from a previous one.
+ * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ *   the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @param {string} repo "org/repo"
+ * @returns {{commit: string|null, files: Array<{path: string, size: number}>}}
+ */
+export function repoManifest(manifests, libDir, repo) {
+	const cached = manifests.get(repo);
+	if (cached) {
+		return cached;
+	}
+	const manifestPath = join(libDir, "hf-manifests", `${repo.replace("/", "--")}.json`);
+	try {
+		const parsed = JSON.parse(readFileSync(manifestPath, "utf-8"));
+		const manifest = {
+			commit: typeof parsed.commit === "string" ? parsed.commit : null,
+			files: parsed.files,
+		};
+		manifests.set(repo, manifest);
+		return manifest;
+	} catch (err) {
+		throw new Error(
+			"generation needs the committed hf-manifest for " + repo +
+				" (" + manifestPath + "): " + /** @type {Error} */ (err).message,
+		);
+	}
+}
+
+/**
+ * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ *   the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @param {string} repo "org/repo"
+ * @returns {Map<string, number>} de-sharded main GGUF path -> bytes
+ */
+export function repoGgufSizes(manifests, libDir, repo) {
+	return mainGgufSizes(repoManifest(manifests, libDir, repo).files);
+}
+
+/**
+ * Total parameter count, in billions, derived from a repo's main full-precision
+ * GGUF bytes: FULL_PRECISION_BYTES_PER_PARAM turns the file size into the count,
+ * so per-tag metadata needs no second source. Every tag yields the same count by
+ * construction, so the first full-precision file a repo lists wins. Returns null
+ * when the repo ships no such file. One fallback exists: repos that ship a bare
+ * F16 build with no quant tag in the name (Spark's root upload) instead of an
+ * F16-suffixed file — without it the small-model rules could not see them at
+ * all. That proxy is the repo's LARGEST main GGUF and nothing else: full
+ * precision is the biggest file a repo publishes, so a smaller untagged file is
+ * an auxiliary, and the largest tagged file is a quant.
+ * @param {Map<string, number>} sizes from mainGgufSizes
+ * @returns {number|null}
+ */
+export function totalParamsB(sizes) {
+	// The heuristic every branch reads: a repo's full-precision upload is its
+	// LARGEST main GGUF. 2 bytes per parameter is the lightest full precision
+	// there is, so a smaller file is a quant, a side build, or an auxiliary — and
+	// the three readings that need no name at all (totals, not guesses):
+	//  - a `dflash`/`dspark`/MTP side build carries a full-precision tag but is
+	//    never the biggest file, which is the guard the name filters cannot be;
+	//  - an untagged auxiliary (a projector named "<model>-mmproj-bf16.gguf",
+	//    which the `mmproj-` prefix exclusion misses) is never read as weights —
+	//    one sized a 27B repo as 0B and cut its ladder (docs/d202). The named
+	//    sidecars (`imatrix`, the n-gram/Engram table) never reach this loop at
+	//    all: mainGgufSizes drops them, so their size cannot even be a candidate
+	//    for "largest" (docs/d238);
+	//  - the negated quant vocabulary below cannot be complete (it never named
+	//    Q1_0), and it does not have to be: a 1-bit build is never the biggest
+	//    file in its repo.
+	const largest = Math.max(0, ...sizes.values());
+	for (const [key, bytes] of sizes) {
+		if (bytes !== largest) {
+			continue;
+		}
+		const tag = fullPrecisionTag(key);
+		const bytesPerParam =
+			tag === null ? undefined : FULL_PRECISION_BYTES_PER_PARAM[tag];
+		if (bytesPerParam !== undefined) {
+			return bytes / bytesPerParam / 1e9;
+		}
+		// A bare F16 build with no quant tag in the name (Spark's root upload,
+		// reported label-only by 10-fetch-hf-manifests.py): without it the small-model
+		// rules could not see that repo at all. The name must still carry no tag,
+		// or a full-precision spelling the endsWith test misses would be read as
+		// 2-byte weights whatever it is.
+		const base = (key.split("/").pop() ?? "").replace(/\.gguf$/i, "");
+		if (FULL_PRECISION_NAME_RE.test(base)) { continue; }
+		if (/[.-](UD-|IQ[1-4]_|Q[2-8]_|TQ[1-2]_|NVFP4|MXFP4|FP8)/i.test(base)) { continue; }
+		return bytes / 2 / 1e9;
+	}
+	return null;
+}
+
+/**
+ * The two quant-display rules, both stated as a share of the fleet card rather
+ * than a parameter count, so one line reads the same on any card (docs/d199):
+ *  - a full-precision ROW (BF16, F16, F32) whose own file claims more than
+ *    FULL_PRECISION_MAX_VRAM_SHARE is hidden — but never the last entry a repo
+ *    publishes, which keeps its smallest such entry (docs/d202);
+ *  - a repo whose served weights claim less than SMALL_MODEL_VRAM_SHARE drops
+ *    up to CHEAP_QUANT_DROP_MAX of its cheapest quants, but always keeps
+ *    CHEAP_QUANT_KEEP_MIN entries, so a short quant list can never empty out.
+ *
+ * The size estimate is TOTAL parameters (not active): that is how many bytes a
+ * full-precision copy has to hold somewhere. For a MoE it overstates the VRAM
+ * penalty — a 35B-A3B streams from RAM with a 3B active slice, so it serves
+ * fine on a card the estimate calls full — which is why the second rule keeps a
+ * ladder rather than demanding every entry fit (docs/d202). Repos the manifests
+ * cannot size keep every entry they publish: unsized keeps, never guesses.
+ * Each decision is logged at INFO, not WARN: a healthy run makes a dozen of them,
+ * and a warning band that is never empty is not a signal — the operator filters
+ * `severityNumber >= 13` to find the states that need them (docs/d208).
+ * @param {Record<string, any>[]} entries the flat models array (its objects are
+ *   the model entries; nothing in this file is a tabular structure)
+ * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ *   the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @param {{quiet?: boolean}} [options] quiet silences the INFO band for
+ *   simulated candidates, whose decisions are not this run's decisions
+ * @returns {Record<string, any>[]} entries to generate, same order
+ */
+export function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
+	// Candidates are simulated entries, not this run's catalog: their decisions are
+	// not decisions, so the caller silences the INFO band (docs/d208).
+	const note = options.quiet ? () => undefined : logInfo;
+	/** @type {Map<string, Record<string, any>[]>} */
+	const byRepo = new Map();
+	for (const e of entries) {
+		const repo = e["hf-repo"].split(":")[0];
+		if (!byRepo.has(repo)) { byRepo.set(repo, []); }
+		byRepo.get(repo)?.push(e);
+	}
+	const keep = new Set(entries);
+	for (const [repo, group] of byRepo) {
+		const sizes = repoGgufSizes(manifests, libDir, repo);
+		/** @type {(e: Record<string, any>) => number|undefined} */
+		const entryBytes = (e) => sizes.get(e.model.replace(GGUF_SHARD_RE, ".gguf"));
+
+		// Row-level, from the entry's OWN file: the tag set (f32/bf16/f16) and the
+		// bytes/parameter of each live in FULL_PRECISION_BYTES_PER_PARAM, so an
+		// F32 entry is judged at 4 bytes per parameter instead of passing as a
+		// 2-byte copy — or surviving as an unknown tag. A entry the manifest cannot
+		// size is kept: dropping it would be a guess.
+		const tooBig = group.filter((e) => {
+			const bytes = entryBytes(e);
+			return (
+				entryFullPrecisionTag(e) !== null &&
+				bytes !== undefined &&
+				bytesVramShare(bytes) > FULL_PRECISION_MAX_VRAM_SHARE
+			);
+		});
+		// A repo that publishes NOTHING but full precision keeps its smallest
+		// such entry: hiding all of them would delete the repo from the catalog
+		// outright, and the floor is "one servable choice", the same floor
+		// CHEAP_QUANT_KEEP_MIN states for the other rule.
+		const hide =
+			tooBig.length === group.length
+				? [...tooBig]
+						.sort(
+							(a, b) =>
+								(entryBytes(a) ?? Number.POSITIVE_INFINITY) -
+								(entryBytes(b) ?? Number.POSITIVE_INFINITY),
+						)
+						.slice(1)
+				: tooBig;
+		if (hide.length !== tooBig.length) {
+			note(
+				"quant-display: repo publishes nothing but full precision — keeping its smallest entry",
+				{ repo, kept: group.find((e) => !hide.includes(e))?.["hf-repo"] },
+			);
+		}
+		for (const e of hide) {
+			const bytes = entryBytes(e) ?? 0;
+			keep.delete(e);
+			note("quant-display: full-precision variant hidden (large model)", {
+				repo,
+				quant: e["hf-repo"].split(":")[1],
+				sizeGB: Math.round(bytes / 1e8) / 10,
+				cardShare: Math.round(bytesVramShare(bytes) * 100) / 100,
+			});
+		}
+
+		const paramsB = totalParamsB(sizes);
+		if (paramsB === null) {
+			note("cheap-quant pruning skipped — no full-precision file sizes this repo", { repo });
+			continue;
+		}
+		const roundB = Math.round(paramsB * 10) / 10;
+		if (weightsVramShare(paramsB) < SMALL_MODEL_VRAM_SHARE) {
+			const bySize = group
+				.map((e) => ({ e, size: entryBytes(e) }))
+				.sort((a, b) => (a.size ?? Number.POSITIVE_INFINITY) - (b.size ?? Number.POSITIVE_INFINITY));
+			const dropCount = Math.min(
+				CHEAP_QUANT_DROP_MAX,
+				Math.max(0, bySize.length - CHEAP_QUANT_KEEP_MIN),
+			);
+			for (const { e } of bySize.slice(0, dropCount)) {
+				keep.delete(e);
+				note("quant-display: cheap quant dropped (small model)", {
+					repo, quant: e["hf-repo"].split(":")[1], paramsB: roundB,
+				});
+			}
+		}
+	}
+	return entries.filter((e) => keep.has(e));
+}
+
+
+// --- curation: the listing + repo manifests -> curated manifests (docs/d212) --
+//
+// The chain: 05-repos.json (which repos this unit keeps) -> the repo
+// manifests it names -> the model manifest's entries -> these curated files.
+// A curated file is ONE repo's provisioning input: the entry labels it serves
+// and every file they need, resolved from the committed repo manifest.
+// 40-provision-models.py reads these and nothing else, and config.d is rendered
+// from the same in-memory set in the same run, so the two cannot disagree.
+//
+// WHY files and not a shared library: the provisioner is Python
+// (huggingface_hub is the vetted client) and this generator is JS, so the
+// interface is committed data — never a mode flag on either tool, and never a
+// shared schema: both sides read the same committed files.

@@ -7,6 +7,13 @@
  * exact same history/refs in a handful of packfiles and answers every
  * history/pickaxe question without a checkout. Rationale: non-bare-issues.md.
  *
+ * DEPRECATED (2026-11-29). Acquisition is forge-mirror.mjs, which clones bare
+ * from the start ('clone --mirror'), so this tool's input — a legacy non-bare
+ * farm — only shrinks. It stays runnable for the checkouts that are still full
+ * clones, and it is not to be extended: a new acquisition need, URL shape or
+ * layout belongs in forge-mirror.mjs, and a mirror's freshness belongs to
+ * maintain-mirrors.mjs.
+ *
  * Mirrors land in a SEPARATE root (`--dest`, default `<root>-bare`), not as
  * siblings of the clones. Some reference "owners" are themselves repos that
  * wrap further clones (github/duckdb contains the duckdb/* repos), so a
@@ -388,6 +395,9 @@ async function main() {
 		);
 		return;
 	}
+	logWarn(
+		"migrate-to-bare is deprecated — acquisition is forge-mirror.mjs (which clones bare); this converts a legacy non-bare farm only",
+	);
 	requireReadableRoot(o.root, "reference root not found");
 	// TODO(d044): this guard is asymmetric — it rejects a dest that CONTAINS
 	// root, but not a dest nested UNDER root. That is safe today only because

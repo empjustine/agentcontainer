@@ -12,10 +12,12 @@ passthrough reverse proxy for cloud LLM providers.
 # Bazzite (rootless podman) — ONE llama-swap instance for LOCAL GGUF
 # inference, published on LAN port 9292 (the coding agent reaches it in-network;
 # the world reaches estige's tunnel at the funnel mount, docs/d073/d108)
-cd ~/agentcontainer && ./node-run.sh llm-local-inference/30-generate.mjs
-#   then the coding agent (local models + cloud; credentials via ./environment.sh, docs/d046)
+cd ~/agentcontainer && ./vault/environment.sh uv run llm-local-inference/run_all.py
+#   manifests -> plan -> provision -> verify -> render; then serve it:
+#   ./vault/environment.sh uv run llm-local-inference/run.py
+#   then the coding agent (local models + cloud; credentials via ./vault/environment.sh, docs/d046)
 #   extra ARGV dirs mount rw too (CWD is implicit first): ./node-run.sh coding-agent/run.mjs ~/Downloads/references
-cd ~/agentcontainer && ./environment.sh ./node-run.sh coding-agent/run.mjs
+cd ~/agentcontainer && ./vault/environment.sh ./node-run.sh coding-agent/run.mjs
 
 # cloud/remote providers — the SSL-VPN tunnel node (no model routing, no
 # credential handling; requests must already carry valid provider keys)
@@ -24,7 +26,7 @@ cd ~/agentcontainer && ./environment.sh ./node-run.sh coding-agent/run.mjs
 cd ~/agentcontainer && ./node-run.sh estige/build.mjs estige-packages
 #   Termux:   dpkg -i estige/packaging/out/estige_<v>_aarch64.deb && sv-enable estige
 #   Oracle Linux: rpm -i estige/packaging/out/estige-<v>-1.x86_64.rpm && systemctl enable --now estige
-#   direct run instead of a package: ./environment.sh ./estige/estige -mode exit
+#   direct run instead of a package: ./vault/environment.sh ./estige/estige -mode exit
 # relay node (restricted network, docs/d095): the installed estige-relay
 # service, and the chain step that points a local consumer at its loopback
 # proxy — the chain step starts nothing (docs/d120)
@@ -59,16 +61,16 @@ mise is never used by a runtime path, and no `mise.toml` is committed.
 Runners NEVER build or generate: stale/missing artifacts are user issues, and the
 launcher fails loudly pointing at the generator.
 
-**Environment/secrets are an EXPLICIT chain step** (`./environment.sh` —
+**Environment/secrets are an EXPLICIT chain step** (`./vault/environment.sh` —
 `infisical run` fetches the vault and spawns the target with it as plain
 env, on the host, docs/d046):
-`./environment.sh ./node-run.sh coding-agent/run.mjs`, `./environment.sh
+`./vault/environment.sh ./node-run.sh coding-agent/run.mjs`, `./vault/environment.sh
 uv run llm-local-inference/run.py`, etc. The target may also be a bare command:
-`./environment.sh pi` runs pi with the vault env and no sandbox — the run
+`./vault/environment.sh pi` runs pi with the vault env and no sandbox — the run
 path for a host with no container backend (docs/d059). The scripts it wraps consume plain env
 and never load anything themselves; inside sandboxes the vault env is
 forwarded via the `workload_env` allowlist. Generation steps that need no
-keys (llm-local-inference/30-generate.mjs, every `pi-*/generate.mjs`) run
+keys (llm-local-inference/30-curate.mjs and 80-generate-config.mjs, every `pi-*/generate.mjs`) run
 without the chain. No `.env` files, no in-script loaders, no emergency
 paths — a failed vault round-trip is fatal at the chain, never a silent
 half-configured run.
@@ -84,14 +86,12 @@ cloud relay moved to estige.
 
 ```
 agentcontainer/
-├── environment.sh                       # → EXPLICIT env chain: `infisical run` spawns <script-or-command> (d046; a bare command = the sandbox-free run path, d059)
-├── provision-termux.sh                  # → termux pkg/infisical provisioning (the former root build.sh)
 ├── node-run.sh / npm-run.sh             # → THE interpreter runners (d138): one copy each, and THE way to start a unit — `./node-run.sh <entry> [args]`, `./npm-run.sh <unit> <script>` — no per-folder copies and no per-entry shims (the pin is one edit)
 ├── log.sh / npm-tools.sh / dev-tools.sh # → operator-level shell, never imported by a unit: structured logger · on-demand npm devDependency install (d107) · the dev-host toolchain bootstrap, one pin table + mise-or-host acquisition (d139); `./dev-tools.sh` installs the profile
 ├── lint.sh / check-types.sh / test.sh / vm-bench.sh# → the repo-wide QA sweep (d113): shellcheck+jq+oxfmt+biome+oxlint+knip+ruff+ty, golangci-lint and sbex's Java static analysis (d219) gates, the spec-graph contract (d140), tsc, and every unit's tests (test.sh globs `<unit>/tests/` and runs estige's Go suite explicitly, d123) — driven from the root because no unit imports them (the sweep owns no test of its own)
-├── freshness.sh                         # → the QA sweep's one NETWORK gate (d122): every pi-* `generate --check` + the offline HF manifest audit, so a stale committed cache fails a gate instead of a review; key-gated listings skip loudly, run it via ./environment.sh to include them
+├── freshness.sh                         # → the QA sweep's one NETWORK gate (d122): every pi-* `generate --check` + the offline HF manifest audit, so a stale committed cache fails a gate instead of a review; key-gated listings skip loudly, run it via ./vault/environment.sh to include them
 ├── cleanup/                             # → tree-agnostic reproducible-artifact cleanup (README.md = its module node): one script per type, dry-run default, three git guards; own lib/ + tests/, git-gc.sh outside run-all.sh
-├── androidfied-bazzite/                 # → workload isolation as Android-style profiles on the Fedora Atomic hosts (README.md = its module node): empty non-wheel profile accounts running ephemeral container or VM workloads as user units, a small per-user tmpfs home, and no persistence until a secret is issued against the workload's identity gives it one (then a bucket and a slow mount from quadronegro) — isolation here, persistence there as a capability, nothing ambient, and no privileged capability either (d252, d255); draft — helpers not yet implemented, what blocks ranked in OPEN-POINTS.md
+├── androidfied-bazzite/                 # → workload isolation as Android-style profiles on the Fedora Atomic hosts (README.md = its module node): empty non-wheel profile accounts running ephemeral container or VM workloads as user units, a small per-user tmpfs home, and no persistence until a secret is issued against the workload's identity gives it one (then a bucket and a slow mount from quadronegro, the tree's object-store unit) — isolation here, persistence there as a capability, nothing ambient, and no privileged capability in a workload, one root-owned manager as the whole host side (d252, d256, d258); draft — helpers not yet implemented, what blocks ranked in OPEN-POINTS.md
 ├── docs/                                # docs tree, typed per docs/spec-graph-standard.md
 │   ├── requirements.md                  # → BRD: what the system must do (id: goal)
 │   ├── spec-graph-standard.md           # → THE frontmatter/nesting contract, plus its Rulings and the gate's finding codes
@@ -113,9 +113,9 @@ agentcontainer/
 │   └── roofline/                        #   → what this host's bandwidth permits per served GGUF: layer pipelining, MoE expert placement, the expert-cache break-even, MTP gain (llm-local-bench/roofline/README.md)
 │
 ├── llm-local-inference/                 # llama-swap: LOCAL GGUF inference only
-│   ├── run.py                           #   → unified-vulkan image + GPU + HF mounts on :9292 (run via `uv run`; env chain ./environment.sh first)
-│   ├── *.py                             #   → the PEP 723 cache tools: run_all.py drives the chain (10-fetch-hf-manifests, 20-propose-entries.mjs, 30-generate.mjs, 40-download-models, 50-verify-cache, 60-audit-snapshots, 70-prune-cache) plus upkeep/scan_cache_*/gguf_context_length; run via `uv run`, no shell tooling left (d212-d218)
-│   ├── 20-propose-entries.mjs / 30-generate.mjs #  → config.d + curated manifests (capability-gated) · the manifest-authoring aid, docs/d212
+│   ├── run.py                           #   → unified-vulkan image + GPU + HF mounts on :9292 (run via `uv run`; env chain ./vault/environment.sh first)
+│   ├── *.py                             #   → the PEP 723 cache tools: run_all.py walks the numbered chain in filename order (10-fetch-hf-manifests, 20-propose-entries.mjs, 30-curate.mjs, 40-provision-models, 50-verify-cache, 60-audit-snapshots, 70-prune-cache, 80-generate-config.mjs) plus upkeep/scan_cache_*/gguf_context_length; run via `uv run`, no shell tooling left (d212-d218)
+│   ├── 20-propose-entries.mjs / 30-curate.mjs / 80-generate-config.mjs # → the authoring aid · the download plan (no host) · the capability-gated config.d rendering (d212, d254)
 │   ├── build.mjs                        #   → pulls the llama-swap image (inference-endpoint gate, d087); `./node-run.sh llm-local-inference/build.mjs`
 │   ├── 03-llama-swap-core.json          #   → general-purpose config source (globals + sampling macros)
 │   ├── config.d/                        #   → generated split config (loaded via -config-dir)
@@ -135,7 +135,7 @@ agentcontainer/
 │   └── DESIGN.md                        #   → deployment boundary (binary/supervisor/package), tunnel-transport rationale, 404, error taxonomy
 │
 ├── coding-agent/                        # Bazzite usage (full pi)
-│   ├── run.mjs                          #   → launches the pi coding-agent CONTAINER; no backend → ./environment.sh pi (d059); ARGV = extra dirs to mount rw (CWD implicit, d056). `./node-run.sh coding-agent/run.mjs`
+│   ├── run.mjs                          #   → launches the pi coding-agent CONTAINER; no backend → ./vault/environment.sh pi (d059); ARGV = extra dirs to mount rw (CWD implicit, d056). `./node-run.sh coding-agent/run.mjs`
 │   ├── generate.mjs                     #   → the folder driver: stages + runs the TWO by-agent generators (d041; broad by-agent merge); `./npm-run.sh coding-agent generate` runs the package.json script
 │   ├── build.mjs / package.json         # → this folder's own image build (d083/d113) + its script table (build/generate/run/test); `./npm-run.sh coding-agent build`
 │   ├── generate-pi-coding-agent.mjs     #   → ALL pi config: model-*.json layers → models.json + default-model.json overlay
@@ -256,6 +256,7 @@ agentcontainer/
 │   ├── index.mjs / package.json         #   → the pi entry (one sh tool) and its pi.extensions manifest
 │   ├── tests/                          #   → the differential corpus against bash, the entry's contracts, and the reference tools
 │
+├── vault/                               # → the secret chain, and the only thing that loads one (d255): `vault/environment.sh` = the one infisical round-trip then exec (d046; a bare command = the sandbox-free run path, d059) · `vault/provision-infisical.sh` builds the CLI where no release binary exists · `vault/build.mjs` is its build entry · `main(deps)` style probes so no env var re-gates a run
 ├── sbex/                                # Spring Boot best-practice example — unrelated to the pi workload; its own Maven reactor (Boot 3.5, Java 21)
 │   ├── pom.xml                         #   → parent: the Boot BOM, the enforcer floor, one module per stack (sbex-core, sbex-servlet, sbex-reactive)
 │   ├── README.md                       #   → module doc: requirement→file map, build/run/test, the conventions the code follows

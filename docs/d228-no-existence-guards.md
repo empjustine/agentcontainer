@@ -223,14 +223,14 @@ is the path to hand back;
 `datalakehouse/atuin-warehouse-sync.sh`'s `atuin_config_file`,
 `atuin_data_dir` and `resolve_source`, which compute the db atuin itself would
 use; `agent-warehouse-sync.sh`'s worktree-versus-session classifier;
-`environment.sh`'s file-or-PATH target resolution and its `-x` binary search;
+`vault/environment.sh`'s file-or-PATH target resolution and its `-x` binary search;
 the `[ -f x ] || continue` loops over a discovered list in `test.sh`,
 `lint.sh`, `freshness.sh` and the datalakehouse senders.
 
 **A message, not an act.** `git/forge-mirror.mjs`'s `--align` target,
 `git/search-references.mjs`'s index dir, `llm-local-inference/50-verify-cache.py`,
 `60-audit-snapshots.py` and `70-prune-cache.py`'s root,
-`llm-local-inference/run.py`'s config dir and layer, `provision-termux.sh`'s
+`llm-local-inference/run.py`'s config dir and layer, `vault/provision-infisical.sh`'s
 source, `npm-run.sh` and `npm-tools.sh`'s package and lockfile checks: each
 names the fix ("clone it, do not align it", "run index first") and the act below
 already handles its own failure.

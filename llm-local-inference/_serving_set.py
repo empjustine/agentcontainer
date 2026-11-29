@@ -31,7 +31,7 @@ HERE = Path(__file__).parent
 LIB = HERE / "lib"
 SPLIT_RE = re.compile(r"-\d{5}-of-\d{5}\.gguf$")
 INDEX_SUFFIX = ".gguf.index.json"
-# The same vocabulary 30-generate.mjs's repoMmproj uses, on purpose: one word
+# The same vocabulary lib/curation.mjs's repoMmproj uses, on purpose: one word
 # for "projector" across both languages, so a file this keeps cannot be one the
 # generator would never serve, or the reverse.
 PROJECTOR_RE = re.compile(r"(?:^|/)mmproj-.*\.gguf$", re.IGNORECASE)
@@ -52,7 +52,7 @@ def repos() -> set:
 
 
 def curated() -> dict:
-    """repo -> curated record written by 30-generate.mjs."""
+    """repo -> curated record written by 30-curate.mjs."""
     out = {}
     for path in sorted((LIB / "curated").glob("*.json")):
         rec = json.loads(path.read_text())
@@ -81,7 +81,8 @@ def shards(repo: str, name: str) -> list:
     beside a pruned 00002. The row's own name is de-sharded before the lookup —
     the comparison is against the group, not against the first shard, or a row
     naming `-00002-of-` would match nothing and the pruner would erase the rest.
-    Mirrors 30-generate.mjs's allShards, which is the tool that emits --shard.
+    Mirrors lib/curation.mjs's entryShards, which 80-generate-config.mjs emits
+    --shard from.
     """
     manifest = repo_manifest(repo)
     if manifest is None or not SPLIT_RE.search(name):

@@ -3,29 +3,30 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""run_all.py — the cache pipeline, in dependency order.
+"""run_all.py — the cache pipeline, in the order its filenames state.
 
-  1. 10-fetch-hf-manifests.py   repo manifests + card mirrors: curation's input
-  2. 30-generate.mjs            curation: lib/curated/*.json + config.d
-  3. 40-download-models.py      provision exactly the curated files
-  4. upkeep.py               refresh newer revisions, prune detached, verify
+The numbered files ARE the order (docs/d213, d254): this driver reads them
+instead of restating the sequence, so its prose cannot disagree with its run. It
+did, and the pipeline curated from yesterday's repo manifests for as long as it
+did. A number that is neither automatic nor exempt stops the driver, so adding a
+step forces that decision instead of inheriting "yes" or "silently skipped".
 
-WHY manifests FIRST: a curated manifest resolves each entry's files from the
-committed repo manifest, so refreshing the facts after provisioning would
-download yesterday's set (docs/d212).
+Automatic: 10-fetch-hf-manifests.py, 30-curate.mjs, 40-provision-models.py,
+50-verify-cache.py, 80-generate-config.mjs.
+Exempt: 20-propose-entries.mjs (the promotion is a human's decision),
+60-audit-snapshots.py (reports nonzero by design when anything is prunable),
+70-prune-cache.py (destructive: the operator asks for it).
 
-The generator is Node (it emits the llama-swap config and shares its capability
-probes with the builder); every other step is Python. The launcher for the Node
-step is the repo's own node-run.sh, which a copied-out unit does not ship — the
-same trade every unit makes (docs/d138).
+`upkeep.py` follows the chain as a side task: d213 keeps it out of the numbering
+for exactly that reason.
+
+Every step is idempotent, so a rerun is the recovery path — there is no
+subset/step argument (a mode would be a flag in disguise, docs/d212). Exit code
+is the failing step's own code.
 
 Secrets (HF_TOKEN) arrive as plain environment through the explicit chain:
-./environment.sh uv run llm-local-inference/run_all.py. Nothing is fatal on
-a missing token: gated repos log a warning and the sweep continues.
-
-Exit code is the failing step's own code. Every step is idempotent, so a rerun
-is the recovery path — there is no subset/step argument (a mode would be a flag
-in disguise, docs/d212).
+./vault/environment.sh uv run llm-local-inference/run_all.py. Nothing is fatal on a
+missing token: gated repos log a warning and the sweep continues.
 
 Usage: uv run llm-local-inference/run_all.py
 """
@@ -33,6 +34,7 @@ Usage: uv run llm-local-inference/run_all.py
 # Structured logging (JSON lines on stderr; see lib/log.py) — stdout stays
 # reserved for machine-consumed output.
 import pathlib as _pl
+import re
 import subprocess
 import sys
 
@@ -44,6 +46,15 @@ log.set_stream(sys.stderr)
 
 HERE = _pl.Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
+
+# The numbers this driver runs, and the ones it refuses to run for a stated
+# reason. A number in neither table stops the run (see main).
+RUN = ("10", "30", "40", "50", "80")
+SKIP = {
+    "20": "the promotion decision is a human's",
+    "60": "reports nonzero by design when anything is prunable",
+    "70": "destructive: the operator asks for it",
+}
 
 
 def die(code, message, **fields):
@@ -58,6 +69,25 @@ def run(label, argv):
         die(completed.returncode, "step failed", step=label)
 
 
+def numbered():
+    """number -> filename: the step files at the top level, as the folder states them."""
+    found = {}
+    for path in sorted(HERE.iterdir()):
+        if not path.is_file():
+            continue
+        match = re.match(r"(\d\d)-.+\.(?:py|mjs)$", path.name)
+        if match:
+            found[match.group(1)] = path.name
+    return found
+
+
+def argv_for(name):
+    """The interpreter a step's extension asks for; generation shares build.mjs's probes (d041)."""
+    if name.endswith(".mjs"):
+        return [str(REPO_ROOT / "node-run.sh"), f"llm-local-inference/{name}"]
+    return ["uv", "run", "--quiet", "--script", name]
+
+
 def main() -> int:
     # No arguments: a pipeline with selectable steps is a dispatcher with
     # implicit modes; every step is idempotent, so the whole run is the command.
@@ -65,9 +95,25 @@ def main() -> int:
         print("usage: run_all.py   # runs every step; takes no arguments", file=sys.stderr)
         return 64
 
-    run("30-generate.mjs", [str(REPO_ROOT / "node-run.sh"), "llm-local-inference/30-generate.mjs"])
-    run("10-fetch-hf-manifests.py", ["uv", "run", "--quiet", "--script", "10-fetch-hf-manifests.py"])
-    run("40-download-models.py", ["uv", "run", "--quiet", "--script", "40-download-models.py"])
+    found = numbered()
+    unclassified = sorted(set(found) - set(RUN) - set(SKIP))
+    if unclassified:
+        die(
+            94,
+            "a numbered step is neither automatic nor exempt — classify it in run_all.py",
+            steps=unclassified,
+        )
+    absent = sorted(set(RUN) - set(found))
+    if absent:
+        die(94, "a declared automatic step is missing from this folder", steps=absent)
+
+    for number in sorted(found):
+        if number in SKIP:
+            log.info("step skipped", step=found[number], why=SKIP[number])
+            continue
+        run(found[number], argv_for(found[number]))
+
+    # The side task: not part of the chain, so d213 leaves it unnumbered.
     run("upkeep.py", ["uv", "run", "--quiet", "--script", "upkeep.py"])
     log.info("all done")
     return 0
@@ -75,4 +121,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

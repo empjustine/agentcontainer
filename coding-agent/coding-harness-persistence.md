@@ -21,7 +21,7 @@ the planned hardening of this mechanism into a data
 diode (state may flow out, but can never be rewritten or deleted from inside the
 container), see `docs/d026-data-diode-audit.md` — design note only, not yet
 implemented. Secrets never follow this path — they are loaded host-side once
-(./environment.sh — the explicit chain) and forwarded through the
+(./vault/environment.sh — the explicit chain) and forwarded through the
 `workload_env` allowlist (`CLINE_API_KEY`, `MISTRAL_API_KEY`, `TLALOCAYOTL_API_KEY`,
 `OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `HF_TOKEN`, `GEMINI_API_KEY`).
 

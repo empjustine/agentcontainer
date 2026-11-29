@@ -4,14 +4,16 @@ type: module-design
 status: draft
 title: "androidfied-bazzite — the workload isolation contract"
 parent: androidfied-bazzite
-depends-on: [d252, d255, d256, d257]
+depends-on: [d252, d256, d257, d258]
 references:
   [
     d250,
     d129,
     d223,
-    d256,
+    d255,
     d257,
+    d258,
+    vault,
     workload-api,
     environments,
     workload-sandboxing-prior-art,
@@ -25,7 +27,7 @@ tags: ["isolation", "bazzite", "profiles", "systemd", "ephemeral", "secrets", "c
 This document is the single home for the rules the profile helpers obey: what a
 profile is, what a workload gets, where the boundary to persistence runs, and
 which cases must work. It carries no rejected alternatives — [d252](../docs/d252-androidfied-bazzite.md)
-owns the decision to start and [d255](../docs/d255-androidfied-bazzite-storage-and-sessions.md)
+owns the decision to start and [d256](../docs/d256-androidfied-bazzite-storage-and-sessions.md)
 the rulings — and it does not rank what is still open: that is
 [OPEN-POINTS.md](OPEN-POINTS.md), named beside each requirement it blocks. The
 reader is whoever builds or reviews a helper; the trust position is
@@ -46,7 +48,13 @@ point that settles it is named beside it.
 Everything that survives a workload — the bucket, its encryption, its re-keying,
 its lifecycle, its reclamation, its size — belongs to the other side, and this
 folder implements none of it. What crosses is a key per workload and a slow
-POSIX-compatible mountpoint, both supplied by the store.
+POSIX-compatible mountpoint, both supplied by the store. That store is quadronegro,
+a unit of this tree rather than an outside service, and its own records settle its
+properties.
+
+The credential that crosses comes from the vault unit ([vault](../vault/README.md),
+[d255](../docs/d255-vault-unit.md)): the module owns the channel a secret crosses and
+the workload's half of the boundary, never what the vault holds.
 
 That line is the whole design: **ephemeral by construction**, so nothing here can
 grow a persistence feature and nothing on the other side has to know how a
@@ -71,7 +79,7 @@ no per-store configuration to keep in step, and no path by which a workload that
 was granted nothing can still reach something. What asks for a capability is one
 narrow verb on a socket the workload may connect to and not manage, and the answer
 is the kernel's own statement of which uid is asking
-([d256](../docs/d256-workload-attestation-and-issuance.md)) — the channel is as
+([d257](../docs/d257-workload-attestation-and-issuance.md)) — the channel is as
 narrow as the grant.
 
 ## No privileged workload, and one privileged side
@@ -94,7 +102,7 @@ The _host_ side is a different matter, and it is not undefined. Creating an acco
 mounting a memory-backed home, starting another user's manager and holding a vault
 credential the workload may not read are root operations, and one of them recurs at
 every boot with nobody logged in — so exactly one root-owned component performs them
-(R18, [d257](../docs/d257-workload-manager.md)). It is privileged; nothing it starts
+(R18, [d258](../docs/d258-workload-manager.md)). It is privileged; nothing it starts
 is. That distinction is the whole of the rule: no workload gets a privilege, the host
 side has exactly one component that holds one, and its verbs are enumerated rather
 than implied.
@@ -124,7 +132,7 @@ path.
   its own private group and nothing else except the lingering flag, which lets
   `user@<uid>.service` exist without a login. No device group, no library group, no
   shared group, no capability: a workload that would want one loses performance
-  instead (d255).
+  instead (d256).
 - **R4 — the profile's home is a small per-user tmpfs, at a nested path.** Not the
   user manager's: it sizes only `$XDG_RUNTIME_DIR`. The workload manager mounts a
   sized tmpfs leaf, and it starts `user@<uid>.service` only once the mount it made is
@@ -161,7 +169,7 @@ path.
   answers narrowly, no capability can be scoped and the module grants nothing — so
   user separation stops a workload browsing another's files without stopping it
   reading another's secret
-  ([d129](../docs/d129-agent-vault-2.md), [d256](../docs/d256-workload-attestation-and-issuance.md)).
+  ([d129](../docs/d129-agent-vault-2.md), [d257](../docs/d257-workload-attestation-and-issuance.md)).
   `(unconfirmed)`
 - **R8 — nothing durable is this module's to manage.** A helper creates and
   deletes workloads; it does not list, size, sweep, archive or delete what the
@@ -203,7 +211,7 @@ path.
   `user@<uid>.service`, and owning the identity sockets are the four things root is
   for, and one system unit performs all of them — on request and again at every
   boot, since a memory-backed home does not survive one and no operator is there to
-  mount it ([d257](../docs/d257-workload-manager.md)). It holds the vault credential
+  mount it ([d258](../docs/d258-workload-manager.md)). It holds the vault credential
   a workload may not read, it learns which workload is asking from the kernel rather
   than from the request, and it writes only the host files R14 lists. No setuid
   helper, no polkit rule, no sudoers line, no capability — and no workload process

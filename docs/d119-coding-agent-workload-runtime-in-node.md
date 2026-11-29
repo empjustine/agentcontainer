@@ -46,7 +46,7 @@ module in the language the unit already needs can express.
   exit map is unchanged: 90 DIRECTORY refusal, 91 no backend / missing tool,
   92 `WorkloadDescriptionError`, 93 `auth.json`, 94 missing or stale artifact.
 - `run.sh` survives as a **~20-line compat shim** over `lib/node-run.sh` +
-  `run.mjs`. The documented chain (`./environment.sh ./coding-agent/run.sh`),
+  `run.mjs`. The documented chain (`./vault/environment.sh ./coding-agent/run.sh`),
   operator habit and `docs/d046`'s chain step all name it. `exec` was
   impossible when this was written (a shell function cannot be exec'd, so
   `set -e` carried the status); d138 made the pin a command, so the shim now
@@ -110,7 +110,7 @@ module in the language the unit already needs can express.
   copy unit, and the launcher is a thin argv builder over `podman`/`docker` —
   node is already there.
 - **Delete `run.sh` outright** (operators call `run.mjs`). It would break the
-  `./environment.sh ./coding-agent/run.sh` chain step, the README, and every
+  `./vault/environment.sh ./coding-agent/run.sh` chain step, the README, and every
   habit built since `docs/d046` — for a saving of 20 lines.
 - **Keep `run.sh` and inline the launcher as a heredoc node script.** One file,
   but an untestable one: no import, no fixture, no pure function.

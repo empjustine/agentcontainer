@@ -437,13 +437,25 @@
 				"git/migrate-to-bare.mjs",
 				"git/search-references.mjs",
 				"git/vbs-mirror-all.mjs",
-				"llm-local-inference/30-generate.mjs",
+				"llm-local-inference/30-curate.mjs",
+				"llm-local-inference/80-generate-config.mjs",
+				// the promotion aid prints whether a row's bytes are already cached,
+				// so the existence test IS the answer the operator reads
+				"llm-local-inference/20-propose-entries.mjs",
 				// the roofline extractor names the cached GGUF it prices (R4)
 				"llm-local-bench/roofline/extract.mjs",
 				// a partial copy (docs/d113) may carry no opencode generator
 				"coding-agent/generate.mjs",
 			],
 			"linter": { "rules": { "style": { "noRestrictedImports": "off" } } },
+		},
+		{
+			// The manifest spells a macro as `${NAME}`, so the promotion aid holds a
+			// handful of those strings as DATA it writes into a row — no template is
+			// meant, and the rule's premise (a forgotten backtick) never held here
+			// (docs/d206).
+			"includes": ["llm-local-inference/20-propose-entries.mjs"],
+			"linter": { "rules": { "suspicious": { "noTemplateCurlyInString": "off" } } },
 		},
 		{
 			// A test asserting on the state a run left behind ("the file is there

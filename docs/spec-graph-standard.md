@@ -484,7 +484,7 @@ comm -23 \
       llm-local-bench llm-local-inference pi-acp pi-aperture-provider pi-cline-pass-provider \
       pi-coding-agent-provider pi-hyper-provider pi-neuralwatt-provider pi-notify-on-settle \
       pi-session-logs-dw pi-summarized-thinking pi-synthetic-provider pi-tlalocayotl-provider \
-      pi-verboo-provider sbex tersh \
+      pi-verboo-provider sbex tersh vault \
       estige-ci firefox-extension datalakehouse-elt llm-local-bench-roofline \
       llm-local-inference-cache submodule-workflow-skills \
       sbex-cold-persistence sbex-cold-tier-platforms sbex-container-image \
@@ -502,7 +502,7 @@ grep -rl '^parent: d' "${SPECS[@]}"
 # module-design specs parked at the system level — read the list, judge each
 grep -rl '^type: module-design' "${SPECS[@]}" \
   | xargs grep -l '^parent: architecture' \
-  | xargs grep -L -E '^(id: (androidfied-bazzite|cleanup|codemode2|coding-agent|datalakehouse|estige|git|llm-local-bench|llm-local-inference|pi-acp|pi-aperture-provider|pi-cline-pass-provider|pi-coding-agent-provider|pi-hyper-provider|pi-neuralwatt-provider|pi-notify-on-settle|pi-session-logs-dw|pi-summarized-thinking|pi-synthetic-provider|pi-tlalocayotl-provider|pi-verboo-provider|sbex|tersh))$'
+  | xargs grep -L -E '^(id: (androidfied-bazzite|cleanup|codemode2|coding-agent|datalakehouse|estige|git|llm-local-bench|llm-local-inference|pi-acp|pi-aperture-provider|pi-cline-pass-provider|pi-coding-agent-provider|pi-hyper-provider|pi-neuralwatt-provider|pi-notify-on-settle|pi-session-logs-dw|pi-summarized-thinking|pi-synthetic-provider|pi-tlalocayotl-provider|pi-verboo-provider|sbex|tersh|vault))$'
 ```
 
 The last one needs a reader. Output is not automatically wrong — an archived

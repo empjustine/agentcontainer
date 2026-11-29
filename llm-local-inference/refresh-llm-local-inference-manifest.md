@@ -21,9 +21,10 @@ flow is unchanged):
 
 ```
 05-repos.json            --(10-fetch-hf-manifests.py)-->  lib/hf-manifests/ + model-cards/
-07-model-entries.json    --(30-generate.mjs)-->  config.d/10-local-llm-inference.yaml
-03-llama-swap-core.json  --(30-generate.mjs)-->  config.d/00-general.yaml   (globals + sampling macros)
-lib/hf-manifests/*.json  --(30-generate.mjs, param count + quant display)-->  which quants the layer shows
+07-model-entries.json    --(30-curate.mjs)-->  lib/curated/   (the download plan)
+lib/hf-manifests/*.json  --(30-curate.mjs, param count + quant display)-->  which quants the plan carries
+07-model-entries.json    --(80-generate-config.mjs)-->  config.d/10-local-llm-inference.yaml
+03-llama-swap-core.json  --(80-generate-config.mjs)-->  config.d/00-general.yaml   (globals + sampling macros)
 ```
 
 No part of this needs Infisical or the network — the generator reads local
@@ -43,7 +44,8 @@ files only, offline (the former `generate.sh` infisical wrapper is long gone).
 | `parallel`     | **not a per-entry key.** Every entry serves one slot: the generator emits `--parallel 1` from its `DEFAULTS`, because llama.cpp's own default is `-1` (auto) and the fleet wants one deterministic slot per model. An entry that writes one is drift                                                                                                                                                                                                                                                                               |
 | `__argv`       | family sampling macro ${…} (see Step 3), or omit when the family has no macro                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-Keys with an implicit default are filled in by `30-generate.mjs`
+Keys with an implicit default are filled in by the shared rules
+(`lib/curation.mjs`, read by `30-curate.mjs` and `80-generate-config.mjs`)
 (`DEFAULTS` map) — omit them unless the entry deviates, e.g. a window cap other
 than `65536` or a projector the repo does not prefer.
 The file is a flat `{ "models": [ … ] }` array. **The last element has no
@@ -65,13 +67,27 @@ of typed:
 
     ./node-run.sh llm-local-inference/20-propose-entries.mjs
 
-The output is a `{"models": [...]}` fragment — one entry per servable
-quant, the filename an entry must write (shard 1), tab-indented like the
-manifest — for review and paste. Nothing writes the manifest for you: a
-promotion is a decision (which quant, which window, which macro), so the tool
-stops at the fragment. The repo's card under `model-cards/<org>/<repo>.md`,
-mirrored by `10-fetch-hf-manifests.py`, is where its intended use and quant
-recommendations are read before that decision.
+The output is a `{"models": [...]}` fragment — one entry per servable quant, the
+filename an entry must write (shard 1), tab-indented like the entries file — for
+review and paste. Nothing writes the file for you: a promotion is a decision
+(which quant, which window, which macro), so the tool stops at the fragment.
+
+The offer carries its own objections (docs/d254). Stdout stays the paste-able
+fragment; stderr carries one `candidate` record per row and a `recommended`
+line, with the same rules curation applies — so a row says whether it will be
+visible, the share of the 16 GiB card it claims, its parameter count, the
+projector the repo ships, the drafter and span macro it would imply, whether the
+bytes are already cached, and the Hub card:
+
+```sh
+./node-run.sh llm-local-inference/20-propose-entries.mjs 2>&1 >/dev/null |
+  jq -r 'select(.msg == "candidate")
+         | "\(.entry)	\(.verdict)	\(.gib)GiB	\(.paramsB // "?")B	\(.projector)	\(.drafter // "-")"'
+```
+
+The repo's card under `model-cards/<org>/<repo>.md` (mirrored by
+`10-fetch-hf-manifests.py`) is still the prose the decision reads; the record
+prints the canonical Hub URL.
 
 The `:quant` label is the one field only a human supplies;
 `10-fetch-hf-manifests.py --print-plan` audits it afterwards. The scope line is
@@ -112,12 +128,13 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
 
   ```sh
   uv run llm-local-inference/gguf_context_length.py --repo ORG/REPO  # one model
-  uv run llm-local-inference/gguf_context_length.py --facts          # rewrite the artifact
+  uv run llm-local-inference/40-provision-models.py                  # provision, then record the artifact
   ```
 
-  `--facts` re-reads every file the model manifest serves and is the ONLY writer of
-  `lib/gguf-facts.json`; run it whenever an entry's `model` changes, then commit
-  the regenerated file with the model manifest.
+  `40-provision-models.py` re-reads every file the entries serve and is the ONLY
+  writer of `lib/gguf-facts.json`; its provisioning pass makes the bytes present
+  first, so the artifact and the cache cannot disagree (d254). Run it whenever an
+  entry's `model` changes, then commit the regenerated file with the entries.
 
 - **`parallel`**: never write it. The fleet serves one slot per model — a second
   slot spends the KV cache to buy concurrency the catalog does not need, and
@@ -178,10 +195,10 @@ parallelism from the generator defaults); write one only to deviate.
 
 Family sampling macros live under the `macros` key of `03-llama-swap-core.json`
 (the source of truth) and are emitted into `config.d/00-general.yaml` by
-`30-generate.mjs`. Current families include `qwen38`, `qwen36`,
+`80-generate-config.mjs`. Current families include `qwen38`, `qwen36`,
 `glm47f`, `gemma4`, `devstral`, `ling`, `lfm25`, plus the base `LLAMA_SERVER`
 launcher (check `03-llama-swap-core.json` for the live list). To add/change a
-macro, edit `03-llama-swap-core.json` and re-run generation.
+macro, edit `03-llama-swap-core.json` and re-run `80-generate-config.mjs`.
 
 The `LLAMA_SERVER` launcher spells out every default the fleet depends on:
 `--log-jsonl` with `--no-log-timestamps` (structured lines; the relay adds its
@@ -194,35 +211,41 @@ the server's default is written down on purpose: a build that changes the
 default then shows up as a behaviour change to review, not a silent shift
 (d210).
 
-## Step 4 — curate: curated manifests + config.d
+## Step 4 — curate the plan, then render the layer
 
 ```sh
-cd llm-local-inference
-LOCAL_INFERENCE=1 ./node-run.sh llm-local-inference/30-generate.mjs   # -> both config.d/ layers (00-general + 10-local-llm-inference)
+./node-run.sh llm-local-inference/30-curate.mjs           # -> lib/curated/<org>--<repo>.json
+./node-run.sh llm-local-inference/80-generate-config.mjs # -> config.d/ (after the files are provisioned)
 ```
 
-Generation runs offline (no Infisical, no network). It FAILS on a **duplicate
-model id** (two entries claiming one serving slot) and on a **declared file the
-manifest does not carry** — both are table bugs, not host state — and with
-**exit 95 when the HF hub root itself is not visible** (absent, not a directory,
-or unreadable): an invisible cache cannot verify a single baked path, and that
-is a mount/configuration fault rather than a host that has not pulled yet
-(d207). It WARNS, and still emits a complete config, when the hub exists but
-lacks an entry's snapshot (a host that has not pulled yet must generate) and when
-an entry overrides the repo's BF16 projector with an F16 one. The quant-display
-decisions (a hidden full-precision row, a dropped cheap quant, an unsizable repo)
-log at INFO, so a healthy run leaves the WARN band empty and
-`jq 'select(.severityNumber >= 13)'` is a signal (d208). Failure artefacts
-INSIDE a visible hub — a half-pulled snapshot, an `.incomplete` blob, a lock left
-by a killed download — are the operator's to prune: generation does not classify
-them, it only reports the entries whose bake cannot resolve. Model ids are the manifest key — `repo` or `repo:quant`, no mode segment and no
-slug prefixes (d220; active-b and ctx retired by d170), so an id names its cache
-directory exactly. Quant display is pruned by the generator from the committed
-hf-manifests, in shares of the 16 GiB fleet card (d199): BF16/F16/F32 hidden
-where the row would claim >50% of it (never the last row a repo publishes,
-d202), and up to three cheapest quants dropped where the served weights claim
-<25% (never below three rows, d200). A brand-new quant may therefore not appear
-in the layer if the manifest still lists only cheap quants for its repo.
+Curation is offline and host-free (docs/d254): it reads 07-model-entries.json and
+the committed hf-manifests, applies the quant-display rules, resolves each
+entry's projector and shard fan, and writes the plan. It FAILS on a **declared
+file the manifest does not carry** — a table bug, not host state. Quant display is
+pruned here from the committed hf-manifests, in shares of the 16 GiB fleet card
+(d199): BF16/F16/F32 hidden where the row would claim >50% of it (never the last
+row a repo publishes, d202), and up to three cheapest quants dropped where the
+served weights claim <25% (never below three rows, d200). A brand-new quant may
+therefore not appear in the plan if the manifest still lists only cheap quants for
+its repo. Those decisions log at INFO, so a healthy run leaves the WARN band empty
+and `jq 'select(.severityNumber >= 13)'` is a signal (d208).
+
+The renderer runs after provisioning (`40-provision-models.py`, hf-cache-upkeep.md)
+and the GGUF facts (`40-provision-models.py` records them), and is the only step that
+wants the host: the endpoint gate (podman + a device + the RAM
+floor, docs/d087) and a visible hub — **exit 95** when the root is absent, not a
+directory or unreadable, because an invisible cache cannot verify a baked path
+(d207). It renders only the rows the plan carries and FAILS on a **duplicate model
+id** (two entries claiming one serving slot) or a path its curated manifest does
+not carry — served and provisioned cannot diverge. It WARNS, and still bakes
+against the plan's commit, when the hub exists but lacks an entry's snapshot:
+provisioning owns the download, and a wrong path is llama-server's 127 at swap
+time (d197). Failure artefacts INSIDE a visible hub — a half-pulled snapshot, an
+`.incomplete` blob, a lock left by a killed download — are the operator's to
+prune: the renderer does not classify them, it only reports the entries whose bake
+cannot resolve. Model ids are the entries' key — `repo` or `repo:quant`, no mode
+segment and no slug prefixes (d220; active-b and ctx retired by d170) — so an id
+names its cache directory exactly.
 
 ## Step 5 — Validate
 
@@ -237,7 +260,7 @@ git diff --exit-code llm-local-inference/07-model-entries.json    # you edited i
 
 # the header facts must cover every served file: re-run the writer after any
 # `model` change, then commit lib/gguf-facts.json with the model manifest (d197)
-uv run llm-local-inference/gguf_context_length.py --facts
+uv run llm-local-inference/40-provision-models.py
 
 # --offline audits each entry's model against llama.cpp's implicit
 # repo:quant -> file heuristic, with no network (exit 1 on mismatch)
@@ -247,7 +270,7 @@ uv run llm-local-inference/10-fetch-hf-manifests.py --offline
 `10-fetch-hf-manifests.py` re-implements `find_best_model` offline and checks the
 `:quant` label against the configured `model` filename. The tag is a label, not
 a lookup key: the generator bakes `--model` from the HF cache and
-`40-download-models.py` fetches the filename in `model`, so llama.cpp never
+`40-provision-models.py` fetches the filename in `model`, so llama.cpp never
 resolves the tag for these entries. The audit fails on two things — a tag whose
 heuristic pick is a different file (a mislabelled entry, or an ambiguous one
 like two `Q4_K_S` quants at different bpw), and a configured file absent from
@@ -286,7 +309,7 @@ dangling `${…}` references, orphan macros, repeated flags inside one expanded
 
 llama-swap merges `config.d/` files additively at startup. Restart the
 `llm-local-inference` llama-swap service
-(`./environment.sh uv run llm-local-inference/run.py`) so the regenerated
+(`./vault/environment.sh uv run llm-local-inference/run.py`) so the regenerated
 `10-local-llm-inference.yaml` (and `00-general.yaml` if changed) is picked up.
 
 ## Naming rules / gotchas
@@ -322,7 +345,7 @@ llama-swap merges `config.d/` files additively at startup. Restart the
   and the two PoC helpers `scan_cache_coverage.py` / `gguf_context_length.py` used above.
 - `../docs/archive/d018-split-config-d.md` — why the config is split into `00-general.yaml` /
   `10-local-llm-inference.yaml` and how llama-swap merges `config.d/`.
-- `hf-cache-upkeep.md` — `upkeep.py` cache GC/pull/verify; `40-download-models.py`
+- `hf-cache-upkeep.md` — `upkeep.py` cache GC/pull/verify; `40-provision-models.py`
   must use the `main` ref (not a pinned SHA) to survive pruning.
 - `coding-agent/generate-pi-coding-agent.mjs` — the _coding-agent_ model
   generator and the layered `models.json` contract (separate concern; not

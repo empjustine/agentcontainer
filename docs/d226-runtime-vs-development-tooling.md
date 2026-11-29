@@ -88,7 +88,7 @@ between them, and a change that needs the answer uses the lists below.
 
 The python tools are runtime tooling, and their invocation is treated as such:
 `uv run <file>` directly, with the vault chain as
-`./environment.sh uv run llm-local-inference/run.py`. The root wrapper
+`./vault/environment.sh uv run llm-local-inference/run.py`. The root wrapper
 that used to do this (d170's "one root file owns the interpreter decision") was
 not runtime tooling and was not a gate: it was invocation glue in a runtime path,
 one more file to keep in step with every entry that named it. uv itself is the

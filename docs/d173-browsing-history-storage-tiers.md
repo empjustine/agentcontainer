@@ -111,7 +111,7 @@ compressed-columnar target, the duckdb pin and the vault delivery of the token
   wrong null marks a visited link unvisited, so the presence index must cover
   every URL even when the visit bodies are cold.
 - MotherDuck or Parquet on object storage? MotherDuck needs the network, a token
-  through `./environment.sh` (d046) and the pinned DuckDB extension version
+  through `./vault/environment.sh` (d046) and the pinned DuckDB extension version
   the `datalakehouse/` module already tracks; Parquet stays offline and reads
   through `read_parquet`, but the endpoint federates two sources.
 - Where does canonicalization run? At ingest, so a cold row is already

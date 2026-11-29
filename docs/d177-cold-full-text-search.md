@@ -117,7 +117,7 @@ It is the durability and offline copy, not the query surface.
 
 **MotherDuck.** A managed, queryable cloud copy with no local disk and
 effective scale-to-zero compute, paid per query and per stored byte, reachable
-only with the network and a credential from the vault chain (`./environment.sh`,
+only with the network and a credential from the vault chain (`./vault/environment.sh`,
 d046). It is the natural cold query surface for infrequent searches.
 
 **OCI object storage.** S3-compatible buckets, paid per stored byte and per

@@ -13,14 +13,14 @@
  *   Termux (PREFIX under /data/data/com.termux): system node (Termux's
  *     bionic build; pi's own engines enforce the >= 22.19 floor when it
  *     launches) and secrets arriving as plain environment, via the explicit
- *     chain (./environment.sh ./npm-run.sh coding-agent generate). The committed snapshot is
+ *     chain (./vault/environment.sh ./npm-run.sh coding-agent generate). The committed snapshot is
  *     not consumed here — pi reads the agent dir directly, which is why the
  *     copy-back is container-only (docs/d059).
  *   Everywhere else (host or inside the coding-agent container): stages run
  *     via process.execPath (the same pinned node ./npm-run.sh resolved through
  *     ./node-run.sh), and secrets are expected ALREADY IN the environment by
  *     the caller (the launcher is exec'd through
- *     ./environment.sh and forwards the vault env through the workload_env
+ *     ./vault/environment.sh and forwards the vault env through the workload_env
  *     allowlist).
  *
  * Probes, catalog fetches, and the artifacts themselves all address each

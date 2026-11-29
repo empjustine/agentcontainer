@@ -4,15 +4,16 @@ type: module-design
 status: draft
 title: "androidfied-bazzite — what still blocks, most blocking first"
 parent: androidfied-bazzite
-depends-on: [androidfied-bazzite-design, d255]
-references: [d252, androidfied-bazzite-spikes, d129, d046, self-hosted-workload-identity]
+depends-on: [androidfied-bazzite-design, d256]
+references:
+  [d252, androidfied-bazzite-spikes, d129, d046, d255, vault, self-hosted-workload-identity]
 tags: ["isolation", "bazzite", "profiles", "ephemeral", "secrets", "blockers", "draft"]
 ---
 
 # What still blocks, most blocking first
 
 A ranked register of what the project cannot answer yet, after the rulings in
-[d255](../docs/d255-androidfied-bazzite-storage-and-sessions.md). Each entry
+[d256](../docs/d256-androidfied-bazzite-storage-and-sessions.md). Each entry
 states its kind (missing, ambiguous, or over-defined), why it blocks, and what
 settles it — it names no mechanism itself. The order is the content: an entry
 that changes the answer to another one ranks above it. The reader is whoever
@@ -25,7 +26,8 @@ entries sit under is [DESIGN.md](DESIGN.md), and the measurements are
 Draft. Every `(unconfirmed)` requirement in the contract names one of these
 entries, and every measurement names one too, so the three documents move as one.
 The persistence side is not listed at all: bucket lifecycle, encryption,
-re-keying, reclamation and size belong to quadronegro, and an entry about them
+re-keying, reclamation and size belong to quadronegro — a unit of this tree, whose own records
+settle them — and an entry about them
 would be this side's work filed in the wrong folder. Questions decided rather than
 answered sit at the bottom rather than in a deleted section, so the ranking's
 reasoning stays checkable.
@@ -43,18 +45,20 @@ reasoning stays checkable.
 
 ## The vault's narrow answer to the issuer
 
-**Kind:** missing — and it belongs to another unit's work, not to a ruling here.
+**Kind:** missing — and it belongs to the vault's work, not to a ruling here.
 
 The mechanism is decided
-([d256](../docs/d256-workload-attestation-and-issuance.md)): a root-owned issuer
+([d257](../docs/d257-workload-attestation-and-issuance.md)): a root-owned issuer
 owns a per-uid socket, reads the peer's credentials from the kernel, resolves
 `uid → workload` itself, and asks the vault for that workload's secrets only. What
 the vault owns is the narrow answer — that a request scoped to one workload
 returns that workload's secrets and nothing else, and what the issuer presents to
-prove itself. Workload identities are one of that task's responsibilities
-([d129](../docs/d129-agent-vault-2.md), [d046](../docs/d046-infisical-run.md)),
-and the same identities are what a unit's bus address would answer to, so the
-sessionless unit's environment is short one piece until they land.
+prove itself. Workload identities are the vault's responsibility, and its unit is
+here: [vault](../vault/README.md) ([d255](../docs/d255-vault-unit.md)), designed in
+[d129](../docs/d129-agent-vault-2.md) and entered through the one loader
+([d046](../docs/d046-infisical-run.md)). The same identities are what a unit's bus
+address would answer to, so the sessionless unit's environment is short one piece
+until they land.
 
 This ranks first because it is the mechanism every capability runs through, and it
 decides whether the module can say _isolation_ or only _isolation of files_.
@@ -106,7 +110,7 @@ figure. That is M2.
 **Kind:** missing.
 
 R4 says the account's home is a sized tmpfs at a nested path, and the manager mounts
-it ([d257](../docs/d257-workload-manager.md)); the nesting is what keeps the home off
+it ([d258](../docs/d258-workload-manager.md)); the nesting is what keeps the home off
 the runtime directory's filesystem — one `size=` and one `nr_inodes=` per leaf, against
 logind's single `RuntimeDirectorySize=` covering the runtime dir, so a full home cannot
 starve the manager's sockets and the runtime dir cannot be exhausted through the home.
@@ -178,10 +182,10 @@ by construction · no device group, and performance is the accepted casualty ·
 sealing is machine-bound on purpose and keys are portable by wrapping, both on the
 persistence side · how a secret reaches a unit: a root-owned issuer answering one
 narrow verb on a per-uid socket, authenticated by the kernel's peer credentials and
-by nothing the client can name (d256) · the host side has exactly one privileged
+by nothing the client can name (d257) · the host side has exactly one privileged
 component — a root-owned manager whose four verbs are the account, the leaf mount,
 the user unit and the socket, with no setuid helper, no polkit rule, and nothing it
-starts privileged (d257) · a privileged layer — performant disk access,
+starts privileged (d258) · a privileged layer — performant disk access,
 a GPU, hardware virtualization — is outside the contract entirely, undefined rather
 than deferred, and a workload that would want one runs without it · profiles are
 named Android's way.
@@ -200,7 +204,7 @@ filesystem layer (the API carries them, and the mount is slow on purpose); where
 split secret's two halves live (one key per workload, given to the account); how a
 secret reaches a unit (a root-owned manager, one narrow verb, kernel peer
 credentials);
-who mounts the tmpfs leaf and who owns the socket (the manager, d257);
+who mounts the tmpfs leaf and who owns the socket (the manager, d258);
 what a wipe is and what a size report says (persistence, not here); what happens
 offline (a denial of service, accepted); whether the home is disk or memory (a
 per-user tmpfs, because performant disk is a privilege this contract does not

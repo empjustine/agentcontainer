@@ -70,7 +70,7 @@
 		"apiKeyEnv": "GEMINI_API_KEY",
 		"baseUrl": "https://generativelanguage.googleapis.com/v1beta",
 		"support": "best-effort",
-		"note": "The catalog lists GOOGLE_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY / GEMINI_API_KEY; GEMINI_API_KEY is the name coding-agent/run.sh forwards into the container (and what ./environment.sh exports). pi's native google provider appends `models/<id>:generateContent` and friends directly under /v1beta — this is the FULL base, so the client route `<base>/google` carries the native generative-ai wire format byte-for-byte (impossible through llama-swap's openai-completions-only routing — docs/d027). NOTE: /v1beta/models itself authenticates via an api-key parameter, not the bearer the generator's probe sends, so google is a catalogOnly row — the models.dev slice is its lineup source, no probes (docs/d033)."
+		"note": "The catalog lists GOOGLE_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY / GEMINI_API_KEY; GEMINI_API_KEY is the name coding-agent/run.sh forwards into the container (and what ./vault/environment.sh exports). pi's native google provider appends `models/<id>:generateContent` and friends directly under /v1beta — this is the FULL base, so the client route `<base>/google` carries the native generative-ai wire format byte-for-byte (impossible through llama-swap's openai-completions-only routing — docs/d027). NOTE: /v1beta/models itself authenticates via an api-key parameter, not the bearer the generator's probe sends, so google is a catalogOnly row — the models.dev slice is its lineup source, no probes (docs/d033)."
 	},
 	{
 		"id": "nvidia",

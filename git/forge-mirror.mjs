@@ -135,8 +135,8 @@ function downloadsDir() {
  *   mirror to align, handed by this file to -forge-mirror.sh --align (the
  *   locked sub-run, docs/d166); null on every normal run
  * @property {number|null} lockTimeout seconds the align may wait on that lock
- *   (--lock-timeout); null = fall back to FG_FARM_MUTATION_LOCK_TIMEOUT_S,
- *   then the queue default
+ *   (--lock-timeout); null = the queue default. Handed to the align sub-run as
+ *   its own flag, never as an ambient variable (docs/d060)
  */
 
 /**
@@ -368,19 +368,19 @@ async function cloneMirrored(plan, o) {
 
 /**
  * How long the align sub-run may wait on the farm mutation lock: the
- * --lock-timeout flag when given, else FG_FARM_MUTATION_LOCK_TIMEOUT_S, else
- * the queue default. Resolved HERE because the wait happens in a shell that
- * never sees argv, and validated here so a bad value dies as this entry's own
- * error instead of a child's exit status (docs/d166).
+ * --lock-timeout flag when given, else the queue default. Resolved HERE because
+ * the align's argv is built here, and validated here so a bad value dies as
+ * this entry's own error instead of a child's exit status (docs/d166). The
+ * environment is not consulted: an exported variable re-paces a run that the
+ * command line did not (docs/d060 rule 2).
  * @param {Options} o
  * @returns {number} whole seconds; 0 waits indefinitely
  */
 function resolveLockTimeout(o) {
-	const flag = o.lockTimeout;
-	const raw = flag === null ? process.env.FG_FARM_MUTATION_LOCK_TIMEOUT_S : String(flag);
-	if (raw === undefined || raw === "") {
+	if (o.lockTimeout === null) {
 		return QUEUE_LOCK_TIMEOUT_S;
 	}
+	const raw = String(o.lockTimeout);
 	const seconds = Number(raw);
 	if (!Number.isInteger(seconds) || seconds < 0) {
 		throw Object.assign(
@@ -407,13 +407,20 @@ function resolveLockTimeout(o) {
  * @returns {void}
  */
 function alignUnderFarmLock(target, o) {
-	const res = spawnSync(ENTRY_SH, ["--align", target, "--dest", o.dest], {
-		stdio: ["ignore", "inherit", "inherit"],
-		env: {
-			...process.env,
-			FG_FARM_MUTATION_LOCK_TIMEOUT_S: String(resolveLockTimeout(o)),
-		},
-	});
+	// The wait is the sub-run's own flag, so the shell that waits reads it from
+	// argv exactly once (docs/d060, docs/d166).
+	const res = spawnSync(
+		ENTRY_SH,
+		[
+			"--align",
+			target,
+			"--dest",
+			o.dest,
+			"--lock-timeout",
+			String(resolveLockTimeout(o)),
+		],
+		{ stdio: ["ignore", "inherit", "inherit"] },
+	);
 	if (res.error) {
 		throw res.error;
 	}

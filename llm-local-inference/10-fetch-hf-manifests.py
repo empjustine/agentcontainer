@@ -33,7 +33,7 @@ never leaves the tree's markdown gate red. --offline reads the committed
 copies and fetches nothing.
 
 What the audit is worth: the generator bakes each entry's `--model` from the
-HF cache (30-generate.mjs `bakeSnapshotPaths`) and 40-download-models.py fetches the
+HF cache (80-generate-config.mjs `bakeSnapshotPaths`) and 40-provision-models.py fetches the
 filename in `model`, so the `:quant` is a LABEL, not a lookup key — llama.cpp
 never runs find_best_model for these entries. The audit therefore checks the
 label, not the served file: the tag's heuristic pick must be the configured
@@ -91,7 +91,7 @@ ROOT = HERE.parent  # dev-tools.sh and its log.sh live at the repo root
 MODEL_DATA = HERE / "07-model-entries.json"
 # The repos this unit keeps: the numbered surface 05 (docs/d254). It is the only
 # statement of in-scope, so a repo absent from it is never refreshed, audited or
-# kept in the cache — never merely forgotten (30-generate.mjs).
+# kept in the cache — never merely forgotten (30-curate.mjs).
 REPOS_FILE = HERE / "05-repos.json"
 MANIFEST_DIR = HERE / "lib" / "hf-manifests"
 CARDS = HERE / "model-cards"

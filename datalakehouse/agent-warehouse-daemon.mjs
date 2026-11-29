@@ -19,7 +19,7 @@
 // WHY the daemon folds its own spool (docs/d217): the spool is a tail, not the
 // archive. Left alone it grows until an operator remembers to run the sender,
 // which is a size ceiling set by human attention. The daemon already holds the
-// one credential that leg needs whenever it starts through ./environment.sh, so
+// one credential that leg needs whenever it starts through ./vault/environment.sh, so
 // it runs the SAME sender (agent-warehouse-spool-send.sh) at a byte threshold
 // and the sender stays the only code that writes to MotherDuck. Rotation stays
 // safe on both sides because the sender freezes the tail by renaming it and

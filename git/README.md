@@ -112,9 +112,10 @@ existing `.idx`, `.rev` and `commit-graph`.
   acquisition's align of an existing mirror, and the maintenance sweep
   (docs/d166). A wait defaults to 10 seconds and gives up with exit 75 rather
   than holding an operator; the align is the exception that queues (1800
-  seconds), and `--lock-timeout SECONDS` on either lock-taking entry — or
-  `FG_FARM_MUTATION_LOCK_TIMEOUT_S=SECONDS`, where `0` waits indefinitely —
-  raises a wait. A wait that does not resolve prints who holds the lock and
+  seconds), and `--lock-timeout SECONDS` on either lock-taking entry (where
+  `0` waits indefinitely) raises a wait. The flag is the only spelling: the
+  variable behind it is a shell-internal value each entry assigns from its own
+  argv (docs/d060). A wait that does not resolve prints who holds the lock and
   what that holder describes — its job, its pid, since when — plus the way to
   reach `maintenance_status` or to unlock; every wait ends by saying how long
   it held the caller back. Anything that fetches goes through the by-host pacing

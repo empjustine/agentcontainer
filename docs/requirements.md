@@ -23,7 +23,7 @@ every host's cloud traffic is routed through the fleet's relay ("routing by
 host", the accepted method; alternatives such as a TLS-level VPN or a
 non-HTTP-proxy transport are under study, docs/d072). The consequence is
 visible in code: capability detection now serves generation only for local
-inference (`llm-local-inference/30-generate.mjs`), and `cloudReachable()` is
+inference (`llm-local-inference/80-generate-config.mjs`), and `cloudReachable()` is
 left answering nothing that generation asks (docs/d072).
 
 ## Stakeholders & context
@@ -145,7 +145,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   which is correct, not an omission.
 
 - **FR-U4** — Credentials: vault secrets are loaded ONCE on the host (the
-  explicit `./environment.sh` chain) and forwarded into sandboxes through a
+  explicit `./vault/environment.sh` chain) and forwarded into sandboxes through a
   declared `workload_env` allowlist; nothing inside a sandbox touches the
   vault, and the host login state is never staged into it.
 - **FR-U5** — Generated runtime config (`~/.pi/agent` settings/models.json,
@@ -188,7 +188,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   not allowed: a unit's tests exercise that unit and read only its own folder,
   and the repo-wide sweep exists to run them all, not to add its own.
 - **FR-L2** — Secrets flow through ONE explicit chain step
-  (`./environment.sh <script>` at the repo root): `infisical run` fetches the
+  (`./vault/environment.sh <script>` at the repo root): `infisical run` fetches the
   vault and spawns the target with it as plain env (docs/d046); consumers read
   plain env and never load secrets themselves. No `.env` files, no in-script
   loaders, no fallbacks, no second loader.

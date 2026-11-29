@@ -29,7 +29,13 @@ model entry: every served model keeps serving the flags it serves today.
 
 ## Status
 
-Draft. Nothing landed; the Migration section carries the commits.
+Draft, partly landed. The config band (03/05/07), the keep rule in
+`_serving_set.py` and the runbook's listing step are in f189a89; the tool band
+followed in 7d3d7bb: `30-curate.mjs`, `80-generate-config.mjs`,
+`lib/curation.mjs`, the filename-driven `run_all.py` and the freshness gate's
+retired filename. Provisioning merged the fact writer into
+`40-provision-models.py`, and the proposal now offers its rows with the verdicts
+curation would apply. All four migration steps are in.
 
 ## Problem
 
@@ -128,25 +134,14 @@ nothing to report for it. The keep-set and the labels stay in
 `_serving_set.py`, so the reporting tool and the deleting tool still cannot
 disagree.
 
-### Facts for repos nothing serves leave the repository
+### Facts stay in the repository
 
-With the keep decision stated by `05`, the committed facts for candidates stop
-being load-bearing:
-
-- **removed:** the repo manifests and card mirrors of repos with no entries
-  (thirty manifests, thirty-one card repos, `lib/hf-manifests/` and
-  `model-cards/` both shrink to the served set).
-- **kept:** the served repos' manifests (the offline input every rendered path
-  is resolved from), the served repos' cards (the macro-versus-card step reads
-  them), and `lib/curated/` (the download plan).
-- `10-fetch-hf-manifests.py` narrows to the served repos plus the `:quant`
-  audit. A candidate's tree is fetched by `20-propose-entries.mjs` and
-  discarded; the proposal prints the Hub URL of the card instead of committing a
-  mirror.
-
-The offline proposal path for candidates goes with them. That is not a loss: a
-candidate listing is a Hub read, and the served set — the only thing a host
-without network must generate from — stays fully offline.
+Candidate facts were going to leave the tree — thirty repo manifests and
+thirty-one card mirrors for repos with no entries. They stay, and the reversal
+is the decision: a committed GGUF fact is cheaper than the download that would
+recreate it, so nothing in this flow deletes facts to save space. The inventory
+still decides what the cache keeps (`05`), and the refresh still covers every
+repo it lists (`10`), with or without entries.
 
 ### The tool band splits curation from rendering
 
@@ -157,11 +152,14 @@ process, because the steps between them now exist:
   `lib/curated/` and nothing else. It reads no host capability, so
   `LOCAL_INFERENCE` leaves the flow: a prep box curates, provisions and records
   facts with no override.
-- `40-download-models.py` — unchanged.
-- `45-record-gguf-facts.py` — the numbered writer of `lib/gguf-facts.json`
-  (today's `gguf_context_length.py --facts`; the read-only preview keeps its
-  descriptive name). It runs where the bytes are, so the
-  generate-download-facts-generate cycle disappears by construction.
+- `40-provision-models.py` (the former `40-download-models.py`) — provision the
+  curated files, **then record `lib/gguf-facts.json` from those bytes**. The
+  downloader and the fact writer are one step because they share one
+  precondition and one postcondition: the files. A separate number for the writer
+  implied an ordering no code enforced — the failure the driver's hardcoded
+  sequence produced — and the writer's only failure mode ("served file not
+  cached") is this step's postcondition restated. The read-only preview
+  (`gguf_context_length.py`) keeps its descriptive name and writes nothing.
 - `50`, `60`, `70` — unchanged.
 - `80-generate-config.mjs` — renders both layers from the entries, the curated
   manifests, the facts and the hub scan. Two tightenings follow from its
@@ -193,12 +191,17 @@ candidate with what the flow already knows at that point:
 - the drafter sidecar and the macro and spec type it implies;
 - whether the bytes are already cached, and the download the choice would
   commit;
-- `facts pending` where the window is not yet known, naming step `45`;
+- the window, or nothing where the facts do not know it yet — provisioning
+  records it, so an unpromoted model has no fact to read;
 - the Hub card URL for the repo.
 
-The offer stays the raw set with a marked recommendation, per d212: the rules are
-applied at curation, and the proposal's job is to carry the objections to the
-place the decision is made.
+One row is marked `recommended`: the heaviest visible row that still leaves half
+the fleet card for the KV cache, or — named as such — the smallest on offer when
+none fits. The offer stays the raw set (d212): the rules are applied at curation,
+and the proposal carries the objections to the place the decision is made. A
+build variant (`…-IQ2_S-mtp.gguf` beside `…-IQ2_S.gguf`) is skipped and logged:
+its trailing token names the build, so it has no `:quant` to paste and its twin
+already claims the id (d210).
 
 ## Consequences
 
@@ -206,10 +209,10 @@ place the decision is made.
   that the repo is kept. No line to flip, no mode to keep in step.
 - A candidate survives a prune without an entry; dropping it from `05`
   reclaims its bytes on the next `70`.
-- The repository loses about 1.3 MB of facts for unserved models, and the
-  freshness gate covers exactly what remains committed.
-- The two-host flow becomes clean: a prep box runs `10`–`45` and commits
-  curated manifests and facts; the serving host runs `80` and `run.py`.
+- The committed facts keep their coverage, so the freshness gate still asks the
+  Hub about every repo the inventory lists.
+- The two-host flow becomes clean: a prep box runs `10`–`50` and commits the
+  curated manifests and the facts; the serving host runs `80` and `run.py`.
 - A cache that changed after provisioning fails at `80` with a message naming
   the missing file, instead of baking a path nothing verified (d197's warning
   was the price of rendering before provisioning).
@@ -234,12 +237,11 @@ place the decision is made.
    llm-local leg.
 2. **The numbered band.** `03`/`05`/`07` renames, the `05` object shape,
    the mode values removed, the labels and keep-set in `_serving_set.py`, the
-   candidate facts and cards deleted, the two fetch paths narrowed. Tests:
-   `serving-set.test.sh` gains the candidate case, the curation fixtures drop
-   the modes.
-3. **The split.** `30-curate.mjs` + `45-record-gguf-facts.py` +
-   `80-generate-config.mjs`, the endpoint gate moving with the renderer, and
-   the driver walking filenames.
+   fetch path narrowed to the listing it reads. Tests: `serving-set.test.sh`
+   gains the candidate case, the curation fixtures drop the modes.
+3. **The split.** `30-curate.mjs` + `80-generate-config.mjs` with the facts
+   recorded inside the provisioner, the endpoint gate moving with the renderer,
+   and the driver walking filenames.
 4. **The shared rules and the annotated proposal.** `lib/curation.mjs`
    extracted from the renderer, `20` reading it.
 

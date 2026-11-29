@@ -1,8 +1,8 @@
 ---
-id: d255
+id: d256
 type: module-design
 status: draft
-title: "d255 — androidfied-bazzite: ephemeral workload isolation, and the persistence boundary"
+title: "d256 — androidfied-bazzite: ephemeral workload isolation, and the persistence boundary"
 parent: androidfied-bazzite
 depends-on: [d252]
 references:
@@ -11,16 +11,16 @@ references:
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
     d129,
-    d256,
+    d257,
     d046,
     self-hosted-workload-identity,
     d250,
-    d257,
+    d258,
   ]
 tags: ["androidfied-bazzite", "isolation", "object-storage", "secrets", "systemd", "profiles"]
 ---
 
-# d255 — androidfied-bazzite: ephemeral workload isolation, and the persistence boundary
+# d256 — androidfied-bazzite: ephemeral workload isolation, and the persistence boundary
 
 This record settles what [d252](d252-androidfied-bazzite.md) left to measurement:
 what a profile is for, where the boundary to persistence runs, what a workload
@@ -45,7 +45,10 @@ deletes them, and it manages nothing that survives them.
 **The other side is workload persistence, and it is quadronegro's.** Every
 property of durable state — where it lives, how it is encrypted, what re-keying
 means, when it is reclaimed, what it costs — belongs to that task. This module
-neither implements nor scopes any of it.
+neither implements nor scopes any of it. That task is a unit of the same repository
+rather than an outside service: it moves here from the dotfiles repository, where a
+store holding a workload's state sat beside code that maintains dotfiles instead of
+beside the code that manages workloads, and its own records settle its properties.
 
 What crosses the boundary, concretely:
 
@@ -59,7 +62,7 @@ What crosses the boundary, concretely:
   accepts carries that workload's bucket and no other workload's, so the same
   mechanism that scopes persistence also scopes the FUSE mount that comes with it.
   The secret arrives over a root-owned socket that answers only for the connecting
-  uid ([d256](d256-workload-attestation-and-issuance.md)), which makes the channel
+  uid ([d257](d257-workload-attestation-and-issuance.md)), which makes the channel
   as narrow as the grant.
 - **Conditional writes, encryption shape, re-keying, bucket lifecycle,
   reclamation and size reporting are all the store's.** A workload that needs
@@ -71,7 +74,7 @@ What crosses the boundary, concretely:
 - **The workload's own home is a small per-user tmpfs, nested under a real
   holder.** systemd sizes only `$XDG_RUNTIME_DIR`, so the home is a mount the
   workload manager makes before `user@<uid>.service` runs, with the user manager
-  ordered behind it ([d257](d257-workload-manager.md)). Android's depth is kept: a
+  ordered behind it ([d258](d258-workload-manager.md)). Android's depth is kept: a
   real root-owned holder per Android user
   (`/var/home/u0`) that stores nothing and is writable by nobody, and the workload's
   tmpfs leaf beneath it (`/var/home/u0/a301`). Nesting is the point rather than
@@ -103,7 +106,7 @@ What crosses the boundary, concretely:
 The channel is scoped before the vault's contents are. A workload proves itself by
 connecting to its own root-owned socket, and the issuer resolves `uid → workload`
 itself, so no workload reaches another's secret through the one path secrets are
-handed out ([d256](d256-workload-attestation-and-issuance.md)). What remains mixed
+handed out ([d257](d257-workload-attestation-and-issuance.md)). What remains mixed
 is what the vault holds and how broadly it answers: the vault task
 ([d129](d129-agent-vault-2.md), [d046](d046-infisical-run.md)) owes a per-workload
 scope, and until it answers narrowly the issuer has nothing narrow to relay.
@@ -125,7 +128,7 @@ no part of the module claims a secret boundary it does not have.
   both expressed as capabilities, what remains is identity plus issuance: create an
   account, let a secret be issued against it, start a unit. The host side performs
   those as four root-owned verbs in one component
-  ([d257](d257-workload-manager.md)) — the account, the leaf mount, the user unit,
+  ([d258](d258-workload-manager.md)) — the account, the leaf mount, the user unit,
   the socket — which is small enough to review as a whole, and it is why the
   undefined privileged layer for a _workload_ does not make the contract
   incomplete.

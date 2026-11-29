@@ -23,10 +23,12 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const unitRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const G = 1e9;
+
+const { exitCodeOf } = await import("../lib/failure.mjs");
 
 const { mainGgufSizes } = await import("../lib/model-entries.mjs");
 
@@ -34,6 +36,18 @@ const { mainGgufSizes } = await import("../lib/model-entries.mjs");
 const files = (spec) =>
 	Object.entries(spec).map(([path, gb]) => ({ path, size: Math.round(gb * G) }));
 
+/**
+ * The host answers the fixture supplies. This is the dependency-injection seam
+ * that replaced LOCAL_INFERENCE=1 (docs/d060): the renderer takes its endpoint
+ * probes as a parameter, so a test states that the host can serve instead of
+ * exporting a variable that also re-gated production runs.
+ * @type {{hasPodman: () => boolean, gpuDevices: () => string[], totalMemGiB: () => number}}
+ */
+const TEST_ENDPOINT = {
+	hasPodman: () => true,
+	gpuDevices: () => ["/dev/dri/renderD128"],
+	totalMemGiB: () => 64,
+};
 const servedFiles = files({
 	"a-Q4_K_M.gguf": 6,
 	"a-BF16.gguf": 20,
@@ -46,6 +60,12 @@ const shardedFiles = files({
 });
 
 const manifests = {
+	// A build variant beside its base: the ISTA shape, where the twin's trailing
+	// token names the build rather than a quant (docs/d254).
+	"acme/variant-GGUF": files({
+		"v-IQ2_S.gguf": 4,
+		"v-IQ2_S-mtp.gguf": 4.1,
+	}),
 	"acme/served-GGUF": servedFiles,
 	"acme/sharded-GGUF": shardedFiles,
 	"acme/engram-GGUF": files({
@@ -79,7 +99,8 @@ const repos = [
 function fixture(overrides = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "curation-"));
 	for (const name of [
-		"30-generate.mjs",
+		"30-curate.mjs",
+		"80-generate-config.mjs",
 		"20-propose-entries.mjs",
 		"03-llama-swap-core.json",
 	]) {
@@ -112,8 +133,40 @@ function run(dir, script) {
 	return spawnSync(process.execPath, [join(dir, script)], {
 		cwd: dir,
 		encoding: "utf8",
-		env: { ...process.env, LOCAL_INFERENCE: "1", HF_HUB_CACHE: join(dir, "hub") },
+		env: { ...process.env, HF_HUB_CACHE: join(dir, "hub") },
 	});
+}
+
+/**
+ * Run the chain the fixture needs: curation (spawned — it takes no host
+ * answers), then the renderer DRIVEN IN PROCESS with the fixture's endpoint.
+ * That in-process call is the injection seam: the renderer's host probes are a
+ * parameter, so the test needs no exported variable and no subprocess
+ * (docs/d060). A failure in either step is the fixture's answer, with both logs
+ * kept — 30-curate.mjs writes the plan and 80-generate-config.mjs renders it, so
+ * config.d is the last step's work.
+ * @param {string} dir fixture root
+ * @returns {Promise<{status: number|null, stdout: string, stderr: string}>}
+ */
+async function generate(dir) {
+	const curate = run(dir, "30-curate.mjs");
+	if (curate.status !== 0) {
+		return curate;
+	}
+	const { main: render } = await import(
+		pathToFileURL(join(dir, "80-generate-config.mjs")).href
+	);
+	const logs = { stdout: curate.stdout, stderr: curate.stderr };
+	try {
+		render({ endpoint: TEST_ENDPOINT, hubCacheDir: join(dir, "hub") });
+	} catch (error) {
+		return {
+			status: exitCodeOf(error) ?? 1,
+			stdout: logs.stdout,
+			stderr: logs.stderr + String(/** @type {{message?: string}} */ (error)?.message ?? error),
+		};
+	}
+	return { status: 0, ...logs };
 }
 
 /**
@@ -127,10 +180,10 @@ function curated(dir, repo) {
 	);
 }
 
-test("curation plans the pruned file set and the resolved projector", () => {
+test("curation plans the pruned file set and the resolved projector", async () => {
 	const dir = fixture();
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = await generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 
 		const served = curated(dir, "acme/served-GGUF");
@@ -153,10 +206,10 @@ test("curation plans the pruned file set and the resolved projector", () => {
 	}
 });
 
-test("a missing trailing shard falls back to the repo's Engram GGUF", () => {
+test("a missing trailing shard falls back to the repo's Engram GGUF", async () => {
 	const dir = fixture();
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = await generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 		assert.match(result.stdout + result.stderr, /missing trailing shard replaced/);
 		assert.deepEqual(curated(dir, "acme/engram-GGUF").files, [
@@ -172,14 +225,14 @@ test("a missing trailing shard falls back to the repo's Engram GGUF", () => {
 	}
 });
 
-test("config.d references only files the curated manifest declares", () => {
+test("config.d references only files the curated manifest declares", async () => {
 	// The projector is the trap this pins: it is a REPO fact (resolveEntryFiles),
 	// never a model-manifest key, so a curated file derived from the row alone
 	// would leave --mmproj pointing at a file 70-prune-cache.py treats as
 	// undeclared and erases (docs/d218).
 	const dir = fixture();
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = await generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 		const layer = JSON.parse(
 			readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
@@ -212,10 +265,10 @@ test("config.d references only files the curated manifest declares", () => {
 	}
 });
 
-test("a curated file disappears when its repo stops serving", () => {
+test("a curated file disappears when its repo stops serving", async () => {
 	const dir = fixture();
 	try {
-		assert.equal(run(dir, "30-generate.mjs").status, 0);
+		assert.equal((await generate(dir)).status, 0);
 		assert.equal(existsSync(join(dir, "lib", "curated", "acme--sharded-GGUF.json")), true);
 
 		// drop the only sharded entry: the entries decide, not the listing
@@ -223,7 +276,7 @@ test("a curated file disappears when its repo stops serving", () => {
 			join(dir, "07-model-entries.json"),
 			JSON.stringify({ models: modelData.models.filter((m) => !m["hf-repo"].startsWith("acme/sharded")) }),
 		);
-		const again = run(dir, "30-generate.mjs");
+		const again = await generate(dir);
 		assert.equal(again.status, 0, again.stdout + again.stderr);
 		assert.equal(existsSync(join(dir, "lib", "curated", "acme--sharded-GGUF.json")), false);
 	} finally {
@@ -246,6 +299,61 @@ test("the authoring aid proposes raw entries for audit-only repos", () => {
 			"acme/audit-GGUF:BF16",
 		]);
 		assert.deepEqual(proposed.models.map((m) => m.model), ["a-Q4_K_M.gguf", "a-BF16.gguf"]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("the proposal carries the verdicts the flow would apply", () => {
+	// The offer used to arrive blind: display rules, projector and drafter spoke
+	// only at curation, two steps after the choice they inform (docs/d254). They
+	// come from lib/curation.mjs now, so the fragment still offers the RAW set
+	// (docs/d212) while every row says what the flow would do with it.
+	const dir = fixture();
+	try {
+		const result = run(dir, "20-propose-entries.mjs");
+		assert.equal(result.status, 0, result.stderr);
+		const rows = result.stderr
+			.split("\n")
+			.filter((line) => line.includes('"msg":"candidate"'))
+			.map((line) => JSON.parse(line));
+		assert.equal(rows.length, 2, "one candidate record per proposed row");
+		const byQuant = new Map(rows.map((r) => [r.entry.split(":").pop(), r]));
+		// 20 GB on a 16 GiB card is what the display rule hides, and the label the
+		// offer uses is the quant, never the whole filename.
+		assert.equal(byQuant.get("BF16")?.verdict, "hidden");
+		assert.equal(byQuant.get("Q4_K_M")?.verdict, "visible");
+		const visible = byQuant.get("Q4_K_M");
+		assert.equal(visible?.projector, "mmproj-BF16.gguf");
+		assert.equal(visible?.paramsB, 10);
+		assert.equal(visible?.macro, null, "no family macro matches a fixture name");
+		assert.equal(visible?.cached, false, "the fixture hub is empty");
+		assert.equal(visible?.ctxNative, null, "no facts yet — 40-provision-models.py records them");
+		assert.equal(visible?.card, "https://huggingface.co/acme/audit-GGUF");
+		const recommended = result.stderr
+			.split("\n")
+			.find((line) => line.includes('"msg":"recommended"'));
+		assert.match(String(recommended), /audit-GGUF:Q4_K_M/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a build variant beside its base is not a second quant", () => {
+	// ISTA ships ...-IQ2_S.gguf beside ...-IQ2_S-mtp.gguf. A name-only reader
+	// offers both, labels the variant with the whole filename, and pasting the
+	// pair would collide on one id (docs/d210, d254).
+	const dir = fixture({ repos: [...repos, "acme/variant-GGUF"] });
+	try {
+		const result = run(dir, "20-propose-entries.mjs");
+		assert.equal(result.status, 0, result.stderr);
+		/** @type {{models: Record<string, string>[]}} */
+		const proposed = JSON.parse(result.stdout);
+		assert.deepEqual(
+			proposed.models.filter((m) => String(m["hf-repo"]).startsWith("acme/variant")),
+			[{ "hf-repo": "acme/variant-GGUF:IQ2_S", model: "v-IQ2_S.gguf" }],
+		);
+		assert.match(result.stderr, /variant skipped/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -281,10 +389,10 @@ test("a repo's n-gram table is not a quantization choice", () => {
 	);
 });
 
-test("a listing without its repos array is refused", () => {
+test("a listing without its repos array is refused", async () => {
 	const dir = fixture({ repos: "not-an-array" });
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = await generate(dir);
 		assert.notEqual(result.status, 0);
 		assert.match(result.stdout + result.stderr, /must carry a repos array/);
 	} finally {
@@ -292,12 +400,12 @@ test("a listing without its repos array is refused", () => {
 	}
 });
 
-test("an entry outside the listing is reported, never enforced", () => {
+test("an entry outside the listing is reported, never enforced", async () => {
 	// The manifest is authoritative: curating it DOWN (or UP) must never be	// The entries are authoritative: curating them DOWN (or UP) must never be
 	// blocked by the listing file that annotates them (docs/d212, d254).
 	const dir = fixture({ repos: repos.filter((repo) => repo !== "acme/served-GGUF") });
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = await generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 		assert.match(result.stdout + result.stderr, /05-repos.json does not list/);
 		// and the entries still won: the served repo is curated

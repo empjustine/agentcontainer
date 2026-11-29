@@ -35,10 +35,10 @@ relay/proxy machinery is no longer exercised from here.
 
 ## Shape
 
-`30-generate.mjs` (generation — the former gen-lib.mjs + both emitters folded
-into one file, d232; `./node-run.sh llm-local-inference/30-generate.mjs`
-runs it) and `run.py`
-(serve) are strictly separated;
+`30-curate.mjs` (the download plan) and `80-generate-config.mjs` (the `config.d/`
+rendering) are two numbered steps — d254 split the former `30-generate.mjs`,
+which d232 had already folded the emitters into — and both are strictly
+separated from `run.py` (serve);
 `run.py` mounts the generated `config.d/` read-only into the
 `llama-swap:unified-vulkan` image with GPU passthrough + HF-cache mounts and
 publishes LAN **9292** (`HOST_PORT` overrides; in-container 8080) — upstream
@@ -64,7 +64,8 @@ not pi's layered-cake merge; d072 names the two apart):
 `.paths` staleness manifest was retired with its preflight, d170). There is no mode where this instance serves another
 host's models: a host without the container backend + GPU cannot serve local
 inference and generation fails hard
-(`LOCAL_INFERENCE=1` forces generation for debug only). No shell lives in
+(the gate's probes are a parameter — `main(deps)` — so a caller states its
+host's answer rather than exporting an override; docs/d060). No shell lives in
 `config.d/` anymore — the former in-container `launch-gguf.sh` resolver was
 replaced by generation-time path baking (`docs/d029` option B).
 
@@ -85,12 +86,12 @@ endpoint.
   callers to pin a stale one).
 - **Generation-time path baking** (`docs/d029` option B): each model is
   resolved to ONE HF snapshot dir (refs/main first, the revision
-  `40-download-models.py` pins) and `--model/--mmproj/--model-draft`
+  `40-provision-models.py` pins) and `--model/--mmproj/--model-draft`
   are emitted as plain absolute args inside the `cmd`. llama-swap splits `cmd`
   with posix shlex and execs argv directly — no shell runs, so the retired
   `launch-gguf.sh` in-container resolver (binary lookup, download fallback,
   positional interface) is gone. A cache miss is a generation error; model
-  provisioning belongs to `40-download-models.py` and is never
+  provisioning belongs to `40-provision-models.py` and is never
   duplicated as a launch-time download. A cache changed since generation
   surfaces as a llama-server 127 at swap time — the `.paths` preflight that
   used to catch it at launch is retired (d170), and its offline re-verify is
@@ -139,7 +140,7 @@ endpoint.
   `bazzite`). That key is one provider's credential; no cloud row carries it.
   It is the only secret this module needs — `HF_TOKEN` is NOT forwarded into
   the container (nothing in-container downloads). Only **run.py** needs the vault
-  (via the repo-root `./environment.sh`) — generation is offline and key-free: llama-swap
+  (via the repo-root `./vault/environment.sh`) — generation is offline and key-free: llama-swap
   resolves the `${env.*}` reference from its own environment at load time.
 
 ## Boundary

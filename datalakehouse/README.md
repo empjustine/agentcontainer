@@ -14,7 +14,7 @@ Syncs atuin's local `history.db` into the MotherDuck database `md:atuin`
 (`main.history`) with the conventional duckdb CLI. The MotherDuck MCP server
 stays what d046 scopes it to — connection info, one-off queries, docs — and the
 scheduled path itself is a plain shell script plus a duckdb binary, delivered
-through the repo's toolchain and vault chain (`./environment.sh`).
+through the repo's toolchain and vault chain (`./vault/environment.sh`).
 pi and mistral-vibe have readers. The transport carries any harness: a row names
 its `source`, and the sender lands a source it has no promoted table for in the
 `mdw.harness` envelope with the row verbatim (d221). d167 records every harness's
@@ -44,7 +44,7 @@ it yet — the browsing streams still reach the daemon's own spool.
 
 ```sh
 ./dev-tools.sh duckdb                          # once per host: pin the MotherDuck-compatible duckdb
-./environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--prune] [--print-source] [path]
+./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--prune] [--print-source] [path]
 ```
 
 - `path` — a `history.db` file, or a directory containing one. Optional: with
@@ -83,11 +83,11 @@ relies on those must pass the path explicitly.
 ### Coding-harness sessions
 
 ```sh
-./environment.sh ./datalakehouse/agent-warehouse-sync.sh \
+./vault/environment.sh ./datalakehouse/agent-warehouse-sync.sh \
   [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--spool FILE] [--dry] \
   [--print-rows] [--report-orphans]
-./environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
-./environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
+./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
+./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
 ```
 
 The sync is the postmortem sweep of d184: it walks the pi session root and the
@@ -156,7 +156,7 @@ every run, so a file/line key minted a new primary key and the warehouse stored 
 duplicate each time. The daemon keys a foreign row by source and accepts
 `message_id` as an entry id, because two harnesses mint ids independently.
 
-When the process holds `motherduck_token` (the usual `./environment.sh` start),
+When the process holds `motherduck_token` (the usual `./vault/environment.sh` start),
 the daemon also folds its own spool: it runs `agent-warehouse-spool-send.sh` at
 `AGENT_WAREHOUSE_SPOOL_MAX_BYTES` (default 32 MiB; `0` disables it), at startup for
 whatever tail an earlier run left (a frozen `spool.rm.*` included) and after an append
@@ -225,7 +225,7 @@ request.
 
 ```sh
 uv run ./datalakehouse/browse-daemon.py            # foreground, one log line per request
-BROWSE_TOKEN=… ./environment.sh ./datalakehouse/browse-daemon.sh   # the static key on the write faces
+BROWSE_TOKEN=… ./vault/environment.sh ./datalakehouse/browse-daemon.sh   # the static key on the write faces
 ```
 
 One daemon serves both browser clients over one SQLite store: the stock
@@ -515,5 +515,5 @@ somewhere, and `key`/`output-capture` stay out by design.
   what each environment resolves.
 - `--prune` against a partial source erases everything the source does not
   cover; state "this source is authoritative" before using it.
-- Token delivery is the one vault round-trip (`./environment.sh`); the script
+- Token delivery is the one vault round-trip (`./vault/environment.sh`); the script
   reads plain env and never loads secrets itself (d046).

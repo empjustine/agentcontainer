@@ -10,10 +10,12 @@ references:
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
     d252,
-    d255,
     d256,
     d257,
+    d258,
     d250,
+    d255,
+    vault,
     workload-sandboxing-prior-art,
   ]
 tags: ["isolation", "bazzite", "profiles", "systemd", "ephemeral", "draft"]
@@ -32,8 +34,9 @@ starve the user manager's own runtime directory), a bucket in
 object storage reached by a secret issued against that workload's identity (nothing
 is ambient: a workload with no capability reaches no store) and a slow
 POSIX-compatible mount, and a systemd user unit as the start path rather than a
-shell. Isolation is this side's; persistence is quadronegro's; and persistence is a
-capability rather than a default. Performance is not handed out at all: a raw disk,
+shell. Isolation is this side's; persistence is quadronegro's — a unit of this tree, not
+an outside service — and persistence is a capability rather than a default. Performance
+is not handed out at all: a raw disk,
 a GPU and hardware virtualization are privileges the contract does not grant. The
 privilege the module does hold sits on the host side: one root-owned manager creates
 the account, mounts the home, starts the unit and owns the identity socket, and
@@ -49,7 +52,7 @@ requirements with `(unconfirmed)` where a mechanism has not been measured;
 [SPIKES.md](SPIKES.md) carries the three measurements that remain, none of them
 run. One limitation is stated where it stands rather than left implicit: a workload
 proves which workload it is over its own root-owned socket
-([d256](../docs/d256-workload-attestation-and-issuance.md)), so the channel cannot
+([d257](../docs/d257-workload-attestation-and-issuance.md)), so the channel cannot
 be turned on another workload — but what the vault holds is still mixed, and until
 it answers narrowly the module buys user separation and not secret isolation.
 
@@ -75,7 +78,7 @@ the hosts the fleet already runs.
 - [d252](../docs/d252-androidfied-bazzite.md) — the decision to start, the trust
   position, the Android concepts that decided something, the rejected
   alternatives.
-- [d255](../docs/d255-androidfied-bazzite-storage-and-sessions.md) — the rulings:
+- [d256](../docs/d256-androidfied-bazzite-storage-and-sessions.md) — the rulings:
   isolation here and persistence there, a tmpfs home, one key and one mount per
   workload, workloads as user units, and what is not isolation yet.
 
@@ -87,8 +90,13 @@ service: profiles hand each other data through the store's API, not calls.
 
 The module owns the profile lifecycle: create a workload, start its unit, delete
 it, and nothing that outlives it. It owns no persistence — the bucket, its
-encryption, its re-keying, its reclamation and its size are quadronegro's — and no
-secret boundary until the vault carries workload identities. It also owns none of
+encryption, its re-keying, its reclamation and its size are quadronegro's, the tree's
+object-store unit, whose own records settle them — and it owns the workload's side of
+the secret boundary rather than the vault's: the socket answers for the connecting
+uid ([d257](../docs/d257-workload-attestation-and-issuance.md)), while what the
+credential is comes from the vault unit ([vault](../vault/README.md),
+[d255](../docs/d255-vault-unit.md)), whose narrow answer is the first open point. It
+also owns none of
 the workload API ([workload-api](../docs/container-tooling.md)) or the container
 launchers that consume it: a launcher migrates into a profile and keeps its own
 contract, which is why every migration deletes a slice of the mount manifest

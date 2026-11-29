@@ -11,13 +11,14 @@
  *
  * Idempotence comes from the LAYER CACHE, not from a skip check (docs/d041):
  * an unchanged build is a cache hit in seconds, and a changed Containerfile or
- * mise.toml is picked up without a flag. The former skip-if-present check was
- * retired on purpose — it keyed on tag PRESENCE, so an edited Containerfile
- * left a stale image unless the operator knew FORCE=1 (the silent-staleness
- * trap the repo's fail-loudly contract forbids). FORCE=1 now means
- * cache-bust: --no-cache.
+ * mise.toml is picked up without a flag. The skip-if-present check was retired
+ * on purpose — it keyed on tag PRESENCE, so an edited Containerfile left a
+ * stale image unless the operator knew FORCE=1, the silent-staleness trap the
+ * repo's fail-loudly contract forbids. FORCE went with it: --pull already
+ * refreshes the base, every layer below is keyed on its inputs, and a cache
+ * that lies is an engine bug to clear, not a mode of this build.
  *
- * Env overrides: FORCE · CODING_AGENT_TAG.
+ * Env overrides: CODING_AGENT_TAG.
  */
 
 import { spawn } from "node:child_process";
@@ -137,7 +138,6 @@ async function run(executable, args, cmd, target) {
 async function main() {
 	setLogTool("coding-agent/build");
 	const codingAgentRoot = dirname(fileURLToPath(import.meta.url));
-	const force = process.env.FORCE === "1";
 	const tag = process.env.CODING_AGENT_TAG ?? "localhost/empjustine/coding-agent";
 	const target = "coding-agent-image";
 	const containerTool = detectContainerTool();
@@ -174,7 +174,6 @@ async function main() {
 		[
 			...imageBuildArgs,
 			"--pull",
-			...(force ? ["--no-cache"] : []),
 			"--build-arg",
 			`BUILD_DATE=${buildDate}`,
 			"--build-arg",

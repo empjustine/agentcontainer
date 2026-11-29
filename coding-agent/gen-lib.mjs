@@ -381,7 +381,7 @@ export function piModel(entry) {
 			(entry.capabilities?.vision ? ["text", "image"] : ["text"]),
 	);
 	// A price comes ONLY from a rich listing: llama-swap's mirrored metadata
-	// carries none by construction (llm-local-inference/30-generate.mjs writes
+	// carries none by construction (llm-local-inference/80-generate-config.mjs writes
 	// reasoning/input/contextWindow/maxTokens and nothing else), so a cost
 	// block there is not a source. Which is why the block is judged rather than
 	// copied when it does arrive: an empty or all-zero listing block is the

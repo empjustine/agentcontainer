@@ -181,7 +181,7 @@ record leaves `retry.*` alone and records state instead.
 
 | Surface    | What it gets                                                                                                               | Cost                                   |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| npm script | `./npm-run.sh pi-quota quota --provider synthetic --json`, key from `./environment.sh`                                     | one entry in the unit's `package.json` |
+| npm script | `./npm-run.sh pi-quota quota --provider synthetic --json`, key from `./vault/environment.sh`                               | one entry in the unit's `package.json` |
 | pi         | `/quota` (all providers), `/quota --all` (errors too), the status slot; `/ratelimit` status and a manual clear             | the family contract of d192            |
 | ThinkRail  | the same two, unchanged: the chat header renders pi's `setStatus` entries and its command catalog lists extension commands | nothing beyond the pi entry            |
 

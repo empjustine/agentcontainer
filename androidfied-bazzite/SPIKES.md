@@ -4,8 +4,8 @@ type: module-design
 status: draft
 title: "androidfied-bazzite — the measurements that remain"
 parent: androidfied-bazzite
-depends-on: [androidfied-bazzite-design, d255, d257]
-references: [androidfied-bazzite-open-points, d252, d129, d256, d257]
+depends-on: [androidfied-bazzite-design, d256, d258]
+references: [androidfied-bazzite-open-points, d252, d129, d257, d258]
 tags: ["isolation", "bazzite", "profiles", "ephemeral", "measurement", "draft"]
 ---
 
@@ -13,7 +13,7 @@ tags: ["isolation", "bazzite", "profiles", "ephemeral", "measurement", "draft"]
 
 A measurement here runs on one Fedora Atomic host against a pass criterion
 written before it runs; it changes no helper and lands no code. Three survive the
-rulings in [d255](../docs/d255-androidfied-bazzite-storage-and-sessions.md), and
+rulings in [d256](../docs/d256-androidfied-bazzite-storage-and-sessions.md), and
 each names the [open point](OPEN-POINTS.md) it settles — the numbers run in the
 register's own order, so the two lists cannot drift apart, and the entry only
 another unit can settle has no measurement here. Everything the store owns is
@@ -42,7 +42,7 @@ in its record, because those three decide most of the answers.
   with no store access and persistence arrives as a capability issued against its
   identity (R5, R7), so there is no default reach to measure.
 - **How a workload's secret is held and delivered.** Stood down: the mechanism is
-  decided ([d256](../docs/d256-workload-attestation-and-issuance.md)) — a root-owned
+  decided ([d257](../docs/d257-workload-attestation-and-issuance.md)) — a root-owned
   issuer owns a per-uid socket, the kernel's peer credentials say who is asking, and
   the request names nobody. Its checks are behavioural and belong in this module's
   tests, because they exercise code rather than establish a host fact; only the
@@ -51,11 +51,11 @@ in its record, because those three decide most of the answers.
   per-grant systemd mount unit. Stood down: the store supplies a mount that
   belongs to the workload's own user (R6), so no host-wide view exists to scope.
 - **An interactive shell as the start path, and a device group for performance.**
-  Stood down by decision (d255); no measurement is taken of a thing the design
+  Stood down by decision (d256); no measurement is taken of a thing the design
   declines to do.
 - **Who mounts the leaf, who owns the socket, and what runs as root.** Stood down:
   one root-owned manager performs the four root operations — account, leaf mount, user
-  unit, socket ([d257](../docs/d257-workload-manager.md)). What remains measurable is
+  unit, socket ([d258](../docs/d258-workload-manager.md)). What remains measurable is
   whether it wins the boot ordering, which M2 and M3 record.
 - **Whether the home is disk-backed.** Stood down: a small per-user tmpfs (R4).
 

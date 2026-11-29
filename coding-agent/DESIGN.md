@@ -89,7 +89,7 @@ FR-U3).
 
 `run.mjs` (started by `./node-run.sh coding-agent/run.mjs`) launches the container:
 loads vault secrets **once on the host** via
-./environment.sh and forwards them through the `workload_env` allowlist — nothing
+./vault/environment.sh and forwards them through the `workload_env` allowlist — nothing
 inside the workload runs infisical, and no credential store file is staged
 (the earlier staged-store design is tombstoned in `docs/d052`). Every harness
 state dir it mounts is the HOST's own, mounted RW at the CONTAINER's default
@@ -114,7 +114,7 @@ the container side (docs/d068) — with the first as the workdir; the
 the former `CODING_AGENT_REFERENCES` toggle (docs/d043, docs/d056). The launcher is
 container-ONLY (docs/d059): without podman/docker it refuses at the top —
 before creating anything — and names the sandbox-free path
-(`./environment.sh pi`, which spawns a bare PATH command as well as a
+(`./vault/environment.sh pi`, which spawns a bare PATH command as well as a
 script). It reads no mounted config either: an absent, empty or hand-edited
 artifact launches, and the harness reports what it makes of it (docs/d227 —
 exit 94 retired with that gate).

@@ -83,12 +83,13 @@ prohibits (and what was removed):
 - `llm-local-inference/` is the **local GGUF serving instance** (local
   inference only): it owns the local-llm generator — since docs/d041 the
   whole generator (former `gen-lib.mjs`, `generate-general.yaml.mjs`,
-  `generate-local-llm-models.yaml.mjs`) is folded into one
-  `30-generate.mjs` (its own `07-model-entries.json` — the numbered surface at the unit root, d254 — + the committed
-  `lib/hf-manifests/` — the param-count/quant-display source, d170 — →
-  `config.d/00-general.yaml` + `config.d/10-local-llm-inference.yaml`, emitted
-  only on GPU-capable container hosts; snapshot paths are baked at generation
-  — `docs/d029` option B), plus `03-llama-swap-core.json`, `config.d/` and
+  `generate-local-llm-models.yaml.mjs`) is two numbered entries: `30-curate.mjs`
+  writes the download plan from its own `07-model-entries.json` (the numbered
+  surface at the unit root, d254) and the committed `lib/hf-manifests/` (the
+  param-count/quant-display source, d170), and `80-generate-config.mjs` renders
+  `config.d/00-general.yaml` + `config.d/10-local-llm-inference.yaml` from it —
+  emitted only on GPU-capable container hosts, snapshot paths baked at generation
+  (`docs/d029` option B) — plus `03-llama-swap-core.json`, `config.d/` and
   `run.py` (entered with `uv run`; d170 added the root wrapper,
   d226 retired it). Cloud/remote
   relaying is NOT here — it moved to `estige/`; the relay layer generators, Termux
@@ -127,7 +128,7 @@ code, not its way of being started.
   `workload-*.jq` filters) is gone: `estige/` retired its copy with the
   packaging change (docs/d120) and `llm-local-inference/` with the runner move
   to python (`run.py`, d170). Secrets are NOT part of it: loading is the
-  explicit `./environment.sh` chain (below). It was the one kernel with more
+  explicit `./vault/environment.sh` chain (below). It was the one kernel with more
   than one consumer, so its copies were the ones most likely to diverge —
   deliberately (d113); one consumer is left.
 - `log.sh` / `log.mjs` / `log.py` — the structured loggers (per language). In
@@ -178,22 +179,25 @@ What stays at the repo root is **not importable by any unit** — nothing a unit
 imports lives up there — with the two runner exceptions above, which units
 execute rather than import. The rest is operator files and the QA sweep.
 
-- `environment.sh` — THE environment loader: `infisical run` fetches the
-  vault and spawns the named script with it as plain env
-  (`./environment.sh ./node-run.sh coding-agent/run.mjs`, docs/d046). Consumers
-  read plain env and never load secrets themselves; a failing vault is
-  fatal here via the CLI's own exit code. Exactly one loader per repo is the
-  invariant (docs/d113).
-- `provision-termux.sh` — Termux provisioning (pkg node/jq + the infisical
-  CLI source build; the former root `build.sh`), exec'd by `estige/build.mjs`
-  for the Termux target. Stays shell on purpose — every path in it is
-  Termux-only and untestable from a container host.
 - `node-run.sh`, `npm-run.sh`, `log.sh` — the runners every unit executes
   (docs/d138), and the sweep's own copy of the shell logger.
   `./npm-run.sh <unit> <script>` runs a unit's
   `package.json` script under the pinned node without ever putting `npm` on the
   path, which is how the `pi-*` family — whose folders ship no shell — is built
   and generated (docs/d118).
+
+The one file that used to sit here and no longer does is the secret chain: it
+became the `vault/` unit (docs/d255), because it is the opposite of a root file
+— every consumer runs it, and it is where a second acquisition path must be
+able to appear. `vault/environment.sh` is THE environment loader: `infisical
+run` fetches the vault and spawns the named script with it as plain env
+(`./vault/environment.sh ./node-run.sh coding-agent/run.mjs`, docs/d046).
+Consumers read plain env and never load secrets themselves; a failing vault is
+fatal there via the CLI's own exit code, and exactly one loader per repo is the
+invariant (docs/d113). `vault/provision-infisical.sh` builds the CLI where no
+release binary exists (Termux), and `vault/build.mjs` is the unit's own build
+entry — device provisioning stopped being a stage of somebody else's build.
+
 - `npm-tools.sh` — the one install path for the npm-pinned JS gates
   (docs/d107): `npm ci --ignore-scripts` from `package-lock.json` when the
   lock changes. The same lock carries the Android Biome/oxc builds, so Termux
@@ -254,7 +258,7 @@ working. No unit reads `../lib` — there is nothing there any more.
 deleted `build.mjs`/`generate.mjs` and their shims): you invoke the folder you
 are working on, through the root runner (docs/d138).
 
-- `./node-run.sh llm-local-inference/30-generate.mjs` (capability-gated: emits both config.d
+- `./node-run.sh llm-local-inference/30-curate.mjs`, then `80-generate-config.mjs` (capability-gated: emits both config.d
   layers only on an inference endpoint), `./npm-run.sh coding-agent generate`
   (network-heavy: catalogs + model layers), and `./node-run.sh estige/build.mjs` — estige
   has **no generator** since docs/d108 deleted `estige generate` with the
@@ -294,14 +298,14 @@ implicit regeneration.
 
 **Local llama.cpp (GGUF) model support lives only in `llm-local-inference/`** —
 `config.d/10-local-llm-inference.yaml`, generated by the folded
-`llm-local-inference/30-generate.mjs` (docs/d041) from `07-model-entries.json`,
+`llm-local-inference/80-generate-config.mjs` (docs/d041, d254) from `07-model-entries.json`,
 and only on hosts where generation detects podman + GPU devices (d249).
 `config.d/` carries exactly two layers:
 
-| Layer                         | Role                | Generated by                                                                                                                    | When                  |
-| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `00-general.yaml`             | globals + macros    | `llm-local-inference/30-generate.mjs`                                                                                           | always                |
-| `10-local-llm-inference.yaml` | local GGUF `models` | `llm-local-inference/30-generate.mjs` (from its own `07-model-entries.json`; snapshot paths baked at generation, `docs/d029` B) | podman + GPU detected |
+| Layer                         | Role                | Generated by                                                                                                                           | When                  |
+| ----------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `00-general.yaml`             | globals + macros    | `llm-local-inference/80-generate-config.mjs`                                                                                           | always                |
+| `10-local-llm-inference.yaml` | local GGUF `models` | `llm-local-inference/80-generate-config.mjs` (from its own `07-model-entries.json`; snapshot paths baked at generation, `docs/d029` B) | podman + GPU detected |
 
 Cloud providers are NOT a config layer anymore: `estige/` (raw
 passthrough proxy) serves them. The former `peer-cloud.yaml` and
@@ -315,7 +319,7 @@ the variant folders redundant.)
 
 | Folder                             | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | What makes it work                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `llm-local-inference/`             | local GGUF serving only (GPU container hosts; hard-fails elsewhere; live again per d238)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `30-generate.mjs` (both layers, docs/d041) + `03-llama-swap-core.json`, `config.d/`, `run.py`                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `llm-local-inference/`             | local GGUF serving only (GPU container hosts; hard-fails elsewhere; live again per d238)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `30-curate.mjs` + `80-generate-config.mjs` (plan, then both layers; d041, d254) + `03-llama-swap-core.json`, `config.d/`, `run.py`                                                                                                                                                                                                                                                                                                                                                                  |
 | `estige/` (tunnel-only since d108) | the SSL-VPN tunnel transports (h2-post-unbounded, WebSocket, h2-post-windowed; docs/d073/d077/d105/d241) in one binary in two network positions (docs/d088): the **exit node** (funnel front + tunnel server, egress enforced from `tunnel.egress`) and the **relay node** (loopback CONNECT/SOCKS5, served as a host service; the chain step that points a child at it is the binary's own `estige proxy-env`, docs/d095) — each installed as a service by the deb/rpm package (docs/d120). One reserved path (`/vpn`) serves the tunnels; **every other path answers the plain funnel 404** (d073 VPN-R34) — the allowlist reverse proxy that used to serve those paths (docs/d047/d063/d070) is deleted, not disabled (d108). WebSocket tunnel deployed; h2-post-unbounded tunnel default-on (d084); v5 since d236 — the store under `$XDG_DATA_HOME/estige` is the whole config surface (host key + certificate, `relay.json`'s endpoint and pin, `exit.json`'s admitted relays and egress), env keeps only the bind (`PORT`, d110) and the optional log label, and every admitted exchange carries the direction-paired `e-relay-auth`/`e-exit-auth` proof plus an inner TLS session; standalone-repo boundary defined in docs/d082 (split-time CI findings in `estige/CI.md`) | `main.go`, the tunnel family — `relaynode.go`, `relaychain.go`, `tunnelserver.go`, `tunnelproto.go`, `modec.go`, `websocket.go`, `relay.go`, `egress.go` — plus the `packaging/` tree (pure-Go deb/rpm writers + the Termux and Oracle Linux service inputs, docs/d120); the POSIX launchers and the shell+jq workload library are deleted (docs/d120), as are `generate.go`, `estige.json`, `estige.example.json` and `smoke-test.go` with the allowlist (docs/d108); built by its own `build.mjs` |
 | `coding-agent/`                    | base pi workload image + artifacts (includes Cline CLI and Thinkrail)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `generate.mjs` orchestrator + stage generators, `Containerfile`, `config.toml`, `run.mjs`, `settings.json`; image built by its own `build.mjs`                                                                                                                                                                                                                                                                                                                                                      |
 

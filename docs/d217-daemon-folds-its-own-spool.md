@@ -22,7 +22,7 @@ token.
 The daemon appended every accepted row to the spool and stopped there. What
 moved the spool into MotherDuck was an operator running the sender — so the
 spool's size ceiling was human attention. A daemon started through
-`./environment.sh` already holds the one credential that leg needs, and a host
+`./vault/environment.sh` already holds the one credential that leg needs, and a host
 that never remembers the sender accumulates a tail that only grows; nothing in
 the design says why the process that owns the tail cannot fold it.
 

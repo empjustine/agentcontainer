@@ -1,66 +1,110 @@
 /**
- * @fileoverview 20-propose-entries.mjs — the manifest-authoring aid: model entries
- * for the repos 05-repos.json keeps and 07-model-entries.json does not serve
- * yet, printed as a 07-model-entries.json fragment.
+ * @fileoverview 20-propose-entries.mjs — the promotion aid: the rows a candidate
+ * repo could serve, offered with the verdicts the flow would apply to them.
  *
  * Input is the two numbered surfaces plus each repo's committed manifest:
  * 05-repos.json (which repos this unit keeps), 07-model-entries.json (which of
- * them already serve, so their quants are not re-offered) and the repo manifest
- * of each candidate. Output is {"models": [...]}
- * with TAB indentation, exactly the shape and formatting of the manifest file,
- * so a reviewed block pastes in as-is.
+ * them already serve) and each candidate's lib/hf-manifests/ entry. Output is the
+ * {"models": [...]} fragment in the entries file's own formatting, so a reviewed
+ * block pastes in as-is.
  *
- * WHY no display rules here: the manifest is the raw record of every quant
- * (pruning keeps a repo's declared pair, docs/d200), so proposing the raw set
- * is the honest offer — 30-generate.mjs applies the display rules when it curates,
- * and config.d shows what survived. Filtering here would pre-empt that decision
- * and duplicate the rules.
+ * WHY the annotations (docs/d254): the rules that decide which of these rows is
+ * real — the display thresholds, the projector, the drafter — used to report only
+ * at curation, two steps after the choice they inform. They come from
+ * lib/curation.mjs here, so the offer carries its own objections: what curation
+ * would hide and why, the projector the repo ships, the drafter and the macro it
+ * implies, the bytes, the parameter count, whether the bytes are already cached,
+ * and the Hub card to read before deciding.
  *
- * The ONE field a human must supply is the ":quant" label: it is a naming
- * choice (QAD-Q4_0 vs Q4_0), so this tool derives the trailing quant token from
- * the filename and 10-fetch-hf-manifests.py --print-plan audits whatever gets
- * written. An entry needs only hf-repo + model (d210) — but drop the label
- * when the repo holds no other row: then it selects nothing, and the served id
- * loses the suffix too.
+ * It still offers the RAW set (docs/d212): the display rules are applied at
+ * curation, and a proposal that filtered here would pre-empt the decision. One
+ * row is marked recommended — the heaviest quant that still leaves half the fleet
+ * card for the KV cache — as a starting point, not a decision.
  *
- * Stdout is the fragment; log lines go to stderr. No flags: this is the whole
- * job (docs/d212).
+ * Stdout is the fragment; the annotations are JSON log lines on stderr (docs/d045),
+ * one candidate record per row. No flags: this is the whole job (docs/d212).
  *
  * Usage: ./node-run.sh llm-local-inference/20-propose-entries.mjs
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+	FULL_PRECISION_MAX_VRAM_SHARE,
+	bytesVramShare,
+	factsCtxNative,
+	pruneQuantDisplay,
+	repoGgufSizes,
+	repoMmproj,
+	totalParamsB,
+} from "./lib/curation.mjs";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import { logError, logInfo, setLogStream, setLogTool } from "./lib/log.mjs";
 import { GGUF_SHARD_RE, mainGgufSizes } from "./lib/model-entries.mjs";
 
 /**
  * The quant token a filename ends with, at a token boundary — the same shapes
- * the table's labels use (Q4_K_M, UD-Q2_K_XL, IQ1_M, BF16). Last match wins:
- * gemma-4-31B-it-UD-Q2_K_XL.gguf must not label itself "Q2_K_XL" or "31B".
+ * the entries file's labels use (Q4_K_M, UD-Q2_K_XL, IQ1_M, BF16). Last match
+ * wins: gemma-4-31B-it-UD-Q2_K_XL.gguf must not label itself "Q2_K_XL" or "31B".
  * @type {RegExp}
  */
 const QUANT_TOKEN_RE =
 	/(?:^|[-.])((?:UD-)?(?:IQ\d[A-Z0-9_]*|Q\d[A-Z0-9_]*|TQ\d[A-Z0-9_]*|MXFP4[A-Z0-9_]*|NVFP4[A-Z0-9_]*|BF16|F16|F32|FP8)(?:-\d+(?:\.\d+)?bpw)?)\.[Gg][Gg][Uu][Ff]$/g;
 
 /**
- * @param {string} model de-sharded or shard-1 GGUF path
- * @returns {string} the label to write after ":"
+ * Drafter sidecars a repo may ship, and the spec macro each implies (docs/d206):
+ * an MTP drafter emits one token at a time, dflash a whole block, dspark carries
+ * its own type. The entry writes model-draft; the macro carries the span policy.
+ * @type {ReadonlyArray<{prefix: RegExp, specType: string|null, macro: string}>}
  */
-function quantLabel(model) {
-	const base = model.split("/").pop() ?? model;
-	/** @type {RegExpExecArray|null} */
-	let last = null;
-	for (const m of base.matchAll(QUANT_TOKEN_RE)) {
-		last = m;
-	}
-	if (last?.[1]) {
-		return last[1];
-	}
-	return base.replace(GGUF_SHARD_RE, "").replace(/\.gguf$/i, "");
+const DRAFTER_KINDS = [
+	{ prefix: /(^|\/)mtp-/i, specType: null, macro: "${SPEC_MTP}" },
+	{ prefix: /(^|\/)dflash-/i, specType: "draft-dflash", macro: "${SPEC_DFLASH}" },
+	{ prefix: /(^|\/)dspark-/i, specType: "draft-dspark", macro: "${SPEC_DSPARK}" },
+];
+
+/**
+ * The precision order a drafter is chosen in: a drafter's precision IS its
+ * acceptance rate, so Q8_0 is a last resort rather than a default.
+ * @type {readonly string[]}
+ */
+const DRAFTER_PRECISION = ["bf16", "f16", "f32", "q8_0", "q4_0"];
+
+/**
+ * The family macros a candidate row may reference: 03-llama-swap-core.json's
+ * macros, minus the launcher, the span policies and the mode macro, which are
+ * never a family's sampling flags.
+ * @param {string} scriptDir this tool's own folder
+ * @returns {string[]}
+ */
+function familyMacros(scriptDir) {
+	const core = JSON.parse(
+		readFileSync(join(scriptDir, "03-llama-swap-core.json"), "utf-8"),
+	);
+	const skip = new Set(["LLAMA_SERVER", "SPEC_MTP", "SPEC_DFLASH", "SPEC_DSPARK", "0text"]);
+	return Object.keys(core.macros ?? {}).filter((name) => !skip.has(name));
+}
+
+/**
+ * @param {string} model the entry's file name
+ * @param {string[]} macros the family macros available
+ * @returns {string|null} the macro whose name is a prefix of the model's own, or
+ *   null — the offer names the reference it would use, and a family with none
+ *   needs a macro written first
+ */
+function macroFor(model, macros) {
+	/** @param {string} s */
+	const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+	const name = norm(model.split("/").pop() ?? model);
+	// Longest prefix wins: "qwen38" must beat "qwen3" when both exist.
+	const hits = macros.filter((macro) => name.startsWith(norm(macro)));
+	hits.sort((a, b) => b.length - a.length);
+	// The binding's own spelling, not an interpolated value: the escaped dollar opens
+	// a macro reference in the manifest (docs/d254).
+	return hits.length > 0 ? `\${${hits[0]}}` : null;
 }
 
 /**
@@ -83,39 +127,196 @@ function shardOneName(files, key) {
 }
 
 /**
+ * A build variant of a quant, not a quant of its own: the ISTA repos ship
+ * `...-IQ2_S.gguf` beside `...-IQ2_S-mtp.gguf`, and the trailing token of the
+ * variant names the build, so a name-only reader labels it with the whole
+ * filename (docs/d254 — a candidate the operator cannot paste is not an offer).
+ * @type {RegExp}
+ */
+const VARIANT_RE = /-(mtp|dflash|dspark)\.gguf$/i;
+
+/**
+ * @param {string} model de-sharded or shard-1 GGUF path
+ * @returns {string} the label to write after ":"
+ */
+function quantLabel(model) {
+	const base = model.split("/").pop() ?? model;
+	/** @type {RegExpExecArray|null} */
+	let last = null;
+	for (const m of base.matchAll(QUANT_TOKEN_RE)) {
+		last = m;
+	}
+	if (last?.[1]) {
+		return last[1];
+	}
+	return base.replace(GGUF_SHARD_RE, "").replace(/\.gguf$/i, "");
+}
+
+
+/**
+ * The repo's committed manifest, or null when it has none. The read's own ENOENT
+ * is the answer (docs/d228); without facts nothing can be proposed, and
+ * 10-fetch-hf-manifests.py --repo is the fix (docs/d212).
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
- * @returns {Record<string, string>[]} entries this repo could serve
+ * @returns {{files: Array<{path: string, size: number}>}|null}
  */
-function entriesFor(libDir, repo) {
+function manifestFor(libDir, repo) {
 	const path = join(libDir, "hf-manifests", `${repo.replace("/", "--")}.json`);
-	let text;
 	try {
-		text = readFileSync(path, "utf-8");
+		return JSON.parse(readFileSync(path, "utf-8"));
 	} catch (error) {
 		if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ENOENT") {
 			throw error;
 		}
-		// The scope line is a declaration; without a repo manifest nothing can be
-		// proposed for it, and 10-fetch-hf-manifests.py is the fix (docs/d212).
-		// The read's own ENOENT is what says the manifest is absent (docs/d228).
-		logInfo("no committed repo manifest — run 10-fetch-hf-manifests.py --repo", { repo });
-		return [];
+		return null;
 	}
-	/** @type {{files: Array<{path: string, size: number}>}} */
-	const manifest = JSON.parse(text);
-	return [...mainGgufSizes(manifest.files).keys()].map((key) => {
-		const model = shardOneName(manifest.files, key);
-		return { "hf-repo": `${repo}:${quantLabel(key)}`, model };
-	});
 }
 
 /**
- * A repo that already serves needs no proposal: the promotion it asks for has
- * happened, and re-offering every quant of it would flood the fragment with
- * rows the operator has already decided against.
+ * The drafter a repo ships, highest precision first — the suggestion an entry's
+ * model-draft needs, with the spec type and span macro it implies.
+ * @param {Array<{path: string}>} files repo manifest files
+ * @returns {{file: string, specType: string|null, macro: string}|null}
+ */
+function drafterFor(files) {
+	/** @type {{file: string, specType: string|null, macro: string, rank: number}[]} */
+	const found = [];
+	for (const { path } of files) {
+		const kind = DRAFTER_KINDS.find((k) => k.prefix.test(path));
+		if (kind === undefined) {
+			continue;
+		}
+		const base = (path.split("/").pop() ?? path).toLowerCase();
+		const rank = DRAFTER_PRECISION.findIndex((tag) => base.includes(tag));
+		found.push({
+			file: path,
+			specType: kind.specType,
+			macro: kind.macro,
+			rank: rank < 0 ? DRAFTER_PRECISION.length : rank,
+		});
+	}
+	found.sort((a, b) => a.rank - b.rank || (a.file < b.file ? -1 : 1));
+	const best = found[0];
+	return best
+		? { file: best.file, specType: best.specType, macro: best.macro }
+		: null;
+}
+
+/**
+ * Whether the host cache already holds this file (any snapshot): the offer says
+ * what the choice costs, and a repo already cached costs nothing to try.
+ * @param {string} hubRoot the host HF hub cache root
+ * @param {string} repo "org/repo"
+ * @param {string} file repo-relative file name
+ * @returns {boolean}
+ */
+function cached(hubRoot, repo, file) {
+	const dir = join(hubRoot, `models--${repo.split("/").join("--")}`, "snapshots");
+	let shas;
+	try {
+		shas = readdirSync(dir);
+	} catch (error) {
+		if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ENOENT") {
+			throw error;
+		}
+		return false;
+	}
+	return shas.some((sha) => existsSync(join(dir, sha, file)));
+}
+
+/**
+ * Annotate one repo's candidate rows, and return the raw fragment rows.
+ * @param {string} libDir this folder's own lib/
+ * @param {string} repo "org/repo"
+ * @param {{manifests: Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>, macros: string[], ggufFacts: Parameters<typeof factsCtxNative>[0], hubRoot: string}} context
+ *   the run's shared inputs
+ * @returns {Record<string, string>[]}
+ */
+function proposeFor(libDir, repo, context) {
+	const manifest = manifestFor(libDir, repo);
+	if (manifest === null) {
+		logInfo("no committed repo manifest — run 10-fetch-hf-manifests.py --repo", { repo });
+		return [];
+	}
+	const sizes = mainGgufSizes(manifest.files);
+	/** @type {{row: {"hf-repo": string, model: string}, bytes: number}[]} */
+	const candidates = [];
+	for (const [key, bytes] of sizes) {
+		// The plain build wins where a repo ships both: a row whose label is the
+		// whole filename cannot be pasted as a ":quant", and two rows of one quant
+		// would collide on the same id (docs/d210, d254).
+		const base = key.replace(VARIANT_RE, ".gguf");
+		if (base !== key && sizes.has(base)) {
+			logInfo("variant skipped — the base build is on offer too", {
+				repo,
+				file: key,
+				base,
+			});
+			continue;
+		}
+		const model = shardOneName(manifest.files, key);
+		const label = quantLabel(base);
+		candidates.push({ row: { "hf-repo": `${repo}:${label}`, model }, bytes });
+	}
+	const rows = candidates.map((c) => c.row);
+	// The rules run HERE, on the offer: their INFO lines are the reasons a row the
+	// operator can see would be hidden two steps later (docs/d208, d254).
+	const visible = new Set(pruneQuantDisplay(rows, context.manifests, libDir));
+	const projector = repoMmproj(context.manifests, libDir, repo);
+	const drafter = drafterFor(manifest.files);
+	const paramsB = totalParamsB(repoGgufSizes(context.manifests, libDir, repo));
+	const card = `https://huggingface.co/${repo}`;
+
+	for (const candidate of candidates) {
+		const share = bytesVramShare(candidate.bytes);
+		logInfo("candidate", {
+			repo,
+			entry: candidate.row["hf-repo"],
+			model: candidate.row.model,
+			verdict: visible.has(candidate.row) ? "visible" : "hidden",
+			gib: Math.round((candidate.bytes / 2 ** 30) * 10) / 10,
+			cardShare: Math.round(share * 100) / 100,
+			paramsB: paramsB === null ? null : Math.round(paramsB * 10) / 10,
+			projector: projector ?? "text-only",
+			drafter: drafter?.file ?? null,
+			specType: drafter?.specType ?? null,
+			macro: macroFor(candidate.row.model, context.macros),
+			drafterMacro: drafter?.macro ?? null,
+			cached: cached(context.hubRoot, repo, candidate.row.model),
+			ctxNative: factsCtxNative(context.ggufFacts, candidate.row) ?? null,
+			card,
+		});
+	}
+	// The starting point, not the decision: the heaviest visible row that still
+	// leaves half the fleet card for the KV cache, else the smallest visible one.
+	const visibleCandidates = candidates.filter((c) => visible.has(c.row));
+	const fitting = visibleCandidates
+		.filter((c) => bytesVramShare(c.bytes) <= FULL_PRECISION_MAX_VRAM_SHARE)
+		.sort((a, b) => b.bytes - a.bytes);
+	const smallest = visibleCandidates.sort((a, b) => a.bytes - b.bytes)[0];
+	const pick = fitting[0] ?? smallest;
+	if (pick !== undefined) {
+		logInfo("recommended", {
+			entry: pick.row["hf-repo"],
+			gib: Math.round((pick.bytes / 2 ** 30) * 10) / 10,
+			// The reason differs, so the offer cannot claim a fit it did not find.
+			why:
+				fitting.length > 0
+					? "the heaviest row inside half the fleet card"
+					: "no row fits half the card — the smallest on offer",
+			card,
+		});
+	}
+	return rows;
+}
+
+/**
+ * Every candidate repo's rows, with the annotations emitted as log lines. A repo
+ * that already serves needs no proposal: the promotion it asks for has happened,
+ * and re-offering its quants would flood the fragment (docs/d212).
  * @param {string} scriptDir this tool's own folder, where the numbered surfaces sit
- * @returns {Record<string, string>[]} every proposed entry, repo-sorted
+ * @returns {Record<string, string>[]}
  */
 function propose(scriptDir) {
 	const libDir = join(scriptDir, "lib");
@@ -129,19 +330,32 @@ function propose(scriptDir) {
 	).models) {
 		served.add(String(row["hf-repo"]).split(":")[0]);
 	}
+	const context = {
+		/** @type {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} */
+		manifests: new Map(),
+		macros: familyMacros(scriptDir),
+		ggufFacts: JSON.parse(readFileSync(join(libDir, "gguf-facts.json"), "utf-8")),
+		hubRoot:
+			process.env.HF_HUB_CACHE ??
+			join(
+				process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"),
+				"huggingface",
+				"hub",
+			),
+	};
 	/** @type {Record<string, string>[]} */
 	const entries = [];
 	for (const repo of [...listed].sort()) {
 		if (!served.has(repo)) {
-			entries.push(...entriesFor(libDir, repo));
+			entries.push(...proposeFor(libDir, repo, context));
 		}
 	}
 	return entries;
 }
 
 /**
- * The fragment is tab-indented to match 07-model-entries.json, so a
- * reviewed block pastes into the models array without reformatting.
+ * The fragment is tab-indented to match 07-model-entries.json, so a reviewed
+ * block pastes into the models array without reformatting.
  * @param {Record<string, string>[]} entries
  * @returns {string}
  */

@@ -113,7 +113,7 @@ export function estigeVersion() {
  * ~1 GB devices), make paths reproducible, and inject the version (-version,
  * ldflags) so the binary and the packages cannot disagree.
  * @param {boolean} termux cap parallelism (-p=2) on Termux; the infisical
- *   provisioning build (lib/provision-termux.sh) goes further (-p=1) because
+ *   provisioning build (vault/provision-infisical.sh) goes further (-p=1) because
  *   it compiles a much larger dependency tree.
  * @returns {string[]}
  */

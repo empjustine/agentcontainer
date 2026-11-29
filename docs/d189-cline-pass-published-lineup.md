@@ -115,5 +115,5 @@ The "three docs-only ids publish with pi's defaults" consequence above is every
 row's case now, and the committed artifacts carry the schema's numbers, not the
 source's. `coding-agent/model-015-cloud-cline-pass.json` and its merged
 `models.json` still hold the pre-amendment rows until the fleet generator runs
-through `./environment.sh` (a key-less run blanks the gated layers instead, and
+through `./vault/environment.sh` (a key-less run blanks the gated layers instead, and
 `freshness.sh` does not gate that folder — d191).

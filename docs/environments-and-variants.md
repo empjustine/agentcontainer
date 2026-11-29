@@ -121,7 +121,7 @@ env at request time).
 - **Environment** — `TLALOCAYOTL_API_KEY` (the local farm row's own key) and
   the per-provider keys (`OPENROUTER_API_KEY`, `OPENCODE_API_KEY`,
   `CLINE_API_KEY`, `HYPER_API_KEY`, `GEMINI_API_KEY`, …), exported into the
-  process environment (Infisical via ./environment.sh, or exported by hand).
+  process environment (Infisical via ./vault/environment.sh, or exported by hand).
   No `.env` file is read anywhere in the repo, and the retired peer/proxy
   names (`PEER_BASE_URL(S)`, `REVERSE_PROXY_BASE_URLS`) are dead env
   (docs/d071/d108).
@@ -155,7 +155,7 @@ RSS, no model routing and no secrets, installed as a service from the `.rpm`
 - **Keys**: the proxy injects nothing — clients carry the provider keys
   (`OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `CLINE_API_KEY`,
   `HYPER_API_KEY`, `GEMINI_API_KEY`, …) themselves, from Infisical via
-  ./environment.sh.
+  ./vault/environment.sh.
 
 This is the relay-only deployment documented as a first-class environment —
 the realistic option for hosts that can't afford the `unified-vulkan` image

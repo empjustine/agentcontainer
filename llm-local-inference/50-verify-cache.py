@@ -5,7 +5,7 @@
 # ///
 """50-verify-cache.py — checksum-verify the served repos that are cached.
 
-One job: verification. Provisioning belongs to 40-download-models.py (the curated
+One job: verification. Provisioning belongs to 40-provision-models.py (the curated
 manifests are its input), so this tool never fetches — it only checks what the
 curated set says must be there, and only where the repo is present under the
 cache root that run.py binds.
@@ -17,7 +17,7 @@ It does not fail on files that exist upstream only, which is what makes a
 curated (partial) snapshot verifiable — never pass --fail-on-missing-files.
 
 Exit code 1 when any present repo fails verification. Absent repos are logged
-and skipped: not pulling them is 40-download-models.py's report to make.
+and skipped: not pulling them is 40-provision-models.py's report to make.
 
 Usage: uv run llm-local-inference/50-verify-cache.py
 """

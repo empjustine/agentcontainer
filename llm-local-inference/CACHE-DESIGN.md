@@ -18,7 +18,7 @@ tags:
 > (`generate_vram_fit_tables.py` + `gguf-vram-fit-estimates.md`) are gone,
 > and the committed HF manifests stay in `lib/hf-manifests/` — now the
 > param-count/quant-display source (d170). Only cache provisioning
-> (`40-download-models.py`) and upkeep (`upkeep.py`) remain load-bearing.
+> (`40-provision-models.py`) and upkeep (`upkeep.py`) remain load-bearing.
 >
 > **Folded flat (docs/d113).** This pipeline used to be the sibling folder
 > `local-llm/`, importing the shared repo-level lib. It now lives _in_ this
@@ -41,20 +41,27 @@ never anything produced by this pipeline.
 
 ## Shape
 
-`run_all.py` orchestrates the pipeline in dependency order — repo
-manifests first, because curation resolves each entry's files from them:
+`run_all.py` walks the numbered steps in filename order (docs/d213, d254) —
+repo manifests first, because curation resolves each entry's files from them:
 
 0. `10-fetch-hf-manifests.py` — refresh the repo manifests of every repo
    `05-repos.json` lists (the inventory is closed: nothing else is refreshed),
    mirror each repo's README to `model-cards/`, then audit each entry's
    `:quant` label (docs/d230).
-1. `30-generate.mjs` — curation: the display rules, the projector each entry
+1. `30-curate.mjs` — curation: the display rules, the projector each entry
    resolves from its repo manifest, and the shard fan, written as
-   `lib/curated/<org>--<repo>.json` and rendered as `config.d`.
-2. `40-download-models.py` — provision exactly the curated files, after
-   refusing when the oid-deduplicated missing bytes exceed free space.
-3. `upkeep.py` — refresh newer revisions, prune detached, verify.
-4. `50-verify-cache.py` — checksum-verify every cached served repo.
+   `lib/curated/<org>--<repo>.json` — the download plan. Host-free.
+2. `40-provision-models.py` — provision exactly the curated files, after
+   refusing when the oid-deduplicated missing bytes exceed free space, then
+   record `lib/gguf-facts.json` from those bytes (d254: one step, one
+   precondition).
+3. `50-verify-cache.py` — checksum-verify every cached served repo.
+4. `80-generate-config.mjs` — render `config.d/` from the plan, the entries, the
+   GGUF facts and the hub. Capability-gated, and the only step that wants the
+   host (docs/d254).
+
+`upkeep.py` follows the chain as a side task: refreshing newer revisions and
+pruning detached ones is not a numbered step (docs/d213).
 
 Plus the audit/prune pair (`60-audit-snapshots.py` reports;
 `70-prune-cache.py` erases the undeclared and the corrupt, docs/d218),

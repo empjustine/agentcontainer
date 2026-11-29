@@ -41,8 +41,8 @@ the llama-swap serving container and the pi coding-agent container.
 ### local-inference-host (full, default)
 
 The reference environment. Runs **one** multipurpose llama-swap instance,
-`llm-local-inference/` — generation (docs/d041: `generate.mjs`, via
-`./node-run.sh llm-local-inference/30-generate.mjs`) detects podman + GPU
+`llm-local-inference/` — rendering (docs/d041, d254: `80-generate-config.mjs`, via
+`./node-run.sh llm-local-inference/80-generate-config.mjs`) detects podman + GPU
 devices and emits the layers it can into
 `config.d/`; `run.py` launches the `unified-vulkan` image with GPU passthrough
 
@@ -118,7 +118,7 @@ It detects the backend and exposes the facts every run script uses (instead of
 recomputing them per script) — `_workload` (`container` › `none`) and, for the
 container backend, `_container_tool` (`podman`/`docker`). Run scripts should
 not read these directly; they describe intent via the API below. (Capability
-probing lives in `llm-local-inference/30-generate.mjs` itself — docs/d041.)
+probing lives in `llm-local-inference/80-generate-config.mjs` itself — docs/d041.)
 
 ### Declarative API
 
@@ -135,7 +135,7 @@ probing lives in `llm-local-inference/30-generate.mjs` itself — docs/d041.)
 | `workload_env <NAME...>`           | pass these host env vars into the workload (`--env`)                                                                                                                                                                                                                                                         |
 | `workload_env_allowlist <NAME...>` | like `workload_env`, but skips names whose host value is empty — a bare `--env NAME` on an unset var injects an EMPTY value, which consumers then read as “set”. The coding-agent launcher's vault-key forwarding is its one user (docs/d030); the llama-swap runner forwards its single key directly (d170) |
 | `workload_cmd <args...>`           | the command (argv after the image)                                                                                                                                                                                                                                                                           |
-| `workload_run [wrapper...]`        | render + launch; optional `wrapper` prefixes the launch command. Host-side only — it cannot inject env into the workload; secrets reach the workload via the `workload_env` allowlist (see `coding-agent/run.mjs`: host-side `./environment.sh` → forwarded vault env)                                       |
+| `workload_run [wrapper...]`        | render + launch; optional `wrapper` prefixes the launch command. Host-side only — it cannot inject env into the workload; secrets reach the workload via the `workload_env` allowlist (see `coding-agent/run.mjs`: host-side `./vault/environment.sh` → forwarded vault env)                                 |
 
 The description covers ONE foreground launch: there is no `rm`, `logs`,
 `detach` or `restart` mutator. Those flags belong to the runners that still
@@ -194,7 +194,7 @@ the launchers (docs/d095/d120).
 **container** (`podman`/`docker`): renders `container run` with the described
 mounts/ports/env/user/hardening, then launches it (optionally wrapped by a
 host-side command — historically `infisical run … --`; the coding-agent now
-loads vault secrets on the host via `./environment.sh` and forwards them through
+loads vault secrets on the host via `./vault/environment.sh` and forwards them through
 `workload_env`, so the workload itself never runs infisical). Any other
 `_workload` value is a fatal error — there is no fallback "workload" that isn't
 one.
@@ -242,13 +242,13 @@ was removed with the relay handoff (see the module DESIGN docs).
 ### Serving run script (one multipurpose instance)
 
 Every local-inference-host runs ONE llama-swap serving container, launched by
-`llm-local-inference/run.py` (`./environment.sh uv run
+`llm-local-inference/run.py` (`./vault/environment.sh uv run
 llm-local-inference/run.py` — d170 folded the shell runner + the jq filters it
 sourced into this one file; d226 retired the root `py-run.sh` wrapper). `run.py` is serve-only: it mounts the
 already-generated `config.d/` (read-only) loaded via `-config-dir` and adapts
-to it. Generation lives in `llm-local-inference/30-generate.mjs` (docs/d041).
+to it. Rendering lives in `llm-local-inference/80-generate-config.mjs`, over the plan `30-curate.mjs` writes (docs/d041, d254).
 
-#### `llm-local-inference/30-generate.mjs` (capability-gated layers)
+#### `llm-local-inference/80-generate-config.mjs` (capability-gated layers)
 
 The llm-local-inference analog of the `coding-agent/generate.mjs` orchestrator:
 generators emit
@@ -263,7 +263,7 @@ layers, and only the layers that work on the current host land in `config.d/`
   retired with its preflight, d170). The GGUF layer is built from
   its own `07-model-entries.json` (docs/d041 fold, d254), which resolves each model to an HF snapshot dir and bakes the
   absolute paths into each `cmd` (docs/d029 option B; a cache miss is a
-  generation error pointing at `llm-local-inference/40-download-models.py`).
+  generation error pointing at `llm-local-inference/40-provision-models.py`).
   Exactly these two layers: the config.d-era cloud layers (`peer-cloud.yaml`,
   `22-peer-gfx1030.yaml`) left with the relay handoff — cloud providers are
   not a config layer (docs/d027); see architecture.md for the layer table and
@@ -309,9 +309,10 @@ layers, and only the layers that work on the current host land in `config.d/`
   variant is retired (see the [termux-serving.md](termux-serving.md) banner).
   What runs on termux today: `coding-agent/` plus `estige/`'s installed
   service, from the `.deb` (`dpkg -i … && sv-enable estige`, docs/d120);
-  `./node-run.sh estige/build.mjs` provisions the Infisical CLI there (via the repo-root
-  `provision-termux.sh`) and builds the android payload plus that package. The
-  package itself needs neither `node` nor `jq`.
+  `./node-run.sh vault/build.mjs` provisions the device there (the Infisical CLI
+  via `vault/provision-infisical.sh`, plus `node`/`jq` from `pkg`), and
+  `./node-run.sh estige/build.mjs` builds the android payload plus that package.
+  The package itself needs neither `node` nor `jq` (docs/d255).
 
 ### `coding-agent/run.mjs` (full, default usage)
 
@@ -324,7 +325,7 @@ mounted config, so exits 93 and 94 are gone) — is owned by the run script's ow
 header; this page carries only what a runbook needs:
 
 - **Secrets**: loaded ONCE on the HOST by the explicit chain
-  (`./environment.sh ./node-run.sh coding-agent/run.mjs`, docs/d046) and forwarded
+  (`./vault/environment.sh ./node-run.sh coding-agent/run.mjs`, docs/d046) and forwarded
   through the `workload_env` allowlist; pi resolves the `"$VAR"` api-key
   references at request time. Nothing inside the sandbox touches the vault
   (FR-U4).

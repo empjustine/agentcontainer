@@ -142,7 +142,7 @@ export function upstreamCandidates(upstream, pathAndQuery, envOverride) {
  * Per-model metadata llama-swap mirrors from its own model config (served on
  * `/v1/models` under `meta.llamaswap`, already pi-shaped). It carries no
  * prices: the serving unit writes exactly these four keys
- * (`llm-local-inference/30-generate.mjs`), and a price reaches pi only from a
+ * (`llm-local-inference/80-generate-config.mjs`), and a price reaches pi only from a
  * rich listing (gen-lib's `listingCost`).
  * @typedef {object} LlamaSwapMeta
  * @property {number} [contextWindow]

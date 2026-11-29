@@ -10,9 +10,9 @@ references:
     androidfied-bazzite-design,
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
-    d255,
     d256,
     d257,
+    d258,
     workload-sandboxing-prior-art,
     workload-api,
     d020,
@@ -34,7 +34,7 @@ blocks next in
 [androidfied-bazzite/OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md);
 this record does not restate any of them. The storage, credential and unit
 questions it left to measurement are settled in
-[d255](d255-androidfied-bazzite-storage-and-sessions.md).
+[d256](d256-androidfied-bazzite-storage-and-sessions.md).
 
 ## Status
 
@@ -54,7 +54,7 @@ shaped workloads run under podman rootless inside the profile; everything else
 runs directly. Nothing crosses a profile boundary by default. Where a profile's
 state lives, how its credential is held and how a workload is started were
 settled after this record was written, in
-[d255](d255-androidfied-bazzite-storage-and-sessions.md); this record keeps the
+[d256](d256-androidfied-bazzite-storage-and-sessions.md); this record keeps the
 decision to start, and that one carries the storage, credential and unit model.
 
 The family the decision covers is every Fedora Atomic host the fleet runs, not
@@ -104,16 +104,16 @@ storage story is context rather than a source of requirements.
   than a mixed secret is the vault's work, and it is the first entry in
   [OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) for exactly that
   reason; how the key reaches the workload is decided
-  ([d256](d256-workload-attestation-and-issuance.md)).
+  ([d257](d257-workload-attestation-and-issuance.md)).
 
 Android's IPC layer is not copied between profiles. A profile hands data to
 another through the store — files, not calls — so no profile talks to another. The
 exceptions are host-side and privileged: a workload asks a root-owned issuer for
 the secret of its own identity over a local socket, and the kernel's statement of
 which uid connected is the whole authentication
-([d256](d256-workload-attestation-and-issuance.md)); and the workload manager — the
+([d257](d257-workload-attestation-and-issuance.md)); and the workload manager — the
 one component that runs as root — creates the account, mounts the home, starts the
-unit and owns that socket ([d257](d257-workload-manager.md)).
+unit and owns that socket ([d258](d258-workload-manager.md)).
 
 ## Consequences
 
@@ -174,7 +174,7 @@ unit and owns that socket ([d257](d257-workload-manager.md)).
 Nothing is verified: no helper exists, so no acceptance check in
 [DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. The questions this record
 left to measurement were settled by decision in
-[d255](d255-androidfied-bazzite-storage-and-sessions.md) or stood down, and the
+[d256](d256-androidfied-bazzite-storage-and-sessions.md) or stood down, and the
 measurements that remain are M1–M3 in
 [SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass criterion
 written before it runs. No requirement marked `(unconfirmed)` has a measured

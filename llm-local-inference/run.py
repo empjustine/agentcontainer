@@ -6,7 +6,7 @@
 """run.py — llama-swap launcher for LOCAL GGUF inference (rootless podman
 hosts only, d249). Entered as::
 
-    ./environment.sh uv run llm-local-inference/run.py
+    ./vault/environment.sh uv run llm-local-inference/run.py
 
 Cloud/remote relaying is served by ../estige — this launcher runs the single
 llama-swap instance that owns local llama.cpp serving.
@@ -48,7 +48,7 @@ Env overrides:
                        the launcher binds HF_HOME, not its hub child
 
 Secrets: arrive as plain environment — loaded by the explicit chain
-(./environment.sh, the ONE infisical round-trip). TLALOCAYOTL_API_KEY is the
+(./vault/environment.sh, the ONE infisical round-trip). TLALOCAYOTL_API_KEY is the
 tlalocayotl provider row's own key — the fact table's local-farm row, whose id
 is still `llama-swap` (the provider's former name; earlier still `bazzite`) —
 and it doubles as this instance's inbound bearer because that row IS this
@@ -56,7 +56,7 @@ instance (00-general.yaml apiKeys). No cloud provider uses it. It is read ONCE
 below and forwarded unconditionally when set, never inspected further (d170
 Decision 6). HF_TOKEN is deliberately NOT forwarded: model paths are baked into
 the generated config at generation time (docs/d029 option B), so nothing
-in-container downloads — provisioning is ./40-download-models.py on the HOST.
+in-container downloads — provisioning is ./40-provision-models.py on the HOST.
 """
 
 from __future__ import annotations
@@ -129,14 +129,14 @@ def main() -> None:
 	if not CONFIG_D.is_dir():
 		die(
 			94,
-			"config.d not found — generate it first with ./node-run.sh llm-local-inference/30-generate.mjs",
+			"config.d not found — render it first with ./node-run.sh llm-local-inference/80-generate-config.mjs",
 			dir=str(CONFIG_D),
 		)
 	layer = CONFIG_D / "10-local-llm-inference.yaml"
 	if not layer.is_file():
 		die(
 			94,
-			"no local-inference layer in config.d — this host cannot serve local inference (run ./node-run.sh llm-local-inference/30-generate.mjs on a GPU-capable container host)",
+			"no local-inference layer in config.d — this host cannot serve local inference (run ./node-run.sh llm-local-inference/80-generate-config.mjs on a GPU-capable container host)",
 			dir=str(CONFIG_D),
 		)
 
@@ -147,7 +147,7 @@ def main() -> None:
 	# carries).
 	api_key = os.environ.get("TLALOCAYOTL_API_KEY", "").strip()
 	if not api_key:
-		die(91, "TLALOCAYOTL_API_KEY is empty — load it through ./environment.sh")
+		die(91, "TLALOCAYOTL_API_KEY is empty — load it through ./vault/environment.sh")
 
 	if not shutil.which(PODMAN):
 		die(
@@ -216,7 +216,7 @@ def main() -> None:
 		"0.0.0.0:8080",
 	]
 	# No infisical wrapper here: the values were loaded by the explicit chain
-	# (./environment.sh) and are forwarded as plain env above.
+	# (./vault/environment.sh) and are forwarded as plain env above.
 	launched = subprocess.run(argv, check=False)
 	if launched.returncode != 0:
 		die(launched.returncode, "container launch failed", image=image)

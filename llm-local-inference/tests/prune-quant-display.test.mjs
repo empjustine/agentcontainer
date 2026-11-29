@@ -1,6 +1,6 @@
 /**
  * @fileoverview prune-quant-display.test.mjs — pins the two rule families
- * 30-generate.mjs owns: quant display (docs/d170, d199, d200, d202) and speculation
+ * 30-curate.mjs owns: quant display (docs/d170, d199, d200, d202) and speculation
  * wiring (docs/d206). The display cases are split by how the knowledge arrived:
  *
  *  - `known/` repos reproduce shapes the committed manifests ALREADY carry, so
@@ -13,12 +13,13 @@
  *    the Q1_0 tag the exclusion list never named, and F32 — alone, beside BF16,
  *    as a repo's only rows, and as a sharded group.
  *
- * WHY THIS SPAWNS A GENERATION INSTEAD OF IMPORTING: 30-generate.mjs's functions are
- * module-private and importing the module runs the generation for real (it
- * writes config.d and, on a host that is not an inference endpoint, exits 94).
- * A temp copy of the unit with a fixture table exercises the committed code path
- * end to end — entry validation included — and asserts the emitted model ids,
- * which is what a caller sees.
+ * WHY THIS SPAWNS CURATION AND IMPORTS THE RENDERER: 30-curate.mjs's rules are
+ * module-private, so a temp copy of the unit with a fixture table exercises the
+ * committed path end to end — entry validation included. 80-generate-config.mjs
+ * takes its host answers as a parameter, so it is imported and driven with a
+ * fixture endpoint: no exported variable re-gates it and no subprocess is needed
+ * (docs/d060). The assertion is still the emitted model ids, which is what a
+ * caller sees.
  *
  * The speculation cases pin one home per fact: the type belongs to the row, the
  * confidence flags to one macro, and a sidecar never silently becomes the other
@@ -35,9 +36,24 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const unitRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+const { exitCodeOf } = await import("../lib/failure.mjs");
+
+/**
+ * The host answers the fixture supplies — the injection seam that replaced
+ * LOCAL_INFERENCE=1 (docs/d060). The renderer takes its endpoint probes as a
+ * parameter, so the test states that the host can serve instead of exporting a
+ * variable that also re-gated production runs.
+ * @type {{hasPodman: () => boolean, gpuDevices: () => string[], totalMemGiB: () => number}}
+ */
+const TEST_ENDPOINT = {
+	hasPodman: () => true,
+	gpuDevices: () => ["/dev/dri/renderD128"],
+	totalMemGiB: () => 64,
+};
 
 /** decimal bytes per "GB" the manifest sizes use, the unit `totalParamsB` reads. */
 const G = 1e9;
@@ -73,14 +89,15 @@ function row(repo, quant, model, extra = {}) {
  * the emitted model ids. With no `fixtures`, the unit's own committed table and
  * manifests are the input.
  * @param {{table?: {models: Record<string, string>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean}} [fixtures]
- * @returns {any} the emitted layer, or the failing run when hubMissing is set
+ * @returns {Promise<any>} the emitted layer, or the failing run when hubMissing is set
  */
-function generate(fixtures = {}) {
+async function generate(fixtures = {}) {
 	const { table, manifests, hubMissing = false } = fixtures;
 	const dir = mkdtempSync(join(tmpdir(), "quant-display-"));
 	try {
 		for (const name of [
-			"30-generate.mjs",
+			"30-curate.mjs",
+			"80-generate-config.mjs",
 			"03-llama-swap-core.json",
 			"05-repos.json",
 			"07-model-entries.json",
@@ -124,19 +141,29 @@ function generate(fixtures = {}) {
 		if (!hubMissing) {
 			mkdirSync(join(dir, "hub"));
 		}
-		const run = spawnSync(process.execPath, [join(dir, "30-generate.mjs")], {
+		const env = { ...process.env, HF_HUB_CACHE: join(dir, "hub") };
+		const curate = spawnSync(process.execPath, [join(dir, "30-curate.mjs")], {
 			cwd: dir,
 			encoding: "utf8",
-			env: {
-				...process.env,
-				LOCAL_INFERENCE: "1",
-				HF_HUB_CACHE: join(dir, "hub"),
-			},
+			env,
 		});
-		if (hubMissing) {
-			return { status: run.status, output: run.stdout + run.stderr, dir };
+		assert.equal(curate.status, 0, curate.stdout + curate.stderr);
+		const { main: render } = await import(
+			pathToFileURL(join(dir, "80-generate-config.mjs")).href
+		);
+		let run = { status: 0, output: "" };
+		try {
+			render({ endpoint: TEST_ENDPOINT, hubCacheDir: join(dir, "hub") });
+		} catch (error) {
+			run = {
+				status: exitCodeOf(error) ?? 1,
+				output: String(/** @type {{message?: string}} */ (error)?.message ?? error),
+			};
 		}
-		assert.equal(run.status, 0, run.stdout + run.stderr);
+		if (hubMissing) {
+			return { status: run.status, output: run.output, dir };
+		}
+		assert.equal(run.status, 0, run.output);
 		const layer = JSON.parse(
 			readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
 		);
@@ -361,7 +388,7 @@ const FIXTURE_TABLE = {
 };
 
 /** Runs once: the fixture catalog is the whole suite's input. */
-const fixtureLayer = generate({ table: FIXTURE_TABLE, manifests: FIXTURE_MANIFESTS });
+const fixtureLayer = await generate({ table: FIXTURE_TABLE, manifests: FIXTURE_MANIFESTS });
 const fixtureIds = Object.keys(fixtureLayer).sort();
 
 // --- known-known: shapes the committed manifests already carry ---------------
@@ -583,11 +610,11 @@ test("cache: keys are never quantized, values mirror into the drafter", () => {
 	assert.deepEqual(flagValues(f16, "--cache-type-k"), []);
 });
 
-test("cache: an invisible hub root is a generation failure, not a silent bake", () => {
+test("cache: an invisible hub root is a generation failure, not a silent bake", async () => {
 	// Generation verifies every baked path against the hub. With the root absent
 	// it cannot tell "nothing pulled" from "wrong mount", so it must stop instead
 	// of emitting a whole layer it could not check.
-	const { status, output, dir } = generate({
+	const { status, output, dir } = await generate({
 		table: { models: [] },
 		manifests: {},
 		hubMissing: true,
@@ -613,7 +640,7 @@ test("cache: the committed catalog keeps the pair together", () => {
 
 // --- the committed catalog ---------------------------------------------------
 
-const committedLayer = generate();
+const committedLayer = await generate();
 const committedIds = Object.keys(committedLayer).sort();
 
 test("the committed catalog drops the label where no choice exists", () => {

@@ -79,10 +79,10 @@ What survives as shell, and why:
 - **`llm-local-inference/run.sh`** — the llama-swap launcher: it _uses_ the
   workload API (`lib/workload-runtime.sh`) to render a container argv. Real
   logic, unchanged by this record.
-- **`./environment.sh`** — the one credentials chain step, and deliberately a
+- **`./vault/environment.sh`** — the one credentials chain step, and deliberately a
   spawner rather than a runner: `infisical run` fetches the vault and starts the
   target with the result as plain environment (docs/d046). Its argument is a
-  command, so the chain reads `./environment.sh ./node-run.sh coding-agent/run.mjs`.
+  command, so the chain reads `./vault/environment.sh ./node-run.sh coding-agent/run.mjs`.
 - **`lib/log.sh`, `lib/npm-tools.sh`, `lib/workload-runtime.sh`,
   `git/farm-lock.sh`** — libraries: sets of functions a _sourcing_ script calls
   repeatedly, which is what sourcing is for.
@@ -118,8 +118,8 @@ the record documenting the run) names the entry explicitly.
   nothing sits between the operator and the program.
 - **A pin bump is one edit**, which is what the copies made impossible to
   guarantee; and an entry rename is one edit in the docs, not two files.
-- **The documented chain spelling moved** — `./environment.sh
-  ./coding-agent/run.sh` is now `./environment.sh ./node-run.sh
+- **The documented chain spelling moved** — `./vault/environment.sh
+  ./coding-agent/run.sh` is now `./vault/environment.sh ./node-run.sh
   coding-agent/run.mjs`, and `./coding-agent/generate.sh` is
   `./npm-run.sh coding-agent generate`. Operator muscle memory is the real cost
   of this record; the README's quick-start block, `docs/architecture.md`,

@@ -1,18 +1,20 @@
 ---
-id: d256
+id: d257
 type: module-design
 status: draft
-title: "d256 — androidfied-bazzite: workload attestation over a root-owned socket, and what the issuer may ask for"
+title: "d257 — androidfied-bazzite: workload attestation over a root-owned socket, and what the issuer may ask for"
 parent: androidfied-bazzite
-depends-on: [d255]
+depends-on: [d256]
 references:
   [
     androidfied-bazzite-design,
     androidfied-bazzite-open-points,
     d252,
-    d255,
-    d257,
+    d256,
+    d258,
     d129,
+    d255,
+    vault,
     d046,
     self-hosted-workload-identity,
   ]
@@ -20,7 +22,7 @@ tags:
   ["isolation", "bazzite", "profiles", "identity", "attestation", "secrets", "unix-socket", "draft"]
 ---
 
-# d256 — workload attestation over a root-owned socket
+# d257 — workload attestation over a root-owned socket
 
 A workload needs the credential for its own bucket, and it must get it without
 the fleet's vault credential ever existing in a process that workload's uid can
@@ -35,7 +37,7 @@ whether the vault can scope an answer to one workload, is
 
 The contract hands each workload a secret issued against its identity
 ([DESIGN](../androidfied-bazzite/DESIGN.md), R6/R7), and from
-[d255](d255-androidfied-bazzite-storage-and-sessions.md) that issuance is the
+[d256](d256-androidfied-bazzite-storage-and-sessions.md) that issuance is the
 module's one mechanism. Nothing yet says how a workload proves which workload it
 is, and the naive answers are all worse than they look: a secret in the
 environment is visible to unprivileged clients of the unit, a secret in the
@@ -82,18 +84,21 @@ property a broker under the workload's own uid can never have.
 
 ## What the issuer asks for, and what it returns
 
-The issuer authenticates to the **agentcontainer vault** API
-([d046](d046-infisical-run.md)) with its own credential, asks only for the secrets
+The issuer authenticates to the **agentcontainer vault** API — the vault unit
+([vault](../vault/README.md), [d255](d255-vault-unit.md)), reached through the one
+loader every secret-taking command runs through ([d046](d046-infisical-run.md)) — with
+its own credential, asks only for the secrets
 of the workload the connecting uid maps to, and returns those over the connection.
 The workload receives its object-storage credential and nothing else: no bucket
 list, no other workload's key, no store management verb. Everything the returned
 credential then reaches is the store's business, per
-[d255](d255-androidfied-bazzite-storage-and-sessions.md).
+[d256](d256-androidfied-bazzite-storage-and-sessions.md).
 
 The vault's part is to be able to answer that narrowly. Whether it can scope a
-response to one workload, and what the issuer presents to prove itself, is d129's
-to decide; this record fixes only that the request is narrow and that the answer
-crosses back through the attested connection.
+response to one workload, and what the issuer presents to prove itself, is
+[d129](d129-agent-vault-2.md)'s design to decide and the vault unit's code to carry
+([vault](../vault/README.md)); this record fixes only that the request is narrow and
+that the answer crosses back through the attested connection.
 
 ## Consequences
 
@@ -102,7 +107,7 @@ crosses back through the attested connection.
   the channel is scoped by the kernel, so the read-across path closes before the
   vault is finished.
 - The socket surface is root-owned code with a uid map and a vault client, and it
-  has to exist before any capability does. [d257](d257-workload-manager.md) decides
+  has to exist before any capability does. [d258](d258-workload-manager.md) decides
   that the workload manager hosts it rather than a process per workload: the manager
   already created the account and the socket, so a second component would have one
   caller and no privilege boundary to add.
@@ -110,7 +115,7 @@ crosses back through the attested connection.
   account existence and the workload's own label answer it.
 - A workload that finds no socket, or a socket that no longer answers, fails. That
   is the same denial of service the store's unreachability already produces
-  ([d255](d255-androidfied-bazzite-storage-and-sessions.md)), and it is not
+  ([d256](d256-androidfied-bazzite-storage-and-sessions.md)), and it is not
   buffered here either.
 - The credential is short-lived by construction rather than by policy: it exists in
   the issuer's memory for one answer and in the workload's own process space

@@ -20,7 +20,7 @@ EOF2
 init_cleanup "Maven target dirs" "$@"
 
 # A mise shim can answer a PATH lookup yet fail to execute, so availability is
-# a probe rather than a lookup (the rule environment.sh applies to its chain).
+# a probe rather than a lookup (the rule vault/environment.sh applies to its chain).
 MVN_BIN=""
 if command -v "${MVN:-mvn}" >/dev/null 2>&1; then
 	MVN_BIN=$(command -v "${MVN:-mvn}")

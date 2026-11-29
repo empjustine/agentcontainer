@@ -1,25 +1,25 @@
 ---
-id: d257
+id: d258
 type: module-design
 status: draft
-title: "d257 — androidfied-bazzite: the workload manager is the one root-owned side"
+title: "d258 — androidfied-bazzite: the workload manager is the one root-owned side"
 parent: androidfied-bazzite
-depends-on: [d255, d256]
+depends-on: [d256, d257]
 references:
   [
     androidfied-bazzite-design,
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
     d252,
-    d255,
     d256,
+    d257,
     d129,
     d046,
   ]
 tags: ["isolation", "bazzite", "profiles", "manager", "privilege", "systemd", "secrets", "draft"]
 ---
 
-# d257 — the workload manager is the one root-owned side
+# d258 — the workload manager is the one root-owned side
 
 The module has a privileged side after all, and it is not the one the contract
 declined to define. Creating an account, mounting a memory-backed home, starting
@@ -41,7 +41,7 @@ gets a privilege; the host side has exactly one, and it has a name.
 - **The user unit.** `user@<uid>.service` is another user's manager, so starting and
   stopping it on that profile's behalf is a root act (R10).
 - **The identity socket.** The answer carries the vault credential, which the
-  workload's own uid may not read ([d256](d256-workload-attestation-and-issuance.md)),
+  workload's own uid may not read ([d257](d257-workload-attestation-and-issuance.md)),
   so whoever owns the socket runs as root.
 
 ## One component, not four escalations
@@ -60,7 +60,7 @@ a per-profile drop-in — and no helper writes a host file outside it.
 
 ## The manager is also the socket surface
 
-[d256](d256-workload-attestation-and-issuance.md) decided the channel; this record
+[d257](d257-workload-attestation-and-issuance.md) decided the channel; this record
 decides who runs it. A separate issuer process per workload would have exactly one
 caller — the manager, which created the account and the socket — and would add no
 privilege boundary, since both sides are root. It would be indirection with one
