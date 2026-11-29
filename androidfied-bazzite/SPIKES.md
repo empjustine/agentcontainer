@@ -4,8 +4,8 @@ type: module-design
 status: draft
 title: "androidfied-bazzite — the measurements that remain"
 parent: androidfied-bazzite
-depends-on: [androidfied-bazzite-design, d255]
-references: [androidfied-bazzite-open-points, d252, d129, d256]
+depends-on: [androidfied-bazzite-design, d255, d257]
+references: [androidfied-bazzite-open-points, d252, d129, d256, d257]
 tags: ["isolation", "bazzite", "profiles", "ephemeral", "measurement", "draft"]
 ---
 
@@ -53,6 +53,10 @@ in its record, because those three decide most of the answers.
 - **An interactive shell as the start path, and a device group for performance.**
   Stood down by decision (d255); no measurement is taken of a thing the design
   declines to do.
+- **Who mounts the leaf, who owns the socket, and what runs as root.** Stood down:
+  one root-owned manager performs the four root operations — account, leaf mount, user
+  unit, socket ([d257](../docs/d257-workload-manager.md)). What remains measurable is
+  whether it wins the boot ordering, which M2 and M3 record.
 - **Whether the home is disk-backed.** Stood down: a small per-user tmpfs (R4).
 
 ## M1 — What a fresh image carries
@@ -77,24 +81,26 @@ served:** R10, R3, R4.
 
 Create the workload, enable lingering, start one container unit and one VM unit,
 reboot, and record which returned, what environment each saw, and where its runtime
-directory and `HOME` were mounted. The VM half runs _without_ `/dev/kvm` by
-decision, so the measurement is also the answer to "how slow is the simplified
-design" — a number, not a complaint.
+directory and `HOME` were mounted — and whether the manager had recreated the leaf
+mount and the profile's socket before the unit started. The VM half runs _without_
+`/dev/kvm` by decision, so the measurement is also the answer to "how slow is the
+simplified design" — a number, not a complaint.
 
 **Pass criterion:** both units are visible in `systemctl --user` after the reboot
-without a login; the runtime directory and `HOME` are per-user tmpfs mounts; and
-the VM's startup figure is recorded so the performance trade is a measured one
-rather than a preference. A unit that does not return names the missing permission,
-group or environment in the record.
+without a login; the manager recreated the leaf mount and the socket before the unit
+started; the runtime directory and `HOME` are per-user tmpfs mounts; and the VM's
+startup figure is recorded so the performance trade is a measured one rather than a
+preference. A unit that does not return names the missing permission, group or
+environment in the record.
 
 ## M3 — A full home, mounted before the user manager
 
 **Open point:** a full home. **Requirement served:** R4.
 
-Two steps, because the second needs the first: mount the leaf under its holder the
-nested way and confirm `user@<uid>.service` waited for it (a failed mount stops the
-workload rather than letting it write to a disk home), then fill it with a
-checkout-shaped tree until writes fail and record what dies first.
+Two steps, because the second needs the first: have the manager mount the leaf under
+its holder the nested way and confirm `user@<uid>.service` waited for it (a failed
+mount stops the workload rather than letting it write to a disk home), then fill it
+with a checkout-shaped tree until writes fail and record what dies first.
 
 **Pass criterion:** the mount happens before the user manager exists, its failure
 fails the workload, and the fill produces a named casualty — `ENOSPC` at the writer,

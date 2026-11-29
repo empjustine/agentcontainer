@@ -12,6 +12,7 @@ references:
     androidfied-bazzite-spikes,
     d255,
     d256,
+    d257,
     workload-sandboxing-prior-art,
     workload-api,
     d020,
@@ -106,11 +107,13 @@ storage story is context rather than a source of requirements.
   ([d256](d256-workload-attestation-and-issuance.md)).
 
 Android's IPC layer is not copied between profiles. A profile hands data to
-another through the store — files, not calls — so no profile talks to another and
-the helpers stay one-shot scripts. The one exception is not between profiles: a
-workload asks a root-owned issuer for the secret of its own identity over a local
-socket ([d256](d256-workload-attestation-and-issuance.md)), and the kernel's
-statement of which uid connected is the whole authentication.
+another through the store — files, not calls — so no profile talks to another. The
+exceptions are host-side and privileged: a workload asks a root-owned issuer for
+the secret of its own identity over a local socket, and the kernel's statement of
+which uid connected is the whole authentication
+([d256](d256-workload-attestation-and-issuance.md)); and the workload manager — the
+one component that runs as root — creates the account, mounts the home, starts the
+unit and owns that socket ([d257](d257-workload-manager.md)).
 
 ## Consequences
 

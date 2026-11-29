@@ -4,13 +4,14 @@ type: module-design
 status: draft
 title: "androidfied-bazzite — the workload isolation contract"
 parent: androidfied-bazzite
-depends-on: [d252, d255, d256]
+depends-on: [d252, d255, d256, d257]
 references:
   [
     d250,
     d129,
     d223,
     d256,
+    d257,
     workload-api,
     environments,
     workload-sandboxing-prior-art,
@@ -73,22 +74,30 @@ is the kernel's own statement of which uid is asking
 ([d256](../docs/d256-workload-attestation-and-issuance.md)) — the channel is as
 narrow as the grant.
 
-## No privileged layer
+## No privileged workload, and one privileged side
 
-Performance is a privilege, exactly as device access is: a raw disk, a GPU, or
-hardware virtualization changes what a workload can do to the host, and a module
-whose entire premise is an empty unprivileged account does not hand one out.
-Nothing in the requirements below depends on having such a capability, which is
-what lets the contract be complete without it: a workload that would want one runs
-without it and more slowly.
+A workload gets no privilege. A raw disk, a GPU, a hardware-virtualization device are
+the same kind of thing as a device group: capabilities that change what a workload
+can do to the host, in a module whose premise is an empty unprivileged account. No
+requirement below depends on one, which is what lets the contract be complete without
+it: a workload that would want one runs without it and more slowly.
 
-How such a capability would be granted — which layer holds it, what a workload
-asks for, what an operator approves — is undefined and outside this contract. It
-is not deferred work with a shape we already know; it is a decision nobody has
-made, and it is named here so that its absence reads as scope rather than as an
-oversight. A persistence capability is deliberately the one case that is _not_ in
-this undefined group: its subject is a secret issued from an identity, and that is
-the mechanism the module works with.
+How a workload would be granted one — which layer holds it, what it asks for, what an
+operator approves — is undefined and outside this contract. It is not deferred work
+with a shape we already know; it is a decision nobody has made, and it is named here
+so that its absence reads as scope rather than as an oversight. A persistence
+capability is deliberately the one case that is _not_ in this undefined group: its
+subject is a secret issued from an identity, and that is the mechanism the module
+works with.
+
+The _host_ side is a different matter, and it is not undefined. Creating an account,
+mounting a memory-backed home, starting another user's manager and holding a vault
+credential the workload may not read are root operations, and one of them recurs at
+every boot with nobody logged in — so exactly one root-owned component performs them
+(R18, [d257](../docs/d257-workload-manager.md)). It is privileged; nothing it starts
+is. That distinction is the whole of the rule: no workload gets a privilege, the host
+side has exactly one component that holds one, and its verbs are enumerated rather
+than implied.
 
 ## Host family
 
@@ -117,10 +126,10 @@ path.
   shared group, no capability: a workload that would want one loses performance
   instead (d255).
 - **R4 — the profile's home is a small per-user tmpfs, at a nested path.** Not the
-  user manager's: it sizes only `$XDG_RUNTIME_DIR`. Something mounts a sized tmpfs
-  before `user@<uid>.service` runs, and the manager waits on that mount, so a
-  missing or failed one stops the workload instead of letting it write into a disk
-  home. The shape is Android's: a real, root-owned holder exists per Android user
+  user manager's: it sizes only `$XDG_RUNTIME_DIR`. The workload manager mounts a
+  sized tmpfs leaf, and it starts `user@<uid>.service` only once the mount it made is
+  there, so a missing or failed one stops the workload instead of letting it write
+  into a disk home (R18). The shape is Android's: a real, root-owned holder exists per Android user
   (`/var/home/u0`, mode 0700, storing nothing and writable by nobody) and the
   workload's home is a tmpfs leaf under it (`/var/home/u0/a101`), which is what keeps
   the home and `$XDG_RUNTIME_DIR` on separate filesystems with separate size and
@@ -174,9 +183,10 @@ path.
 - **R13 — a workload is created and deleted, and deleting is a dry-run until
   `--apply`.** The report names the account, its home and its units; the wanted
   side effect is the deletion, matching `cleanup/`'s default.
-- **R14 — no helper edits a host file this document does not list.** The list is
-  empty as it stands, and it grows with a recorded measurement rather than before
-  one.
+- **R14 — no helper edits a host file this document does not list.** The list holds
+  what R18's four verbs need and nothing else: the manager unit, the socket
+  directory, one holder directory per Android user, and one leaf plus one per-profile
+  drop-in. It grows only with a recorded measurement.
 - **R15 — a helper depends on nothing the image or this folder does not carry**:
   no `rpm-ostree` layering, and a tool the image lacks is an open point, not an
   installation.
@@ -188,6 +198,16 @@ path.
   Android's own `/data/data/<pkg>/files` layout all read as one thing. Where the
   class label lives is [OPEN-POINTS](OPEN-POINTS.md)'s naming entry.
   `(unconfirmed)`
+- **R18 — one root-owned manager is the whole privileged side.** Creating and
+  deleting an account, mounting and unmounting a leaf, starting and stopping
+  `user@<uid>.service`, and owning the identity sockets are the four things root is
+  for, and one system unit performs all of them — on request and again at every
+  boot, since a memory-backed home does not survive one and no operator is there to
+  mount it ([d257](../docs/d257-workload-manager.md)). It holds the vault credential
+  a workload may not read, it learns which workload is asking from the kernel rather
+  than from the request, and it writes only the host files R14 lists. No setuid
+  helper, no polkit rule, no sudoers line, no capability — and no workload process
+  runs with a privilege.
 
 ## Inherited conventions
 
@@ -251,8 +271,10 @@ The checks that decide whether the contract holds, each in one line for a test:
 - a second uid cannot open the identity socket, a request naming another workload
   obtains nothing, and no secret appears in the workload's environment or its home
   (R7).
-- its unit starts at boot without a login and is visible in `systemctl --user`
-  (R10).
+- its unit starts at boot without a login, started by the manager once the leaf it
+  mounted exists, and is visible in `systemctl --user` (R10, R18).
+- the manager is the only thing that runs as root, its four verbs are the only host
+  operations anything performs, and no workload process holds a privilege (R18).
 - its checkout does not survive a reboot, and nothing it needed was durable in
   the home (R4).
 - filling its home until writes fail leaves `$XDG_RUNTIME_DIR` usable, the user

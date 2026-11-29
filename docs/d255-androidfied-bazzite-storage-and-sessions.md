@@ -15,6 +15,7 @@ references:
     d046,
     self-hosted-workload-identity,
     d250,
+    d257,
   ]
 tags: ["androidfied-bazzite", "isolation", "object-storage", "secrets", "systemd", "profiles"]
 ---
@@ -68,9 +69,10 @@ What crosses the boundary, concretely:
   slow on purpose: compatibility over speed, and no host-wide grant or
   `allow_other` question because the host mounts nothing for anybody.
 - **The workload's own home is a small per-user tmpfs, nested under a real
-  holder.** systemd sizes only `$XDG_RUNTIME_DIR`, so the home is a mount something
-  else provides before `user@<uid>.service` runs, with the user manager ordered
-  behind it. Android's depth is kept: a real root-owned holder per Android user
+  holder.** systemd sizes only `$XDG_RUNTIME_DIR`, so the home is a mount the
+  workload manager makes before `user@<uid>.service` runs, with the user manager
+  ordered behind it ([d257](d257-workload-manager.md)). Android's depth is kept: a
+  real root-owned holder per Android user
   (`/var/home/u0`) that stores nothing and is writable by nobody, and the workload's
   tmpfs leaf beneath it (`/var/home/u0/a301`). Nesting is the point rather than
   decoration — the home and the runtime dir stay on separate filesystems with
@@ -121,9 +123,12 @@ no part of the module claims a secret boundary it does not have.
   its secrets are safe when the vault says they are.
 - **The module's own work is one mechanism deep.** With persistence and privileges
   both expressed as capabilities, what remains is identity plus issuance: create an
-  account, let a secret be issued against it, start a unit. That is small enough to
-  review as a whole, and it is why the undefined privileged layer does not make the
-  contract incomplete.
+  account, let a secret be issued against it, start a unit. The host side performs
+  those as four root-owned verbs in one component
+  ([d257](d257-workload-manager.md)) — the account, the leaf mount, the user unit,
+  the socket — which is small enough to review as a whole, and it is why the
+  undefined privileged layer for a _workload_ does not make the contract
+  incomplete.
 - Performance has no escalation path inside the contract. The three capabilities
   that would buy it — a raw disk, a GPU, a hardware-assisted VM — are all
   privileges the module does not grant, so a workload that needs one is slow or

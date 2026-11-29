@@ -96,34 +96,30 @@ from; it does not answer whether the units run.
 The known cost is the VM's: it runs without `/dev/kvm` by decision, so the entry
 also asks what the simplified design costs.
 
-**What settles it:** a measurement rather than a ruling — create the workload,
-enable lingering, start both units, reboot, and record which returned, what each
-saw, and the VM's startup figure. That is M2.
+**What settles it:** a measurement rather than a ruling — create the workload, enable
+lingering, start both units, reboot, and record which returned, what each saw, whether
+the manager had recreated the leaf mount before the unit started, and the VM's startup
+figure. That is M2.
 
 ## A full home
 
-**Kind:** missing — two questions under one heading, and they rank together because
-the second cannot be measured until the first is chosen.
+**Kind:** missing.
 
-**What mounts the tmpfs, and what that buys.** R4 says the account's home is a sized
-tmpfs at a nested path, and no systemd facility makes a `HOME`: it sizes only
-`$XDG_RUNTIME_DIR`. Ordering is available — `user@<uid>.service` sits behind
-`BindsTo=user-runtime-dir@<uid>.service`, and a `user@<uid>.service.d/` drop-in can
-add one more dependency (`RequiresMountsFor=` plus `After=`) — so the mount happens
-before the manager and a failure stops the workload rather than letting it write into
-a disk home. The nesting is what keeps the home off the runtime directory's
-filesystem: one `size=` and one `nr_inodes=` per leaf, against logind's single
-`RuntimeDirectorySize=` covering the runtime dir, so a full home cannot starve the
-manager's sockets and the runtime dir cannot be exhausted through the home.
+R4 says the account's home is a sized tmpfs at a nested path, and the manager mounts
+it ([d257](../docs/d257-workload-manager.md)); the nesting is what keeps the home off
+the runtime directory's filesystem — one `size=` and one `nr_inodes=` per leaf, against
+logind's single `RuntimeDirectorySize=` covering the runtime dir, so a full home cannot
+starve the manager's sockets and the runtime dir cannot be exhausted through the home.
 
-What that does not yet buy, and the entry keeps open: the two figures; whether the
-workload's own `MemoryMax=`/`MemoryHigh=` is enough to make it `systemd-oomd`'s first
-victim when a full tmpfs becomes memory pressure (shmem pages are charged to the
-faulting process's cgroup, which is what makes the cap the right lever); whether the
-holder directory is genuinely unwritable to the account, since a writable real parent
-is a bypass straight to the disk; the SELinux label the mount needs under enforcing;
-and what `profile create` may therefore write — the mount unit and the drop-in are
-host files R14's list does not yet hold.
+What the ruling does not settle is the size of the pages it produces, and what happens
+when they run out — one question, because the figures only matter against the failure:
+whether the workload's own `MemoryMax=`/`MemoryHigh=` is enough to make it
+`systemd-oomd`'s first victim when a full tmpfs becomes memory pressure (shmem pages
+are charged to the faulting process's cgroup, which is what makes the cap the right
+lever), whether the holder directory is genuinely unwritable to the account — a
+writable real parent is a bypass straight to the disk — the SELinux label the mount
+needs under enforcing, and therefore what the manager may write when it creates a
+profile (R14, R18).
 
 **What a full home does.** R4 makes the home small, which buys a clean reclaim story
 and owes an answer to what happens when it fills: a workload that runs out mid-write,
@@ -136,11 +132,13 @@ reports when it happens.
 The answer is not a ruling so much as a decision about that report, and it decides
 whether a build-heavy workload is merely slow or impossibly so.
 
-**What settles it:** one measurement: mount the leaf the nested way, confirm the user
-manager waited for it, fill it with a checkout-shaped tree, and record who fails
-first — `ENOSPC` at the writer or an OOM kill by `systemd-oomd`, and in either case
-whether `$XDG_RUNTIME_DIR` and the manager survived — with the home's SELinux label
-recorded under the host family's enforcing mode. That is M3.
+**What settles it:** one measurement: confirm the manager's mount preceded
+`user@<uid>.service` — and that a failed mount stops the workload rather than letting
+it write to disk — then fill the home with a checkout-shaped tree and record who fails
+first: `ENOSPC` at the writer, an inode exhaustion, or an OOM kill by `systemd-oomd`,
+which report differently and must not be conflated. In either case whether
+`$XDG_RUNTIME_DIR` and the manager survived, with the home's SELinux label recorded
+under the host family's enforcing mode. That is M3.
 
 ## Where the unit's tests run
 
@@ -180,7 +178,10 @@ by construction · no device group, and performance is the accepted casualty ·
 sealing is machine-bound on purpose and keys are portable by wrapping, both on the
 persistence side · how a secret reaches a unit: a root-owned issuer answering one
 narrow verb on a per-uid socket, authenticated by the kernel's peer credentials and
-by nothing the client can name (d256) · a privileged layer — performant disk access,
+by nothing the client can name (d256) · the host side has exactly one privileged
+component — a root-owned manager whose four verbs are the account, the leaf mount,
+the user unit and the socket, with no setuid helper, no polkit rule, and nothing it
+starts privileged (d257) · a privileged layer — performant disk access,
 a GPU, hardware virtualization — is outside the contract entirely, undefined rather
 than deferred, and a workload that would want one runs without it · profiles are
 named Android's way.
@@ -197,8 +198,9 @@ store promises and how to probe it (the store's task owns it, and the answer is 
 key plus a slow mount); whether conditional writes are obtainable through a
 filesystem layer (the API carries them, and the mount is slow on purpose); where a
 split secret's two halves live (one key per workload, given to the account); how a
-secret reaches a unit (a root-owned issuer, one narrow verb, kernel peer
+secret reaches a unit (a root-owned manager, one narrow verb, kernel peer
 credentials);
+who mounts the tmpfs leaf and who owns the socket (the manager, d257);
 what a wipe is and what a size report says (persistence, not here); what happens
 offline (a denial of service, accepted); whether the home is disk or memory (a
 per-user tmpfs, because performant disk is a privilege this contract does not

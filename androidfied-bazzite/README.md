@@ -12,6 +12,7 @@ references:
     d252,
     d255,
     d256,
+    d257,
     d250,
     workload-sandboxing-prior-art,
   ]
@@ -33,9 +34,12 @@ is ambient: a workload with no capability reaches no store) and a slow
 POSIX-compatible mount, and a systemd user unit as the start path rather than a
 shell. Isolation is this side's; persistence is quadronegro's; and persistence is a
 capability rather than a default. Performance is not handed out at all: a raw disk,
-a GPU and hardware virtualization are privileges the contract does not grant. This
-page is the folder's front door and its status; it is not the contract, which is
-[DESIGN.md](DESIGN.md).
+a GPU and hardware virtualization are privileges the contract does not grant. The
+privilege the module does hold sits on the host side: one root-owned manager creates
+the account, mounts the home, starts the unit and owns the identity socket, and
+nothing it starts is privileged.
+This page is the folder's front door and its status; it is not the contract, which
+is [DESIGN.md](DESIGN.md).
 
 ## Status
 

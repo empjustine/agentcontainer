@@ -11,6 +11,7 @@ references:
     androidfied-bazzite-open-points,
     d252,
     d255,
+    d257,
     d129,
     d046,
     self-hosted-workload-identity,
@@ -100,10 +101,11 @@ crosses back through the attested connection.
   the vault's own storage of those secrets is less structured than it will become:
   the channel is scoped by the kernel, so the read-across path closes before the
   vault is finished.
-- The issuer is new root-owned code with a socket path, a uid map and a vault
-  client. That is a component this module has to build and test, and it is the
-  first thing in the module that runs as root — the profiles stay rootless, and
-  the root surface is one service with one narrow verb.
+- The socket surface is root-owned code with a uid map and a vault client, and it
+  has to exist before any capability does. [d257](d257-workload-manager.md) decides
+  that the workload manager hosts it rather than a process per workload: the manager
+  already created the account and the socket, so a second component would have one
+  caller and no privilege boundary to add.
 - The uid map is state the issuer must resolve without a private ledger (R16):
   account existence and the workload's own label answer it.
 - A workload that finds no socket, or a socket that no longer answers, fails. That
