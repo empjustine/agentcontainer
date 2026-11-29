@@ -60,6 +60,12 @@ const shardedFiles = files({
 });
 
 const manifests = {
+	// A build variant beside its base: the ISTA shape, where the twin's trailing
+	// token names the build rather than a quant (docs/d254).
+	"acme/variant-GGUF": files({
+		"v-IQ2_S.gguf": 4,
+		"v-IQ2_S-mtp.gguf": 4.1,
+	}),
 	"acme/served-GGUF": servedFiles,
 	"acme/sharded-GGUF": shardedFiles,
 	"acme/engram-GGUF": files({
@@ -293,6 +299,61 @@ test("the authoring aid proposes raw entries for audit-only repos", () => {
 			"acme/audit-GGUF:BF16",
 		]);
 		assert.deepEqual(proposed.models.map((m) => m.model), ["a-Q4_K_M.gguf", "a-BF16.gguf"]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("the proposal carries the verdicts the flow would apply", () => {
+	// The offer used to arrive blind: display rules, projector and drafter spoke
+	// only at curation, two steps after the choice they inform (docs/d254). They
+	// come from lib/curation.mjs now, so the fragment still offers the RAW set
+	// (docs/d212) while every row says what the flow would do with it.
+	const dir = fixture();
+	try {
+		const result = run(dir, "20-propose-entries.mjs");
+		assert.equal(result.status, 0, result.stderr);
+		const rows = result.stderr
+			.split("\n")
+			.filter((line) => line.includes('"msg":"candidate"'))
+			.map((line) => JSON.parse(line));
+		assert.equal(rows.length, 2, "one candidate record per proposed row");
+		const byQuant = new Map(rows.map((r) => [r.entry.split(":").pop(), r]));
+		// 20 GB on a 16 GiB card is what the display rule hides, and the label the
+		// offer uses is the quant, never the whole filename.
+		assert.equal(byQuant.get("BF16")?.verdict, "hidden");
+		assert.equal(byQuant.get("Q4_K_M")?.verdict, "visible");
+		const visible = byQuant.get("Q4_K_M");
+		assert.equal(visible?.projector, "mmproj-BF16.gguf");
+		assert.equal(visible?.paramsB, 10);
+		assert.equal(visible?.macro, null, "no family macro matches a fixture name");
+		assert.equal(visible?.cached, false, "the fixture hub is empty");
+		assert.equal(visible?.ctxNative, null, "no facts yet — 40-provision-models.py records them");
+		assert.equal(visible?.card, "https://huggingface.co/acme/audit-GGUF");
+		const recommended = result.stderr
+			.split("\n")
+			.find((line) => line.includes('"msg":"recommended"'));
+		assert.match(String(recommended), /audit-GGUF:Q4_K_M/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a build variant beside its base is not a second quant", () => {
+	// ISTA ships ...-IQ2_S.gguf beside ...-IQ2_S-mtp.gguf. A name-only reader
+	// offers both, labels the variant with the whole filename, and pasting the
+	// pair would collide on one id (docs/d210, d254).
+	const dir = fixture({ repos: [...repos, "acme/variant-GGUF"] });
+	try {
+		const result = run(dir, "20-propose-entries.mjs");
+		assert.equal(result.status, 0, result.stderr);
+		/** @type {{models: Record<string, string>[]}} */
+		const proposed = JSON.parse(result.stdout);
+		assert.deepEqual(
+			proposed.models.filter((m) => String(m["hf-repo"]).startsWith("acme/variant")),
+			[{ "hf-repo": "acme/variant-GGUF:IQ2_S", model: "v-IQ2_S.gguf" }],
+		);
+		assert.match(result.stderr, /variant skipped/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

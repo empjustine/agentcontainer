@@ -24,8 +24,9 @@ Draft, partly landed. The config band (03/05/07), the keep rule in
 `_serving_set.py` and the runbook's listing step are in f189a89; the tool band
 followed in 7d3d7bb: `30-curate.mjs`, `80-generate-config.mjs`,
 `lib/curation.mjs`, the filename-driven `run_all.py` and the freshness gate's
-retired filename. Provisioning merges the fact writer with this amendment. Still
-open: the annotated proposal.
+retired filename. Provisioning merged the fact writer into
+`40-provision-models.py`, and the proposal now offers its rows with the verdicts
+curation would apply. All four migration steps are in.
 
 ## Problem
 
@@ -181,12 +182,17 @@ candidate with what the flow already knows at that point:
 - the drafter sidecar and the macro and spec type it implies;
 - whether the bytes are already cached, and the download the choice would
   commit;
-- `facts pending` where the window is not yet known, naming step `45`;
+- the window, or nothing where the facts do not know it yet — provisioning
+  records it, so an unpromoted model has no fact to read;
 - the Hub card URL for the repo.
 
-The offer stays the raw set with a marked recommendation, per d212: the rules are
-applied at curation, and the proposal's job is to carry the objections to the
-place the decision is made.
+One row is marked `recommended`: the heaviest visible row that still leaves half
+the fleet card for the KV cache, or — named as such — the smallest on offer when
+none fits. The offer stays the raw set (d212): the rules are applied at curation,
+and the proposal carries the objections to the place the decision is made. A
+build variant (`…-IQ2_S-mtp.gguf` beside `…-IQ2_S.gguf`) is skipped and logged:
+its trailing token names the build, so it has no `:quant` to paste and its twin
+already claims the id (d210).
 
 ## Consequences
 

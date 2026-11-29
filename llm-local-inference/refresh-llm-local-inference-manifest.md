@@ -67,13 +67,27 @@ of typed:
 
     ./node-run.sh llm-local-inference/20-propose-entries.mjs
 
-The output is a `{"models": [...]}` fragment — one entry per servable
-quant, the filename an entry must write (shard 1), tab-indented like the
-manifest — for review and paste. Nothing writes the manifest for you: a
-promotion is a decision (which quant, which window, which macro), so the tool
-stops at the fragment. The repo's card under `model-cards/<org>/<repo>.md`,
-mirrored by `10-fetch-hf-manifests.py`, is where its intended use and quant
-recommendations are read before that decision.
+The output is a `{"models": [...]}` fragment — one entry per servable quant, the
+filename an entry must write (shard 1), tab-indented like the entries file — for
+review and paste. Nothing writes the file for you: a promotion is a decision
+(which quant, which window, which macro), so the tool stops at the fragment.
+
+The offer carries its own objections (docs/d254). Stdout stays the paste-able
+fragment; stderr carries one `candidate` record per row and a `recommended`
+line, with the same rules curation applies — so a row says whether it will be
+visible, the share of the 16 GiB card it claims, its parameter count, the
+projector the repo ships, the drafter and span macro it would imply, whether the
+bytes are already cached, and the Hub card:
+
+```sh
+./node-run.sh llm-local-inference/20-propose-entries.mjs 2>&1 >/dev/null |
+  jq -r 'select(.msg == "candidate")
+         | "\(.entry)	\(.verdict)	\(.gib)GiB	\(.paramsB // "?")B	\(.projector)	\(.drafter // "-")"'
+```
+
+The repo's card under `model-cards/<org>/<repo>.md` (mirrored by
+`10-fetch-hf-manifests.py`) is still the prose the decision reads; the record
+prints the canonical Hub URL.
 
 The `:quant` label is the one field only a human supplies;
 `10-fetch-hf-manifests.py --print-plan` audits it afterwards. The scope line is
