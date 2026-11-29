@@ -41,8 +41,8 @@ the llama-swap serving container and the pi coding-agent container.
 ### local-inference-host (full, default)
 
 The reference environment. Runs **one** multipurpose llama-swap instance,
-`llm-local-inference/` — generation (docs/d041: `generate.mjs`, via
-`./node-run.sh llm-local-inference/30-generate.mjs`) detects podman + GPU
+`llm-local-inference/` — rendering (docs/d041, d254: `80-generate-config.mjs`, via
+`./node-run.sh llm-local-inference/80-generate-config.mjs`) detects podman + GPU
 devices and emits the layers it can into
 `config.d/`; `run.py` launches the `unified-vulkan` image with GPU passthrough
 
@@ -118,7 +118,7 @@ It detects the backend and exposes the facts every run script uses (instead of
 recomputing them per script) — `_workload` (`container` › `none`) and, for the
 container backend, `_container_tool` (`podman`/`docker`). Run scripts should
 not read these directly; they describe intent via the API below. (Capability
-probing lives in `llm-local-inference/30-generate.mjs` itself — docs/d041.)
+probing lives in `llm-local-inference/80-generate-config.mjs` itself — docs/d041.)
 
 ### Declarative API
 
@@ -246,9 +246,9 @@ Every local-inference-host runs ONE llama-swap serving container, launched by
 llm-local-inference/run.py` — d170 folded the shell runner + the jq filters it
 sourced into this one file; d226 retired the root `py-run.sh` wrapper). `run.py` is serve-only: it mounts the
 already-generated `config.d/` (read-only) loaded via `-config-dir` and adapts
-to it. Generation lives in `llm-local-inference/30-generate.mjs` (docs/d041).
+to it. Rendering lives in `llm-local-inference/80-generate-config.mjs`, over the plan `30-curate.mjs` writes (docs/d041, d254).
 
-#### `llm-local-inference/30-generate.mjs` (capability-gated layers)
+#### `llm-local-inference/80-generate-config.mjs` (capability-gated layers)
 
 The llm-local-inference analog of the `coding-agent/generate.mjs` orchestrator:
 generators emit

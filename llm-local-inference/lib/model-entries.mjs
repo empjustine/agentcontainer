@@ -1,7 +1,7 @@
 /**
  * @fileoverview model-entries.mjs — the GGUF facts two tools must agree on:
  * shard expansion, the de-sharded main-GGUF view of a repo manifest, and the
- * full-precision tag. They live here rather than in 30-generate.mjs because the
+ * full-precision tag. They live here rather than in the caller because the
  * curating generator and the manifest-authoring tool (20-propose-entries.mjs) both
  * need them, and a second copy is the drift this repo keeps paying for: the
  * retired downloader carried its own SPLIT_RE "kept in sync" by a comment.
@@ -60,7 +60,7 @@ export function allShards(filename) {
 /**
  * Bytes per parameter of every full-precision GGUF the repos publish — the ONE
  * home of both "is this file full precision" and "how big is a parameter in
- * it". The size estimate (30-generate.mjs's totalParamsB) and the display rule
+ * it". The size estimate (lib/curation.mjs's totalParamsB) and the display rule
  * read this map, because two per-tag lists drifted: F32 was in neither, so an
  * F32-only repo went unsized and an F32 entry survived the very rule that hid
  * its BF16 sibling, at twice the bytes (docs/d202).

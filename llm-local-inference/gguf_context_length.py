@@ -143,7 +143,7 @@ def cache_root():
 def cached_file(repo, filename):
     """The cached copy of one served file: refs/main first (the revision
     40-download-models.py pins), then every snapshot dir sorted -- the same order
-    30-generate.mjs bakes paths in, so both sides observe one revision."""
+    80-generate-config.mjs bakes paths in, so both sides observe one revision."""
     d = os.path.join(cache_root(), 'models--' + repo.replace('/', '--'))
     cands = []
     ref = os.path.join(d, 'refs', 'main')

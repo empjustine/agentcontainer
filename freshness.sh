@@ -120,11 +120,11 @@ done
 # environment that never had uv, which is the drift this script exists to stop.
 if command -v uv >/dev/null 2>&1; then
 	[ "$quiet" = 1 ] || log_info "check" unit="llm-local-inference"
-	if (cd llm-local-inference && uv run --quiet fetch_hf_manifests.py --offline >/dev/null); then
+	if (cd llm-local-inference && uv run --quiet 10-fetch-hf-manifests.py --offline >/dev/null); then
 		checked=$((checked + 1))
 	else
 		log_error "stale — a configured model no longer resolves in the cached manifest" \
-			unit="llm-local-inference" hint="re-run: cd llm-local-inference && uv run fetch_hf_manifests.py"
+			unit="llm-local-inference" hint="re-run: cd llm-local-inference && uv run 10-fetch-hf-manifests.py"
 		failed=$((failed + 1))
 	fi
 else

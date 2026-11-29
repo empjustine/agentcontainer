@@ -12,9 +12,10 @@ tags: ["reference", "runbook", "hf-cache"]
 ## Provisioning: the curated manifests
 
 `40-download-models.py` downloads nothing it was not told to. Its input is
-`lib/curated/<org>--<repo>.json`, written by `30-generate.mjs` from the
-model manifest and the committed repo manifests — the same run that renders
-`config.d`, so served and downloaded cannot diverge:
+`lib/curated/<org>--<repo>.json`, written by `30-curate.mjs` from the model
+entries and the committed repo manifests, and checked by `80-generate-config.mjs`
+against every path it renders — so served and downloaded cannot diverge
+(docs/d254):
 
     uv run llm-local-inference/40-download-models.py
 
@@ -32,9 +33,10 @@ neither file is out of scope, and its bytes are prunable.
 The curated manifests are COMMITTED, so a host that only provisions needs no
 GPU, no endpoint and no Hub beyond the download itself: `40-download-models.py`
 reads them, and they carry the projector the generated config passes as
-`--mmproj`. Regenerating them (`30-generate.mjs`) is the step that wants the
-serving host — on a plain prep box it needs `LOCAL_INFERENCE=1` and an existing
-`HF_HUB_CACHE` directory. Pruning does not depend on either: it keeps every
+`--mmproj`. Regenerating them (`30-curate.mjs`) needs no host at all: it reads
+committed facts, so a prep box curates, provisions and records the GGUF facts,
+and only `80-generate-config.mjs` wants the serving host (docs/d254). Pruning
+does not depend on either: it keeps every
 projector the repo manifest of a repo in the set ships, not just the one
 curation picked (docs/d218).
 

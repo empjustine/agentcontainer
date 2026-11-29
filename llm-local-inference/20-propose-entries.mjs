@@ -12,7 +12,7 @@
  *
  * WHY no display rules here: the manifest is the raw record of every quant
  * (pruning keeps a repo's declared pair, docs/d200), so proposing the raw set
- * is the honest offer — 30-generate.mjs applies the display rules when it curates,
+ * is the honest offer — 30-curate.mjs applies the display rules when it curates,
  * and config.d shows what survived. Filtering here would pre-empt that decision
  * and duplicate the rules.
  *

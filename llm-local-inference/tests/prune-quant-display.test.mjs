@@ -1,6 +1,6 @@
 /**
  * @fileoverview prune-quant-display.test.mjs — pins the two rule families
- * 30-generate.mjs owns: quant display (docs/d170, d199, d200, d202) and speculation
+ * 30-curate.mjs owns: quant display (docs/d170, d199, d200, d202) and speculation
  * wiring (docs/d206). The display cases are split by how the knowledge arrived:
  *
  *  - `known/` repos reproduce shapes the committed manifests ALREADY carry, so
@@ -13,7 +13,7 @@
  *    the Q1_0 tag the exclusion list never named, and F32 — alone, beside BF16,
  *    as a repo's only rows, and as a sharded group.
  *
- * WHY THIS SPAWNS A GENERATION INSTEAD OF IMPORTING: 30-generate.mjs's functions are
+ * WHY THIS SPAWNS A GENERATION INSTEAD OF IMPORTING: the rules module's functions are
  * module-private and importing the module runs the generation for real (it
  * writes config.d and, on a host that is not an inference endpoint, exits 94).
  * A temp copy of the unit with a fixture table exercises the committed code path
@@ -80,7 +80,8 @@ function generate(fixtures = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "quant-display-"));
 	try {
 		for (const name of [
-			"30-generate.mjs",
+			"30-curate.mjs",
+			"80-generate-config.mjs",
 			"03-llama-swap-core.json",
 			"05-repos.json",
 			"07-model-entries.json",
@@ -124,14 +125,21 @@ function generate(fixtures = {}) {
 		if (!hubMissing) {
 			mkdirSync(join(dir, "hub"));
 		}
-		const run = spawnSync(process.execPath, [join(dir, "30-generate.mjs")], {
+		const env = {
+			...process.env,
+			LOCAL_INFERENCE: "1",
+			HF_HUB_CACHE: join(dir, "hub"),
+		};
+		const curate = spawnSync(process.execPath, [join(dir, "30-curate.mjs")], {
 			cwd: dir,
 			encoding: "utf8",
-			env: {
-				...process.env,
-				LOCAL_INFERENCE: "1",
-				HF_HUB_CACHE: join(dir, "hub"),
-			},
+			env,
+		});
+		assert.equal(curate.status, 0, curate.stdout + curate.stderr);
+		const run = spawnSync(process.execPath, [join(dir, "80-generate-config.mjs")], {
+			cwd: dir,
+			encoding: "utf8",
+			env,
 		});
 		if (hubMissing) {
 			return { status: run.status, output: run.stdout + run.stderr, dir };

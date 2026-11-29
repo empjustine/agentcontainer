@@ -52,7 +52,7 @@ test("a partial block is completed, never published as-is", () => {
 
 test("piModel reads a price only from a rich listing", () => {
 	// llama-swap's mirrored metadata carries no prices by construction
-	// (llm-local-inference/30-generate.mjs writes reasoning/input/contextWindow/
+	// (llm-local-inference/80-generate-config.mjs writes reasoning/input/contextWindow/
 	// maxTokens), so a block there is not a source.
 	assert.equal(
 		"cost" in

@@ -20,7 +20,14 @@ model entry: every served model keeps serving the flags it serves today.
 
 ## Status
 
-Draft. Nothing landed; the Migration section carries the commits.
+Draft, partly landed. The config band (03/05/07), the keep rule in
+`_serving_set.py` and the runbook's listing step are in f189a89; this record's
+tool band followed: `30-curate.mjs`, `80-generate-config.mjs`,
+`lib/curation.mjs`, the filename-driven `run_all.py` and the freshness gate's
+retired filename. Still open: `45-record-gguf-facts.py` (the fact writer keeps
+its flag), the annotated proposal, and the deletion of the candidate facts and
+cards — the tree still carries the manifests and card mirrors this record
+removes.
 
 ## Problem
 

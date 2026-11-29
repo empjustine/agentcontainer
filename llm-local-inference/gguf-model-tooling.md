@@ -54,7 +54,7 @@ llama.cpp inference. They share two design constraints:
 
 All consume the same canonical model list in
 `llm-local-inference/` (generator owner; file in `lib/`) that drives
-`config.d/10-local-llm-inference.yaml` (via `30-generate.mjs`).
+`config.d/10-local-llm-inference.yaml` (via `30-curate.mjs` + `80-generate-config.mjs`).
 
 ### Shared code policy
 
@@ -73,8 +73,9 @@ different concern, no GGUF parsing.
 
 ### `07-model-entries.json` — cross-language contract
 
-The flat, llama.cpp-shaped schema is consumed by the JS generator
-(`llm-local-inference/30-generate.mjs`) and, until they retire, the Python tools
+The flat, llama.cpp-shaped schema is consumed by the JS rules module
+(`llm-local-inference/lib/curation.mjs`, read by 30-curate and 80-generate-config)
+and, until they retire, the Python tools
 (this directory). Keys:
 
 | Key                                     | Meaning                                                                                                                                                                                                                         | Generator flag                          |
@@ -230,7 +231,7 @@ don't appear verbatim in filenames), this tool downloads the tree listing once
 per repo and persists it as `llm-local-inference/lib/hf-manifests/<org>--<repo>.json`
 (including the resolved commit), then re-implements the heuristic offline.
 
-The audit checks the LABEL, not the served file. `30-generate.mjs` bakes each
+The audit checks the LABEL, not the served file. `80-generate-config.mjs` bakes each
 entry's `--model` from the HF cache and `40-download-models.py` fetches the
 filename in `model`, so llama.cpp never runs `find_best_model` for these
 entries: the `:quant` tells a reader which file the row serves, and the

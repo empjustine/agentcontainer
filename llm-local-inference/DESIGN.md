@@ -35,10 +35,10 @@ relay/proxy machinery is no longer exercised from here.
 
 ## Shape
 
-`30-generate.mjs` (generation — the former gen-lib.mjs + both emitters folded
-into one file, d232; `./node-run.sh llm-local-inference/30-generate.mjs`
-runs it) and `run.py`
-(serve) are strictly separated;
+`30-curate.mjs` (the download plan) and `80-generate-config.mjs` (the `config.d/`
+rendering) are two numbered steps — d254 split the former `30-generate.mjs`,
+which d232 had already folded the emitters into — and both are strictly
+separated from `run.py` (serve);
 `run.py` mounts the generated `config.d/` read-only into the
 `llama-swap:unified-vulkan` image with GPU passthrough + HF-cache mounts and
 publishes LAN **9292** (`HOST_PORT` overrides; in-container 8080) — upstream

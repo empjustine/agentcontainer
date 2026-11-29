@@ -79,7 +79,8 @@ const repos = [
 function fixture(overrides = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "curation-"));
 	for (const name of [
-		"30-generate.mjs",
+		"30-curate.mjs",
+		"80-generate-config.mjs",
 		"20-propose-entries.mjs",
 		"03-llama-swap-core.json",
 	]) {
@@ -117,6 +118,26 @@ function run(dir, script) {
 }
 
 /**
+ * Run the chain the fixture needs: curation, then the renderer. A failure in
+ * either is the fixture's answer, with both logs kept — 30-curate.mjs writes the
+ * plan and 80-generate-config.mjs renders it, so config.d is the last step's work.
+ * @param {string} dir fixture root
+ * @returns {{status: number|null, stdout: string, stderr: string}}
+ */
+function generate(dir) {
+	const curate = run(dir, "30-curate.mjs");
+	if (curate.status !== 0) {
+		return curate;
+	}
+	const render = run(dir, "80-generate-config.mjs");
+	return {
+		status: render.status,
+		stdout: curate.stdout + render.stdout,
+		stderr: curate.stderr + render.stderr,
+	};
+}
+
+/**
  * @param {string} dir fixture root
  * @param {string} repo "org/repo"
  * @returns {Record<string, any>}
@@ -130,7 +151,7 @@ function curated(dir, repo) {
 test("curation plans the pruned file set and the resolved projector", () => {
 	const dir = fixture();
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 
 		const served = curated(dir, "acme/served-GGUF");
@@ -156,7 +177,7 @@ test("curation plans the pruned file set and the resolved projector", () => {
 test("a missing trailing shard falls back to the repo's Engram GGUF", () => {
 	const dir = fixture();
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 		assert.match(result.stdout + result.stderr, /missing trailing shard replaced/);
 		assert.deepEqual(curated(dir, "acme/engram-GGUF").files, [
@@ -179,7 +200,7 @@ test("config.d references only files the curated manifest declares", () => {
 	// undeclared and erases (docs/d218).
 	const dir = fixture();
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 		const layer = JSON.parse(
 			readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
@@ -215,7 +236,7 @@ test("config.d references only files the curated manifest declares", () => {
 test("a curated file disappears when its repo stops serving", () => {
 	const dir = fixture();
 	try {
-		assert.equal(run(dir, "30-generate.mjs").status, 0);
+		assert.equal(generate(dir).status, 0);
 		assert.equal(existsSync(join(dir, "lib", "curated", "acme--sharded-GGUF.json")), true);
 
 		// drop the only sharded entry: the entries decide, not the listing
@@ -223,7 +244,7 @@ test("a curated file disappears when its repo stops serving", () => {
 			join(dir, "07-model-entries.json"),
 			JSON.stringify({ models: modelData.models.filter((m) => !m["hf-repo"].startsWith("acme/sharded")) }),
 		);
-		const again = run(dir, "30-generate.mjs");
+		const again = generate(dir);
 		assert.equal(again.status, 0, again.stdout + again.stderr);
 		assert.equal(existsSync(join(dir, "lib", "curated", "acme--sharded-GGUF.json")), false);
 	} finally {
@@ -284,7 +305,7 @@ test("a repo's n-gram table is not a quantization choice", () => {
 test("a listing without its repos array is refused", () => {
 	const dir = fixture({ repos: "not-an-array" });
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = generate(dir);
 		assert.notEqual(result.status, 0);
 		assert.match(result.stdout + result.stderr, /must carry a repos array/);
 	} finally {
@@ -297,7 +318,7 @@ test("an entry outside the listing is reported, never enforced", () => {
 	// blocked by the listing file that annotates them (docs/d212, d254).
 	const dir = fixture({ repos: repos.filter((repo) => repo !== "acme/served-GGUF") });
 	try {
-		const result = run(dir, "30-generate.mjs");
+		const result = generate(dir);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 		assert.match(result.stdout + result.stderr, /05-repos.json does not list/);
 		// and the entries still won: the served repo is curated

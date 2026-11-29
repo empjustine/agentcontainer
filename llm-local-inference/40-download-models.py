@@ -32,7 +32,7 @@ quants) costs one blob. A fit check must use the deduped number, which is why
 the oids come from the repo manifests rather than a sum of file sizes.
 
 Exit code 1 when a curated file names something the repo manifest does not ship
-(a stale curated set — re-run 30-generate.mjs) or a download fails.
+(a stale curated set — re-run 30-curate.mjs) or a download fails.
 """
 
 import json
@@ -93,7 +93,7 @@ def curated():
     except FileNotFoundError:
         raise SystemExit(
             f"{CURATED} is missing — generate it first: "
-            "LOCAL_INFERENCE=1 ./node-run.sh llm-local-inference/30-generate.mjs"
+            "./node-run.sh llm-local-inference/30-curate.mjs"
         ) from None
     return [json.loads((CURATED / name).read_text()) for name in names if name.endswith(".json")]
 
@@ -188,7 +188,7 @@ def provision(records):
                 "curated file is not in the repo manifest",
                 repo=repo,
                 file=f,
-                hint="the curated set is stale — re-run 30-generate.mjs",
+                hint="the curated set is stale — re-run 30-curate.mjs",
             )
         if missing_facts:
             continue
@@ -214,7 +214,7 @@ def provision(records):
                 "planned file did not land",
                 repo=repo,
                 file=f,
-                hint="upstream moved — re-run 10-fetch-hf-manifests.py, then 30-generate.mjs",
+                hint="upstream moved — re-run 10-fetch-hf-manifests.py, then 30-curate.mjs",
             )
         log.info(
             "repo ensured",

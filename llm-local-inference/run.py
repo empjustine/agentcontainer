@@ -129,14 +129,14 @@ def main() -> None:
 	if not CONFIG_D.is_dir():
 		die(
 			94,
-			"config.d not found — generate it first with ./node-run.sh llm-local-inference/30-generate.mjs",
+			"config.d not found — render it first with ./node-run.sh llm-local-inference/80-generate-config.mjs",
 			dir=str(CONFIG_D),
 		)
 	layer = CONFIG_D / "10-local-llm-inference.yaml"
 	if not layer.is_file():
 		die(
 			94,
-			"no local-inference layer in config.d — this host cannot serve local inference (run ./node-run.sh llm-local-inference/30-generate.mjs on a GPU-capable container host)",
+			"no local-inference layer in config.d — this host cannot serve local inference (run ./node-run.sh llm-local-inference/80-generate-config.mjs on a GPU-capable container host)",
 			dir=str(CONFIG_D),
 		)
 
