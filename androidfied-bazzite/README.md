@@ -14,7 +14,7 @@ references:
     d250,
     workload-sandboxing-prior-art,
   ]
-tags: ["isolation", "bazzite", "profiles", "podman", "object-storage", "tpm", "fuse", "draft"]
+tags: ["isolation", "bazzite", "profiles", "podman", "object-storage", "tpm", "systemd", "draft"]
 ---
 
 # androidfied-bazzite
@@ -24,10 +24,10 @@ user profiles** rather than rootless-container mount shenanigans. Each workload
 class gets its own unprivileged account — the kernel's user separation does the
 isolating, and rootless podman runs inside the profile for the container-shaped
 parts. A workload's home is a fast local directory that is disposable; its
-durable state lives in its own object-store bucket, reached through the S3 API
-under a key sealed to the host's TPM; and it runs as a systemd user unit, not as
-a shell. This page is the folder's front door and its status; it is not the
-contract, which is [DESIGN.md](DESIGN.md).
+durable state lives in its own object-store bucket, reached through an API under
+that workload's own secret; and it runs as a systemd user unit, not as a shell.
+This page is the folder's front door and its status; it is not the contract,
+which is [DESIGN.md](DESIGN.md).
 
 ## Status
 
@@ -36,7 +36,7 @@ requirements with `(unconfirmed)` where a mechanism has not been measured;
 [OPEN-POINTS.md](OPEN-POINTS.md) ranks what blocks, most blocking first, and
 [SPIKES.md](SPIKES.md) carries the measurements that remain, none of them run.
 A reader can build against the contract today and cannot exercise it on a host
-until the store's conditional-write answer is measured.
+until the store's owner confirms the three properties the contract assumes.
 
 ## Why
 
@@ -61,18 +61,19 @@ the hosts the fleet already runs.
   position, the Android concepts that decided something, the rejected
   alternatives.
 - [d255](../docs/d255-androidfied-bazzite-storage-and-sessions.md) — the storage,
-  credential and unit decisions, and the conditional-write finding behind them.
+  secret and unit decisions, the deliberate machine-bound seal, and the envelope
+  that makes keys portable and re-keying cheap.
 
 A helper lands in this folder as one script with its own `lib/` copy of the
 shared kernels it uses, and its tests in `tests/`. Nothing here is a resident
-service: profiles hand each other copies, not calls.
+service: profiles hand each other data through the store's API, not calls.
 
 ## Boundary
 
-The module owns the profile lifecycle and the group catalogue that makes a host
-location reachable — and with it the one helper surface left, since a workload
-runs as its own user unit. It does not own the workload API
-([workload-api](../docs/container-tooling.md)), the object store, or the
-container launchers that consume it: a launcher migrates into a profile and
-keeps its own contract, which is why every migration deletes a slice of the
-mount manifest rather than rewriting the launcher.
+The module owns the profile lifecycle and the per-workload secret's delivery —
+and with it the one helper surface left, since a workload runs as its own user
+unit. It does not own the workload API
+([workload-api](../docs/container-tooling.md)), the object store or its encryption
+layer, or the container launchers that consume it: a launcher migrates into a
+profile and keeps its own contract, which is why every migration deletes a slice
+of the mount manifest rather than rewriting the launcher.

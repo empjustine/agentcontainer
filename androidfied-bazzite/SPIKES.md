@@ -5,19 +5,18 @@ status: draft
 title: "androidfied-bazzite — the measurements that remain"
 parent: androidfied-bazzite
 depends-on: [androidfied-bazzite-design, d255]
-references: [androidfied-bazzite-open-points, d252, d223, d020, workload-sandboxing-prior-art]
-tags: ["isolation", "bazzite", "profiles", "object-storage", "tpm", "measurement", "draft"]
+references: [androidfied-bazzite-open-points, d252, d223, self-hosted-workload-identity]
+tags: ["isolation", "bazzite", "profiles", "object-storage", "secrets", "measurement", "draft"]
 ---
 
 # The measurements that remain
 
 A measurement here runs on one Fedora Atomic host against a pass criterion
 written before it runs; it changes no helper and lands no code. It exists because
-the [contract](DESIGN.md) states requirements no mechanism has caught up with, and
-a mechanism chosen from a design document is a guess with a citation. Several
-earlier entries were answered by decision instead of measurement and are recorded
-below so they are not re-run. The reader is whoever runs the next one; each names
-the [open point](OPEN-POINTS.md) it settles.
+the [contract](DESIGN.md) rests on properties another unit owns and on behavior
+no document can settle. Several earlier entries were answered by decision instead
+of measurement and are recorded below so they are not re-run. The reader is
+whoever runs the next one; each names the [open point](OPEN-POINTS.md) it settles.
 
 ## How a measurement closes
 
@@ -42,6 +41,9 @@ in its record, because those three decide most of the answers.
 - **Starting a session as a profile.** Stood down as a debugging act. A workload
   runs as a user unit of its profile (R9); an interactive
   `sudo machinectl shell` is not a start path and nothing rides on it.
+- **Whether a class gets a device group.** Stood down: it does not, and a
+  workload that wants one loses performance instead (d255). No measurement is
+  taken of a thing the design declines to do.
 - **The shape of a profile account**, the **working tree's footing**, **what
   triggers a wipe**, **whether quotas are enforced**, **whether buckets are
   shared** and **how a profile is named**: answered by ruling in d252 and d255,
@@ -49,7 +51,7 @@ in its record, because those three decide most of the answers.
 
 ## M5 — Two conditional writes against one key
 
-**Open point:** what the store actually promises. **Requirement served:** R10.
+**Open point:** the handshake with the store. **Requirement served:** R10, R6.
 
 Two writers, one key, twice. First both attempt a create with
 `If-None-Match: *`; then both attempt an update with `If-Match` set to an ETag
@@ -62,7 +64,7 @@ different answers to the same question.
 **Pass criterion:** exactly one create succeeds and the other returns a
 documented precondition failure, and the stale update is refused with the ETag
 reported. A store that silently accepts both has answered the question in the
-direction that changes the design, and that answer is as valuable as a pass.
+direction that changes the design, and that answer is worth as much as a pass.
 
 **Second question:** if the shim lacks the headers, does the store's native
 client exist in the image and is it usable from a profile — which decides whether
@@ -70,47 +72,51 @@ a workload speaks S3 at all.
 
 ## M6 — What a fresh image carries
 
-**Open point:** the unit's needs, and the sealing story. **Requirement served:**
-R3, R9, R15, and the host family's three invariants.
+**Open point:** the module's footing on the host. **Requirement served:** R3, R9,
+R15 and the host family's three invariants.
 
-Inventory a freshly installed Atomic host before anything is added: TPM tooling
-and a device node (`/dev/tpmrm0` rather than the raw char device), the
-encryption candidates (`gocryptfs`, `rclone`), the store's client, quota tooling
-for `/var/home`, the SELinux mode, and the systemd version that decides
-`machinectl` and user-unit behavior.
+Inventory a freshly installed Atomic host before anything is added: the TPM
+device node (`/dev/tpmrm0` rather than the raw char device) and its tooling, the
+store's client, the systemd version that decides `machinectl` and user-unit
+behavior, the SELinux mode, and whether `useradd` in fact allocates a
+subuid/subgid slice.
 
-**Pass criterion:** each item is a version or a yes/no in the record, taken from
-the image before a helper touched the host, with the ones that are missing named
-as open points rather than as things to install.
+**Pass criterion:** each item is a version or a yes/no taken from the image before
+a helper touched the host, with anything missing named as an open point rather
+than as something to install.
 
-## M1 — Unseal a credential as a profile and start a unit with it
+## M1 — Give a unit its secret, and keep it from its neighbours
 
-**Open point:** the split key's real split. **Requirement served:** R8.
+**Open point:** how a workload's secret reaches its unit. **Requirement served:**
+R8, R9.
 
-As the profile, unseal a TPM-sealed value and hand it to a process that reaches
-its own bucket. The measurement is what the halves turn out to be: which part the
-unseal returns, what the other part is and where it lives, and what a copied home
-plus a copied environment decrypt on a second host.
+As the profile, start a unit that receives one secret by the chosen surface and
+reaches its bucket with it. Then attempt the same from a second process in the
+same profile and from a second profile.
 
-**Pass criterion:** the unit reaches its bucket on its own host, and the copies
-fail to decrypt anywhere else — both recorded, because the second half is the
-claim and the first half is the mechanism.
+**Pass criterion:** the unit reaches its bucket; the second process in the same
+profile and the second profile both fail, and the record states which surface
+made the difference — environment, file, credential or a call out.
 
-**Second question:** what the TPM refuses after a simulated PCR change, which is
-the recovery entry's input.
+**Second measurement, same run:** a copied home plus a copied environment
+decrypts nothing on a second host, which is the property machine-bound sealing
+buys and the one worth confirming before it is relied on. That half is
+[self-hosted-workload-identity](../docs/self-hosted-workload-identity.md)'s
+ground; this record cites its result rather than repeating the probe.
 
-## M2 — An encrypted view over one bucket, and an interrupted write
+## M2 — A re-wrap that touches no stored object
 
-**Open point:** the encryption layer over an object store. **Requirement served:**
-R7, R10.
+**Open point:** the handshake with the store, second property. **Requirement
+served:** R7.
 
-Over one profile's bucket, mount the encrypted view, read a file, write a file,
-then interrupt a write in the middle. Record what the interruption left behind,
-what a second mount of the same bucket sees, and what each operation cost in
-requests — a FUSE overlay over a remote fetch prices every `stat`.
+Write a known object through the store's layer, record its bytes and its ETag,
+then re-key by re-wrapping the data key and write nothing else. Read the object
+back and re-derive its content.
 
-**Pass criterion:** the four steps work or fail naming the one thing that had to
-be granted, and the interrupted write's residue is described rather than assumed.
+**Pass criterion:** the stored bytes and the ETag are unchanged, the content still
+decrypts, and nothing in the bucket was rewritten. A layer that re-encrypts on
+re-key fails this, and the failure is expensive to discover after a bucket is
+full.
 
 ## M4 — A container unit and a VM unit survive a reboot
 
@@ -118,35 +124,21 @@ be granted, and the interrupted write's residue is described rather than assumed
 R9, R3.
 
 Create the profile, enable lingering, start one container unit and one VM unit,
-reboot, and record which returned. The VM half is the one that reintroduces a
-group: `/dev/kvm` is reached through `kvm`, and a profile that is otherwise empty
-needs it added for that class.
+reboot, and record which returned. The VM half runs _without_ `/dev/kvm` by
+decision, so the measurement is also the answer to "how slow is the simplified
+design" — a number, not a complaint.
 
 **Pass criterion:** both units are visible in `systemctl --user` after the reboot
-without a login, and each failure names the missing permission, group or
-environment as a line in the record.
-
-## M3 — A group in read-only and in read-write mode
-
-**Open point:** shared trees now that buckets are not shared. **Requirement
-served:** R11.
-
-The fallback measurement, worth running because it is the cheap answer to the
-reference farm and the spool: one group added to a profile over a directory
-inside another account's private home, read and write attempted, then the group
-removed. Compare mode bits against a default ACL on the subtree, and count the
-ancestor permissions each needed.
-
-**Pass criterion:** a read works and a write fails for the read-only group, both
-work for the read-write group, neither works once the group is removed — with the
-number of paths whose mode changed recorded.
+without a login, and the VM's startup figure is recorded so the performance trade
+is a measured one rather than a preference. A unit that does not return names the
+missing permission or environment in the record.
 
 ## Order
 
 M5 first: a store without conditional writes changes the design rather than a
-detail, and every other answer is cheaper to make afterwards. M6 second, because
-it decides which candidates exist on the image at all — a missing TPM device or
-`gocryptfs` retires two measurements before they cost a day. M1 and M2 pair:
-unseal, then mount with what was unsealed. M4 and M3 need an account, so they
-follow, and M3 is last because it is the fallback for a ruling the operator has
-not made yet.
+detail, and every later answer is cheaper once it is known. M6 second, because it
+is one afternoon on a clean host and it decides what the next three can even
+attempt. M1 next, because the module's own plumbing is the part nobody else is
+going to measure, and M2 after it, since the store owner's re-wrap answer is worth
+verifying once a workload can reach its bucket at all. M4 last of the four that
+need an account: it is the one whose failure costs a reboot rather than a day.

@@ -2,7 +2,7 @@
 id: d255
 type: module-design
 status: draft
-title: "d255 — androidfied-bazzite: local-disk homes, one bucket per workload, TPM-sealed split keys, and workloads as user units"
+title: "d255 — androidfied-bazzite: local-disk homes, one bucket per workload, per-workload secrets, and workloads as user units"
 parent: androidfied-bazzite
 depends-on: [d252]
 references:
@@ -20,13 +20,11 @@ tags:
   ["androidfied-bazzite", "storage", "object-storage", "tpm", "encryption", "systemd", "profiles"]
 ---
 
-# d255 — androidfied-bazzite: local-disk homes, one bucket per workload, TPM-sealed split keys, and workloads as user units
+# d255 — androidfied-bazzite: local-disk homes, one bucket per workload, per-workload secrets, and workloads as user units
 
-This record settles the questions [d252](d252-androidfied-bazzite.md) left to
-measurement, and answers the conditional-write question that decides whether the
-answers can stand. It carries the decisions, the evidence behind the one finding
-that is a measurement rather than a ruling, and the alternatives rejected. The
-contract those decisions produce is
+This record settles what [d252](d252-androidfied-bazzite.md) left to measurement:
+where a profile's state lives, what the store must provide, what a workload is
+allowed to be, and how it starts. The contract those decisions produce is
 [androidfied-bazzite/DESIGN.md](../androidfied-bazzite/DESIGN.md); what is still
 open is
 [androidfied-bazzite/OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md).
@@ -34,124 +32,142 @@ open is
 ## Status
 
 Draft. The rulings are the operator's; none has been exercised on a host, and no
-helper exists. The conditional-write finding below rests on published upstream
-documentation and on [d223](d223-mailbox-profile-nncp-over-object-storage.md)'s
-reading of the fleet's store, not on a probe — the probe is M5.
+helper exists. The properties this record assumes of the store are another unit's
+scope, stated here as assumptions and checked nowhere yet.
 
 ## Decision
 
 - **The workload home is local disk, and it is not an archive.** A profile's
   home sits on the host's local disk, reasonably fast, disposable. Nothing there
-  is promised to survive. Operating expectation, stated so it is not
-  rediscovered as a failure: an agent does not pull a whole mirror farm into it.
-  Anything meant to last lives in object storage.
+  is promised to survive. Operating expectation, stated so it is not rediscovered
+  as a failure: an agent does not pull a whole mirror farm into it. Anything meant
+  to last lives in object storage.
 - **One bucket per workload.** Each workload owns its own bucket in quadronegro
-  object storage. Buckets are not shared between workloads, and sharing is out
-  of scope rather than merely unimplemented.
-- **Credentials are TPM-sealed and split.** A workload's key exists as a
-  host-generic prefix plus a workload suffix, and the workload's half reaches it
-  as an environment value sealed to the host's TPM. Material that leaks off the
-  host — a copied profile home, a stolen env dump, the bucket's ciphertext —
-  does not decrypt the store. The main credential owner is the TPM; the backup
-  owner is the operator's password manager, for workload data worth keeping.
+  object storage. Buckets are not shared between workloads, and sharing is out of
+  scope rather than merely unimplemented.
+- **The store provides raw storage and nothing above it.** quadronegro stores
+  unencrypted object bytes and implements the conditional writes a caller needs —
+  create-if-absent and update-if-not-changed. It is not where confidentiality
+  lives.
+- **The encryption layer is quadronegro's scope, not this module's.** A layer of
+  the store's own encrypts content; it does not exist yet, and this module neither
+  builds it nor chooses it. What this module requires of it is stated in the
+  contract: content under a data key, the data key wrapped by a separate
+  key-encryption key, so re-keying re-wraps and never re-encrypts the contents,
+  and so a workload's key is portable between hosts.
+- **The project's job here is to make per-workload secrets possible.** If the
+  profile and its unit are correct and secured, whatever runs the workload can
+  hand each store the correct secret and no other. How that secret is held,
+  sealed and unsealed is [self-hosted-workload-identity](self-hosted-workload-identity.md)'s
+  ground; that one secret per workload exists and stays one workload's is this
+  module's.
 - **Reclaim is an operator act.** Storage is reclaimed when the operator decides
   to wipe, never on a schedule. Quotas are supported by the filesystem and are
   expensive to enforce, so nothing is enforced; the accepted consequence is that
   a profile can fill shared disk.
 - **A workload is a systemd user unit in its profile** — a container or a VM —
-  not a shell and not something typed at the operator's terminal. An interactive
-  `sudo machinectl shell` stays available as a debugging act, and stops being the
-  start path.
+  not a shell and not something typed at the operator's terminal. It runs under
+  `user@<uid>.service`, the user manager for that account, which is the only
+  meaning "user unit" carries here. An interactive `sudo machinectl shell` stays
+  available as a debugging act and stops being the start path.
+- **Simplification outranks performance.** A workload that would need a device
+  group to run faster does not get one; a VM runs without hardware acceleration
+  rather than adding `kvm` to an otherwise empty account.
 - **Naming follows Android.** A profile account is spelled Android's way
   (`u0_a301`), not after the workload class.
 
-## The conditional-write finding
+## Machine-bound sealing is deliberate, and keys are still portable
 
-The question asked was whether create-if-absent and update-if-not-changed are
-obtainable through gocryptfs or through the fleet's object store. They are
-obtainable from the store's API, and not from a filesystem layer above it.
+Sealing a secret to one host's TPM is a design point, not a side effect: it is
+what makes material that leaves the host — a copied home, a stolen environment,
+a synced bucket — decrypt nothing. The cost is that possession of the machine is
+part of the credential, and that is the trade the design takes on purpose.
 
-- **The S3 API itself carries both.** `PutObject` takes `If-None-Match` (whose
-  only useful value is `*`) for create-if-absent and `If-Match` with an ETag for
-  update-if-not-changed; AWS shipped the first in August 2024 and extended
-  conditional writes to copy operations in October 2025, and these are ordinary
-  request headers rather than a vendor extension.
-- **The fleet's documented store has them natively and not through its shim.**
-  [d223](d223-mailbox-profile-nncp-over-object-storage.md) records the store's
-  native API carrying `if-match` and `if-none-match`, and the S3-compatibility
-  subset carrying only Put, Get, Head, Delete and multipart. Through the shim
-  both properties are unavailable; that is the difference between a claim
-  protocol and a guess.
-- **gocryptfs cannot supply them.** It is a FUSE overlay that translates POSIX
-  calls onto a backing store and adds encryption, not concurrency. Upstream
-  declines to propagate file locks to backing files
-  (`rfjakob/gocryptfs` issue #39), and its multi-mount safety — `-sharedstorage`
-  in the version that carries it — is built on byte-range locks that an object
-  store does not have. Two mounts racing on one file over an object store have no
-  mutual exclusion to inherit.
-- **rclone adds no coordination.** A `crypt` remote is an encryption wrapper
-  whose concurrency properties are exactly its underlying remote's. rclone's own
-  `serve s3` makes conditional writes atomic against writes through that server,
-  which is serialization inside one process, not a protocol the store enforces.
+Portability is a separate property and it does not come from the seal. It comes
+from wrapping: content is encrypted under a data key, and the data key is wrapped
+under a key-encryption key. Then moving a workload re-wraps the data key for the
+new host, and re-keying the store re-wraps it again — in both cases the
+ciphertext is untouched. The tree already carries both halves of that contrast in
+[android-private-storage-research-plan](android-private-storage-research-plan.md):
+gocryptfs rotates its unlock secret by re-wrapping the master key with the
+ciphertext left alone, while rclone's `crypt` derives its key from a password and
+therefore cannot re-key without decrypting and re-encrypting everything. A layer
+that derives the content key from a passphrase can never satisfy this record;
+a layer that wraps a stored data key satisfies it by construction.
 
-The consequence is a rule rather than a preference: a workload that needs
-create-if-absent or update-if-not-changed has to speak to the store's API. A
-filesystem view gives it files, and gives it no such promise — so the
-coordination path and the content path are different paths, and a design that
-assumes the view carries both is wrong at the point it matters most.
+The backup in the operator's password manager is the second half of portability:
+what it holds is the wrapped data key, so a replacement host, a cleared TPM or a
+board swap is a re-wrap rather than a loss. Restoring it is a deliberate
+re-provisioning on a trusted host, never an automatic step.
+
+## What this module now assumes of another unit
+
+Stated here so the assumption is a contract rather than a hope, and recorded in
+[OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) as the handshake still to
+be confirmed:
+
+- the store implements compute-free conditional writes on an unencrypted object
+  surface, and answers a precondition failure rather than accepting a racy write;
+- the encryption layer exposes an envelope — data key plus wrapping key — with
+  re-wrap as its only re-key operation;
+- a workload's bucket is reachable with that workload's secret and no other.
+
+None of these is this module's to build. All three are this module's to depend on
+knowingly.
 
 ## Consequences
 
 - The checkout stops being a paradox: a working tree lives in the profile's local
-  home, is lost on a wipe by design, and reaches durability by being pushed to the
-  workload's own bucket. What it costs is that an interrupted session can lose
-  uncommitted work, which the operating expectation above makes explicit rather
-  than accidental.
-- An agent that needs a large read-only tree cannot get it from a shared bucket,
-  because nothing is shared. Either each workload pulls its own copy, or the tree
-  is a host path reached by group membership — which contradicts a workload
-  seeing only its own bucket, and is the sharpest open point this record creates.
-- Sealing credentials to a TPM makes a profile's material machine-bound. Moving a
-  workload to another host is a re-provisioning act, not a copy, and the password
-  manager is the only thing that makes it possible.
-- Workloads become observable and restartable through the user manager, which the
-  contract gains and the module has to keep: a unit that dies is visible in
-  `systemctl --user`, and a workload that must not die needs linger enabled for an
-  account that never logs in.
-- Device access is the exception to "groups are an implementation detail": a VM
-  needs `/dev/kvm`, a GPU workload needs `/dev/dri`, and Linux grants both through
-  a group. The empty account of d252 therefore cannot stay empty for a workload
-  class that needs a device.
+  home, is lost on a wipe by design, and reaches durability by being written to
+  the workload's own bucket. The cost is that an interrupted session can lose
+  uncommitted work, which the operating expectation makes explicit rather than
+  accidental.
+- The reference farm and the spool are unaffected by the loss of host-path
+  access, because neither was ever a disk export: both are API-shaped, and the
+  spool's one-way property comes from issuing a writer's secret to one workload
+  and a reader's secret to the other. A data diode built from capability-scoped
+  keys is the design; a data diode built from directory permissions would not
+  have been worth the account.
+- No workload needs a device group, so the empty account of d252 stays empty but
+  for the linger flag — at the price of slower VMs and no accelerated renderer
+  until an open point says otherwise.
+- Sealing being machine-bound turns every move into a re-provisioning act; the
+  wrapped data key is what makes that act possible at all.
 - Unenforced quotas move disk exhaustion from a prevented event to a detected
-  one, so the operator needs a size report to decide what to reclaim — otherwise
-  the first sign of trouble is a full disk.
+  one, so the operator needs a size report to decide what to reclaim.
+- A workload's encryption, and therefore its confidentiality, is exactly as good
+  as a layer this project does not own — which is why the handshake above is a
+  dependency with a name rather than a footnote.
 
 ## Alternatives rejected
 
-- **Share one bucket across workloads.** Removes the per-workload key boundary
-  the split-key scheme exists for, and turns every workload's material into the
-  same secret.
+- **Share one bucket across workloads.** Removes the per-workload secret boundary
+  the whole design rests on, and turns every workload's material into the same
+  secret.
+- **Build the encryption layer in this module.** Two units owning one format, and
+  the store would have to know about key management it deliberately does not
+  implement; the layer belongs where the store's own task owns it.
+- **Derive the content key from a passphrase** (what rclone's `crypt` does). Makes
+  re-keying a full re-encryption and portability a re-upload.
 - **Automatic reclamation** (age-based sweep, quota-triggered eviction). Deletes
-  work the operator did not choose to delete, on a disk that is by definition
-  holding the only copy of uncommitted work.
+  work the operator did not choose to delete, on a disk that by definition holds
+  the only copy of uncommitted work.
 - **Enforce quotas from the start.** The filesystem supports it and the cost is
-  paid on every write; for a workstation with a handful of profiles the
-  enforcement cost buys less than the size report costs to read.
-- **A host-side gocryptfs or rclone mount as the module's mechanism.** d252
-  already rejects the host-side view for scoping; this adds that the view cannot
-  provide the coordination properties the workload needs either, so the view
-  belongs to the workload and the module mounts nothing.
+  paid on every write; for a workstation with a handful of profiles the cost buys
+  less than a size report costs to read.
+- **A host-side gocryptfs or rclone mount as the module's mechanism.** gocryptfs
+  is not part of the design; and no FUSE layer above the store supplies the
+  conditional writes a workload's coordination needs, so a host-side view would
+  be both out of scope and unable to carry the promise.
 - **An interactive shell as the start path.** Leaves no unit to observe, restart
-  or stop, and no place for the sealed credential's unseal step to live.
-- **Splitting the key but keeping one owner for both halves.** If the backup
-  restores both halves, possession is not split at all; the scheme's only honest
-  backup story is that restoring it is a deliberate re-provision on a trusted
-  host.
+  or stop, and no place for the secret's delivery to live.
+- **Grant the device group to keep full speed.** A group on an otherwise empty
+  account, to buy performance for one class, against a design whose first
+  casualty is allowed to be performance.
 
 ## Verification
 
-Nothing is verified: no helper exists, no unit has been started, and no TPM has
-sealed anything in this project. The store's conditional-write behavior has not
-been probed — the finding above is documentation plus d223's reading — so M5 in
-[SPIKES.md](../androidfied-bazzite/SPIKES.md) is the first measurement, because a
-negative answer changes what a workload may rely on.
+Nothing is verified: no helper exists, no unit has been started, and no store
+behaviour has been probed. The three store properties in the handshake are the
+first thing to confirm, because a store without conditional writes changes what a
+workload may rely on rather than a detail.
