@@ -10,6 +10,7 @@ references:
     androidfied-bazzite-design,
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
+    d255,
     workload-sandboxing-prior-art,
     workload-api,
     d020,
@@ -29,7 +30,9 @@ measurements that still decide their mechanisms in
 [androidfied-bazzite/SPIKES.md](../androidfied-bazzite/SPIKES.md), and what
 blocks next in
 [androidfied-bazzite/OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md);
-this record does not restate any of them.
+this record does not restate any of them. The storage, credential and unit
+questions it left to measurement are settled in
+[d255](d255-androidfied-bazzite-storage-and-sessions.md).
 
 ## Status
 
@@ -46,11 +49,11 @@ One Fedora Atomic host carries N isolated workload profiles. A profile is a
 dedicated unprivileged account; the kernel's user separation — the same
 separation Android uses between apps — is the isolation boundary. Container
 shaped workloads run under podman rootless inside the profile; everything else
-runs directly. Nothing crosses a profile boundary by default: durable state lives
-in quadronegro object storage and is reached through its S3 API, and a host
-location becomes reachable only by a group the operator adds. Running something
-as a profile is an operator action — `sudo machinectl shell <account>@ <cmd>` —
-not a module surface.
+runs directly. Nothing crosses a profile boundary by default. Where a profile's
+state lives, how its credential is held and how a workload is started were
+settled after this record was written, in
+[d255](d255-androidfied-bazzite-storage-and-sessions.md); this record keeps the
+decision to start, and that one carries the storage, credential and unit model.
 
 The family the decision covers is every Fedora Atomic host the fleet runs, not
 one machine: the Bazzite deck/desk host that also serves as
@@ -159,9 +162,10 @@ one-shot script instead of a resident service.
 ## Verification
 
 Nothing is verified: no helper exists, so no acceptance check in
-[DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. Three questions the first
-draft planned to measure were settled by decision — host-side view scoping, the
-session helper, and the account shape — and the measurements that remain are
-M1–M4 in [SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass
-criterion written before it runs. No requirement marked `(unconfirmed)` has a
-measured mechanism behind it.
+[DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. The questions this record
+left to measurement were settled by decision in
+[d255](d255-androidfied-bazzite-storage-and-sessions.md) or stood down, and the
+measurements that remain are M1–M6 in
+[SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass criterion
+written before it runs. No requirement marked `(unconfirmed)` has a measured
+mechanism behind it.
