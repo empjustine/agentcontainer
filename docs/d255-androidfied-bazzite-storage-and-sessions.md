@@ -63,10 +63,14 @@ What crosses the boundary, concretely:
   supplies a POSIX-compatible FUSE mountpoint belonging to the workload's own user,
   slow on purpose: compatibility over speed, and no host-wide grant or
   `allow_other` question because the host mounts nothing for anybody.
-- **The workload's own home is a small per-user tmpfs.** The user manager gives
-  each account a runtime directory and a `HOME` on a per-user tmpfs mount: fast,
-  small, gone on reboot. A checkout lives there and is disposable; a working tree
-  that does not fit is out of scope for this side rather than a spill to disk.
+- **The workload's own home is a small per-user tmpfs.** systemd sizes only
+  `$XDG_RUNTIME_DIR`, so the home is a mount something else provides before
+  `user@<uid>.service` runs, with the user manager ordered behind it: a failed mount
+  stops the workload rather than letting it write to a disk home. The hook that
+  carries the mount is a measurement's to choose; what this record fixes is that the
+  cap holds before the workload starts. Fast, small, gone on reboot: a checkout lives
+  there and is disposable, and a working tree that does not fit is out of scope for
+  this side rather than a spill to disk.
 - **A workload is a systemd user unit of its profile** — a container or a VM —
   running under `user@<uid>.service` because lingering made that manager exist,
   not because anyone logged in. An interactive `sudo machinectl shell` stays

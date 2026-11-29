@@ -101,22 +101,40 @@ saw, and the VM's startup figure. That is M2.
 
 ## A full home
 
-**Kind:** missing.
+**Kind:** missing — two questions under one heading, and they rank together because
+the second cannot be measured until the first is chosen.
 
-R4 makes the home a small tmpfs, which buys a clean reclaim story and owes an
-answer to what happens when it fills: a workload that runs out mid-write, a unit
-that restarts into the same wall, or a failure that stops it until an operator
+**What mounts the tmpfs.** R4 says the account's home is a sized tmpfs, and no
+systemd facility makes a `HOME`: it sizes only `$XDG_RUNTIME_DIR`. The ordering is
+available either way — `user@<uid>.service` sits behind
+`BindsTo=user-runtime-dir@<uid>.service`, and a `user@<uid>.service.d/` drop-in can
+add one more dependency — so the open part is which of three hooks carries the mount:
+`HOME` under `/run/user/<uid>`, whose tmpfs is created and sized before the user
+manager starts and costs no host file; a per-account `.mount` unit with
+`RequiresMountsFor=` on that drop-in, which is a real home at the real path and costs
+two host files per profile; or a tmpfs mounted in the unit's own namespace, which is
+cheap and puts the cap in the unit file, where access is ambient again.
+
+Whichever wins, the mount's failure has to stop the workload rather than let it
+write into a disk home, and the mount is a host file R14's list does not yet hold —
+so this entry also decides what `profile create` is allowed to write.
+
+**What a full home does.** R4 makes the home small, which buys a clean reclaim story
+and owes an answer to what happens when it fills: a workload that runs out mid-write,
+a unit that restarts into the same wall, or a failure that stops it until an operator
 acts. The store is no fallback here, because the contract says the home is where a
 checkout lives, and performant disk is a privileged layer the contract does not
-define — so the remedy is out of scope and the entry is only about what the
-module reports when it happens.
+define — so the remedy is out of scope and the entry is only about what the module
+reports when it happens.
 
 The answer is not a ruling so much as a decision about that report, and it decides
 whether a build-heavy workload is merely slow or impossibly so.
 
-**What settles it:** one measurement: fill the tmpfs with a checkout-shaped tree,
-record what the workload sees, whether the unit survives, and what the operator can
-read afterwards. That is M3.
+**What settles it:** one measurement: mount the tmpfs the chosen way, confirm the
+user manager waited for it, fill it with a checkout-shaped tree, and record what the
+workload sees — `ENOSPC` at the writer or an OOM kill, which are different failures
+with different reports — whether the unit survives, what its SELinux label is under
+enforcing, and what the operator can read afterwards. That is M3.
 
 ## Where the unit's tests run
 

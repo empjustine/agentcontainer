@@ -113,13 +113,17 @@ path.
   `user@<uid>.service` exist without a login. No device group, no library group, no
   shared group, no capability: a workload that would want one loses performance
   instead (d255).
-- **R4 — the profile's home is a small per-user tmpfs.** The user manager gives
-  the account a runtime directory and a `HOME` on a per-user tmpfs mount: fast,
-  small, and gone on reboot. A checkout lives there and is disposable. Performant
-  disk access is a privileged layer this contract does not define, so a working
-  tree that does not fit is out of scope rather than a spill to disk, and what a
-  full tmpfs does to a workload is [OPEN-POINTS](OPEN-POINTS.md)'s `A full home`
-  entry. `(unconfirmed)`
+- **R4 — the profile's home is a small per-user tmpfs.** Not the user manager's: it
+  sizes only `$XDG_RUNTIME_DIR`. Something mounts a sized tmpfs at the account's
+  home before `user@<uid>.service` runs, and the manager waits on that mount, so a
+  missing or failed one stops the workload instead of letting it write into a disk
+  home — the fail-closed direction, using the `BindsTo=`/`After=` a
+  `user@<uid>.service.d/` drop-in can add per account. Which hook carries the mount
+  is [OPEN-POINTS](OPEN-POINTS.md)'s `A full home` entry; the mount's path is the
+  real one (`/var/home/…`), and its SELinux label is the host family's problem to
+  hold. A checkout lives there and is disposable. Performant disk access is a
+  privileged layer this contract does not define, so a working tree that does not
+  fit is out of scope rather than a spill to disk. `(unconfirmed)`
 - **R5 — no persistence by default; persistence is a capability.** A workload
   starts with no store access: no mount, no bucket, no key. Persistence becomes
   available only as a capability granted to its identity, and a grant names that

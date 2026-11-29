@@ -84,17 +84,21 @@ the VM's startup figure is recorded so the performance trade is a measured one
 rather than a preference. A unit that does not return names the missing permission,
 group or environment in the record.
 
-## M3 — A full home
+## M3 — A full home, mounted before the user manager
 
 **Open point:** a full home. **Requirement served:** R4.
 
-Fill a profile's tmpfs with a checkout-shaped tree until writes fail, then record
-what the workload sees, whether the unit survives the failure, whether a restart
-lands in the same wall, and what an operator can read afterwards.
+Two steps, because the second needs the first: mount the account's home the chosen
+way and confirm `user@<uid>.service` waited for it (a failed mount stops the
+workload rather than letting it write to a disk home), then fill it with a
+checkout-shaped tree until writes fail and record what the workload sees, whether the
+unit survives, whether a restart lands in the same wall, and what an operator can
+read afterwards.
 
-**Pass criterion:** the failure is one the workload can see and name, the unit's
-behavior is recorded rather than guessed, and the record states what the module
-reports — so "a build-heavy workload is slow here" and "a build-heavy workload is
-impossible here" stop being the same sentence. The remedy is out of scope: a
-performant disk is a privileged layer the contract does not define, so the record
-says what a workload does without one rather than what would be granted to it.
+**Pass criterion:** the mount happens before the user manager exists, its failure
+fails the workload, and the fill produces a named failure — `ENOSPC` at the writer or
+an OOM kill by `systemd-oomd`, which report differently and must not be conflated —
+with the unit's behavior and the home's SELinux label recorded under the host family's
+enforcing mode. The remedy is out of scope: a performant disk is a privileged layer
+the contract does not define, so the record says what a workload does without one
+rather than what would be granted to it.
