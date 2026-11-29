@@ -13,7 +13,7 @@ tags: ["gguf", "offload", "moe", "speculation", "measurement"]
 Three llama-server knobs change where weights live, and every one of them trades
 VRAM against throughput in a way a committed config cannot guess. This document
 is the measurement plan for them, not a rule: when one of them earns a default,
-the rule moves into `llama-swap-core.json` or the table and this file loses the
+the rule moves into `03-llama-swap-core.json` or the table and this file loses the
 paragraph.
 
 It is written against build `61dbf49` (`llama-server --version` reports
