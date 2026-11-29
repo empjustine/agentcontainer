@@ -4,12 +4,13 @@ type: module-design
 status: draft
 title: "androidfied-bazzite — the workload isolation contract"
 parent: androidfied-bazzite
-depends-on: [d252, d255]
+depends-on: [d252, d255, d256]
 references:
   [
     d250,
     d129,
     d223,
+    d256,
     workload-api,
     environments,
     workload-sandboxing-prior-art,
@@ -66,9 +67,11 @@ identity was given. Nothing is granted to an account, a group, a path or a host.
 
 The consequence is a small and reviewable problem: no ambient access to withdraw,
 no per-store configuration to keep in step, and no path by which a workload that
-was granted nothing can still reach something. What is left open is what issues a
-capability and how a grant is requested and revoked — and even that shrinks, because
-its subject is a secret rather than a machine.
+was granted nothing can still reach something. What asks for a capability is one
+narrow verb on a socket the workload may connect to and not manage, and the answer
+is the kernel's own statement of which uid is asking
+([d256](../docs/d256-workload-attestation-and-issuance.md)) — the channel is as
+narrow as the grant.
 
 ## No privileged layer
 
@@ -138,13 +141,18 @@ path.
   mounts nothing and stores nothing. Everything behind the mount — encryption
   shape, re-keying, bucket lifecycle, reclamation, size reporting — is the store's,
   and this module scopes none of it.
-- **R7 — the identity is the thing that gets issued against.** Every capability is a
-  secret bound to one workload's identity, and a secret is never shared between
-  workloads, stored in an account, or granted to a group, a path or a host. Until
-  the vault carries workload identities, no capability can be scoped to anything
-  and the module grants nothing — so user separation stops a workload browsing
-  another's files without stopping it reading another's secret
-  ([d129](../docs/d129-agent-vault-2.md)). That is the register's first entry.
+- **R7 — a capability is issued over an attested socket, and the request names
+  nobody.** A root-owned issuer owns `/run/agentcontainer/identity/<uid>.sock`
+  (directory 0700, socket 0600 to that uid); it reads the peer's credentials from
+  the kernel, resolves `uid → workload` itself, and asks the agentcontainer vault
+  for that workload's secrets only. The request carries no identity — a client that
+  could name a workload could forge the name — and the issuer refuses a uid that is
+  not a provisioned workload account. A secret is never shared between workloads,
+  stored in an account, or granted to a group, a path or a host. Until the vault
+  answers narrowly, no capability can be scoped and the module grants nothing — so
+  user separation stops a workload browsing another's files without stopping it
+  reading another's secret
+  ([d129](../docs/d129-agent-vault-2.md), [d256](../docs/d256-workload-attestation-and-issuance.md)).
   `(unconfirmed)`
 - **R8 — nothing durable is this module's to manage.** A helper creates and
   deletes workloads; it does not list, size, sweep, archive or delete what the
@@ -240,6 +248,9 @@ The checks that decide whether the contract holds, each in one line for a test:
 - a workload with no capability reaches no store at all, and one that was granted
   one reaches its own bucket and neither another workload's nor a host path
   outside its home (R5, R6, R9).
+- a second uid cannot open the identity socket, a request naming another workload
+  obtains nothing, and no secret appears in the workload's environment or its home
+  (R7).
 - its unit starts at boot without a login and is visible in `systemctl --user`
   (R10).
 - its checkout does not survive a reboot, and nothing it needed was durable in

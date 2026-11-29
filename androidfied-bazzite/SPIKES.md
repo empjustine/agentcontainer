@@ -5,7 +5,7 @@ status: draft
 title: "androidfied-bazzite — the measurements that remain"
 parent: androidfied-bazzite
 depends-on: [androidfied-bazzite-design, d255]
-references: [androidfied-bazzite-open-points, d252, d129]
+references: [androidfied-bazzite-open-points, d252, d129, d256]
 tags: ["isolation", "bazzite", "profiles", "ephemeral", "measurement", "draft"]
 ---
 
@@ -41,9 +41,12 @@ in its record, because those three decide most of the answers.
 - **Whether persistence is ambient.** Stood down: it is not. A workload is born
   with no store access and persistence arrives as a capability issued against its
   identity (R5, R7), so there is no default reach to measure.
-- **How a workload's secret is held and delivered.** Stood down to the vault
-  ([d129](../docs/d129-agent-vault-2.md)). While secrets are mixed there is
-  nothing on this side to measure but the absence.
+- **How a workload's secret is held and delivered.** Stood down: the mechanism is
+  decided ([d256](../docs/d256-workload-attestation-and-issuance.md)) — a root-owned
+  issuer owns a per-uid socket, the kernel's peer credentials say who is asking, and
+  the request names nobody. Its checks are behavioural and belong in this module's
+  tests, because they exercise code rather than establish a host fact; only the
+  vault's ability to answer narrowly is still owed, and another unit owns it.
 - **A host-side view scoped to one profile**, its `allow_other` line, and the
   per-grant systemd mount unit. Stood down: the store supplies a mount that
   belongs to the workload's own user (R6), so no host-wide view exists to scope.

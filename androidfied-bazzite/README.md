@@ -11,6 +11,7 @@ references:
     androidfied-bazzite-spikes,
     d252,
     d255,
+    d256,
     d250,
     workload-sandboxing-prior-art,
   ]
@@ -42,9 +43,11 @@ Draft, and no helper is implemented. The contract exists and states the
 requirements with `(unconfirmed)` where a mechanism has not been measured;
 [OPEN-POINTS.md](OPEN-POINTS.md) ranks what blocks, most blocking first, and
 [SPIKES.md](SPIKES.md) carries the three measurements that remain, none of them
-run. One limitation is stated where it stands rather than left implicit: while
-workload secrets are mixed, the module buys user separation and not secret
-isolation.
+run. One limitation is stated where it stands rather than left implicit: a workload
+proves which workload it is over its own root-owned socket
+([d256](../docs/d256-workload-attestation-and-issuance.md)), so the channel cannot
+be turned on another workload — but what the vault holds is still mixed, and until
+it answers narrowly the module buys user separation and not secret isolation.
 
 ## Why
 

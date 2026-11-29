@@ -11,6 +11,7 @@ references:
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
     d129,
+    d256,
     d046,
     self-hosted-workload-identity,
     d250,
@@ -56,6 +57,9 @@ What crosses the boundary, concretely:
 - **A capability is how a workload reaches its own bucket.** The secret the store
   accepts carries that workload's bucket and no other workload's, so the same
   mechanism that scopes persistence also scopes the FUSE mount that comes with it.
+  The secret arrives over a root-owned socket that answers only for the connecting
+  uid ([d256](d256-workload-attestation-and-issuance.md)), which makes the channel
+  as narrow as the grant.
 - **Conditional writes, encryption shape, re-keying, bucket lifecycle,
   reclamation and size reporting are all the store's.** A workload that needs
   create-if-absent or update-if-not-changed asks the API, not the mount.
@@ -94,11 +98,13 @@ What crosses the boundary, concretely:
 
 ## What is not isolation yet
 
-Workload secrets are, for the moment, more or less mixed, and mixed secrets are
-not isolation. The fix belongs to the vault task
-([d129](d129-agent-vault-2.md), [d046](d046-infisical-run.md)): workload
-identities are one of its responsibilities, and until it carries them the module
-buys user separation and nothing about who can read whose secret.
+The channel is scoped before the vault's contents are. A workload proves itself by
+connecting to its own root-owned socket, and the issuer resolves `uid → workload`
+itself, so no workload reaches another's secret through the one path secrets are
+handed out ([d256](d256-workload-attestation-and-issuance.md)). What remains mixed
+is what the vault holds and how broadly it answers: the vault task
+([d129](d129-agent-vault-2.md), [d046](d046-infisical-run.md)) owes a per-workload
+scope, and until it answers narrowly the issuer has nothing narrow to relay.
 
 The same pending work supplies the second half of a sessionless unit's
 environment. A per-user tmpfs answers the runtime directory and `HOME`; the bus

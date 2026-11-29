@@ -11,6 +11,7 @@ references:
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
     d255,
+    d256,
     workload-sandboxing-prior-art,
     workload-api,
     d020,
@@ -101,12 +102,15 @@ storage story is context rather than a source of requirements.
   own bucket, and no table sits between. That the key is one workload's rather
   than a mixed secret is the vault's work, and it is the first entry in
   [OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) for exactly that
-  reason.
+  reason; how the key reaches the workload is decided
+  ([d256](d256-workload-attestation-and-issuance.md)).
 
-Android's IPC layer is deliberately not copied. There is no binder equivalent
-between profiles: a profile hands data to another through the store — files, not
-calls — which keeps every helper a one-shot script instead of a resident
-service.
+Android's IPC layer is not copied between profiles. A profile hands data to
+another through the store — files, not calls — so no profile talks to another and
+the helpers stay one-shot scripts. The one exception is not between profiles: a
+workload asks a root-owned issuer for the secret of its own identity over a local
+socket ([d256](d256-workload-attestation-and-issuance.md)), and the kernel's
+statement of which uid connected is the whole authentication.
 
 ## Consequences
 
@@ -125,10 +129,12 @@ service.
   store — which also means every workload's persistence path is
   object-storage-shaped, and the mechanics of that side are quadronegro's.
 - File separation is structural: one profile's leaked environment cannot read
-  another's, because it cannot read another's home. Secret separation is not
-  structural yet — workload secrets are mixed until the vault carries workload
-  identities, and the module states that instead of letting the file separation
-  imply more.
+  another's, because it cannot read another's home. Secret separation is structural
+  on the read path — a workload asks over its own socket and the issuer resolves the
+  asking uid itself, so no request reaches another workload's secret — and what is
+  not structural yet is the vault's contents: workload secrets stay mixed until the
+  vault scopes an answer to one workload, and the module states that instead of
+  letting the file separation imply more.
 - Every profile costs a real account on the host and a slice of host memory: an
   identity the operator does not treat as their own.
 

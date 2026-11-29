@@ -32,40 +32,41 @@ reasoning stays checkable.
 
 ## The ranking
 
-| rank | point                                              | kind      |
-| ---- | -------------------------------------------------- | --------- |
-| 1    | Workload identity, and a capability issued from it | missing   |
-| 2    | What the image carries                             | missing   |
-| 3    | Whether a sessionless unit starts what we need     | missing   |
-| 4    | A full home                                        | missing   |
-| 5    | Where the unit's tests run                         | ambiguous |
-| 6    | The class label under Android naming               | ambiguous |
+| rank | point                                          | kind      |
+| ---- | ---------------------------------------------- | --------- |
+| 1    | The vault's narrow answer to the issuer        | missing   |
+| 2    | What the image carries                         | missing   |
+| 3    | Whether a sessionless unit starts what we need | missing   |
+| 4    | A full home                                    | missing   |
+| 5    | Where the unit's tests run                     | ambiguous |
+| 6    | The class label under Android naming           | ambiguous |
 
-## Workload identity, and a capability issued from it
+## The vault's narrow answer to the issuer
 
 **Kind:** missing — and it belongs to another unit's work, not to a ruling here.
 
-Everything the contract does rest on one mechanism: a workload has an identity, and a
-capability is issued against it. That is what scopes persistence and what a grant
-would be revoked from, so until it exists the module can create an account and
-nothing more — a workload with no identity cannot be granted its own bucket and
-cannot be trusted with another's. The work is the vault task's
+The mechanism is decided
+([d256](../docs/d256-workload-attestation-and-issuance.md)): a root-owned issuer
+owns a per-uid socket, reads the peer's credentials from the kernel, resolves
+`uid → workload` itself, and asks the vault for that workload's secrets only. What
+the vault owns is the narrow answer — that a request scoped to one workload
+returns that workload's secrets and nothing else, and what the issuer presents to
+prove itself. Workload identities are one of that task's responsibilities
 ([d129](../docs/d129-agent-vault-2.md), [d046](../docs/d046-infisical-run.md)),
-where workload identities are one responsibility among several, and the same
-identities are what a unit's bus address would answer to — so the sessionless unit's
-environment is short one piece until they land.
+and the same identities are what a unit's bus address would answer to, so the
+sessionless unit's environment is short one piece until they land.
 
-This ranks first because it is not one requirement among the seventeen: it is the
-mechanism every capability runs through, and it decides whether the module can say
-_isolation_ or only _isolation of files_.
+This ranks first because it is the mechanism every capability runs through, and it
+decides whether the module can say _isolation_ or only _isolation of files_.
 
-Asking for and revoking a capability is the same question as issuing one, which is
-why it is answered here rather than as an entry of its own: a request is what the
-issuer answers, and a revocation is what the issuer stops answering.
+Asking for and revoking a capability is one verb rather than two: the workload
+connects and asks for what its uid is entitled to, and revoking is the issuer
+answering nothing. That is why neither has an entry of its own.
 
-**What settles it:** the vault carrying a per-workload identity, then two tests on
-this side — a workload with no capability reaches no store at all, and a granted one
-reaches its own bucket and fails on another's.
+**What settles it:** the vault scoping an answer to one workload, then the
+behavioural checks on this side — a second uid cannot open the socket, a request
+naming another workload obtains nothing, no secret appears in the workload's
+environment or its home, and an ungranted workload reaches no store at all.
 
 ## What the image carries
 
@@ -177,10 +178,12 @@ per-user tmpfs and a checkout there is disposable · an unreachable store is a d
 of service, with no buffering · a workload is created and deleted and is ephemeral
 by construction · no device group, and performance is the accepted casualty ·
 sealing is machine-bound on purpose and keys are portable by wrapping, both on the
-persistence side · a privileged layer — performant disk access, a GPU, hardware
-virtualization — is outside the contract entirely, undefined rather than deferred,
-and a workload that would want one runs without it · profiles are named Android's
-way.
+persistence side · how a secret reaches a unit: a root-owned issuer answering one
+narrow verb on a per-uid socket, authenticated by the kernel's peer credentials and
+by nothing the client can name (d256) · a privileged layer — performant disk access,
+a GPU, hardware virtualization — is outside the contract entirely, undefined rather
+than deferred, and a workload that would want one runs without it · profiles are
+named Android's way.
 
 Two of those deserve their owner named rather than an entry: sealing and the
 portable wrapped key are [self-hosted-workload-identity](../docs/self-hosted-workload-identity.md)
@@ -194,7 +197,8 @@ store promises and how to probe it (the store's task owns it, and the answer is 
 key plus a slow mount); whether conditional writes are obtainable through a
 filesystem layer (the API carries them, and the mount is slow on purpose); where a
 split secret's two halves live (one key per workload, given to the account); how a
-secret reaches a unit (the vault's work);
+secret reaches a unit (a root-owned issuer, one narrow verb, kernel peer
+credentials);
 what a wipe is and what a size report says (persistence, not here); what happens
 offline (a denial of service, accepted); whether the home is disk or memory (a
 per-user tmpfs, because performant disk is a privilege this contract does not
