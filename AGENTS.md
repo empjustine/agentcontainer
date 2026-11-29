@@ -171,10 +171,12 @@ arguing with the gate.
   instead of copying a message and dropping the original. A diagnostic that
   swallows the upstream stack hides the step that failed, which the
   maintainable/observable priority forbids.
-- **Environment/secrets are an explicit chain step**: the repo-root
-  `./environment.sh <script>` does the one vault round-trip, then `exec`s the
-  target. Consumers read plain env and never load secrets; there is exactly
-  one loader and no unit owns it (`./environment.sh`).
+- **Environment/secrets are an explicit chain step, owned by `vault/`**
+  (docs/d255): `./vault/environment.sh <script>` does the one vault round-trip,
+  then `exec`s the target. Consumers read plain env and never load secrets, and
+  the unit that owns them is the one place a second acquisition path (a
+  TPM-sealed file, another vault) can appear without every consumer learning
+  about it.
 - **The dev toolchain has one install path** (`./dev-tools.sh`, docs/d139): a
   single pin table, `mise exec` on a dev host, the host's own binaries on
   Termux/mise-less hosts, nothing installed under `DEV_TOOLS_PROFILE=none`. mise

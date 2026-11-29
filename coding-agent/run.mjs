@@ -2,13 +2,13 @@
  * @fileoverview run.mjs — coding-agent launcher: ALWAYS the container sandbox
  * (docs/d059). A host with no podman/docker has no sandbox to launch, so there
  * is nothing here to fall back to — run pi itself under the same chain
- * instead: `./environment.sh pi`.
+ * instead: `./vault/environment.sh pi`.
  *
  * The environment is loaded EXPLICITLY, before this launcher runs:
  *
- *   ./environment.sh ./node-run.sh coding-agent/run.mjs
+ *   ./vault/environment.sh ./node-run.sh coding-agent/run.mjs
  *
- * That chain (./environment.sh — the ONE infisical round-trip, on the host,
+ * That chain (./vault/environment.sh — the ONE infisical round-trip, on the host,
  * outside any sandbox) injects the vault into plain environment variables;
  * this launcher consumes env only — it never loads, fetches or caches secrets
  * itself, and the host login state never leaves the host.
@@ -520,7 +520,7 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 		workload = workload_rw(workload, hostDir, guestDir);
 	}
 	workload = workload_workdir(workload, workdir);
-	// Secrets! The host-side loader (./environment.sh — the launcher is exec'd
+	// Secrets! The host-side loader (./vault/environment.sh — the launcher is exec'd
 	// through it) put the vault keys in THIS process's environment; the
 	// allowlist forwards them into the sandbox like the llm-local-inference run
 	// path (only non-empty values are forwarded). The host HF cache stays out
@@ -691,7 +691,7 @@ function requireBackend() {
 	const backend = detectBackend(hostFs);
 	if (backend === null) {
 		throw failure(
-			"no workload backend available (need podman or docker) — no sandbox here; run pi directly: ./environment.sh pi",
+			"no workload backend available (need podman or docker) — no sandbox here; run pi directly: ./vault/environment.sh pi",
 			EXIT_BACKEND,
 		);
 	}

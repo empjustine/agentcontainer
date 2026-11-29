@@ -25,7 +25,7 @@ subset/step argument (a mode would be a flag in disguise, docs/d212). Exit code
 is the failing step's own code.
 
 Secrets (HF_TOKEN) arrive as plain environment through the explicit chain:
-./environment.sh uv run llm-local-inference/run_all.py. Nothing is fatal on a
+./vault/environment.sh uv run llm-local-inference/run_all.py. Nothing is fatal on a
 missing token: gated repos log a warning and the sweep continues.
 
 Usage: uv run llm-local-inference/run_all.py

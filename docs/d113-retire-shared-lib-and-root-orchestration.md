@@ -103,9 +103,9 @@ the folder is implied by it. `lib/` at the repo root is deleted.
 
 The repo root is **not a unit** and no unit imports from it:
 
-- `environment.sh` stays because there is exactly one vault loader per repo —
+- `vault/environment.sh` stays because there is exactly one vault loader per repo —
   duplicating it would multiply the secret-handling surface.
-  `provision-termux.sh`, `log.sh` and `node-run.sh` stay because the operator
+  `vault/provision-infisical.sh`, `log.sh` and `node-run.sh` stay because the operator
   scripts and the sweep below invoke them.
 - `lint.sh`, `check-types.sh`, `test.sh` and `vm-bench.sh` stay because QA is
   the maintainer's view _across_ units. The sweep is allowed to read unit files
@@ -165,7 +165,7 @@ it is the answer to "why does this folder have a `lib/` at all?":
 | `pi-cline-pass-provider/`, `pi-hyper-provider/`, `pi-synthetic-provider/`, `pi-verboo-provider/` | `cloud-providers.mjs`+`.json` (its one row), `canonical-json.mjs`, `artifact.mjs`, `log.mjs`, `node-run.sh`                                                                                                                                              |
 | `pi-opencode/`, `pi-mistral/`                                                                    | `cloud-providers.mjs`+`.json` (its rows), `node-run.sh`                                                                                                                                                                                                  |
 | `git/`                                                                                           | `log.mjs`/`log.sh`, `artifact.mjs`, `canonical-json.mjs`, `node-run.sh`, `node-run.ps1` (`docs/d062`)                                                                                                                                                    |
-| repo root                                                                                        | nothing importable: `environment.sh`, `provision-termux.sh`, `log.sh`, `node-run.sh`, `npm-tools.sh` (`docs/d107`) + the QA sweep                                                                                                                        |
+| repo root                                                                                        | nothing importable: `log.sh`, `node-run.sh`, `npm-tools.sh` (`docs/d107`) + the QA sweep                                                                                                                                                                 |
 
 This table is the state d113 landed. Two later records thin it further without
 reopening the copy-unit rule: `docs/d118` deletes the `pi-*` family's `lib/`

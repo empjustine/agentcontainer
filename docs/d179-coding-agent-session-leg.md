@@ -52,7 +52,7 @@ docs/d216; the warehouse shapes and the collection contract stand.
 ## What matches
 
 - **The warehouse and its toolchain.** Both legs target MotherDuck through the
-  vault token chain (`./environment.sh`, d046) and the pinned duckdb CLI.
+  vault token chain (`./vault/environment.sh`, d046) and the pinned duckdb CLI.
 - **The schema shape.** d167's "guaranteed columns plus a JSON payload catch-all"
   is the same promotion rule the listener applies to visits: keep only what a
   query needs in columns, and the rest verbatim.

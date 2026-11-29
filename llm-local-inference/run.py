@@ -6,7 +6,7 @@
 """run.py — llama-swap launcher for LOCAL GGUF inference (rootless podman
 hosts only, d249). Entered as::
 
-    ./environment.sh uv run llm-local-inference/run.py
+    ./vault/environment.sh uv run llm-local-inference/run.py
 
 Cloud/remote relaying is served by ../estige — this launcher runs the single
 llama-swap instance that owns local llama.cpp serving.
@@ -48,7 +48,7 @@ Env overrides:
                        the launcher binds HF_HOME, not its hub child
 
 Secrets: arrive as plain environment — loaded by the explicit chain
-(./environment.sh, the ONE infisical round-trip). TLALOCAYOTL_API_KEY is the
+(./vault/environment.sh, the ONE infisical round-trip). TLALOCAYOTL_API_KEY is the
 tlalocayotl provider row's own key — the fact table's local-farm row, whose id
 is still `llama-swap` (the provider's former name; earlier still `bazzite`) —
 and it doubles as this instance's inbound bearer because that row IS this
@@ -147,7 +147,7 @@ def main() -> None:
 	# carries).
 	api_key = os.environ.get("TLALOCAYOTL_API_KEY", "").strip()
 	if not api_key:
-		die(91, "TLALOCAYOTL_API_KEY is empty — load it through ./environment.sh")
+		die(91, "TLALOCAYOTL_API_KEY is empty — load it through ./vault/environment.sh")
 
 	if not shutil.which(PODMAN):
 		die(
@@ -216,7 +216,7 @@ def main() -> None:
 		"0.0.0.0:8080",
 	]
 	# No infisical wrapper here: the values were loaded by the explicit chain
-	# (./environment.sh) and are forwarded as plain env above.
+	# (./vault/environment.sh) and are forwarded as plain env above.
 	launched = subprocess.run(argv, check=False)
 	if launched.returncode != 0:
 		die(launched.returncode, "container launch failed", image=image)

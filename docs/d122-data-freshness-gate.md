@@ -44,7 +44,7 @@ Each unit answers with its own contract; the script knows no payload formats:
 
 **A key-gated listing without its key is skipped, not failed.** `pi-verboo-provider`'s
 listing is auth-gated; a dev box without the vault is a normal state, so the
-skip names the unit and the variable, and `./environment.sh ./freshness.sh`
+skip names the unit and the variable, and `./vault/environment.sh ./freshness.sh`
 includes it. A gate that fails on an absent secret teaches people to ignore it.
 
 **coding-agent is deliberately absent.** Its generator falls back per source

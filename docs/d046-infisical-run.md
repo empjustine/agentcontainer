@@ -8,18 +8,24 @@ parent: architecture
 
 # d046 — `infisical run` replaces the hand-rolled vault loader
 
+> **Superseded in part (2026-11-29, docs/d255).** The loader and its
+> provisioning script moved out of the repo root into the `vault/` unit, which
+> now owns them: `./vault/environment.sh` and `./vault/provision-infisical.sh`.
+> The chain's contract below is unchanged — one `infisical run`, then `exec` the
+> target with the vault as plain env.
+
 **Date:** 2026-09-18
 **Status:** adopted · target resolution extended by **d059** — a bare
-command on PATH is a valid target (`./environment.sh pi`), and a PATH hit
+command on PATH is a valid target (`./vault/environment.sh pi`), and a PATH hit
 must actually execute to count.
-**Supersedes:** the custom loader mechanics of `./environment.sh`
+**Supersedes:** the custom loader mechanics of `./vault/environment.sh`
 (exit-96 empty-vault pre-flight, in-process dotenv parser, `secrets
 --output=dotenv` + parse + exec chain); the chain _contract_ is unchanged.
 
 ## Context
 
-`./environment.sh` was the repo's explicit env chain:
-`./environment.sh <script>` — fetch the vault, inject it into the
+`./vault/environment.sh` was the repo's explicit env chain:
+`./vault/environment.sh <script>` — fetch the vault, inject it into the
 environment, `exec` the target. The _contract_ (consumers read plain env,
 never load secrets, no `.env` files, fatal on failure) was repo policy; but
 the _mechanism_ — an `infisical secrets --output=dotenv` round-trip captured
@@ -37,7 +43,7 @@ in memory, nothing on disk, same one-round-trip guarantee.
 The loader is reduced to the three things the CLI does not own:
 
 1. **Binary resolution** — `$INFISICAL_BIN` › `~/Infisical/cli/infisical`
-   (the Termux/Android source build, `lib/provision-termux.sh`) › PATH ›
+   (the Termux/Android source build, `vault/provision-infisical.sh`) › PATH ›
    `mise x infisical@latest`. Repo provisioning policy; the CLI cannot know
    about the checkout build.
 2. **Pinned identity** — `INFISICAL_API_URL` / `INFISICAL_PROJECT_ID`
@@ -85,12 +91,12 @@ Everything else is deleted with the mechanism:
 
 ## Consequences
 
-- `./environment.sh`: ~160 lines → ~100, of which ~60 are the header
+- `./vault/environment.sh`: ~160 lines → ~100, of which ~60 are the header
   contract. Mechanism prose ("in-memory here-string parse", "never a file
   on disk", "no wrapper process left behind") is gone from the header and
   from every doc that narrated it (architecture, requirements FR-L2,
   container-tooling, README, d032, termux-serving, workload-runtime.sh,
-  provision-termux.sh, coding-agent/run.sh).
+  vault/provision-infisical.sh, coding-agent/run.sh).
 - The chain contract is untouched: same invocation, same consumers-read-
   plain-env rule, same exit codes except 96 (retired). No consumer changed.
 - The stale "checked-in .infisical.json" references in comments

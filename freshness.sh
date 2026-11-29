@@ -38,7 +38,7 @@
 # variable. Run through the env chain to include those units:
 #
 #   ./freshness.sh                  # public listings only
-#   ./environment.sh ./freshness.sh # everything, with the vault keys
+#   ./vault/environment.sh ./freshness.sh # everything, with the vault keys
 #
 # Usage: ./freshness.sh [--quiet]   (from any directory)
 
@@ -101,7 +101,7 @@ for dir in ./*/; do
 	secret=$(requires_secret "$unit")
 	if [ -n "$secret" ] && [ -z "$(printenv "$secret" || true)" ]; then
 		log_warn "skipped — no credential for its listing" \
-			unit="$unit" env="$secret" hint="./environment.sh ./freshness.sh"
+			unit="$unit" env="$secret" hint="./vault/environment.sh ./freshness.sh"
 		skipped=$((skipped + 1))
 		continue
 	fi

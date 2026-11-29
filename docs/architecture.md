@@ -128,7 +128,7 @@ code, not its way of being started.
   `workload-*.jq` filters) is gone: `estige/` retired its copy with the
   packaging change (docs/d120) and `llm-local-inference/` with the runner move
   to python (`run.py`, d170). Secrets are NOT part of it: loading is the
-  explicit `./environment.sh` chain (below). It was the one kernel with more
+  explicit `./vault/environment.sh` chain (below). It was the one kernel with more
   than one consumer, so its copies were the ones most likely to diverge —
   deliberately (d113); one consumer is left.
 - `log.sh` / `log.mjs` / `log.py` — the structured loggers (per language). In
@@ -179,22 +179,25 @@ What stays at the repo root is **not importable by any unit** — nothing a unit
 imports lives up there — with the two runner exceptions above, which units
 execute rather than import. The rest is operator files and the QA sweep.
 
-- `environment.sh` — THE environment loader: `infisical run` fetches the
-  vault and spawns the named script with it as plain env
-  (`./environment.sh ./node-run.sh coding-agent/run.mjs`, docs/d046). Consumers
-  read plain env and never load secrets themselves; a failing vault is
-  fatal here via the CLI's own exit code. Exactly one loader per repo is the
-  invariant (docs/d113).
-- `provision-termux.sh` — Termux provisioning (pkg node/jq + the infisical
-  CLI source build; the former root `build.sh`), exec'd by `estige/build.mjs`
-  for the Termux target. Stays shell on purpose — every path in it is
-  Termux-only and untestable from a container host.
 - `node-run.sh`, `npm-run.sh`, `log.sh` — the runners every unit executes
   (docs/d138), and the sweep's own copy of the shell logger.
   `./npm-run.sh <unit> <script>` runs a unit's
   `package.json` script under the pinned node without ever putting `npm` on the
   path, which is how the `pi-*` family — whose folders ship no shell — is built
   and generated (docs/d118).
+
+The one file that used to sit here and no longer does is the secret chain: it
+became the `vault/` unit (docs/d255), because it is the opposite of a root file
+— every consumer runs it, and it is where a second acquisition path must be
+able to appear. `vault/environment.sh` is THE environment loader: `infisical
+run` fetches the vault and spawns the named script with it as plain env
+(`./vault/environment.sh ./node-run.sh coding-agent/run.mjs`, docs/d046).
+Consumers read plain env and never load secrets themselves; a failing vault is
+fatal there via the CLI's own exit code, and exactly one loader per repo is the
+invariant (docs/d113). `vault/provision-infisical.sh` builds the CLI where no
+release binary exists (Termux), and `vault/build.mjs` is the unit's own build
+entry — device provisioning stopped being a stage of somebody else's build.
+
 - `npm-tools.sh` — the one install path for the npm-pinned JS gates
   (docs/d107): `npm ci --ignore-scripts` from `package-lock.json` when the
   lock changes. The same lock carries the Android Biome/oxc builds, so Termux

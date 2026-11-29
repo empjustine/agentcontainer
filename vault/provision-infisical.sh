@@ -1,8 +1,18 @@
 #!/bin/sh
-# Native-tool provisioning for hosts without official release binaries or
-# package coverage (Termux/Android primarily).  Installs the Infisical CLI and
-# the two tools the rest of the tree needs that Termux can only get from "pkg"
-# (nodejs, jq).
+# provision-infisical.sh — how this host gets the CLI its env chain runs.
+#
+# WHY it belongs to the vault unit (docs/d255): obtaining a secret and obtaining
+# the binary that fetches it are one subject, and the second is platform work
+# no other unit should carry. A unit that needs secrets runs
+# ./vault/environment.sh, which resolves whatever this script produced; nothing
+# here is about estige, llm-local-inference or any other consumer.
+#
+# Two things live here:
+#
+#   1. the two tools the rest of the tree needs that Termux can only get from
+#      "pkg" (nodejs, jq) — device prerequisites, not the CLI's;
+#   2. the Infisical CLI itself, built from source on hosts with no official
+#      release binary.
 #
 # THE CLI — one path: clone/pull the checkout, then "go build" it with the
 # Android link flags below (VERIFIED on this Termux/Android host; the
@@ -67,7 +77,7 @@
 # The checkout is kept aligned with upstream (git pull --ff-only on every
 # run; a failed pull is a warning — the existing checkout is still used).
 #
-# CONSUMPTION: ./environment.sh (the explicit chain every secret consumer
+# CONSUMPTION: ./vault/environment.sh (the explicit chain every secret consumer
 # is exec'd through) resolves the binary in this order: $INFISICAL_BIN >
 # ~/Infisical/cli/infisical (the checkout build below) > PATH > mise.  The
 # chain is deliberately passive: it only consumes whatever binary this script
@@ -88,8 +98,8 @@
 
 set -eu
 
-# shellcheck source-path=SCRIPTDIR source=log.sh
-. "$(dirname "$0")/log.sh"
+# shellcheck source-path=SCRIPTDIR/lib source=log.sh
+. "$(dirname "$0")/lib/log.sh"
 LOG_TOOL='build'
 export LOG_TOOL
 

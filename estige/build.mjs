@@ -38,7 +38,7 @@
 
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	androidBuildEnv,
@@ -496,37 +496,16 @@ if (goToolchainReady()) {
 	noteGated("estige-packages");
 }
 
-// --- termux provisioning (serialized FIRST stage on Termux) ------------------
-// Provisions the DEVICE: the infisical CLI (the operator-run env chain), and
-// nothing estige itself needs — the binary is self-contained Go and the
-// packages carry no node/jq dependency (this change). It stays shell on
-// purpose — every path in it is Termux-only and cannot be regression-tested
-// from a container host (docs/d041) — and it stays at the REPO root because it
-// provisions the device, not this unit (d113): a standalone estige checkout on
-// Termux must bring that script along, so a missing one is a loud error rather
-// than a silently unprovisioned build.
-if (termux) {
-	const provisioning = join(estigeRoot, "..", "provision-termux.sh");
-	targets.unshift({
-		name: "termux-provisioning",
-		fn: async () =>
-			await run("sh", [provisioning], {
-				name: "termux-provisioning",
-				cmd: `sh ${basename(provisioning)}`,
-			}),
-	});
-} else {
-	noteGated("termux-provisioning");
-}
+// Device provisioning is NOT a stage here (docs/d255). This builder used to run
+// the repo root's provision-termux.sh first on Termux — the infisical CLI for
+// the operator's env chain — which made a binary's build entry install a file
+// the binary never reads. That work belongs to the vault unit, which owns where
+// a secret comes from: ./node-run.sh vault/build.mjs.
 
 // --- execution ---------------------------------------------------------------
 // target selection (docs/d083): no names runs every registered one, names run
-// just those. termux-provisioning is NOT selectable — it is environment
-// provisioning (d041), not an artifact, and it is the shared Termux
-// environment the on-device build runs under, so it runs first regardless of
-// selection; packaged artifacts themselves need neither node nor jq.
-// Serialized throughout: Termux cannot parallelize ~1 GB go builds, and the
-// two registered targets both drive the same go build cache.
+// just those. Serialized throughout: Termux cannot parallelize ~1 GB go builds,
+// and the two registered targets both drive the same go build cache.
 const requested = process.argv.slice(2);
 const knownNames = new Set([...gatedOff, ...targets.map((t) => t.name)]);
 const unknown = requested.filter((name) => !knownNames.has(name));
@@ -534,14 +513,10 @@ if (unknown.length > 0) {
 	logError("unknown build target", { unknown, known: [...knownNames] });
 	process.exit(94);
 }
-const selected = [
-	...targets.filter((t) => t.name === "termux-provisioning"),
-	...(requested.length > 0
-		? targets.filter(
-				(t) => t.name !== "termux-provisioning" && requested.includes(t.name),
-			)
-		: targets.filter((t) => t.name !== "termux-provisioning")),
-];
+const selected =
+	requested.length > 0
+		? targets.filter((t) => requested.includes(t.name))
+		: targets;
 const unregistered = requested.filter(
 	(name) => !selected.some((t) => t.name === name),
 );

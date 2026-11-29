@@ -168,7 +168,7 @@ nothing.
   names quadlet the "if/when systemd owns the workloads" candidate. Rejected
   here as a bolt-on, not on merit: it means deleting `run.py`, and three
   prerequisites are unresolved. `TLALOCAYOTL_API_KEY` arrives through
-  `./environment.sh`'s single infisical round-trip (d046), which a unit cannot
+  `./vault/environment.sh`'s single infisical round-trip (d046), which a unit cannot
   reproduce without putting `mise`/infisical into a runtime path or opening a
   second secret store; the docker question this record settles removed one
   blocker, and the secret sink remains; and a regenerated `config.d/` needs a
@@ -190,4 +190,4 @@ nothing.
   (`--env XDG_CACHE_HOME=` over the `/tmp` tmpfs), or whether the warning is
   noise worth keeping.
 - The quadlet move needs its own record, with the secret sink
-  (`environment.sh` emitting a 0600 `EnvironmentFile`) as its first decision.
+  (`vault/environment.sh` emitting a 0600 `EnvironmentFile`) as its first decision.

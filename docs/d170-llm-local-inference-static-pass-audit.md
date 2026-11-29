@@ -182,7 +182,7 @@ durable form.
    machinery and its `printenv` call go with it.
 7. **Fold the runner into Python and make Python the stack's language.**
    `run.sh` becomes `run.py`, entered as
-   `./environment.sh ./py-run.sh llm-local-inference/run.py`. The root
+   `./vault/environment.sh ./py-run.sh llm-local-inference/run.py`. The root
    `./py-run.sh` mirrors `./node-run.sh`'s shape: resolve `uv`, die loudly when
    it is absent, `exec uv run "$@"` — with no Termux branch, because an
    inference host carries the RAM and the GPU that Termux lacks. `run.py` logs

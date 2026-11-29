@@ -23,6 +23,7 @@
 		"coding-agent/build.mjs",
 		"llm-local-inference/build.mjs",
 		"sbex/build.mjs",
+		"vault/build.mjs",
 		// the unit's static-analysis entry (docs/d219), run by lint.sh
 		"sbex/lint.mjs",
 		// the coding-agent runner: the folder driver, its two generator

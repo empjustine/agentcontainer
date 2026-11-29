@@ -309,7 +309,7 @@ dangling `${…}` references, orphan macros, repeated flags inside one expanded
 
 llama-swap merges `config.d/` files additively at startup. Restart the
 `llm-local-inference` llama-swap service
-(`./environment.sh uv run llm-local-inference/run.py`) so the regenerated
+(`./vault/environment.sh uv run llm-local-inference/run.py`) so the regenerated
 `10-local-llm-inference.yaml` (and `00-general.yaml` if changed) is picked up.
 
 ## Naming rules / gotchas

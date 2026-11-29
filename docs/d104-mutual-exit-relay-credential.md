@@ -145,7 +145,7 @@ consequences, and the alternatives rejected.
 - **d071 (amended for the store)** — the vault stops being the source of
   truth for tunnel keys: the store is (generated on-host by `keygen`
   from `crypto/rand`, never in the vault, never in git). The vault keeps
-  its other-namespace secrets untouched; `environment.sh`'s one-round-
+  its other-namespace secrets untouched; `vault/environment.sh`'s one-round-
   trip mechanics are unchanged. Key strength moves from "the vault owns
   it" to "keygen owns it, the loader enforces shape and size".
 - **d095 (reworked by the implementing change)** — the chain step's
@@ -351,7 +351,7 @@ a flag day.
   fails closed in both directions (the note in Open questions).
 - **Retire the env surface** — `VPN_OPERATOR_TOKEN`, `VPN_OPERATOR_KEYS`,
   `VPN_TUNNEL_URL` and `VPN_CLIENT_LABEL` deleted with the code that reads them,
-  `environment.sh`'s vault round-trip no longer carrying tunnel key material, and
+  `vault/environment.sh`'s vault round-trip no longer carrying tunnel key material, and
   `estige key check` standing in as the chain step's gate (VPN-R32's amendment,
   d095's rework).
 - **Tests** — the Verification list below, in the Go suite; `./lint.sh`'s

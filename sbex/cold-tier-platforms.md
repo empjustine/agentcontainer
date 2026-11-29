@@ -113,7 +113,7 @@ The honest summary is that the stack supports all of this at the JDBC and migrat
 2. **External or loaded, per window.** The answer is a query-frequency measurement, and it changes per table.
 3. **The HCC level and the repack cadence.** `DBMS_COMPRESSION.GET_COMPRESSION_RATIO` on a real window, not a vendor figure.
 4. **ADO and ILM on ADB.** Oracle's heat-driven compression and tiering is the database-managed version of this whole note, and its availability on an Autonomous instance needs a check in that instance's feature list before it is planned on.
-5. **Where the object-store credential lives.** `DBMS_CLOUD` keeps its own copy inside the database; the vault chain that feeds `./environment.sh` remains the source of truth, and the rotation path between the two needs an owner.
+5. **Where the object-store credential lives.** `DBMS_CLOUD` keeps its own copy inside the database; the vault chain that feeds `./vault/environment.sh` remains the source of truth, and the rotation path between the two needs an owner.
 
 ## References
 

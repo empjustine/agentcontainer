@@ -140,7 +140,7 @@ endpoint.
   `bazzite`). That key is one provider's credential; no cloud row carries it.
   It is the only secret this module needs — `HF_TOKEN` is NOT forwarded into
   the container (nothing in-container downloads). Only **run.py** needs the vault
-  (via the repo-root `./environment.sh`) — generation is offline and key-free: llama-swap
+  (via the repo-root `./vault/environment.sh`) — generation is offline and key-free: llama-swap
   resolves the `${env.*}` reference from its own environment at load time.
 
 ## Boundary
