@@ -22,18 +22,18 @@
  * work — and go's build cache is content-addressed, so an unchanged binary
  * build is near-instant. A registered target therefore always runs and picks
  * up source changes without a flag; only WHICH targets register varies per
- * host. The former skip-if-present checks are gone on purpose: they keyed on
- * tag/file PRESENCE, so editing main.go after a build left the stale
- * binary in place unless the operator knew FORCE=1 — a silent-staleness trap
- * of exactly the kind the repo's fail-loudly contract forbids. FORCE=1 now
- * means cache-bust: `-a` for go (and the Go image command takes its own
- * --no-cache).
+ * host. The skip-if-present checks are gone on purpose: they keyed on tag/file
+ * PRESENCE, so editing main.go after a build left the stale binary in place
+ * unless the operator knew FORCE=1 — a silent-staleness trap of exactly the
+ * kind the repo's fail-loudly contract forbids. FORCE went with them: the
+ * forced rebuild (`-a`) recompiled everything the content-addressed cache
+ * already answers, and the Go image command takes its own --no-cache.
  *
  * argv selects target names (`./build.sh estige-native`); no names builds
  * every registered target. An unknown name is a loud exit 94 with the catalog;
  * a requested-but-gated name logs the gate and is left out.
  *
- * Env overrides: FORCE · GOFLAGS.
+ * Env overrides: GOFLAGS.
  */
 
 import { spawn } from "node:child_process";
@@ -249,7 +249,6 @@ setLogTool("estige/build");
 
 const estigeRoot = dirname(fileURLToPath(import.meta.url));
 const termux = isTermux();
-const force = process.env.FORCE === "1";
 
 
 /**
@@ -398,7 +397,7 @@ function noteGated(...names) {
 			// unchanged tree is a near-instant cache hit and a changed main.go is
 			// picked up without a flag — the former file-exists skip had the same
 			// stale-presence trap the module header describes.
-			const flags = [...(force ? ["-a"] : []), ...commonBuildFlags(termux)];
+			const flags = commonBuildFlags(termux);
 			const env = termux ? androidBuildEnv(termux) : hostBuildEnv();
 			return await run("go", ["build", ...flags, "-o", out, "."], {
 				cwd: estigeRoot,
@@ -422,7 +421,7 @@ if (goToolchainReady()) {
 			// package yesterday's binary.
 			rmSync(staging, { recursive: true, force: true });
 			mkdirSync(staging, { recursive: true });
-			const flags = [...(force ? ["-a"] : []), ...commonBuildFlags(termux)];
+			const flags = commonBuildFlags(termux);
 			const base = termux ? androidBuildEnv(termux) : hostBuildEnv();
 			const debBinary = join(staging, "estige-android-arm64");
 			const rpmBinary = join(staging, "estige-linux-amd64");
@@ -470,7 +469,6 @@ if (goToolchainReady()) {
 				"go",
 				[
 					"run",
-					...(force ? ["-a"] : []),
 					"./packaging",
 					"-version",
 					estigeVersion(),
@@ -558,7 +556,7 @@ if (selected.length === 0) {
 	);
 	process.exit(91);
 }
-logInfo("build targets", { targets: selected.map((t) => t.name), force });
+logInfo("build targets", { targets: selected.map((t) => t.name) });
 
 let failed = 0;
 for (const target of selected) {

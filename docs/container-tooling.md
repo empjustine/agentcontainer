@@ -263,7 +263,7 @@ layers, and only the layers that work on the current host land in `config.d/`
   retired with its preflight, d170). The GGUF layer is built from
   its own `07-model-entries.json` (docs/d041 fold, d254), which resolves each model to an HF snapshot dir and bakes the
   absolute paths into each `cmd` (docs/d029 option B; a cache miss is a
-  generation error pointing at `llm-local-inference/40-download-models.py`).
+  generation error pointing at `llm-local-inference/40-provision-models.py`).
   Exactly these two layers: the config.d-era cloud layers (`peer-cloud.yaml`,
   `22-peer-gfx1030.yaml`) left with the relay handoff — cloud providers are
   not a config layer (docs/d027); see architecture.md for the layer table and

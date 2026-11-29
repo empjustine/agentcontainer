@@ -50,7 +50,7 @@ llama.cpp inference. They share two design constraints:
 | `estimate_active_params.py` | Measure total and per-token ACTIVE parameter counts / bytes from the GGUF header                                                                                                                                                                         |
 | `10-fetch-hf-manifests.py`  | Persist HF repo file listings (to `llm-local-inference/lib/hf-manifests/`), mirror each repo's README to `model-cards/`, and audit each configured `--hf-file` against llama.cpp's implicit `repo:quant` → file heuristic                                |
 | `scan_cache_coverage.py`    | **PoC/MVP** — diff the HF cache against `07-model-entries.json`: repos with zero coverage, listed repos with extra cached quants, ambiguous `bpw`/multi-quant filenames (header-free; see `llm-local-inference/refresh-llm-local-inference-manifest.md`) |
-| `gguf_context_length.py`    | read `general.architecture` / `context_length` / `general.name` from a GGUF header via the PyPI `gguf` package (no weights loaded); `--facts` rewrites `lib/gguf-facts.json`, the committed context-ceiling artifact (d197)                              |
+| `gguf_context_length.py`    | read `general.architecture` / `context_length` / `general.name` from a GGUF header via the PyPI `gguf` package (no weights loaded); the read-only preview — the artifact `lib/gguf-facts.json` is recorded by `40-provision-models.py` (d254)            |
 
 All consume the same canonical model list in
 `llm-local-inference/` (generator owner; file in `lib/`) that drives
@@ -92,7 +92,7 @@ and, until they retire, the Python tools
 
 `lib/gguf-facts.json` (not a table column) is the second committed input: the
 per-repo GGUF header facts — `arch` and `ctx-native` — pruned to the files the
-table serves, written only by `gguf_context_length.py --facts`, normalized
+table serves, written only by `40-provision-models.py`, normalized
 (sorted, integers, no timestamp) so a refresh diffs only moved facts. A repo
 whose served files disagree drops to a per-file map under `files` (d197).
 
@@ -232,7 +232,7 @@ per repo and persists it as `llm-local-inference/lib/hf-manifests/<org>--<repo>.
 (including the resolved commit), then re-implements the heuristic offline.
 
 The audit checks the LABEL, not the served file. `80-generate-config.mjs` bakes each
-entry's `--model` from the HF cache and `40-download-models.py` fetches the
+entry's `--model` from the HF cache and `40-provision-models.py` fetches the
 filename in `model`, so llama.cpp never runs `find_best_model` for these
 entries: the `:quant` tells a reader which file the row serves, and the
 committed manifests are still the generator's input for the parameter-count and

@@ -114,12 +114,13 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
 
   ```sh
   uv run llm-local-inference/gguf_context_length.py --repo ORG/REPO  # one model
-  uv run llm-local-inference/gguf_context_length.py --facts          # rewrite the artifact
+  uv run llm-local-inference/40-provision-models.py                  # provision, then record the artifact
   ```
 
-  `--facts` re-reads every file the model manifest serves and is the ONLY writer of
-  `lib/gguf-facts.json`; run it whenever an entry's `model` changes, then commit
-  the regenerated file with the model manifest.
+  `40-provision-models.py` re-reads every file the entries serve and is the ONLY
+  writer of `lib/gguf-facts.json`; its provisioning pass makes the bytes present
+  first, so the artifact and the cache cannot disagree (d254). Run it whenever an
+  entry's `model` changes, then commit the regenerated file with the entries.
 
 - **`parallel`**: never write it. The fleet serves one slot per model — a second
   slot spends the KV cache to buy concurrency the catalog does not need, and
@@ -215,8 +216,8 @@ therefore not appear in the plan if the manifest still lists only cheap quants f
 its repo. Those decisions log at INFO, so a healthy run leaves the WARN band empty
 and `jq 'select(.severityNumber >= 13)'` is a signal (d208).
 
-The renderer runs after provisioning (`40-download-models.py`, hf-cache-upkeep.md)
-and the GGUF facts (`gguf_context_length.py --facts`), and is the only step that
+The renderer runs after provisioning (`40-provision-models.py`, hf-cache-upkeep.md)
+and the GGUF facts (`40-provision-models.py` records them), and is the only step that
 wants the host: the endpoint gate (podman + a device + the RAM
 floor, docs/d087) and a visible hub — **exit 95** when the root is absent, not a
 directory or unreadable, because an invisible cache cannot verify a baked path
@@ -245,7 +246,7 @@ git diff --exit-code llm-local-inference/07-model-entries.json    # you edited i
 
 # the header facts must cover every served file: re-run the writer after any
 # `model` change, then commit lib/gguf-facts.json with the model manifest (d197)
-uv run llm-local-inference/gguf_context_length.py --facts
+uv run llm-local-inference/40-provision-models.py
 
 # --offline audits each entry's model against llama.cpp's implicit
 # repo:quant -> file heuristic, with no network (exit 1 on mismatch)
@@ -255,7 +256,7 @@ uv run llm-local-inference/10-fetch-hf-manifests.py --offline
 `10-fetch-hf-manifests.py` re-implements `find_best_model` offline and checks the
 `:quant` label against the configured `model` filename. The tag is a label, not
 a lookup key: the generator bakes `--model` from the HF cache and
-`40-download-models.py` fetches the filename in `model`, so llama.cpp never
+`40-provision-models.py` fetches the filename in `model`, so llama.cpp never
 resolves the tag for these entries. The audit fails on two things — a tag whose
 heuristic pick is a different file (a mislabelled entry, or an ambiguous one
 like two `Q4_K_S` quants at different bpw), and a configured file absent from
@@ -330,7 +331,7 @@ llama-swap merges `config.d/` files additively at startup. Restart the
   and the two PoC helpers `scan_cache_coverage.py` / `gguf_context_length.py` used above.
 - `../docs/archive/d018-split-config-d.md` — why the config is split into `00-general.yaml` /
   `10-local-llm-inference.yaml` and how llama-swap merges `config.d/`.
-- `hf-cache-upkeep.md` — `upkeep.py` cache GC/pull/verify; `40-download-models.py`
+- `hf-cache-upkeep.md` — `upkeep.py` cache GC/pull/verify; `40-provision-models.py`
   must use the `main` ref (not a pinned SHA) to survive pruning.
 - `coding-agent/generate-pi-coding-agent.mjs` — the _coding-agent_ model
   generator and the layered `models.json` contract (separate concern; not

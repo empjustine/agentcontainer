@@ -64,7 +64,8 @@ not pi's layered-cake merge; d072 names the two apart):
 `.paths` staleness manifest was retired with its preflight, d170). There is no mode where this instance serves another
 host's models: a host without the container backend + GPU cannot serve local
 inference and generation fails hard
-(`LOCAL_INFERENCE=1` forces generation for debug only). No shell lives in
+(the gate's probes are a parameter — `main(deps)` — so a caller states its
+host's answer rather than exporting an override; docs/d060). No shell lives in
 `config.d/` anymore — the former in-container `launch-gguf.sh` resolver was
 replaced by generation-time path baking (`docs/d029` option B).
 
@@ -85,12 +86,12 @@ endpoint.
   callers to pin a stale one).
 - **Generation-time path baking** (`docs/d029` option B): each model is
   resolved to ONE HF snapshot dir (refs/main first, the revision
-  `40-download-models.py` pins) and `--model/--mmproj/--model-draft`
+  `40-provision-models.py` pins) and `--model/--mmproj/--model-draft`
   are emitted as plain absolute args inside the `cmd`. llama-swap splits `cmd`
   with posix shlex and execs argv directly — no shell runs, so the retired
   `launch-gguf.sh` in-container resolver (binary lookup, download fallback,
   positional interface) is gone. A cache miss is a generation error; model
-  provisioning belongs to `40-download-models.py` and is never
+  provisioning belongs to `40-provision-models.py` and is never
   duplicated as a launch-time download. A cache changed since generation
   surfaces as a llama-server 127 at swap time — the `.paths` preflight that
   used to catch it at launch is retired (d170), and its offline re-verify is

@@ -56,7 +56,7 @@ instance (00-general.yaml apiKeys). No cloud provider uses it. It is read ONCE
 below and forwarded unconditionally when set, never inspected further (d170
 Decision 6). HF_TOKEN is deliberately NOT forwarded: model paths are baked into
 the generated config at generation time (docs/d029 option B), so nothing
-in-container downloads — provisioning is ./40-download-models.py on the HOST.
+in-container downloads — provisioning is ./40-provision-models.py on the HOST.
 """
 
 from __future__ import annotations

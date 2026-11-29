@@ -136,9 +136,10 @@ async function main() {
 	}
 
 	// The gate is the endpoint definition itself, not a proxy for it: a host
-	// that cannot serve has no use for the pull. LOCAL_INFERENCE=1 is NOT
-	// honored here on purpose — 80-generate-config.mjs's debug override generates a
-	// config, but an image this host cannot run is a wasted download regardless.
+	// that cannot serve has no use for the pull, and an image this host cannot run
+	// is a wasted download regardless. 80-generate-config.mjs gates its layer on
+	// the same probes and takes them as a parameter (its `deps.endpoint`), so the
+	// two cannot disagree about a host.
 	if (renderDevices.length === 0 || hostRamGiB < INFERENCE_MIN_RAM_GIB) {
 		logWarn("skipping target — host is not an inference endpoint", {
 			target,

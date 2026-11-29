@@ -15,14 +15,18 @@
  *   00-general.yaml              always, from 03-llama-swap-core.json
  *   10-local-llm-inference.yaml  only when this host is an inference endpoint
  *                                (container backend AND inference devices AND
- *                                the RAM floor), or LOCAL_INFERENCE=1 to force
+ *                                the RAM floor, docs/d087). The probe is a PORT:
+ *                                main(deps) takes it, so a caller supplies an
+ *                                endpoint instead of an ambient variable that
+ *                                re-gates a production run (docs/d060).
  * There is no in-container resolver: paths are baked HERE (docs/d029 option B)
  * and emitted as plain args. A cache miss warns and still bakes against the
  * curated manifest's commit, surfacing as llama-server's 127 at swap time
  * (docs/d197); provisioning owns the download, never the launch.
  *
- *   LOCAL_INFERENCE   1 = force the local-inference layer regardless of the
- *                       capability gate (debug)
+ * The layer's gate is not overridable: a host that cannot serve has no use for
+ * a layer it cannot run, and an override would make the generator and build.mjs
+ * disagree about the same host (docs/d087).
  */
 import {
 	existsSync,
@@ -59,6 +63,50 @@ import {
 import { logError, logInfo, logWarn, setLogTool } from "./lib/log.mjs";
 import { shardOne } from "./lib/model-entries.mjs";
 
+/**
+ * The inference-endpoint probes the local layer is gated on (docs/d087), as a
+ * PORT: the host answers them here, and a caller that is not the host — a test,
+ * a prep box pre-rendering for another machine — supplies its own answers. That
+ * is why this is a parameter and not an environment variable: a variable
+ * re-gates a production run from outside, a parameter cannot (docs/d060).
+ * @typedef {object} EndpointProbe
+ * @property {() => boolean} hasPodman the container backend the image needs
+ * @property {() => string[]} gpuDevices the dedicated inference devices
+ * @property {() => number} totalMemGiB host RAM, the weights-plus-KV floor
+ */
+
+/**
+ * @typedef {object} Deps
+ * @property {EndpointProbe} endpoint what this run asks about its host
+ * @property {string} hubCacheDir the host's HF hub cache, where the curated
+ *   manifests' paths are resolved
+ */
+
+/** The port's production side: THIS host, through lib/host-capabilities.mjs. */
+const THIS_HOST = {
+	hasPodman,
+	gpuDevices: detectGpuDevices,
+	totalMemGiB,
+};
+
+/**
+ * What a bare run reads for itself. The hub cache is HOST STATE, not a run
+ * input (docs/d060): HF_HUB_CACHE, else XDG's cache dir — the same resolution
+ * the download steps use.
+ * @returns {Deps}
+ */
+function hostDeps() {
+	return {
+		endpoint: THIS_HOST,
+		hubCacheDir:
+			process.env.HF_HUB_CACHE ??
+			join(
+				process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"),
+				"huggingface",
+				"hub",
+			),
+	};
+}
 /**
  * Read the hand-maintained llama-swap core config (scalars, macros,
  * ctxWindows, apiKeys) that 00-general.yaml is built from.
@@ -154,7 +202,7 @@ function requireVisibleHub(hubHost) {
 		return;
 	}
 	throw failure(
-		"the HF hub cache is not visible — every baked path would be unverified (point HF_HUB_CACHE at the mount, or provision it with ./40-download-models.py)",
+		"the HF hub cache is not visible — every baked path would be unverified (point HF_HUB_CACHE at the mount, or provision it with ./40-provision-models.py)",
 		95,
 		{ hub: hubHost, reason },
 	);
@@ -163,7 +211,7 @@ function requireVisibleHub(hubHost) {
 /**
  * Resolve one manifest entry to ONE HF snapshot dir and bake the final
  * container-side paths. Candidate snapshots: the refs/main revision first —
- * the revision 40-download-models.py pins, so a healthy cache always resolves
+ * the revision 40-provision-models.py pins, so a healthy cache always resolves
  * there — then every snapshot dir (sorted), mirroring the glob order the
  * retired launch-gguf.sh used. The chosen snapshot must carry ALL required
  * files (every model shard, plus the projector/drafter when declared) so
@@ -174,7 +222,7 @@ function requireVisibleHub(hubHost) {
  * has not pulled yet must still generate a complete config, and a wrong path
  * is llama-server's documented 127 at swap time, not a generation failure
  * (docs/d197 — the hard-fail blocked first-run and cache-less hosts for a
- * condition 40-download-models.py owns).
+ * condition 40-provision-models.py owns).
  * @param {string} hubHost the host HF hub cache root
  * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
  * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
@@ -239,7 +287,7 @@ function bakeSnapshotPaths(hubHost, m, manifests, libDir) {
 		);
 	}
 	logWarn(
-		"no cached HF snapshot carries this entry — run ./40-download-models.py; baking unverified paths",
+		"no cached HF snapshot carries this entry — run ./40-provision-models.py; baking unverified paths",
 		{ repo, sha, snapshotsChecked: candidates.length, required },
 	);
 	return guestPaths(sha);
@@ -366,7 +414,7 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		const native = factsCtxNative(ggufFacts, m);
 		let ctxSize = m["ctx-size"] ?? native ?? CTX_FALLBACK;
 		if (native === null) {
-			logWarn("no GGUF facts for this entry — serving the fallback context (run gguf_context_length.py --facts)", {
+			logWarn("no GGUF facts for this entry — serving the fallback context (run ./40-provision-models.py)", {
 				repo: m["hf-repo"],
 				model: m.model,
 				ctxSize,
@@ -509,29 +557,21 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 }
 
 /**
- * THE entry point: reads the environment and argv, resolves every path and
- * fact source ONCE, and hands them to the layer generators. Nothing above
- * this function runs at import.
+ * THE entry point: takes this host's answers, resolves every path and fact
+ * source ONCE, and hands them to the layer generators. Nothing above this
+ * function runs at import, so a caller can drive it with an injected endpoint
+ * (see Deps) instead of this process's own.
+ * @param {Deps} [deps] the host answers; the hostDeps() default when nobody
+ *   supplies them
  * @returns {void}
  */
-function main() {
+export function main(deps = hostDeps()) {
 	setLogTool("llm-local-inference/generate-config");
-	// d215: no accepted arguments. Ignoring argv would run the full effect
-	// anyway: a stray --help once provisioned the whole catalog.
-	if (process.argv.length > 2) {
-		throw failure("usage: 80-generate-config.mjs   # takes no arguments", 64);
-	}
 
 	const scriptDir = dirname(fileURLToPath(import.meta.url));
 	const libDir = join(scriptDir, "lib");
 	const configDir = join(scriptDir, "config.d");
-	const hubHost =
-		process.env.HF_HUB_CACHE ??
-		join(
-			process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"),
-			"huggingface",
-			"hub",
-		);
+	const hubHost = deps.hubCacheDir;
 	const ggufFacts = JSON.parse(
 		readFileSync(join(libDir, "gguf-facts.json"), "utf-8"),
 	);
@@ -545,22 +585,24 @@ function main() {
 	// (docs/d087): the container backend (the unified-vulkan image runs llama.cpp
 	// against the GPU), at least one dedicated inference device, AND the RAM
 	// floor — weights plus KV cache do not fit on a low-RAM host no matter what
-	// accelerators it has. LOCAL_INFERENCE=1 forces the layer regardless
-	// (debug: the generator still requires every configured GGUF in the host HF
-	// cache — provision it with ./40-download-models.py first).
-	// All probes/thresholds come from lib/host-capabilities.mjs — the SAME
-	// definitions build.mjs gates its llama-swap pull on (the device probes port
-	// workload-runtime.sh's detect_workload_tool/detect_gpu_devs), so this
-	// layer's viability and the builder's target set cannot drift apart.
-	const podman = hasPodman();
-	const gpuDevices = detectGpuDevices();
-	const hostRamGiB = totalMemGiB();
+	// accelerators it has. There is no override: the gate IS the endpoint
+	// definition, and a generator that rendered anyway would provision GGUFs
+	// this host cannot run (the reason build.mjs refuses the pull too).
+	// The probes arrive through deps.endpoint, whose production side is
+	// lib/host-capabilities.mjs — the SAME definitions build.mjs gates its
+	// llama-swap pull on (the device probes port workload-runtime.sh's
+	// detect_workload_tool/detect_gpu_devs), so this layer's viability and the
+	// builder's target set cannot drift apart.
+	const { endpoint } = deps;
+	const podman = endpoint.hasPodman();
+	const gpuDevices = endpoint.gpuDevices();
+	const hostRamGiB = endpoint.totalMemGiB();
 	const inferenceViable =
 		podman &&
 		gpuDevices.length > 0 &&
 		hostRamGiB >= INFERENCE_MIN_RAM_GIB;
 
-	if (process.env.LOCAL_INFERENCE === "1" || inferenceViable) {
+	if (inferenceViable) {
 		generateLocalInference(scriptDir, hubHost, ggufFacts, manifests);
 		// Stale resolver copies from pre-d029 generate.sh versions.
 		rmSync(join(configDir, "launch-gguf.sh"), { force: true });
@@ -574,7 +616,7 @@ function main() {
 		rmSync(join(configDir, "10-local-llm-inference.paths"), { force: true });
 		rmSync(join(configDir, "launch-gguf.sh"), { force: true });
 		throw failure(
-			"host is not an inference endpoint (no podman, no inference devices, or RAM below the floor) — cannot serve local inference (LOCAL_INFERENCE=1 forces generation for debug)",
+			"host is not an inference endpoint (no podman, no inference devices, or RAM below the floor) — the layer is host-gated (docs/d087)",
 			94,
 			{
 				podman,
@@ -597,6 +639,13 @@ function main() {
 
 if (import.meta.main) {
 	try {
+		// d215: no accepted arguments. Ignoring argv would run the full effect
+		// anyway: a stray --help once provisioned the whole catalog. The check
+		// lives HERE, not in main(): an importer that drives an injected endpoint
+		// has an argv of its own and takes no arguments from it.
+		if (process.argv.length > 2) {
+			throw failure("usage: 80-generate-config.mjs   # takes no arguments", 64);
+		}
 		main();
 	} catch (error) {
 		// One handler (docs/d225 R3): log once, set the status, return.

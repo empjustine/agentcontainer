@@ -33,7 +33,7 @@ never leaves the tree's markdown gate red. --offline reads the committed
 copies and fetches nothing.
 
 What the audit is worth: the generator bakes each entry's `--model` from the
-HF cache (80-generate-config.mjs `bakeSnapshotPaths`) and 40-download-models.py fetches the
+HF cache (80-generate-config.mjs `bakeSnapshotPaths`) and 40-provision-models.py fetches the
 filename in `model`, so the `:quant` is a LABEL, not a lookup key — llama.cpp
 never runs find_best_model for these entries. The audit therefore checks the
 label, not the served file: the tag's heuristic pick must be the configured

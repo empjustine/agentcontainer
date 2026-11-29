@@ -11,13 +11,17 @@ tags: ["reference", "runbook", "hf-cache"]
 
 ## Provisioning: the curated manifests
 
-`40-download-models.py` downloads nothing it was not told to. Its input is
+`40-provision-models.py` downloads nothing it was not told to. Its input is
 `lib/curated/<org>--<repo>.json`, written by `30-curate.mjs` from the model
 entries and the committed repo manifests, and checked by `80-generate-config.mjs`
 against every path it renders — so served and downloaded cannot diverge
 (docs/d254):
 
-    uv run llm-local-inference/40-download-models.py
+    uv run llm-local-inference/40-provision-models.py
+
+The same run records `lib/gguf-facts.json` from the files it just provisioned
+(docs/d254): the header facts and the bytes they describe leave one step, so no
+later step can commit a fact about a file the cache does not hold.
 
 Per repo a curated file names every shard of each surviving quant (rows the
 display rules hide are absent), the projector the generator resolved (no entry
@@ -31,7 +35,7 @@ finds its facts and its weights already there (docs/d218, d254). A repo in
 neither file is out of scope, and its bytes are prunable.
 
 The curated manifests are COMMITTED, so a host that only provisions needs no
-GPU, no endpoint and no Hub beyond the download itself: `40-download-models.py`
+GPU, no endpoint and no Hub beyond the download itself: `40-provision-models.py`
 reads them, and they carry the projector the generated config passes as
 `--mmproj`. Regenerating them (`30-curate.mjs`) needs no host at all: it reads
 committed facts, so a prep box curates, provisions and records the GGUF facts,
@@ -120,7 +124,7 @@ while still skipping the unused heavy `.gguf` quants.
 
 ### Provisioning must go through refs
 
-`40-download-models.py` deliberately downloads via `snapshot_download(revision="main")`,
+`40-provision-models.py` deliberately downloads via `snapshot_download(revision="main")`,
 never via a pinned commit hash. A commit-hash download (`hf_hub_download(revision=<sha>)`)
 creates `snapshots/<sha>/…` with **no** entry under `refs/` — a detached revision.
 The prune step above deletes exactly those, so pinning by SHA produces an endless
@@ -150,7 +154,7 @@ missing fetch — read the diagrams on the Hub.
 ## Output discipline
 
 Every Hub downloader in this unit (`10-fetch-hf-manifests.py`,
-`40-download-models.py` and `upkeep.py`) calls
+`40-provision-models.py` and `upkeep.py`) calls
 `disable_progress_bars()` at startup. `huggingface_hub` writes tqdm
 bars to stderr, the same stream that carries these tools' JSON lines; a bar
 would break the `tool 2> log.jsonl` and `jq` reads the logging

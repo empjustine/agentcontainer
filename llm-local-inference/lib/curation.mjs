@@ -293,8 +293,8 @@ export function resolveEntryFiles(m, manifests, libDir, imageTokens) {
 /**
  * Generate the 10-local-llm-inference layer.
  * Capability-gated by the CALLER (container backend + GPU devices; see the
- * orchestration block below) — LOCAL_INFERENCE=1 forces generation for debug
- * and the generator itself never re-checks viability.
+ * orchestration block in 80-generate-config.mjs), which takes that answer as its
+ * `deps.endpoint` port; this layer builder never re-checks viability itself.
  * @returns {void}
  */
 
@@ -357,7 +357,7 @@ export const CTX_CAP = 262_144;
 /**
  * Context used only when neither the entry pins one nor lib/gguf-facts.json
  * knows the model — a freshly added entry, before `gguf_context_length.py
- * --facts` runs. Conservative on purpose: an unknown window must not claim a
+ * records them. Conservative on purpose: an unknown window must not claim a
  * bigger one than the fleet default has always served.
  * @type {number}
  */
@@ -366,7 +366,7 @@ export const CTX_FALLBACK = 65_536;
 /**
  * GGUF header truth for the files these entries serve, keyed by repo — a repo
  * whose served files disagree drops to a per-file map (`files`). Written by
- * `gguf_context_length.py --facts` from the cached GGUFs' own metadata, pruned
+ * `40-provision-models.py` from the GGUFs it provisioned, pruned
  * to configured files, normalized (sorted, integers, no timestamp) so a refresh
  * re-writes the same bytes. A hand value here would be a second home for a
  * header fact, which is how "marketing" 256K claims leaked into the manifest
@@ -609,7 +609,7 @@ export function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
 // manifests it names -> the model manifest's entries -> these curated files.
 // A curated file is ONE repo's provisioning input: the entry labels it serves
 // and every file they need, resolved from the committed repo manifest.
-// 40-download-models.py reads these and nothing else, and config.d is rendered
+// 40-provision-models.py reads these and nothing else, and config.d is rendered
 // from the same in-memory set in the same run, so the two cannot disagree.
 //
 // WHY files and not a shared library: the provisioner is Python

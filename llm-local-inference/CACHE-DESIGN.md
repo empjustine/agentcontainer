@@ -18,7 +18,7 @@ tags:
 > (`generate_vram_fit_tables.py` + `gguf-vram-fit-estimates.md`) are gone,
 > and the committed HF manifests stay in `lib/hf-manifests/` — now the
 > param-count/quant-display source (d170). Only cache provisioning
-> (`40-download-models.py`) and upkeep (`upkeep.py`) remain load-bearing.
+> (`40-provision-models.py`) and upkeep (`upkeep.py`) remain load-bearing.
 >
 > **Folded flat (docs/d113).** This pipeline used to be the sibling folder
 > `local-llm/`, importing the shared repo-level lib. It now lives _in_ this
@@ -51,8 +51,10 @@ repo manifests first, because curation resolves each entry's files from them:
 1. `30-curate.mjs` — curation: the display rules, the projector each entry
    resolves from its repo manifest, and the shard fan, written as
    `lib/curated/<org>--<repo>.json` — the download plan. Host-free.
-2. `40-download-models.py` — provision exactly the curated files, after
-   refusing when the oid-deduplicated missing bytes exceed free space.
+2. `40-provision-models.py` — provision exactly the curated files, after
+   refusing when the oid-deduplicated missing bytes exceed free space, then
+   record `lib/gguf-facts.json` from those bytes (d254: one step, one
+   precondition).
 3. `50-verify-cache.py` — checksum-verify every cached served repo.
 4. `80-generate-config.mjs` — render `config.d/` from the plan, the entries, the
    GGUF facts and the hub. Capability-gated, and the only step that wants the

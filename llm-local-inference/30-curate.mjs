@@ -4,7 +4,7 @@
  * shard fan and drafter from the committed repo manifests, and writes
  * lib/curated/<org>--<repo>.json — ONE repo's provisioning input.
  *
- * WHY it stops there (docs/d254): that plan is what 40-download-models.py
+ * WHY it stops there (docs/d254): that plan is what 40-provision-models.py
  * fetches and what 80-generate-config.mjs checks its rendered paths against, so
  * a step between provisioning and rendering can exist at all. Nothing here reads
  * the host or the Hub, so a prep box curates with no GPU and no HF_HUB_CACHE:

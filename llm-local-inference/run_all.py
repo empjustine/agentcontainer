@@ -11,7 +11,7 @@ did, and the pipeline curated from yesterday's repo manifests for as long as it
 did. A number that is neither automatic nor exempt stops the driver, so adding a
 step forces that decision instead of inheriting "yes" or "silently skipped".
 
-Automatic: 10-fetch-hf-manifests.py, 30-curate.mjs, 40-download-models.py,
+Automatic: 10-fetch-hf-manifests.py, 30-curate.mjs, 40-provision-models.py,
 50-verify-cache.py, 80-generate-config.mjs.
 Exempt: 20-propose-entries.mjs (the promotion is a human's decision),
 60-audit-snapshots.py (reports nonzero by design when anything is prunable),
