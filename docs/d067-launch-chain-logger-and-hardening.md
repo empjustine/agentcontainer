@@ -174,3 +174,19 @@ pre-provisioning alternative above covers.
   mount and persistence references updated alongside.
 - `tests/check-workload.test.mjs` — the argv differential test whose coding-agent
   fixture drops the logger mount.
+
+## Amendment — hardening is on (2026-11-29)
+
+`workload_hardening()` is called again. The "move privileged work out of the
+sandbox" alternative above is the road taken: the fedora image rebuild
+removed the `NOPASSWD:ALL` sudoers grant and ships no root path for the agent,
+so the system-package install is a Containerfile edit plus a rebuild — the
+exact shape this record's rejected alternative described. With the hatch gone,
+`--cap-drop ALL` and `--security-opt no-new-privileges` cost nothing: the
+sandbox user owns its home, mise installs user-space tools without
+elevation, and the measured `CapEff` inside a hardened launch is zero.
+
+The hardening mutator returned to the workload API (d234 had pruned it with
+no callers); a description without an image is still the only render error.
+The argv order the API's fileoverview documents gains the hardening pair after
+the user block, and `expect-run-dirs.txt` carries it.

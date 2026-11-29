@@ -18,7 +18,7 @@
  *   emitted (`container run` is order-insensitive, but the argv is captured by
  *   tests and appears in `ps`, so it is asserted, not incidental):
  *   --init, mode flag, --name, --network, --user (+ rootless podman extras),
- *   -v mounts, --env, --workdir, image, cmd.
+ *   hardening, -v mounts, --env, --workdir, image, cmd.
  * - **Empty string means "not set"**: an unset scalar emits no flag, never an
  *   empty one (a bare `--env NAME` is different — it forwards the host value).
  *
@@ -46,7 +46,7 @@ import { delimiter, join } from "node:path";
 
 /**
  * @typedef {"ro" | "rw"} MountMode
- * @typedef {{ mode: MountMode, host: string, guest: string, required: boolean }} Mount
+ * @typedef {{ mode: MountMode, host: string, guest: string, required: boolean, relabel?: boolean }} Mount
  */
 
 /**
@@ -60,6 +60,8 @@ import { delimiter, join } from "node:path";
  * @property {boolean} init pass `--init`
  * @property {boolean} user run as the invoking uid:gid (plus the rootless
  *   podman extras the backend carries)
+ * @property {boolean} hardening drop all capabilities and forbid privilege
+ *   escalation — `--cap-drop ALL --security-opt no-new-privileges`
  * @property {string} workdir
  * @property {Mount[]} mounts in declaration order — the order the argv carries
  * @property {string[]} env host variable NAMES to forward
@@ -141,6 +143,7 @@ export function emptyDescription() {
 		network: "",
 		init: false,
 		user: false,
+		hardening: false,
 		workdir: "",
 		mounts: [],
 		env: [],
@@ -223,6 +226,18 @@ export function workload_user(description) {
 }
 
 /**
+ * Drop every capability and forbid gaining new ones — the sibling runners'
+ * sandbox block (`llm-local-inference/run.py`, d067), the strongest posture
+ * that still honors bind mounts and a plain shell. An image whose agent needs
+ * setuid must not set this.
+ * @param {WorkloadDescription} description
+ * @returns {WorkloadDescription}
+ */
+export function workload_hardening(description) {
+	return { ...description, hardening: true };
+}
+
+/**
  * @param {WorkloadDescription} description
  * @param {string} path
  * @returns {WorkloadDescription}
@@ -232,14 +247,15 @@ export function workload_workdir(description, path) {
 }
 
 /**
- * Forward host env variable NAMES (a bare `--env NAME` takes the value from the
- * host at run time, so no value is ever written into argv).
+ * Add env words to the description. A bare `NAME` takes the host value at run
+ * time; `NAME=value` sets a computed value, for the guest spelling of a
+ * host-side override that must not leak its host path into the sandbox.
  * @param {WorkloadDescription} description
- * @param {...string} names
+ * @param {...string} words
  * @returns {WorkloadDescription}
  */
-export function workload_env(description, ...names) {
-	return { ...description, env: [...description.env, ...names] };
+export function workload_env(description, ...words) {
+	return { ...description, env: [...description.env, ...words] };
 }
 
 /**
@@ -276,7 +292,23 @@ export function workload_cmd(description, ...words) {
  * @returns {WorkloadDescription}
  */
 export function workload_rw(description, host, guest) {
-	return requiredMount(description, "rw", host, guest);
+	return requiredMount(description, { mode: "rw", host, guest });
+}
+
+/**
+ * A required read-only bind: the parent roots the launch keeps unwriteable.
+ * @param {WorkloadDescription} description
+ * @param {string} host
+ * @param {string} guest
+ * @returns {WorkloadDescription}
+ */
+export function workload_ro(description, host, guest) {
+	return requiredMount(description, {
+		mode: "ro",
+		host,
+		guest,
+		relabel: false,
+	});
 }
 
 /**
@@ -302,12 +334,10 @@ export function workload_ro_if(description, host, guest, hostFsPort = hostFs) {
 
 /**
  * @param {WorkloadDescription} description
- * @param {MountMode} mode
- * @param {string} host
- * @param {string} guest
+ * @param {{ mode: "ro" | "rw", host: string, guest: string, relabel?: boolean }} mount
  * @returns {WorkloadDescription}
  */
-function requiredMount(description, mode, host, guest) {
+function requiredMount(description, mount) {
 	// The sh API aborted the whole launch (exit 91) at THIS call when the host
 	// path was gone. The requirement is recorded instead and checked once over
 	// the assembled description by the launcher's own guard (run.mjs's
@@ -315,7 +345,7 @@ function requiredMount(description, mode, host, guest) {
 	// value, buildable without touching the disk.
 	return {
 		...description,
-		mounts: [...description.mounts, { mode, host, guest, required: true }],
+		mounts: [...description.mounts, { ...mount, required: true }],
 	};
 }
 
@@ -380,11 +410,17 @@ export function render(description, context) {
 			...backend.keepGroups,
 		);
 	}
+	if (description.hardening) {
+		words.push("--cap-drop", "ALL", "--security-opt", "no-new-privileges");
+	}
 	for (const mount of description.mounts) {
-		words.push(
-			"-v",
-			`${mount.host}:${mount.guest}:${mountOptions}${mount.mode === "ro" ? ",ro" : ""}`,
-		);
+		const options =
+			mount.relabel === false
+				? mount.mode === "ro"
+					? "ro"
+					: ""
+				: `${mountOptions}${mount.mode === "ro" ? ",ro" : ""}`;
+		words.push("-v", `${mount.host}:${mount.guest}:${options}`);
 	}
 	for (const name of description.env) {
 		words.push("--env", name);

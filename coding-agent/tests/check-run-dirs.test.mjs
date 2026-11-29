@@ -134,7 +134,14 @@ function launcherEnv() {
 		"XDG_DATA_HOME",
 		"CLINE_DIR",
 		"CLINE_DATA_DIR",
+		"OPENCODE_CONFIG_DIR",
+		"XDG_CONFIG_HOME",
+		"XDG_DATA_HOME",
+		"XDG_CACHE_HOME",
+		"XDG_STATE_HOME",
 		"THINKRAIL_DATA_DIR",
+		"VIBE_HOME",
+		"CODING_AGENT_BIND_DENYLIST",
 		"SUDO_UID",
 		"SUDO_GID",
 	]) {
@@ -258,6 +265,16 @@ suite("the DIRECTORY argv is the d068 mount manifest", () => {
 		rmSync(models);
 	});
 
+	test("a missing VIBE_HOME directory is created before launch", () => {
+		const env = {
+			...launcherEnv(),
+			VIBE_HOME: join(home, "fresh-vibe"),
+		};
+		const { status, stderr } = launch([], env);
+		assert.equal(status, 0, stderr);
+		assert.ok(existsSync(join(home, "fresh-vibe")));
+	});
+
 	test("$HOME as a DIRECTORY is refused (exit 90)", () => {
 		const { status, stdout, stderr } = launch([home]);
 		assert.equal(status, 90);
@@ -379,10 +396,140 @@ suite("buildLaunch assembles the same argv with no container tool", () => {
 		assert.equal(got, readFileSync(expectation, "utf8"));
 	});
 
+	test("VIBE_HOME picks the host source and is the only guest pin", () => {
+		const env = { ...launcherEnv(), VIBE_HOME: join(home, "custom-vibe") };
+		const launch = buildLaunch([], env, realHost(), join(home, "project"));
+		assert.equal(launch.vibeDir, join(home, "custom-vibe"));
+		assert.ok(
+			launch.workload.mounts.some(
+				(mount) =>
+					mount.host === join(home, "custom-vibe") &&
+					mount.guest === "/home/run-dirs-check/.vibe",
+			),
+		);
+		assert.deepEqual(launch.workload.env, [
+			"VIBE_HOME=/home/run-dirs-check/.vibe",
+		]);
+	});
+
+	test("a literal ~ in VIBE_HOME is not expanded", () => {
+		const cwd = join(home, "project");
+		const env = { ...launcherEnv(), VIBE_HOME: "~/.vibe" };
+		const launch = buildLaunch([], env, realHost(), cwd);
+		assert.equal(launch.vibeDir, join(cwd, "~", ".vibe"));
+	});
+
+	test("an absent VIBE_HOME is a mount helper with no guest pin", () => {
+		const launch = buildLaunch(
+			[],
+			launcherEnv(),
+			realHost(),
+			join(home, "project"),
+		);
+		assert.equal(launch.vibeDir, join(home, ".vibe"));
+		assert.deepEqual(launch.workload.env, []);
+	});
+	test("no home, no XDG base, no tmpfs — every mount is rw", () => {
+		const launch = buildLaunch(
+			[],
+			launcherEnv(),
+			realHost(),
+			join(home, "project"),
+		);
+		const guestRo = launch.workload.mounts
+			.filter((mount) => mount.mode === "ro")
+			.map((mount) => mount.guest);
+		assert.deepEqual(guestRo, []);
+		// HOME and the XDG bases carry other apps' state and credentials — the
+		// same surface a whole-HOME bind would — so no mount may name one.
+		const protectedGuests = [
+			"/home/run-dirs-check",
+			"/home/run-dirs-check/.config",
+			"/home/run-dirs-check/.local/share",
+			"/home/run-dirs-check/.local/state",
+			"/home/run-dirs-check/.cache",
+		];
+		assert.ok(
+			!launch.workload.mounts.some((mount) =>
+				protectedGuests.includes(mount.guest),
+			),
+		);
+		assert.ok(
+			launch.workload.mounts.every((mount) => mount.mode === "rw"),
+		);
+	});
+	test("host-set harness vars pin only their container paths", () => {
+		const env = {
+			...launcherEnv(),
+			PI_CODING_AGENT_DIR: join(home, "agent"),
+			THINKRAIL_DATA_DIR: join(home, "tr"),
+			CLINE_DIR: join(home, "cline"),
+			CLINE_DATA_DIR: join(home, "cline-data"),
+			OPENCODE_CONFIG_DIR: join(home, "oc-config"),
+			XDG_CONFIG_HOME: join(home, "xdg-config"),
+			XDG_DATA_HOME: join(home, "xdg-data"),
+			XDG_CACHE_HOME: join(home, "xdg-cache"),
+			XDG_STATE_HOME: join(home, "xdg-state"),
+		};
+		const launch = buildLaunch([], env, realHost(), join(home, "project"));
+		assert.deepEqual(launch.workload.env, [
+			"PI_CODING_AGENT_DIR=/home/run-dirs-check/.pi/agent",
+			"THINKRAIL_DATA_DIR=/home/run-dirs-check/.thinkrail",
+			"CLINE_DIR=/home/run-dirs-check/.cline",
+			"CLINE_DATA_DIR=/home/run-dirs-check/.cline/data",
+			"OPENCODE_CONFIG_DIR=/home/run-dirs-check/.config/opencode",
+			"XDG_CONFIG_HOME=/home/run-dirs-check/.config",
+			"XDG_DATA_HOME=/home/run-dirs-check/.local/share",
+			"XDG_CACHE_HOME=/home/run-dirs-check/.cache",
+			"XDG_STATE_HOME=/home/run-dirs-check/.local/state",
+		]);
+	});
+
 	test("$HOME as a DIRECTORY is refused before any spawn", () => {
 		const env = { ...launcherEnv() };
 		assert.throws(
 			() => buildLaunch([home], env, realHost(), join(home, "project")),
+			refusal(90, /refusing to expose HOME/),
+		);
+	});
+
+	test("an env override pointing at HOME is refused before any spawn", () => {
+		for (const name of [
+			"PI_CODING_AGENT_DIR",
+			"THINKRAIL_DATA_DIR",
+			"VIBE_HOME",
+			"CLINE_DIR",
+			"CLINE_DATA_DIR",
+			"OPENCODE_CONFIG_DIR",
+			"XDG_CONFIG_HOME",
+			"XDG_DATA_HOME",
+			"XDG_STATE_HOME",
+		]) {
+			const env = { ...launcherEnv(), [name]: home };
+			assert.throws(
+				() => buildLaunch([], env, realHost(), join(home, "project")),
+				refusal(90, /refusing to expose HOME/),
+				name,
+			);
+		}
+	});
+
+	test("HOME/.ssh is denied by default", () => {
+		const env = { ...launcherEnv(), CLINE_DIR: join(home, ".ssh") };
+		assert.throws(
+			() => buildLaunch([], env, realHost(), join(home, "project")),
+			refusal(90, /refusing to expose HOME/),
+		);
+	});
+
+	test("the operator denylist adds denied bind sources", () => {
+		const env = {
+			...launcherEnv(),
+			CODING_AGENT_BIND_DENYLIST: join(home, "secret-data"),
+			VIBE_HOME: join(home, "secret-data"),
+		};
+		assert.throws(
+			() => buildLaunch([], env, realHost(), join(home, "project")),
 			refusal(90, /refusing to expose HOME/),
 		);
 	});

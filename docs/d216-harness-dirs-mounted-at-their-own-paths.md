@@ -5,7 +5,8 @@ status: active
 title: "d216 — harness state dirs mount at the container's own default path: the ~/workspace stage and the launch script are retired"
 parent: coding-agent
 depends-on: [coding-agent]
-references: [d026, d052, d054, d065, d067, d068, coding-harness-persistence, d180, d181, d184, d203]
+references:
+  [d026, d052, d054, d065, d067, d068, coding-harness-persistence, d180, d181, d184, d203, d250]
 tags: [coding-agent, mounts, persistence, sessions, credentials, workspace]
 ---
 
@@ -38,22 +39,36 @@ whose entire body was `export ...` plus `exec bash`.
 ## Decision
 
 **One path per harness: the host dir stays the host dir, the container sees its
-own default.** No env pin names a state dir except where the harness has no
-other way to find it (opencode's data dir has no knob, so the mount at its XDG
-default is the pin).
+own default.** A harness variable present on the host pins that name in the
+container, always to the container spelling. An unset variable is a mount
+helper only: no env pin, and the harness finds its state at its own default.
+Values are literal — no trim and no expansion — so their correctness belongs
+to the operator.
 
-| harness         | host dir (override honored)                                   | container path               |
-| --------------- | ------------------------------------------------------------- | ---------------------------- |
-| pi config       | `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`)                | `~/.pi/agent`                |
-| pi sessions     | `<agentDir>/sessions` — inside the mount above                | same, by the agent-dir mount |
-| opencode config | `$OPENCODE_CONFIG_DIR` (default XDG config's `opencode/`)     | `~/.config/opencode`         |
-| opencode data   | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`) | `~/.local/share/opencode`    |
-| Cline           | `$CLINE_DIR` (default `~/.cline`)                             | `~/.cline`                   |
-| ThinkRail       | `$THINKRAIL_DATA_DIR` (default `~/.thinkrail`)                | `~/.thinkrail`               |
+| harness         | host dir (override honored)                                    | container path               |
+| --------------- | -------------------------------------------------------------- | ---------------------------- |
+| pi config       | `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`)                 | `~/.pi/agent`                |
+| pi sessions     | `<agentDir>/sessions` — inside the mount above                 | same, by the agent-dir mount |
+| opencode config | `$OPENCODE_CONFIG_DIR` (default XDG config's `opencode/`)      | `~/.config/opencode`         |
+| opencode data   | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`)  | `~/.local/share/opencode`    |
+| opencode state  | `$XDG_STATE_HOME/opencode` (default `~/.local/state/opencode`) | `~/.local/state/opencode`    |
+| Cline           | `$CLINE_DIR` (default `~/.cline`)                              | `~/.cline`                   |
+| Cline data      | `$CLINE_DATA_DIR` (default `<clineDir>/data`)                  | `~/.cline/data`              |
+| ThinkRail       | `$THINKRAIL_DATA_DIR` (default `~/.thinkrail`)                 | `~/.thinkrail`               |
+| Mistral Vibe    | `$VIBE_HOME` (default `~/.vibe`)                               | `~/.vibe`                    |
 
 - **Host overrides move only the HOST side.** A host whose XDG or harness dir
   lives elsewhere still hands the container the container's own default path,
-  which is the path the harness reads inside.
+  which is the path the harness reads inside. A literal `~/.vibe` resolves
+  from CWD as `$(pwd)/~/.vibe`.
+- **Pins follow presence.** Every harness variable the host set is pinned to
+  its container path; unset ones leave the container env untouched. The
+  mount at the container default is the helper that makes both cases work.
+- **Parents are read-only.** The XDG bases are ro-binds without a recursive
+  relabel; nested harness dirs are the only rw mounts. HOME itself is never
+  bound: any mount source equal to HOME is refused with the same exit 90 as a
+  DIRECTORY of $HOME. `~/.cache` is the exception: a tmpfs gives tools
+  scratch space without binding the host cache.
 - **pi's sessions need no second mount.** `<agentDir>/sessions` is pi's
   default store and sits inside the agent dir the launcher already mounts, so
   `$PI_CODING_AGENT_SESSION_DIR` is deliberately not read: one mount, not two.
@@ -130,3 +145,14 @@ the refusal added no protection — it refused a host whose harness had logged
 in. Nothing reads `auth.json` now. The Cline/ThinkRail credential warnings this
 record introduced stand, and they are the launcher's whole answer to a
 credential file on these mounts.
+
+## Amendment: the parents stop being mounts (2026-11-28)
+
+The read-only XDG-base binds and the `~/.cache` tmpfs this record's launch
+description carries are retired, together with the read-only home helper
+d250's amendment records. `~/.config` and `~/.local/*` are other applications'
+state and credentials — the same surface a whole-HOME bind would carry — so
+only the individually-named harness dirs cross the boundary, and an `XDG_*`
+override naming HOME or `$HOME/.ssh` is refused at the same exit 90 as a HOME
+bind. The mount targets are created by the runtime inside the image's own
+writable home; `~/.cache` stays the image's own, ephemeral with the rootfs.

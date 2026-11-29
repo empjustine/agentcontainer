@@ -34,6 +34,7 @@ import {
 	workload_cmd,
 	workload_env,
 	workload_env_allowlist,
+	workload_hardening,
 	workload_image,
 	workload_init,
 	workload_interactive,
@@ -113,6 +114,7 @@ test("coding-agent shape, podman", () => {
 	description = workload_init(description);
 	description = workload_network(description, "host");
 	description = workload_user(description);
+	description = workload_hardening(description);
 	description = workload_ro_if(
 		description,
 		join(repo, "docs"),
@@ -164,6 +166,10 @@ ARG[--user]
 ARG[<UID>:<GID>]
 ARG[--group-add]
 ARG[keep-groups]
+ARG[--cap-drop]
+ARG[ALL]
+ARG[--security-opt]
+ARG[no-new-privileges]
 ARG[-v]
 ARG[<REPO>/docs:/config.d:z,U,ro]
 ARG[-v]

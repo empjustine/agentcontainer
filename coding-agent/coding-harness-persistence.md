@@ -4,6 +4,7 @@ type: module-design
 status: draft
 title: "Coding-harness persistence table — host-side state dirs per harness"
 parent: coding-agent
+references: [d216, d250]
 tags: ["reference", "persistence", "workloads"]
 ---
 
@@ -14,8 +15,9 @@ ephemeral container runs. **Every row is a HOST directory mounted RW at the
 CONTAINER's own default path for that harness (docs/d216):** the host harness
 and the sandboxed harness read one directory, so state written inside the
 sandbox survives the container's death and the host sees it where it keeps its
-own. No per-run stage directory and no env pin exists for a harness that already
-looks at that path. For the planned hardening of this mechanism into a data
+own. No per-run stage directory exists. An env pin appears only for a harness
+variable the host set, and always carries the container spelling (d250). For
+the planned hardening of this mechanism into a data
 diode (state may flow out, but can never be rewritten or deleted from inside the
 container), see `docs/d026-data-diode-audit.md` — design note only, not yet
 implemented. Secrets never follow this path — they are loaded host-side once
@@ -23,20 +25,25 @@ implemented. Secrets never follow this path — they are loaded host-side once
 `workload_env` allowlist (`CLINE_API_KEY`, `MISTRAL_API_KEY`, `TLALOCAYOTL_API_KEY`,
 `OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `HF_TOKEN`, `GEMINI_API_KEY`).
 
-| Harness                         | Host dir (override honored)                                   | Container mount (RW)                | Env pin | What it preserves                                                                                                                                          |
-| ------------------------------- | ------------------------------------------------------------- | ----------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| pi (`pi-coding-agent`) config   | `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`)                | `/home/$USER/.pi/agent`             | —       | settings.json, models.json, skills                                                                                                                         |
-| pi (`pi-coding-agent`) sessions | `<agentDir>/sessions` (inside the agent dir)                  | same path, by the agent-dir mount   | —       | sessions (docs/d054, d216)                                                                                                                                 |
-| OpenCode config                 | `$OPENCODE_CONFIG_DIR` (default XDG config's `opencode/`)     | `/home/$USER/.config/opencode`      | —       | opencode.json overlay (generator-installed; a missing overlay is a tolerated partial config, docs/d065)                                                    |
-| OpenCode data                   | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`) | `/home/$USER/.local/share/opencode` | —       | auth.json, long-term logs (log/), sessions (project/…/storage)                                                                                             |
-| Cline (CLI)                     | `$CLINE_DIR` (default `~/.cline`)                             | `/home/$USER/.cline`                | —       | data/settings/providers.json, global-settings.json, cline_mcp_settings.json, sessions/, db/, workflows/, rules/, hooks/, skills/, agents/, plugins/, cron/ |
-| ThinkRail                       | `$THINKRAIL_DATA_DIR` (default `~/.thinkrail`)                | `/home/$USER/.thinkrail`            | —       | projects.json, workspaces.json, terminals.json, installation.json, app config                                                                              |
+| Harness                         | Host dir (override honored)                                         | Container mount (RW)                | Env pin (host set only)        | What it preserves                                                                         |
+| ------------------------------- | ------------------------------------------------------------------- | ----------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------- |
+| pi (`pi-coding-agent`) config   | `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`)                      | `/home/$USER/.pi/agent`             | host-set only                  | settings.json, models.json, skills                                                        |
+| pi (`pi-coding-agent`) sessions | `<agentDir>/sessions` (inside the agent dir)                        | same path, by the agent-dir mount   | —                              | sessions (docs/d054, d216)                                                                |
+| OpenCode config                 | `$OPENCODE_CONFIG_DIR` or `$XDG_CONFIG_HOME/opencode`               | `/home/$USER/.config/opencode`      | host-set config var            | opencode.json overlay, plugins, agents, commands                                          |
+| OpenCode data                   | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`)       | `/home/$USER/.local/share/opencode` | `XDG_DATA_HOME` when host-set  | auth.json, long-term logs (log/), sessions (project/…/storage)                            |
+| OpenCode state                  | `$XDG_STATE_HOME/opencode` (default `~/.local/state/opencode`)      | `/home/$USER/.local/state/opencode` | `XDG_STATE_HOME` when host-set | locks, service registration                                                               |
+| Cline (CLI)                     | `$CLINE_DIR` (default `~/.cline`)                                   | `/home/$USER/.cline`                | `CLINE_DIR` when host-set      | workflows/, rules/, hooks/, skills/, agents/, plugins/, cron/, worktrees/                 |
+| Cline data                      | `$CLINE_DATA_DIR` (default `<clineDir>/data`)                       | `/home/$USER/.cline/data`           | `CLINE_DATA_DIR` when host-set | settings/providers.json, global-settings.json, sessions/, db/                             |
+| ThinkRail                       | `$THINKRAIL_DATA_DIR` (default `~/.thinkrail`)                      | `/home/$USER/.thinkrail`            | host-set only                  | projects.json, workspaces.json, terminals.json, installation.json, app config             |
+| Mistral Vibe                    | `$VIBE_HOME` (default `~/.vibe` when unset; a set value is literal) | `/home/$USER/.vibe`                 | host-set only                  | config.toml, .env, trusted_folders.toml, logs/session, plugins, skills, agents, worktrees |
 
 Notes:
 
-- **mistral-vibe has no row in this table**: the launcher mounts no
-  directory for it and pins no env — support is pending (docs/d167), on the
-  best-effort tier's terms (d116).
+- **Overrides are literal and conditional.** A harness variable's presence
+  chooses the HOST source; its value is neither trimmed nor expanded. `~/.vibe`
+  names `$(pwd)/~/.vibe`, not `${HOME}/.vibe`. The container pin appears
+  only when the host set the variable, and always carries the container path
+  (docs/d216). An incorrect value is the operator's choice.
 - **Workspace project state needs no mount**: project-scoped harness dirs
   (`.cline/`, `.thinkrail/` inside a repo; pi's project config) live under the
   workspace, which is already RW-mounted at its real host path. The
@@ -49,24 +56,24 @@ Notes:
   first directory, and the first directory is the workdir; docs/d068). The
   `~/Downloads/references` mirror is passed this way; the former
   `CODING_AGENT_REFERENCES` env toggle is retired (docs/d056).
-- **No Hugging Face cache mount (docs/d066)**: the host HF cache is not
-  bound into the sandbox. That mount was unconditional and existence-unguarded
-  (`workload_rw` aborts the launch when the source dir is missing) and its
-  `z,U` relabel walk scaled with the model store. The image's own
-  `~/.cache/huggingface/hub` is empty and ephemeral, so `hf` still runs
-  there; a launch that wants the warm host cache names it as a DIRECTORY —
-  it lands at the sandbox's own `~/.cache/huggingface/hub`, the path `hf`
-  already reads by default (docs/d068). `llm-local-inference/run.sh` still ro-mounts the cache —
-  that workload serves models straight out of it.
+- **The cache base stays the image's own (docs/d066)**: the host HF cache is
+  not bound. `~/.cache` is the image's home tree, ephemeral with the rootfs —
+  the tmpfs it wore under the read-only-home shape lost its reason with that
+  shape. A launch that wants the warm host cache names it as a DIRECTORY
+  (docs/d068). `llm-local-inference/run.sh` still ro-mounts the cache — that
+  workload serves models straight out of it.
 - **pi↔ThinkRail share `~/.pi/agent`**: ThinkRail runs pi in-process and
   resolves the same agent dir (`getAgentDir()` → `~/.pi/agent`), so the single
   pi mount covers ThinkRail's pi config and its sessions (`sessions/` inside
   that dir).
-- **No env pins and no launch chain.** Every mount lands on the harness's own
-  default path, so the in-container command is the image's default bash and the
-  generated `$stage/launch.sh` is gone (docs/d216, docs/d067). A harness that
-  changes its default path breaks the mount silently; its upstream docs are the
-  tripwire.
+- **Nothing but named harness dirs crosses the home.** HOME and the XDG bases
+  (`~/.config`, `~/.local/*`) are never bound — they carry other apps' state
+  and credentials, the same surface a whole-HOME bind would — and any mount
+  source equal to HOME is refused (exit 90), like a DIRECTORY of $HOME; an
+  `XDG_*` override naming HOME gets the same refusal. The mount targets are
+  created by the runtime inside the image's own writable home (docs/d250's
+  amendment). Unset harness vars leave the container env untouched; the
+  command is the image's default bash (docs/d216, docs/d067).
 - **Init seeding**: the launcher seeds nothing per run for pi or OpenCode anymore —
   the generator installs pi's config into `$HOME/.pi/agent` (docs/d054) and
   opencode's `opencode.json` into the host config dir, refreshing the

@@ -36,21 +36,29 @@
  *   workspace.
  *
  * The launch (podman/docker required, via lib/workload-runtime.mjs):
- *   - rw-mount the HOST agent dir (PI_CODING_AGENT_DIR) directly — no per-run
- *     config copy, so the generator's install target, the host pi, and the
- *     sandboxed pi are one directory
- *   - rw-mount every other harness state dir where the HOST keeps it, at the
- *     CONTAINER's own default path for it (docs/d216): pi's sessions are the
- *     agent dir's sessions/ child, opencode's config and data dirs, Cline's
- *     ~/.cline and ThinkRail's ~/.thinkrail. No ~/workspace stage, no env
- *     pin: each harness finds its state where it looks by default, and the
- *     host harness reads the same directory
- *   - NO repo file rides along (docs/d067): with no env pins there is nothing
- *     to export, so the command is the image's own default shell — no
- *     generated launch script and no logger mount
- *   - the host HF cache is NOT mounted (docs/d066): the old binding was
- *     unconditional and unguarded, and its relabel cost scaled with the model
- *     store. A run that wants it names it as a DIRECTORY
+ *   - rw-mount only the harness state dirs; nothing else of the home
+ *     crosses. HOME itself and the XDG bases (~/.config, ~/.local/*) are
+ *     never bound — they carry other apps' state and credentials, the same
+ *     surface a whole-HOME bind would (d250's amendment). crun creates each
+ *     mount target inside the image's own writable home, which is also why
+ *     the retired RO shapes (an empty home helper, then RO bases over it)
+ *     cannot come back: every nested bind died in their
+ *     `mkdir: read-only file system`. The accepted cost: a harness write
+ *     that misses its mount lands in the ephemeral rootfs home and is lost
+ *     with the container. Any mount source equal to HOME or the denylist is
+ *     refused, including an override that points straight at it (docs/d250)
+ *   - rw-mount every harness state dir where the HOST keeps it, at the
+ *     CONTAINER's own default path for it: pi's agent dir and its sessions/
+ *     child, opencode's config/data/state dirs, Cline's ~/.cline (and its
+ *     data dir when CLINE_DATA_DIR is set), ThinkRail's ~/.thinkrail and
+ *     mistral-vibe's $VIBE_HOME (default ~/.vibe). No ~/workspace stage
+ *   - the host HF cache is deliberately NOT bound (docs/d066): ~/.cache
+ *     stays the image's own, ephemeral with the rootfs — the tmpfs it wore
+ *     under the RO-home shape lost its reason with that shape. A run that
+ *     wants the warm cache names it as a DIRECTORY
+ *   - NO repo file rides along (docs/d067): harness vars are pinned only when
+ *     the HOST set them, and always to the CONTAINER spelling; the command
+ *     stays the image's own shell — no generated launch script or logger mount
  *   - forward the (already-loaded) vault env through the workload_env
  *     allowlist; the spawn chain inside the container is plain interactive
  *     bash with no infisical at all
@@ -67,28 +75,26 @@
  * renders THAT — the mount manifest, the two-sided DIRECTORY spelling and the
  * workdir are then ordinary assertions (docs/d068, docs/d069).
  *
- * Env overrides — each names the HOST dir; the sandbox always sees the
- * CONTAINER's own default path, so a host override never leaks into the guest
- * contract (docs/d216):
- *   PI_CODING_AGENT_DIR  pi's agent/config dir (default ~/.pi/agent) — also
- *                    the var pi itself reads, so the generator's install target
- *                    and pi's config source are the same path by construction.
- *                    Mounted rw (docs/d054); its sessions/ child is pi's
- *                    session store, so cross-run /resume now works and
- *                    PI_CODING_AGENT_SESSION_DIR is deliberately not read: the
- *                    sandbox mounts one agent dir, not a second store
- *   OPENCODE_CONFIG_DIR  opencode's config dir (default the XDG config root's
- *                    opencode/ — upstream's own knob and the generator's
- *                    install target), mounted rw (docs/d065). A missing
- *                    opencode.json there is a tolerated partial config
- *   XDG_CONFIG_HOME, XDG_DATA_HOME  the host's XDG roots: only the HOST side of
- *                    a mount follows them
- *   CLINE_DIR  Cline's dir (default ~/.cline), mounted rw
- *   THINKRAIL_DATA_DIR  ThinkRail's data dir (default ~/.thinkrail), mounted rw
+ * Env overrides — each names the HOST path, is used LITERALLY (no trim, no
+ * tilde or variable expansion), and is pinned inside the container ONLY when
+ * the host set it. An incorrect value is the operator's choice, not a value
+ * this launcher normalises. Unset vars are mount helpers: the harness finds
+ * its state at the container default with no env pin.
+ *   PI_CODING_AGENT_DIR, THINKRAIL_DATA_DIR, VIBE_HOME, CLINE_DIR,
+ *   CLINE_DATA_DIR, OPENCODE_CONFIG_DIR  the harness roots (defaults below)
+ *   XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME  the host
+ *                    XDG bases; only the HOST side of a mount follows them.
+ *                    The cache base becomes the container's tmpfs, so a host
+ *                    cache override changes the guest pin, not the source.
+ *   CODING_AGENT_BIND_DENYLIST  extra HOST paths refused as mount sources,
+ *                    delimiter-separated. HOME and HOME/.ssh are always
+ *                    denied; values are literal, like the harness overrides.
+ *   PI_CODING_AGENT_SESSION_DIR is deliberately not read: sessions live in the
+ *   one agent dir mount (docs/d216).
  *
  * Exit codes (wrappers and docs quote them). Each rides on a thrown `failure`
  * and is set by the one handler (docs/d225):
- *   90 a DIRECTORY is unusable or is $HOME · 91 no backend / required mount
+ *   90 a DIRECTORY is unusable, or any bind points at a denied host dir · 91 no backend / required mount
  *   source gone · 92 the description does not render
  *
  * 93 — auth.json holds credentials — retired with the credential gate, and 94 —
@@ -100,7 +106,7 @@
 
 import { mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
-import { join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { baseUrlEnvName } from "./lib/cloud-providers.mjs";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import { logError, logInfo, logWarn, setLogTool } from "./lib/log.mjs";
@@ -110,7 +116,9 @@ import {
 	hostFs,
 	WorkloadDescriptionError,
 	workload_cmd,
+	workload_env,
 	workload_env_allowlist,
+	workload_hardening,
 	workload_image,
 	workload_init,
 	workload_interactive,
@@ -238,11 +246,20 @@ export const vaultEnv = [
  * @property {string} user image user; also the container home's last segment
  * @property {Directory[]} directories resolved DIRECTORY list, CWD first
  * @property {string} workdir container spelling of the first DIRECTORY
+ * @property {string} xdgConfigHost host XDG config base — locates the opencode
+ *   config dir; never mounted
+ * @property {string} xdgDataHost host XDG data base — locates the opencode
+ *   data dir; never mounted
+ * @property {string} xdgStateHost host XDG state base — locates the opencode
+ *   state dir; never mounted
  * @property {string} agentDir host pi agent dir (mounted rw)
  * @property {string} opencodeConfigDir host opencode config dir (mounted rw)
  * @property {string} opencodeDataDir host opencode data dir (mounted rw)
+ * @property {string} opencodeStateDir host opencode state dir (mounted rw)
  * @property {string} clineDir host Cline dir (mounted rw)
+ * @property {string} clineDataDir host Cline data dir (mounted rw)
  * @property {string} thinkrailDir host ThinkRail data dir (mounted rw)
+ * @property {string} vibeDir host mistral-vibe root (mounted rw)
  * @property {WorkloadDescription} workload the description the runner renders
  */
 
@@ -288,6 +305,20 @@ function guestPath(hostPath, hostHome, containerHome) {
 }
 
 /**
+ * A harness override names the HOST source. The value is literal: presence is
+ * the only test: absolute values stay absolute, relative ones resolve against
+ * CWD. The operator owns the value's correctness, so this launcher neither
+ * trims nor expands it.
+ * @param {string | undefined} configured
+ * @param {string} fallback the harness default at the host's home spelling
+ * @param {string} cwd
+ * @returns {string}
+ */
+function hostOverride(configured, fallback, cwd) {
+	return configured === undefined ? fallback : resolve(cwd, configured);
+}
+
+/**
  * The value a DIRECTORY list resolves against — one object because every field
  * is a fact about the host the launch runs on, and the pure `buildLaunch` hands
  * the same ones to each resolution step.
@@ -306,13 +337,7 @@ function guestPath(hostPath, hostHome, containerHome) {
  * @param {DirectoryContext} context
  * @returns {Directory[]}
  */
-function resolveDirectories({
-	argv,
-	cwd,
-	hostHome,
-	containerHome,
-	host,
-}) {
+function resolveDirectories({ argv, cwd, hostHome, containerHome, host }) {
 	/** @type {Directory[]} */
 	const directories = [];
 	const seen = new Set();
@@ -324,7 +349,7 @@ function resolveDirectories({
 			});
 		}
 		if (resolved === hostHome) {
-			throw failure("refusing to expose HOME as a DIRECTORY", EXIT_DIRECTORY, {
+			throw failure("refusing to expose HOME as a bind", EXIT_DIRECTORY, {
 				dir: resolved,
 			});
 		}
@@ -338,6 +363,53 @@ function resolveDirectories({
 		});
 	}
 	return directories;
+}
+
+/**
+ * HOME and HOME/.ssh stay out of the sandbox even when an override or a
+ * DIRECTORY names them. The operator's denylist adds paths to that baseline;
+ * no value is trimmed or expanded beyond relative-to-CWD resolution.
+ * @param {import("./lib/workload-runtime.mjs").Mount[]} mounts
+ * @param {{ home: string, hostHome: string, cwd: string, env: Record<string, string | undefined> }} context
+ * @returns {void}
+ */
+function requireAllowedBindSources(mounts, { home, hostHome, cwd, env }) {
+	const homes = [home, hostHome].filter(Boolean);
+	const baseline = [
+		...homes,
+		...homes.map((dir) => join(dir, ".ssh")),
+		...(env.CODING_AGENT_BIND_DENYLIST?.split(delimiter) ?? []).map((dir) =>
+			resolve(cwd, dir),
+		),
+	];
+	const forbidden = new Set(baseline.map((dir) => resolve(dir)));
+	const hit = mounts.find(
+		(mount) => mount.host !== "" && forbidden.has(resolve(mount.host)),
+	);
+	if (hit) {
+		throw failure(
+			"refusing to expose HOME or a denied directory as a bind",
+			EXIT_DIRECTORY,
+			{ dir: hit.host },
+		);
+	}
+	// The XDG bases are never mounted (d250's amendment), so an XDG override
+	// naming HOME or its .ssh leaves no trace in the mount scan above — only
+	// derived opencode dirs on home children. Same refusal as a bind: the
+	// override drags the whole home in as the base the harness reads through.
+	for (const name of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"]) {
+		if (env[name] === undefined) {
+			continue;
+		}
+		const dir = resolve(cwd, env[name]);
+		if (forbidden.has(dir)) {
+			throw failure(
+				"refusing to expose HOME or a denied directory as a bind",
+				EXIT_DIRECTORY,
+				{ dir, env: name },
+			);
+		}
+	}
 }
 
 /**
@@ -365,28 +437,63 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 	const workdir = directories[0]?.guest ?? containerHome;
 
 	const name = containerName();
-	// Every harness state dir below is the HOST's real dir, mounted at the
-	// CONTAINER's own default path for it (docs/d216). This is the move
-	// docs/d054 made for pi's agent dir and docs/d065 for opencode's config dir,
-	// applied to the harness dirs that were still staged per run: no
-	// ~/workspace stage, and no env pin, because the harness already looks where
-	// the mount lands and the host harness reads the same directory.
-	const agentDir = env.PI_CODING_AGENT_DIR ?? join(home, ".pi", "agent");
-	// pi's sessions are <agentDir>/sessions by default — inside the mount above.
-	// PI_CODING_AGENT_SESSION_DIR is therefore NOT read: a second store would be
-	// a second mount for state the agent dir already carries (docs/d216).
-	const opencodeConfigDir =
-		env.OPENCODE_CONFIG_DIR ??
-		join(env.XDG_CONFIG_HOME ?? join(home, ".config"), "opencode");
-	// opencode has no data-dir knob (docs/d065), so the mount at its XDG default
-	// IS the pin. The HOST side follows the host's XDG_DATA_HOME; the GUEST side
-	// stays the container default, which is the path opencode reads.
-	const opencodeDataDir = join(
-		env.XDG_DATA_HOME ?? join(home, ".local", "share"),
-		"opencode",
+	// Harness roots come from literal host values, with defaults at the host
+	// home. Only their CONTAINER spellings are pinned, and only when the host
+	// set the matching variable (docs/d216).
+	const agentDir = hostOverride(
+		env.PI_CODING_AGENT_DIR,
+		join(home, ".pi", "agent"),
+		cwd,
 	);
-	const clineDir = env.CLINE_DIR ?? join(home, ".cline");
-	const thinkrailDir = env.THINKRAIL_DATA_DIR ?? join(home, ".thinkrail");
+	// pi's sessions are <agentDir>/sessions — inside the mount. The session-dir
+	// knob is deliberately not read: one agent dir carries one store.
+	const xdgConfigHost = hostOverride(
+		env.XDG_CONFIG_HOME,
+		join(home, ".config"),
+		cwd,
+	);
+	const opencodeConfigDir = hostOverride(
+		env.OPENCODE_CONFIG_DIR,
+		join(xdgConfigHost, "opencode"),
+		cwd,
+	);
+	const xdgDataHost = hostOverride(
+		env.XDG_DATA_HOME,
+		join(home, ".local", "share"),
+		cwd,
+	);
+	const opencodeDataDir = join(xdgDataHost, "opencode");
+	const xdgStateHost = hostOverride(
+		env.XDG_STATE_HOME,
+		join(home, ".local", "state"),
+		cwd,
+	);
+	const opencodeStateDir = join(xdgStateHost, "opencode");
+	const clineDir = hostOverride(env.CLINE_DIR, join(home, ".cline"), cwd);
+	const clineDataDir = hostOverride(
+		env.CLINE_DATA_DIR,
+		join(clineDir, "data"),
+		cwd,
+	);
+	const thinkrailDir = hostOverride(
+		env.THINKRAIL_DATA_DIR,
+		join(home, ".thinkrail"),
+		cwd,
+	);
+	const vibeDir = hostOverride(env.VIBE_HOME, join(home, ".vibe"), cwd);
+
+	const guestAgentDir = join(containerHome, ".pi", "agent");
+	const guestConfigHome = join(containerHome, ".config");
+	const guestDataHome = join(containerHome, ".local", "share");
+	const guestStateHome = join(containerHome, ".local", "state");
+	const guestOpencodeConfigDir = join(guestConfigHome, "opencode");
+	const guestOpencodeDataDir = join(guestDataHome, "opencode");
+	const guestOpencodeStateDir = join(guestStateHome, "opencode");
+	const guestClineDir = join(containerHome, ".cline");
+	const guestClineDataDir = join(guestClineDir, "data");
+	const guestThinkrailDir = join(containerHome, ".thinkrail");
+	const guestVibeDir = join(containerHome, ".vibe");
+	const guestCacheHome = join(containerHome, ".cache");
 
 	let workload = baseWorkload(name);
 	for (const directory of directories) {
@@ -396,30 +503,66 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 		// the source on each launch — ~39 s for a 1.66M-file mirror.
 		workload = workload_rw(workload, directory.host, directory.guest);
 	}
-	for (const [hostDir, guestDir] of /** @type {[string, string][]} */ ([
-		[agentDir, join(containerHome, ".pi", "agent")],
-		[opencodeConfigDir, join(containerHome, ".config", "opencode")],
-		[opencodeDataDir, join(containerHome, ".local", "share", "opencode")],
-		[clineDir, join(containerHome, ".cline")],
-		[thinkrailDir, join(containerHome, ".thinkrail")],
-	])) {
+	/** @type {[string, string][]} */
+	const harnessMounts = [
+		[agentDir, guestAgentDir],
+		[opencodeConfigDir, guestOpencodeConfigDir],
+		[opencodeDataDir, guestOpencodeDataDir],
+		[opencodeStateDir, guestOpencodeStateDir],
+		[clineDir, guestClineDir],
+		[thinkrailDir, guestThinkrailDir],
+		[vibeDir, guestVibeDir],
+	];
+	if (env.CLINE_DATA_DIR !== undefined) {
+		harnessMounts.push([clineDataDir, guestClineDataDir]);
+	}
+	for (const [hostDir, guestDir] of harnessMounts) {
 		workload = workload_rw(workload, hostDir, guestDir);
 	}
 	workload = workload_workdir(workload, workdir);
 	// Secrets! The host-side loader (./environment.sh — the launcher is exec'd
 	// through it) put the vault keys in THIS process's environment; the
 	// allowlist forwards them into the sandbox like the llm-local-inference run
-	// path (only non-empty values are forwarded). The host HF cache is
-	// deliberately NOT mounted (docs/d066): the old binding was unconditional and
-	// existence-unguarded while its z,U walk relabels the entire model store on
-	// every launch — the exact cost the ARGV manifest exists to make opt-in. The
-	// image ships its own empty, ephemeral ~/.cache/huggingface/hub, so hf still
-	// works in-container, and a launch that wants the warm host cache names it
-	// as a DIRECTORY (it lands at the path hf reads by default, docs/d068).
+	// path (only non-empty values are forwarded). The host HF cache stays out
+	// (docs/d066): ~/.cache is tmpfs, so a launch that wants the warm cache
+	// names it as a DIRECTORY, which overlays the tmpfs at the path hf reads.
 	workload = workload_env_allowlist(workload, vaultEnv, env);
-	// No launch script (docs/d067): with every mount on the harness's own
-	// default path there is nothing to export, and the image already defaults to
-	// bash. --init supplies the reaping init a bare shell loses.
+	/** @type {string[]} */
+	const guestPins = [];
+	if (env.PI_CODING_AGENT_DIR !== undefined) {
+		guestPins.push(`PI_CODING_AGENT_DIR=${guestAgentDir}`);
+	}
+	if (env.THINKRAIL_DATA_DIR !== undefined) {
+		guestPins.push(`THINKRAIL_DATA_DIR=${guestThinkrailDir}`);
+	}
+	if (env.VIBE_HOME !== undefined) {
+		guestPins.push(`VIBE_HOME=${guestVibeDir}`);
+	}
+	if (env.CLINE_DIR !== undefined) {
+		guestPins.push(`CLINE_DIR=${guestClineDir}`);
+	}
+	if (env.CLINE_DATA_DIR !== undefined) {
+		guestPins.push(`CLINE_DATA_DIR=${guestClineDataDir}`);
+	}
+	if (env.OPENCODE_CONFIG_DIR !== undefined) {
+		guestPins.push(`OPENCODE_CONFIG_DIR=${guestOpencodeConfigDir}`);
+	}
+	if (env.XDG_CONFIG_HOME !== undefined) {
+		guestPins.push(`XDG_CONFIG_HOME=${guestConfigHome}`);
+	}
+	if (env.XDG_DATA_HOME !== undefined) {
+		guestPins.push(`XDG_DATA_HOME=${guestDataHome}`);
+	}
+	if (env.XDG_CACHE_HOME !== undefined) {
+		guestPins.push(`XDG_CACHE_HOME=${guestCacheHome}`);
+	}
+	if (env.XDG_STATE_HOME !== undefined) {
+		guestPins.push(`XDG_STATE_HOME=${guestStateHome}`);
+	}
+	requireAllowedBindSources(workload.mounts, { home, hostHome, cwd, env });
+	workload = workload_env(workload, ...guestPins);
+	// No launch script (docs/d067): the command stays the image's own bash;
+	// --init supplies the reaping init a bare shell loses.
 	workload = workload_cmd(workload, "/usr/bin/bash");
 
 	return {
@@ -427,11 +570,17 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 		user,
 		directories,
 		workdir,
+		xdgConfigHost,
+		xdgDataHost,
+		xdgStateHost,
 		agentDir,
 		opencodeConfigDir,
 		opencodeDataDir,
+		opencodeStateDir,
 		clineDir,
+		clineDataDir,
 		thinkrailDir,
+		vibeDir,
 		workload,
 	};
 }
@@ -449,12 +598,11 @@ function baseWorkload(name) {
 	description = workload_interactive(description);
 	description = workload_init(description);
 	description = workload_network(description, "host");
-	// workload_hardening() is deliberately NOT called (docs/d067): its
-	// --cap-drop=all --security-opt no-new-privileges pair makes the image's
-	// setuid sudo dead (NOPASSWD:ALL, Containerfile), which is how the agent
-	// installs a system package at runtime. The other two runners are
-	// single-purpose servers with no escalation hatch, and both harden.
-	return workload_user(description);
+	// workload_hardening() is back (d067's amendment): its whole rationale —
+	// keep the setuid sudo install hatch alive — died with the fedora image,
+	// which ships no sudoers entry and no root path for the agent. A system
+	// package lands in the Containerfile and a rebuild, not in a session.
+	return workload_hardening(workload_user(description));
 }
 
 /**
@@ -464,29 +612,36 @@ function baseWorkload(name) {
  */
 function hostStateDirs(launch) {
 	return [
+		launch.xdgConfigHost,
+		launch.xdgDataHost,
+		launch.xdgStateHost,
 		launch.agentDir,
 		launch.opencodeConfigDir,
 		launch.opencodeDataDir,
+		launch.opencodeStateDir,
 		launch.clineDir,
+		launch.clineDataDir,
 		launch.thinkrailDir,
+		launch.vibeDir,
 	];
 }
 
 /**
  * Files the sandbox can now read because the harness dir is mounted directly
  * (docs/d216), carrying credentials instead of the config this launcher knows:
- * Cline's providers.json and ThinkRail's installation/environment documents. A
- * warning, not a stop — they are the operator's files, and the mount decision
- * is the one being reported (auth.json left this list with its abort; docs/d227's
- * amendment).
+ * Cline's providers.json, ThinkRail's installation/environment documents and
+ * Vibe's .env. A warning, not a stop — they are the operator's files, and the
+ * mount decision is the one being reported (auth.json left this list with its
+ * abort; docs/d227's amendment).
  * @param {Launch} launch
  * @returns {string[]}
  */
 function credentialWarnings(launch) {
 	return [
-		join(launch.clineDir, "data", "settings", "providers.json"),
+		join(launch.clineDataDir, "settings", "providers.json"),
 		join(launch.thinkrailDir, "installation.json"),
 		join(launch.thinkrailDir, "environment.json"),
+		join(launch.vibeDir, ".env"),
 	].filter((file) => hostFs.exists(file));
 }
 
