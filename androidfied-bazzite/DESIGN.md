@@ -2,32 +2,31 @@
 id: androidfied-bazzite-design
 type: module-design
 status: draft
-title: "androidfied-bazzite — the profile and storage contract"
+title: "androidfied-bazzite — the workload isolation contract"
 parent: androidfied-bazzite
 depends-on: [d252, d255]
 references:
   [
     d250,
+    d129,
     d223,
     workload-api,
     environments,
     workload-sandboxing-prior-art,
     self-hosted-workload-identity,
-    android-private-storage-research-plan,
-    d020,
   ]
-tags: ["isolation", "bazzite", "profiles", "object-storage", "systemd", "secrets", "contract"]
+tags: ["isolation", "bazzite", "profiles", "systemd", "ephemeral", "secrets", "contract"]
 ---
 
-# The profile and storage contract
+# The workload isolation contract
 
 This document is the single home for the rules the profile helpers obey: what a
-profile is, where its state lives, how a workload starts and reaches its data,
-and which cases must work. It carries no rejected alternatives — [d252](../docs/d252-androidfied-bazzite.md)
+profile is, what a workload gets, where the boundary to persistence runs, and
+which cases must work. It carries no rejected alternatives — [d252](../docs/d252-androidfied-bazzite.md)
 owns the decision to start and [d255](../docs/d255-androidfied-bazzite-storage-and-sessions.md)
-the storage, secret and unit decisions — and it does not rank what is still open:
-that is [OPEN-POINTS.md](OPEN-POINTS.md), named beside each requirement it blocks.
-The reader is whoever builds or reviews a helper; the trust position is
+the rulings — and it does not rank what is still open: that is
+[OPEN-POINTS.md](OPEN-POINTS.md), named beside each requirement it blocks. The
+reader is whoever builds or reviews a helper; the trust position is
 [workload-sandboxing-prior-art](../docs/workload-sandboxing-prior-art.md)'s, and
 the mount model these profiles replace is
 [d250](../docs/d250-harness-home-roots-and-denylist.md).
@@ -37,7 +36,19 @@ the mount model these profiles replace is
 Draft. No helper exists, so every requirement states what the first helpers are
 written against rather than describing shipped behavior. A requirement marked
 `(unconfirmed)` holds as intent while its mechanism is undecided, and the open
-point that decides it is named beside it.
+point that settles it is named beside it.
+
+## The one boundary
+
+**Workload isolation is this module's. Workload persistence is quadronegro's.**
+Everything that survives a workload — the bucket, its encryption, its re-keying,
+its lifecycle, its reclamation, its size — belongs to the other side, and this
+folder implements none of it. What crosses is a key per workload and a slow
+POSIX-compatible mountpoint, both supplied by the store.
+
+That line is the whole design: **ephemeral by construction**, so nothing here can
+grow a persistence feature and nothing on the other side has to know how a
+workload is isolated.
 
 ## Host family
 
@@ -46,79 +57,71 @@ the fleet runs: the Bazzite deck/desk host that also serves as
 `local-inference-host`, and each further Atomic node as it joins
 ([environments](../docs/environments-and-variants.md)).
 
-Three invariants of that family carry the design, and a helper checks them
-rather than assuming them: `/usr` is an immutable image, SELinux is enforcing,
-and `useradd` allocates a subuid/subgid slice per account. Where one is absent
-the helper refuses and names it; degradation to a weaker isolation model is not
-a path.
+Three invariants of that family carry the design, and a helper checks them rather
+than assuming them: `/usr` is an immutable image, SELinux is enforcing, and
+`useradd` allocates a subuid/subgid slice per account. Where one is absent the
+helper refuses and names it; degradation to a weaker isolation model is not a
+path.
 
 ## Requirements
 
 - **R1 — a profile is an account.** The isolation boundary is the kernel's user
   separation. A profile is a dedicated unprivileged account, and the plain parts
   of a workload need no container for the boundary to be real.
-- **R2 — a profile cannot elevate.** A profile holds no sudo rule, no setuid
-  path to another identity, and no membership that administers the host. The
-  operator's account stays the only administrative identity.
+- **R2 — a profile cannot elevate.** A profile holds no sudo rule, no setuid path
+  to another identity, and no membership that administers the host. The operator's
+  account stays the only administrative identity.
 - **R3 — a profile starts empty but for its user manager.** Its account carries
   its own private group and nothing else except the lingering flag, which lets
-  `user@<uid>.service` exist without a login. No device group, no library group,
-  no shared group: a workload that would want one loses performance instead
-  (d255).
-- **R4 — the home is local disk and is not an archive.** A profile's home is a
-  reasonably fast local directory, and it is disposable: nothing kept there is
-  promised to survive a wipe. An agent does not pull a whole mirror farm into it.
-  The wipe's trigger and what it takes is
-  [OPEN-POINTS](OPEN-POINTS.md)'s `The wipe's shape` entry. `(unconfirmed)`
-- **R5 — one bucket per workload, and it is the only durable store.** Each
-  workload owns a bucket in quadronegro object storage; that bucket is the one
-  place its state persists, and it is reached through an API. Buckets are not
+  `user@<uid>.service` exist without a login. No device group, no library group, no
+  shared group: a workload that would want one loses performance instead (d255).
+- **R4 — the profile's home is a small per-user tmpfs.** The user manager gives
+  the account a runtime directory and a `HOME` on a per-user tmpfs mount: fast,
+  small, and gone on reboot. A checkout lives there and is disposable. A working
+  tree that does not fit is outside this side's scope rather than a spill to disk,
+  and what a full tmpfs does to a workload is
+  [OPEN-POINTS](OPEN-POINTS.md)'s `A full home` entry. `(unconfirmed)`
+- **R5 — one bucket per workload, reached by that workload's own key.** Each
+  workload has its own bucket in quadronegro object storage, and the account it
+  runs as receives the key for that bucket and for no other. Buckets are not
   shared between workloads, and sharing is out of scope.
-- **R6 — the store is raw object storage, and the boundary is stated.** quadronegro
-  stores unencrypted object bytes and implements the conditional writes a caller
-  needs: create-if-absent and update-if-not-changed. Confidentiality is not one of
-  its properties, and the layer that provides it belongs to the store's own task,
-  not to this module (d255).
-- **R7 — confidentiality is the store layer's, on an envelope.** Content is
-  encrypted under a data key, and that key is wrapped under a separate
-  key-encryption key, so re-keying re-wraps and never re-encrypts the contents,
-  and a workload's key moves between hosts by being re-wrapped. This module
-  depends on that shape and builds none of it; a layer deriving its content key
-  from a passphrase cannot serve, and the handshake that confirms the shape is
-  [OPEN-POINTS](OPEN-POINTS.md)'s first entry. `(unconfirmed)`
-- **R8 — each workload has its own secret, and no other.** One secret per
-  workload reaches that workload and never another's, and it is the identity its
-  bucket answers to. How the secret is held and sealed is
-  [self-hosted-workload-identity](../docs/self-hosted-workload-identity.md)'s
-  ground; how it reaches the profile's unit is
-  [OPEN-POINTS](OPEN-POINTS.md)'s secret-delivery entry. `(unconfirmed)`
-- **R9 — a workload is a systemd user unit of its profile.** It runs as a
-  container or a VM under `user@<uid>.service`, so it starts, restarts and stops
-  without a login and is observable with `systemctl --user`. An interactive
-  `sudo machinectl shell` is a debugging act and never the start path.
-- **R10 — coordination comes from the API, never from a view.** Create-if-absent
-  and update-if-not-changed are the store's conditional requests (R6), and a
-  workload that needs either speaks to the API. A filesystem layer above the
-  store carries no such promise, and none is used.
-- **R11 — a workload reads its own bucket and nothing else.** It holds no access
-  to a host path outside its own home, no access to another workload's bucket,
-  and no host-path data access at all: work that crosses a profile boundary is
-  copied through the API under the right secrets. The farm and the spool are
-  API-shaped cases, not disk exports.
-- **R12 — nothing is reclaimed on a schedule.** Storage is reclaimed when the
-  operator wipes, and the module reports what a profile occupies so that decision
-  can be made. No quota is enforced, and a profile that fills shared disk is an
-  accepted consequence.
-- **R13 — `profile remove` is a dry-run until `--apply`, and the bucket is not
-  the profile's to delete.** The report names the account, its home and its
-  bucket; removing durable data takes its own explicit act.
+- **R6 — the store supplies the mountpoint, and the module does not mount.** Each
+  workload reaches its bucket through a POSIX-compatible FUSE mountpoint the store
+  provides, which belongs to the workload's own user and is slow on purpose.
+  Everything behind it — encryption shape, re-keying, bucket lifecycle,
+  reclamation, size reporting — is the store's, and this module scopes none of it.
+- **R7 — nothing durable is this module's to manage.** A helper creates and
+  deletes workloads; it does not list, size, sweep, archive or delete what the
+  store holds. A verb that would do so belongs to the other side.
+- **R8 — a workload reaches its own bucket and its own home, and no other host
+  path.** No access to another workload's bucket, no access to a host path outside
+  its home, no host-path data access at all.
+- **R9 — a workload is a systemd user unit of its profile**, started as a
+  container or a VM under `user@<uid>.service`, so it runs without a login,
+  restarts on its own terms, and is observable with `systemctl --user`. An
+  interactive `sudo machinectl shell` is a debugging act and never the start
+  path.
+- **R10 — coordination rides the API, never the mount.** The mount is compatible
+  and slow; the store's conditional requests are what make a concurrent write
+  correct. A workload that needs create-if-absent or update-if-not-changed asks
+  the API.
+- **R11 — workload identity is the vault's, and until it lands there is no
+  secret isolation.** User separation stops a workload browsing another's files;
+  it does not stop one reading another's secret while secrets are mixed. The
+  module states that limitation and claims nothing it does not hold
+  ([d129](../docs/d129-agent-vault-2.md)). `(unconfirmed)`
+- **R12 — an unreachable store is a denial of service.** A workload fails when
+  persistence is unreachable. Nothing buffers, pauses, or pretends to survive.
+- **R13 — a workload is created and deleted, and deleting is a dry-run until
+  `--apply`.** The report names the account, its home and its units; the wanted
+  side effect is the deletion, matching `cleanup/`'s default.
 - **R14 — no helper edits a host file this document does not list.** The list is
   empty as it stands, and it grows with a recorded measurement rather than before
   one.
 - **R15 — a helper depends on nothing the image or this folder does not carry**:
   no `rpm-ostree` layering, and a tool the image lacks is an open point, not an
   installation.
-- **R16 — state reads back from the host.** `profile` answers from accounts, the
+- **R16 — state reads back from the host.** A helper answers from accounts, the
   home and the user manager's units, not from a private bookkeeping file.
 - **R17 — a profile is named the way Android names one** (`u0_a301`), and the
   workload class is a label the operator keeps, not part of the account name.
@@ -133,48 +136,38 @@ because it is a copy unit:
 - one structured log event per action, in the format `log.sh` emits — and the
   unit carries its own copy of the shared kernels it uses, because a unit does
   not import a repo-root script (docs/d113).
-- tests live in `androidfied-bazzite/tests/`. A test needing accounts, mounts or
+- tests live in `androidfied-bazzite/tests/`. A test needing accounts, units or
   root declares itself and skips loudly on a host that lacks them, so `./test.sh`
   stays green on a dev sandbox and no test vanishes silently.
 - a helper that changes anything outside its own folder takes `--apply` to do
   it, matching R13 and `cleanup/`'s default.
 
-## Cases that must work
+## The case that must work
 
-The four shapes the contract exists for. Each names the requirements it
-exercises, so a mechanism that cannot carry one is rejected before it is built.
-None of them is a disk export: a workload's data arrives as API calls under its
-own secret, and that is the case the design exists for.
+An **ephemeral agent workload**, and it is the only one: create the workload,
+start its unit, let it work on a checkout in a home that disappears at reboot,
+reach the store through the key and mount it was given, then delete the workload
+and leave nothing behind. It exercises R1–R13 at once and is the shape every
+acceptance check below measures.
 
-- **The checkout.** An `agent` profile works on a repository in its local home,
-  loses it to a wipe by design, and reaches durability by writing to its own
-  bucket (R4, R5, R10). The case the container manifest fails today, and the one
-  the project is judged on.
-- **The reference farm.** A read-only tree the fleet keeps as bare mirrors,
-  consumed by more than one profile. Each workload reads it through the API under
-  its own secret; a shared read-only bucket is a sharing decision, and sharing is
-  out of scope (R5, R11).
-- **The spool.** One profile writes, another reads, never the reverse. The
-  one-way property is a pair of secrets — a writer's and a reader's — not a
-  directory's mode, which is the shape this design exists to make possible
-  (R8, R11).
-- **The remote.** A network tree reaches exactly one profile under its own secret
-  (R5, R7, R8).
+The persistence-shaped cases — a shared read-only reference tree, a
+one-way spool, a remote mirror — are the other side's. Each is a bucket, a key and
+a flow policy inside quadronegro's task, and none of them reaches for a host
+path.
 
 ## Non-goals
 
 - No defense against a malicious profile on its own host. User separation stops
   accidents and injected scripts browsing the wrong directory; it stops no kernel
-  exploit, and R7's encryption protects material that leaves the host, not the
-  host itself.
-- No host-side filesystem view of object storage, and no host-path data access
-  for a workload (R11).
-- No encryption layer in this module: the format and its key management are the
-  store task's scope (R6, R7).
-- No shared bucket, no cross-profile mount, and no binder equivalent: a profile
-  hands data to another through the API.
+  exploit.
+- No secret isolation until the vault provides workload identities (R11).
+- No persistence: no encryption layer, no re-keying, no bucket lifecycle, no
+  reclamation, no size report, no backup (R6, R7).
+- No host-side view of object storage beyond the mount the store gives each
+  workload, and no host-path data access for a workload at all (R8).
+- No shared bucket, no cross-profile mount, and no binder equivalent.
 - No graphical session per profile. A profile is a headless workload context.
-- No automatic reclamation, and no enforced quota (R12).
+- No quota, and no schedule that reclaims anything (R7, R12).
 - No device group and no hardware acceleration for a workload class (R3).
 - No phone-side Android integration. The platform is the conceptual source, not
   a runtime dependency.
@@ -185,16 +178,17 @@ own secret, and that is the case the design exists for.
 
 The checks that decide whether the contract holds, each in one line for a test:
 
-- a fresh profile belongs to its own private group and to nothing else, with
+- a fresh workload belongs to its own private group and to nothing else, with
   lingering the only state added to its account (R3).
-- a workload's unit survives a reboot and runs without a login (R9).
-- a workload reaches its own bucket and neither another workload's bucket nor a
-  host path outside its home (R11).
-- two concurrent writes through the API resolve by precondition failure, one
-  succeeding and one refused (R10).
-- nothing a profile wrote to its home survives the wipe, the bucket does, and no
-  durable state was living in the home (R4, R5, R13).
-- a re-key re-wraps the data key and leaves every stored object untouched (R7).
+- its unit starts at boot without a login and is visible in `systemctl --user`
+  (R9).
+- it reaches its own bucket through the mount and its key, and neither another
+  workload's bucket nor a host path outside its home (R5, R6, R8).
+- its checkout does not survive a reboot, and nothing it needed was durable in
+  the home (R4).
+- deleting the workload removes the account, its home and its units, and the
+  bucket is untouched (R7, R13).
+- a store outage fails the workload instead of buffering it (R12).
 - the unit passes the repo sweep: its tests, shellcheck and the spec gate.
 
 ## Verification

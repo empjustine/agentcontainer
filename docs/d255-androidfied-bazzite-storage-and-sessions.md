@@ -2,7 +2,7 @@
 id: d255
 type: module-design
 status: draft
-title: "d255 — androidfied-bazzite: local-disk homes, one bucket per workload, per-workload secrets, and workloads as user units"
+title: "d255 — androidfied-bazzite: ephemeral workload isolation, and the persistence boundary"
 parent: androidfied-bazzite
 depends-on: [d252]
 references:
@@ -10,164 +10,127 @@ references:
     androidfied-bazzite-design,
     androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
-    d223,
+    d129,
+    d046,
     self-hosted-workload-identity,
-    android-private-storage-research-plan,
-    d020,
     d250,
   ]
-tags:
-  ["androidfied-bazzite", "storage", "object-storage", "tpm", "encryption", "systemd", "profiles"]
+tags: ["androidfied-bazzite", "isolation", "object-storage", "secrets", "systemd", "profiles"]
 ---
 
-# d255 — androidfied-bazzite: local-disk homes, one bucket per workload, per-workload secrets, and workloads as user units
+# d255 — androidfied-bazzite: ephemeral workload isolation, and the persistence boundary
 
 This record settles what [d252](d252-androidfied-bazzite.md) left to measurement:
-where a profile's state lives, what the store must provide, what a workload is
-allowed to be, and how it starts. The contract those decisions produce is
+what a profile is for, where the boundary to persistence runs, what a workload
+gets without a session, and how it starts. The contract those decisions produce is
 [androidfied-bazzite/DESIGN.md](../androidfied-bazzite/DESIGN.md); what is still
-open is
-[androidfied-bazzite/OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md).
+open is [androidfied-bazzite/OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md).
 
 ## Status
 
-Draft. The rulings are the operator's; none has been exercised on a host, and no
-helper exists. The properties this record assumes of the store are another unit's
-scope, stated here as assumptions and checked nowhere yet.
+Draft. The rulings are the operator's; nothing has been exercised on a host and no
+helper exists. One thing this record states plainly rather than promising: while
+workload secrets are mixed, the module's isolation claim is partial.
 
 ## Decision
 
-- **The workload home is local disk, and it is not an archive.** A profile's
-  home sits on the host's local disk, reasonably fast, disposable. Nothing there
-  is promised to survive. Operating expectation, stated so it is not rediscovered
-  as a failure: an agent does not pull a whole mirror farm into it. Anything meant
-  to last lives in object storage.
-- **One bucket per workload.** Each workload owns its own bucket in quadronegro
-  object storage. Buckets are not shared between workloads, and sharing is out of
-  scope rather than merely unimplemented.
-- **The store provides raw storage and nothing above it.** quadronegro stores
-  unencrypted object bytes and implements the conditional writes a caller needs —
-  create-if-absent and update-if-not-changed. It is not where confidentiality
-  lives.
-- **The encryption layer is quadronegro's scope, not this module's.** A layer of
-  the store's own encrypts content; it does not exist yet, and this module neither
-  builds it nor chooses it. What this module requires of it is stated in the
-  contract: content under a data key, the data key wrapped by a separate
-  key-encryption key, so re-keying re-wraps and never re-encrypts the contents,
-  and so a workload's key is portable between hosts.
-- **The project's job here is to make per-workload secrets possible.** If the
-  profile and its unit are correct and secured, whatever runs the workload can
-  hand each store the correct secret and no other. How that secret is held,
-  sealed and unsealed is [self-hosted-workload-identity](self-hosted-workload-identity.md)'s
-  ground; that one secret per workload exists and stays one workload's is this
-  module's.
-- **Reclaim is an operator act.** Storage is reclaimed when the operator decides
-  to wipe, never on a schedule. Quotas are supported by the filesystem and are
-  expensive to enforce, so nothing is enforced; the accepted consequence is that
-  a profile can fill shared disk.
-- **A workload is a systemd user unit in its profile** — a container or a VM —
-  not a shell and not something typed at the operator's terminal. It runs under
-  `user@<uid>.service`, the user manager for that account, which is the only
-  meaning "user unit" carries here. An interactive `sudo machinectl shell` stays
+Two sides, and each side owns its own problems.
+
+**This side is workload isolation.** The module is an ephemeral workload isolation
+helper for not completely trustworthy applications: it creates workloads and
+deletes them, and it manages nothing that survives them.
+
+**The other side is workload persistence, and it is quadronegro's.** Every
+property of durable state — where it lives, how it is encrypted, what re-keying
+means, when it is reclaimed, what it costs — belongs to that task. This module
+neither implements nor scopes any of it.
+
+What crosses the boundary, concretely:
+
+- **Each workload has a key for its own bucket.** The user the workload runs as
+  receives the key it needs to reach that bucket, and no other workload's.
+- **Each workload gets a slow but POSIX-compatible FUSE mountpoint.** The store
+  provides it; the mount belongs to the workload's own user, so no host-wide
+  grant or `allow_other` question arises. It is slow on purpose: compatibility
+  over speed.
+- **Conditional writes, encryption shape, re-keying, bucket lifecycle,
+  reclamation and size reporting are all the store's.** A workload that needs
+  create-if-absent or update-if-not-changed asks the API, not the mount.
+- **The workload's own home is a small per-user tmpfs.** The user manager gives
+  each account a runtime directory and a `HOME` on a per-user tmpfs mount: fast,
+  small, gone on reboot. A checkout lives there and is disposable; a working tree
+  that does not fit is out of scope for this side rather than a spill to disk.
+- **A workload is a systemd user unit of its profile** — a container or a VM —
+  running under `user@<uid>.service` because lingering made that manager exist,
+  not because anyone logged in. An interactive `sudo machinectl shell` stays
   available as a debugging act and stops being the start path.
-- **Simplification outranks performance.** A workload that would need a device
+- **Simplification outranks performance.** A workload that would want a device
   group to run faster does not get one; a VM runs without hardware acceleration
   rather than adding `kvm` to an otherwise empty account.
-- **Naming follows Android.** A profile account is spelled Android's way
-  (`u0_a301`), not after the workload class.
+- **No schedule reclaims anything, and no quota is enforced.** Reclamation is not
+  this side's act at all: it is the store's, on whatever terms that task sets.
+- **An unreachable store is a denial of service.** There is no buffer, no pause,
+  no local copy that pretends to survive: a store outage stops persistence, and
+  the workload fails. Accepted, not mitigated.
 
-## Machine-bound sealing is deliberate, and keys are still portable
+## What is not isolation yet
 
-Sealing a secret to one host's TPM is a design point, not a side effect: it is
-what makes material that leaves the host — a copied home, a stolen environment,
-a synced bucket — decrypt nothing. The cost is that possession of the machine is
-part of the credential, and that is the trade the design takes on purpose.
+Workload secrets are, for the moment, more or less mixed, and mixed secrets are
+not isolation. The fix belongs to the vault task
+([d129](d129-agent-vault-2.md), [d046](d046-infisical-run.md)): workload
+identities are one of its responsibilities, and until it carries them the module
+buys user separation and nothing about who can read whose secret.
 
-Portability is a separate property and it does not come from the seal. It comes
-from wrapping: content is encrypted under a data key, and the data key is wrapped
-under a key-encryption key. Then moving a workload re-wraps the data key for the
-new host, and re-keying the store re-wraps it again — in both cases the
-ciphertext is untouched. The tree already carries both halves of that contrast in
-[android-private-storage-research-plan](android-private-storage-research-plan.md):
-gocryptfs rotates its unlock secret by re-wrapping the master key with the
-ciphertext left alone, while rclone's `crypt` derives its key from a password and
-therefore cannot re-key without decrypting and re-encrypting everything. A layer
-that derives the content key from a passphrase can never satisfy this record;
-a layer that wraps a stored data key satisfies it by construction.
+The same pending work supplies the second half of a sessionless unit's
+environment. A per-user tmpfs answers the runtime directory and `HOME`; the bus
+address a unit would use answers to a workload identity, so it arrives with the
+vault's work rather than before it.
 
-The backup in the operator's password manager is the second half of portability:
-what it holds is the wrapped data key, so a replacement host, a cleared TPM or a
-board swap is a re-wrap rather than a loss. Restoring it is a deliberate
-re-provisioning on a trusted host, never an automatic step.
-
-## What this module now assumes of another unit
-
-Stated here so the assumption is a contract rather than a hope, and recorded in
-[OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) as the handshake still to
-be confirmed:
-
-- the store implements compute-free conditional writes on an unencrypted object
-  surface, and answers a precondition failure rather than accepting a racy write;
-- the encryption layer exposes an envelope — data key plus wrapping key — with
-  re-wrap as its only re-key operation;
-- a workload's bucket is reachable with that workload's secret and no other.
-
-None of these is this module's to build. All three are this module's to depend on
-knowingly.
+Sequencing within the vault is its own to decide. What this record fixes is that
+no part of the module claims a secret boundary it does not have.
 
 ## Consequences
 
-- The checkout stops being a paradox: a working tree lives in the profile's local
-  home, is lost on a wipe by design, and reaches durability by being written to
-  the workload's own bucket. The cost is that an interrupted session can lose
-  uncommitted work, which the operating expectation makes explicit rather than
-  accidental.
-- The reference farm and the spool are unaffected by the loss of host-path
-  access, because neither was ever a disk export: both are API-shaped, and the
-  spool's one-way property comes from issuing a writer's secret to one workload
-  and a reader's secret to the other. A data diode built from capability-scoped
-  keys is the design; a data diode built from directory permissions would not
-  have been worth the account.
-- No workload needs a device group, so the empty account of d252 stays empty but
-  for the linger flag — at the price of slower VMs and no accelerated renderer
-  until an open point says otherwise.
-- Sealing being machine-bound turns every move into a re-provisioning act; the
-  wrapped data key is what makes that act possible at all.
-- Unenforced quotas move disk exhaustion from a prevented event to a detected
-  one, so the operator needs a size report to decide what to reclaim.
-- A workload's encryption, and therefore its confidentiality, is exactly as good
-  as a layer this project does not own — which is why the handshake above is a
-  dependency with a name rather than a footnote.
+- The project's promise narrows to what it can hold: an ephemeral workload is
+  isolated by the kernel's user separation, its state is the store's problem, and
+  its secrets are safe when the vault says they are.
+- The checkout case is bounded by memory. A small tmpfs is enough for editing a
+  repository and not enough for a heavy build tree, and that is a stated
+  operating limit rather than a tuning problem.
+- Losing a workload's home on reboot is free rather than costly: nothing was
+  durable there, and nothing has to be cleaned up.
+- The missing FUSE performance makes the API the path for anything that needs to
+  be correct under concurrency, which is a conversation with the store rather
+  than a workaround here.
+- A repo that grows a persistence feature — listing buckets, reporting sizes,
+  sweeping old workloads — is doing the other side's work in the wrong folder.
+- While secrets are mixed, a compromised workload of one class can reach another
+  class's store, and the module's write-up says so instead of implying otherwise.
 
 ## Alternatives rejected
 
-- **Share one bucket across workloads.** Removes the per-workload secret boundary
-  the whole design rests on, and turns every workload's material into the same
-  secret.
-- **Build the encryption layer in this module.** Two units owning one format, and
-  the store would have to know about key management it deliberately does not
-  implement; the layer belongs where the store's own task owns it.
-- **Derive the content key from a passphrase** (what rclone's `crypt` does). Makes
-  re-keying a full re-encryption and portability a re-upload.
-- **Automatic reclamation** (age-based sweep, quota-triggered eviction). Deletes
-  work the operator did not choose to delete, on a disk that by definition holds
-  the only copy of uncommitted work.
-- **Enforce quotas from the start.** The filesystem supports it and the cost is
-  paid on every write; for a workstation with a handful of profiles the cost buys
-  less than a size report costs to read.
-- **A host-side gocryptfs or rclone mount as the module's mechanism.** gocryptfs
-  is not part of the design; and no FUSE layer above the store supplies the
-  conditional writes a workload's coordination needs, so a host-side view would
-  be both out of scope and unable to carry the promise.
+- **Build the encryption or mount layer here.** Two units owning one format and
+  one mount; the store's task owns both, and its FUSE view means this module never
+  needs a view of its own.
+- **Give the profile a disk-backed home.** A larger working tree at the price of
+  a reclaim story, a quota story and a size report — three problems the tmpfs
+  deletes.
+- **Buffer into the local home while the store is unreachable.** Turns a denial of
+  service into silent data loss against a disk that is wiped on reboot.
+- **Share one bucket across workloads.** Persistence-side sharing, out of scope,
+  and it would blur what the per-workload key is for.
+- **Report and reclaim storage from this module.** Duplicates the store's own
+  accounting and puts the decision about durable data in the folder that has
+  promised to keep none.
 - **An interactive shell as the start path.** Leaves no unit to observe, restart
-  or stop, and no place for the secret's delivery to live.
+  or stop.
 - **Grant the device group to keep full speed.** A group on an otherwise empty
-  account, to buy performance for one class, against a design whose first
-  casualty is allowed to be performance.
+  account, against a design whose first casualty is allowed to be performance.
+- **Claim secret isolation until the vault provides workload identities.** The
+  claim would be false, and nothing would force the vault work to land.
 
 ## Verification
 
-Nothing is verified: no helper exists, no unit has been started, and no store
-behaviour has been probed. The three store properties in the handshake are the
-first thing to confirm, because a store without conditional writes changes what a
-workload may rely on rather than a detail.
+Nothing is verified: no helper exists, no unit has been started, and no mount has
+been reached. The first confirmations are the host's own inventory and whether a
+lingering user manager starts the units at all; both are measurements, not code.

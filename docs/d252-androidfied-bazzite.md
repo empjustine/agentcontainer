@@ -90,22 +90,23 @@ storage story is context rather than a source of requirements.
 - **Scoped storage behind a FUSE view.** A shared tree surfaces to one app
   through a view that carries only the granted mode. Android runs that view
   per-app, inside the app's own mount namespace — and that placement, not the
-  view, is the mechanism adopted: a workload that needs filesystem semantics
-  mounts its own view of the store from inside its profile, while the host
-  mounts nothing for anybody. A host-side view was the first draft's shape and
-  it cannot be scoped: FUSE serves one account or, with `allow_other`, every
-  account on the host.
+  view, is the mechanism adopted: the store supplies each workload a
+  POSIX-compatible mount that belongs to the workload's own user, so the host
+  mounts nothing on anybody's behalf. A host-side view was the first draft's
+  shape and it cannot be scoped: FUSE serves one account or, with `allow_other`,
+  every account on the host.
 - **Runtime permissions.** Grant and revoke are operations on named, kernel-held
-  state, and a revoked permission stops working. Profiles keep the operations
-  and drop the table: the named state is a group membership on the location, so
-  revoking is removal from the group and nothing caches it. What a profile may do
-  in the object store is the credential question that
-  [OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) ranks second.
+  state, and a revoked permission stops working. Profiles keep the separation
+  and drop the table: what a workload may reach is the key it was given for its
+  own bucket, and no table sits between. That the key is one workload's rather
+  than a mixed secret is the vault's work, and it is the first entry in
+  [OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) for exactly that
+  reason.
 
 Android's IPC layer is deliberately not copied. There is no binder equivalent
-between profiles: a profile hands data to another through the store or through a
-group on a host directory — files, not calls — which keeps every helper a
-one-shot script instead of a resident service.
+between profiles: a profile hands data to another through the store — files, not
+calls — which keeps every helper a one-shot script instead of a resident
+service.
 
 ## Consequences
 
@@ -115,20 +116,21 @@ one-shot script instead of a resident service.
   an account and the workload's own view, if it needs one, is its own.
 - The d250 amendment's accepted silent-loss trade — a missed mount writes into
   an ephemeral rootfs — dissolves for migrated workloads, because the missed
-  write lands in the profile's real home. The disk it lands on is disposable by
-  decision, so the trade does not vanish, it moves: the loss is now bounded by a
-  wipe rule instead of by a missing bind, and that rule is the storage open
-  point.
-- Durable state has exactly one place to be. `/var/home` is shared, expensive and
-  ephemeral, so a profile cannot accidentally treat its home as the store — which
-  also means every workload's persistence path is object-storage-shaped, and the
-  workloads whose shape is not are the open question ranked first.
-- Credential separation becomes structural: one profile's leaked environment
-  cannot read another's, because it cannot read another's home. The same
-  separation has to be re-earned at the store, since a credential cannot rest in
-  a home that is wiped.
-- Every profile costs a real account on the host and a slice of a shared disk:
-  an identity the operator does not treat as their own.
+  write lands in the profile's real home. That home is a small per-user tmpfs and
+  disposable by decision, so the trade does not vanish, it moves: uncommitted
+  work is lost on a reboot or a delete, and the module says so rather than
+  pretending otherwise.
+- Durable state has exactly one place to be. A profile's home is memory-backed
+  and emptied by a reboot, so a profile cannot accidentally treat its home as the
+  store — which also means every workload's persistence path is
+  object-storage-shaped, and the mechanics of that side are quadronegro's.
+- File separation is structural: one profile's leaked environment cannot read
+  another's, because it cannot read another's home. Secret separation is not
+  structural yet — workload secrets are mixed until the vault carries workload
+  identities, and the module states that instead of letting the file separation
+  imply more.
+- Every profile costs a real account on the host and a slice of host memory: an
+  identity the operator does not treat as their own.
 
 ## Alternatives rejected
 
@@ -140,16 +142,15 @@ one-shot script instead of a resident service.
   magnitude more operational weight, and the fleet's threat model — accidents,
   not adversaries — does not pay for it.
 - **Flatpak-style portals.** The right interface shape, but it presumes an app
-  packaging ecosystem this fleet does not have; a group on a directory is the
-  portal idea reduced to what the kernel already enforces.
+  packaging ecosystem this fleet does not have; a bucket, a key and a mount per
+  workload is the portal idea reduced to what the store already provides.
 - **A host-side FUSE view per grant.** The first draft's mechanism: one FUSE
   mount per grant, made by the operator and recorded as a systemd mount unit.
   It is defeated by its own mount option — FUSE serves a single account unless
   `allow_other` widens it to every account on the host, and the widened form is
   the only one a second profile can read. It also forces a global
-  `/etc/fuse.conf` edit and a unit per grant to achieve what one group
-  membership achieves. The workload now mounts its own view, and the host mounts
-  nothing.
+  `/etc/fuse.conf` edit and a unit per grant to achieve what one key and one
+  mount already achieve. The store supplies that mount; the host mounts nothing.
 - **A session helper.** A setuid or polkit-guarded command to start a workload
   as a profile. The operator's own `sudo machinectl shell` does the job, so the
   helper would have been an elevation surface with no contract behind it.
@@ -165,7 +166,7 @@ Nothing is verified: no helper exists, so no acceptance check in
 [DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. The questions this record
 left to measurement were settled by decision in
 [d255](d255-androidfied-bazzite-storage-and-sessions.md) or stood down, and the
-measurements that remain are M1–M5 in
+measurements that remain are M1–M3 in
 [SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass criterion
 written before it runs. No requirement marked `(unconfirmed)` has a measured
 mechanism behind it.
