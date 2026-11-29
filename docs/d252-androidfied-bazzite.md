@@ -2,36 +2,41 @@
 id: d252
 type: module-design
 status: draft
-title: "d252 — androidfied-bazzite: profiles as isolation, grants as storage"
+title: "d252 — androidfied-bazzite: profiles as isolation, object storage as state"
 parent: androidfied-bazzite
 depends-on: [d250]
 references:
   [
     androidfied-bazzite-design,
+    androidfied-bazzite-open-points,
     androidfied-bazzite-spikes,
     workload-sandboxing-prior-art,
     workload-api,
     d020,
+    d253,
   ]
-tags: ["androidfied-bazzite", "isolation", "profiles", "podman", "fuse", "grants"]
+tags: ["androidfied-bazzite", "isolation", "profiles", "podman", "object-storage"]
 ---
 
-# d252 — androidfied-bazzite: profiles as isolation, grants as storage
+# d252 — androidfied-bazzite: profiles as isolation, object storage as state
 
 This record starts the project that replaces the fleet's rootless-container
 isolation workarounds with OS-level workload profiles on the Fedora Atomic
 hosts. It carries the decision, the goal it serves, the trust position it is
 built on, and the alternatives it rejected. The rules the helpers obey live in
-[androidfied-bazzite/DESIGN.md](../androidfied-bazzite/DESIGN.md) and the
+[androidfied-bazzite/DESIGN.md](../androidfied-bazzite/DESIGN.md), the
 measurements that still decide their mechanisms in
-[androidfied-bazzite/SPIKES.md](../androidfied-bazzite/SPIKES.md); this record
-does not restate either.
+[androidfied-bazzite/SPIKES.md](../androidfied-bazzite/SPIKES.md), and what
+blocks next in
+[androidfied-bazzite/OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md);
+this record does not restate any of them.
 
 ## Status
 
-Draft. The project has a contract and a measurement plan; no helper is
-implemented, so nothing in the contract has been exercised on a host. The
-requirements and the spike plan are the whole of what exists.
+Draft. The project has a contract, a ranked list of what blocks, and a
+measurement plan; no helper is implemented, so nothing in the contract has been
+exercised on a host. Storage, sessions and the account were decided after the
+first draft, and this record carries those decisions rather than the draft's.
 [androidfied-bazzite/README.md](../androidfied-bazzite/README.md) is the
 module's front door.
 
@@ -41,8 +46,11 @@ One Fedora Atomic host carries N isolated workload profiles. A profile is a
 dedicated unprivileged account; the kernel's user separation — the same
 separation Android uses between apps — is the isolation boundary. Container
 shaped workloads run under podman rootless inside the profile; everything else
-runs directly. Folders cross profile boundaries only through explicit,
-revocable grants, enforced by the kernel rather than by the workload.
+runs directly. Nothing crosses a profile boundary by default: durable state lives
+in quadronegro object storage and is reached through its S3 API, and a host
+location becomes reachable only by a group the operator adds. Running something
+as a profile is an operator action — `sudo machinectl shell <account>@ <cmd>` —
+not a module surface.
 
 The family the decision covers is every Fedora Atomic host the fleet runs, not
 one machine: the Bazzite deck/desk host that also serves as
@@ -77,33 +85,47 @@ storage story is context rather than a source of requirements.
   the boundary no app is trusted to keep. Profiles copy the mechanism, not the
   metaphor: no container is needed for the plain parts of a workload.
 - **Scoped storage behind a FUSE view.** A shared tree surfaces to one app
-  through a view that carries only the granted mode. This is the shape grants
-  copy, and it is where the open question sits: Android's FUSE layer runs
-  per-app inside the app's own mount namespace, which no first draft of this
-  design had. S1 in [SPIKES.md](../androidfied-bazzite/SPIKES.md) measures what
-  a host can do with the same shape.
-- **Runtime permissions.** Grant, revoke and re-prompt are operations on named
-  state, and a revoked permission stops working. Grants copy the operations;
-  what "stops working" means for a session already holding one is S4's subject.
+  through a view that carries only the granted mode. Android runs that view
+  per-app, inside the app's own mount namespace — and that placement, not the
+  view, is the mechanism adopted: a workload that needs filesystem semantics
+  mounts its own view of the store from inside its profile, while the host
+  mounts nothing for anybody. A host-side view was the first draft's shape and
+  it cannot be scoped: FUSE serves one account or, with `allow_other`, every
+  account on the host.
+- **Runtime permissions.** Grant and revoke are operations on named, kernel-held
+  state, and a revoked permission stops working. Profiles keep the operations
+  and drop the table: the named state is a group membership on the location, so
+  revoking is removal from the group and nothing caches it. What a profile may do
+  in the object store is the credential question that
+  [OPEN-POINTS.md](../androidfied-bazzite/OPEN-POINTS.md) ranks second.
 
 Android's IPC layer is deliberately not copied. There is no binder equivalent
-between profiles: a profile hands data to another through a granted folder —
-files, not calls — which keeps every helper a one-shot script instead of a
-resident service.
+between profiles: a profile hands data to another through the store or through a
+group on a host directory — files, not calls — which keeps every helper a
+one-shot script instead of a resident service.
 
 ## Consequences
 
 - The container launchers keep their mounts until a workload migrates; each
   migration deletes a slice of the manifest. The end state for a migrated
-  workload is a launcher with no home-spelled mounts at all: the profile's home
-  is the state.
+  workload is a launcher with no home-spelled mounts at all: the profile runs as
+  an account and the workload's own view, if it needs one, is its own.
 - The d250 amendment's accepted silent-loss trade — a missed mount writes into
   an ephemeral rootfs — dissolves for migrated workloads, because the missed
-  write lands in the profile's real home.
+  write lands in the profile's real home. The disk it lands on is disposable by
+  decision, so the trade does not vanish, it moves: the loss is now bounded by a
+  wipe rule instead of by a missing bind, and that rule is the storage open
+  point.
+- Durable state has exactly one place to be. `/var/home` is shared, expensive and
+  ephemeral, so a profile cannot accidentally treat its home as the store — which
+  also means every workload's persistence path is object-storage-shaped, and the
+  workloads whose shape is not are the open question ranked first.
 - Credential separation becomes structural: one profile's leaked environment
-  cannot read another's, because it cannot read another's home at all.
-- Every profile costs a real account on the host: disk for its home and its
-  image store, and an identity the operator can no longer treat as their own.
+  cannot read another's, because it cannot read another's home. The same
+  separation has to be re-earned at the store, since a credential cannot rest in
+  a home that is wiped.
+- Every profile costs a real account on the host and a slice of a shared disk:
+  an identity the operator does not treat as their own.
 
 ## Alternatives rejected
 
@@ -115,8 +137,19 @@ resident service.
   magnitude more operational weight, and the fleet's threat model — accidents,
   not adversaries — does not pay for it.
 - **Flatpak-style portals.** The right interface shape, but it presumes an app
-  packaging ecosystem this fleet does not have; the grant table is the portal
-  idea reduced to files and mounts.
+  packaging ecosystem this fleet does not have; a group on a directory is the
+  portal idea reduced to what the kernel already enforces.
+- **A host-side FUSE view per grant.** The first draft's mechanism: one FUSE
+  mount per grant, made by the operator and recorded as a systemd mount unit.
+  It is defeated by its own mount option — FUSE serves a single account unless
+  `allow_other` widens it to every account on the host, and the widened form is
+  the only one a second profile can read. It also forces a global
+  `/etc/fuse.conf` edit and a unit per grant to achieve what one group
+  membership achieves. The workload now mounts its own view, and the host mounts
+  nothing.
+- **A session helper.** A setuid or polkit-guarded command to start a workload
+  as a profile. The operator's own `sudo machinectl shell` does the job, so the
+  helper would have been an elevation surface with no contract behind it.
 - **Name the mechanisms in this record.** An early draft of this record fixed
   the elevation helper, the FUSE binary and the grant bookkeeping before any
   host was measured, and two of the three then contradicted the requirements
@@ -126,7 +159,9 @@ resident service.
 ## Verification
 
 Nothing is verified: no helper exists, so no acceptance check in
-[DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. The five measurements
-that decide the open requirements are S1–S5 in
-[SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass criterion
-written before it runs; each result lands as its own decision record.
+[DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. Three questions the first
+draft planned to measure were settled by decision — host-side view scoping, the
+session helper, and the account shape — and the measurements that remain are
+M1–M4 in [SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass
+criterion written before it runs. No requirement marked `(unconfirmed)` has a
+measured mechanism behind it.
