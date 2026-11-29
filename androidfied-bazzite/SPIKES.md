@@ -37,7 +37,10 @@ in its record, because those three decide most of the answers.
 
 - **Conditional writes, re-keying, bucket lifecycle and size.** Stood down with
   the boundary: the store carries them, its own records measure them, and this
-  side only depends on a key and a mount.
+  side only depends on a secret, a bucket and a mount.
+- **Whether persistence is ambient.** Stood down: it is not. A workload is born
+  with no store access and persistence arrives as a capability issued against its
+  identity (R5, R7), so there is no default reach to measure.
 - **How a workload's secret is held and delivered.** Stood down to the vault
   ([d129](../docs/d129-agent-vault-2.md)). While secrets are mixed there is
   nothing on this side to measure but the absence.
@@ -51,7 +54,7 @@ in its record, because those three decide most of the answers.
 
 ## M1 — What a fresh image carries
 
-**Open point:** what the image carries. **Requirement served:** R3, R9, R15 and
+**Open point:** what the image carries. **Requirement served:** R3, R10, R15 and
 the host family's three invariants.
 
 Inventory a freshly installed Atomic host before anything is added: the SELinux
@@ -67,7 +70,7 @@ than as something to install.
 ## M2 — A container unit and a VM unit start at boot without a login
 
 **Open point:** whether a sessionless unit starts what we need. **Requirement
-served:** R9, R3, R4.
+served:** R10, R3, R4.
 
 Create the workload, enable lingering, start one container unit and one VM unit,
 reboot, and record which returned, what environment each saw, and where its runtime
@@ -83,7 +86,7 @@ group or environment in the record.
 
 ## M3 — A full home
 
-**Open point:** a full home. **Requirement served:** R4, R12.
+**Open point:** a full home. **Requirement served:** R4.
 
 Fill a profile's tmpfs with a checkout-shaped tree until writes fail, then record
 what the workload sees, whether the unit survives the failure, whether a restart
@@ -92,4 +95,6 @@ lands in the same wall, and what an operator can read afterwards.
 **Pass criterion:** the failure is one the workload can see and name, the unit's
 behavior is recorded rather than guessed, and the record states what the module
 reports — so "a build-heavy workload is slow here" and "a build-heavy workload is
-impossible here" stop being the same sentence.
+impossible here" stop being the same sentence. The remedy is out of scope: a
+performant disk is a privileged layer the contract does not define, so the record
+says what a workload does without one rather than what would be granted to it.

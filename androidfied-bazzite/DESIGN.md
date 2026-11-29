@@ -50,6 +50,43 @@ That line is the whole design: **ephemeral by construction**, so nothing here ca
 grow a persistence feature and nothing on the other side has to know how a
 workload is isolated.
 
+## Nothing is ambient, everything is a capability
+
+A workload starts with no store access at all — no mount, no bucket, no key, no
+network reach into persistence. Persistence becomes available to it as a
+**capability**: a secret issued against that workload's identity, which is what the
+store answers to when it hands out a bucket, a key or a mountpoint. The mount and
+the S3 API are therefore not defaults a workload is born with; they are what a
+granted identity gets.
+
+This is the same shape as the privileges above, and deliberately so: the module's
+job is to make an identity real and to let secrets be issued from it, and every
+question about what a workload may reach becomes a question about which secret its
+identity was given. Nothing is granted to an account, a group, a path or a host.
+
+The consequence is a small and reviewable problem: no ambient access to withdraw,
+no per-store configuration to keep in step, and no path by which a workload that
+was granted nothing can still reach something. What is left open is what issues a
+capability and how a grant is requested and revoked — and even that shrinks, because
+its subject is a secret rather than a machine.
+
+## No privileged layer
+
+Performance is a privilege, exactly as device access is: a raw disk, a GPU, or
+hardware virtualization changes what a workload can do to the host, and a module
+whose entire premise is an empty unprivileged account does not hand one out.
+Nothing in the requirements below depends on having such a capability, which is
+what lets the contract be complete without it: a workload that would want one runs
+without it and more slowly.
+
+How such a capability would be granted — which layer holds it, what a workload
+asks for, what an operator approves — is undefined and outside this contract. It
+is not deferred work with a shape we already know; it is a decision nobody has
+made, and it is named here so that its absence reads as scope rather than as an
+oversight. A persistence capability is deliberately the one case that is _not_ in
+this undefined group: its subject is a secret issued from an identity, and that is
+the mechanism the module works with.
+
 ## Host family
 
 Profiles are a Fedora Atomic facility. The family is every Fedora Atomic host
@@ -74,44 +111,50 @@ path.
 - **R3 — a profile starts empty but for its user manager.** Its account carries
   its own private group and nothing else except the lingering flag, which lets
   `user@<uid>.service` exist without a login. No device group, no library group, no
-  shared group: a workload that would want one loses performance instead (d255).
+  shared group, no capability: a workload that would want one loses performance
+  instead (d255).
 - **R4 — the profile's home is a small per-user tmpfs.** The user manager gives
   the account a runtime directory and a `HOME` on a per-user tmpfs mount: fast,
-  small, and gone on reboot. A checkout lives there and is disposable. A working
-  tree that does not fit is outside this side's scope rather than a spill to disk,
-  and what a full tmpfs does to a workload is
-  [OPEN-POINTS](OPEN-POINTS.md)'s `A full home` entry. `(unconfirmed)`
-- **R5 — one bucket per workload, reached by that workload's own key.** Each
-  workload has its own bucket in quadronegro object storage, and the account it
-  runs as receives the key for that bucket and for no other. Buckets are not
-  shared between workloads, and sharing is out of scope.
-- **R6 — the store supplies the mountpoint, and the module does not mount.** Each
-  workload reaches its bucket through a POSIX-compatible FUSE mountpoint the store
-  provides, which belongs to the workload's own user and is slow on purpose.
-  Everything behind it — encryption shape, re-keying, bucket lifecycle,
-  reclamation, size reporting — is the store's, and this module scopes none of it.
-- **R7 — nothing durable is this module's to manage.** A helper creates and
+  small, and gone on reboot. A checkout lives there and is disposable. Performant
+  disk access is a privileged layer this contract does not define, so a working
+  tree that does not fit is out of scope rather than a spill to disk, and what a
+  full tmpfs does to a workload is [OPEN-POINTS](OPEN-POINTS.md)'s `A full home`
+  entry. `(unconfirmed)`
+- **R5 — no persistence by default; persistence is a capability.** A workload
+  starts with no store access: no mount, no bucket, no key. Persistence becomes
+  available only as a capability granted to its identity, and a grant names that
+  workload and no other.
+- **R6 — a granted workload reaches its own bucket through a secret issued from
+  its identity.** The store answers the secret with a bucket, a key and a
+  POSIX-compatible mountpoint that belongs to the workload's own user; the module
+  mounts nothing and stores nothing. Everything behind the mount — encryption
+  shape, re-keying, bucket lifecycle, reclamation, size reporting — is the store's,
+  and this module scopes none of it.
+- **R7 — the identity is the thing that gets issued against.** Every capability is a
+  secret bound to one workload's identity, and a secret is never shared between
+  workloads, stored in an account, or granted to a group, a path or a host. Until
+  the vault carries workload identities, no capability can be scoped to anything
+  and the module grants nothing — so user separation stops a workload browsing
+  another's files without stopping it reading another's secret
+  ([d129](../docs/d129-agent-vault-2.md)). That is the register's first entry.
+  `(unconfirmed)`
+- **R8 — nothing durable is this module's to manage.** A helper creates and
   deletes workloads; it does not list, size, sweep, archive or delete what the
   store holds. A verb that would do so belongs to the other side.
-- **R8 — a workload reaches its own bucket and its own home, and no other host
-  path.** No access to another workload's bucket, no access to a host path outside
-  its home, no host-path data access at all.
-- **R9 — a workload is a systemd user unit of its profile**, started as a
+- **R9 — a granted workload reaches its own home and its own bucket, and no
+  other host path.** No access to another workload's bucket, no access to a host
+  path outside its home, no host-path data access at all.
+- **R10 — a workload is a systemd user unit of its profile**, started as a
   container or a VM under `user@<uid>.service`, so it runs without a login,
   restarts on its own terms, and is observable with `systemctl --user`. An
   interactive `sudo machinectl shell` is a debugging act and never the start
   path.
-- **R10 — coordination rides the API, never the mount.** The mount is compatible
+- **R11 — coordination rides the API, never the mount.** The mount is compatible
   and slow; the store's conditional requests are what make a concurrent write
   correct. A workload that needs create-if-absent or update-if-not-changed asks
   the API.
-- **R11 — workload identity is the vault's, and until it lands there is no
-  secret isolation.** User separation stops a workload browsing another's files;
-  it does not stop one reading another's secret while secrets are mixed. The
-  module states that limitation and claims nothing it does not hold
-  ([d129](../docs/d129-agent-vault-2.md)). `(unconfirmed)`
 - **R12 — an unreachable store is a denial of service.** A workload fails when
-  persistence is unreachable. Nothing buffers, pauses, or pretends to survive.
+  its capability cannot be used. Nothing buffers, pauses, or pretends to survive.
 - **R13 — a workload is created and deleted, and deleting is a dry-run until
   `--apply`.** The report names the account, its home and its units; the wanted
   side effect is the deletion, matching `cleanup/`'s default.
@@ -146,9 +189,11 @@ because it is a copy unit:
 
 An **ephemeral agent workload**, and it is the only one: create the workload,
 start its unit, let it work on a checkout in a home that disappears at reboot,
-reach the store through the key and mount it was given, then delete the workload
-and leave nothing behind. It exercises R1–R13 at once and is the shape every
-acceptance check below measures.
+reach the store when — and only when — its identity was granted a capability, then
+delete the workload and leave nothing behind. It exercises R1–R13 at once and is
+the shape every acceptance check below measures. The ungranted half of it matters as
+much as the granted half: the same workload with no capability reaches no store at
+all, and that is the default rather than a misconfiguration.
 
 The persistence-shaped cases — a shared read-only reference tree, a
 one-way spool, a remote mirror — are the other side's. Each is a bucket, a key and
@@ -168,7 +213,9 @@ path.
 - No shared bucket, no cross-profile mount, and no binder equivalent.
 - No graphical session per profile. A profile is a headless workload context.
 - No quota, and no schedule that reclaims anything (R7, R12).
-- No device group and no hardware acceleration for a workload class (R3).
+- No privilege, including persistence by default: a raw disk, a GPU, hardware
+  virtualization, a FUSE mount and an S3 credential are all capabilities the
+  contract does not hand out (R5, and the sections above).
 - No phone-side Android integration. The platform is the conceptual source, not
   a runtime dependency.
 - No replacement of the workload API for unmigrated workloads. A launcher keeps
@@ -180,14 +227,17 @@ The checks that decide whether the contract holds, each in one line for a test:
 
 - a fresh workload belongs to its own private group and to nothing else, with
   lingering the only state added to its account (R3).
+- a workload with no capability reaches no store at all, and one that was granted
+  one reaches its own bucket and neither another workload's nor a host path
+  outside its home (R5, R6, R9).
 - its unit starts at boot without a login and is visible in `systemctl --user`
-  (R9).
-- it reaches its own bucket through the mount and its key, and neither another
-  workload's bucket nor a host path outside its home (R5, R6, R8).
+  (R10).
 - its checkout does not survive a reboot, and nothing it needed was durable in
   the home (R4).
+- it holds no device group, no capability and no raw disk, and every workload it
+  runs works under that limit (R3).
 - deleting the workload removes the account, its home and its units, and the
-  bucket is untouched (R7, R13).
+  bucket is untouched (R8, R13).
 - a store outage fails the workload instead of buffering it (R12).
 - the unit passes the repo sweep: its tests, shellcheck and the spec gate.
 

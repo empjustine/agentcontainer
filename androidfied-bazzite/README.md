@@ -25,10 +25,14 @@ workload isolation helper for applications that are not completely trustworthy.
 Each class gets its own unprivileged account — the kernel's user separation does
 the isolating, and rootless podman runs inside the profile for the
 container-shaped parts — with a small per-user tmpfs for a home, a bucket in
-object storage reached by that workload's own key and a slow POSIX-compatible
-mount, and a systemd user unit as the start path rather than a shell. Isolation
-is this side's; persistence is quadronegro's. This page is the folder's front
-door and its status; it is not the contract, which is [DESIGN.md](DESIGN.md).
+object storage reached by a secret issued against that workload's identity (nothing
+is ambient: a workload with no capability reaches no store) and a slow
+POSIX-compatible mount, and a systemd user unit as the start path rather than a
+shell. Isolation is this side's; persistence is quadronegro's; and persistence is a
+capability rather than a default. Performance is not handed out at all: a raw disk,
+a GPU and hardware virtualization are privileges the contract does not grant. This
+page is the folder's front door and its status; it is not the contract, which is
+[DESIGN.md](DESIGN.md).
 
 ## Status
 

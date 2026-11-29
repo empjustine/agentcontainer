@@ -47,15 +47,22 @@ neither implements nor scopes any of it.
 
 What crosses the boundary, concretely:
 
-- **Each workload has a key for its own bucket.** The user the workload runs as
-  receives the key it needs to reach that bucket, and no other workload's.
-- **Each workload gets a slow but POSIX-compatible FUSE mountpoint.** The store
-  provides it; the mount belongs to the workload's own user, so no host-wide
-  grant or `allow_other` question arises. It is slow on purpose: compatibility
-  over speed.
+- **Nothing is ambient: persistence is a capability, and its subject is an
+  identity.** A workload is born with no bucket, no key and no mount. What it may
+  reach arrives as a secret issued against that workload's identity, and issuing
+  secrets from an identity — not a group, a path, a host, or a mount the host
+  mounts for it — is the whole mechanism the module is built on. That is what makes
+  the remaining problem small: there is no ambient access to withdraw.
+- **A capability is how a workload reaches its own bucket.** The secret the store
+  accepts carries that workload's bucket and no other workload's, so the same
+  mechanism that scopes persistence also scopes the FUSE mount that comes with it.
 - **Conditional writes, encryption shape, re-keying, bucket lifecycle,
   reclamation and size reporting are all the store's.** A workload that needs
   create-if-absent or update-if-not-changed asks the API, not the mount.
+- **The mount comes with the capability, not with the account.** The store
+  supplies a POSIX-compatible FUSE mountpoint belonging to the workload's own user,
+  slow on purpose: compatibility over speed, and no host-wide grant or
+  `allow_other` question because the host mounts nothing for anybody.
 - **The workload's own home is a small per-user tmpfs.** The user manager gives
   each account a runtime directory and a `HOME` on a per-user tmpfs mount: fast,
   small, gone on reboot. A checkout lives there and is disposable; a working tree
@@ -65,8 +72,13 @@ What crosses the boundary, concretely:
   not because anyone logged in. An interactive `sudo machinectl shell` stays
   available as a debugging act and stops being the start path.
 - **Simplification outranks performance.** A workload that would want a device
-  group to run faster does not get one; a VM runs without hardware acceleration
-  rather than adding `kvm` to an otherwise empty account.
+  group, a capability or a privileged device does not get one, and a raw disk, a
+  GPU and hardware virtualization are all the same kind of thing: privileges that
+  change what a workload can do to the host. A VM therefore runs without hardware
+  acceleration, and a build-heavy checkout runs on a small tmpfs. How such a
+  privilege would be granted is undefined and outside this record and the
+  contract it produces — not deferred work whose shape is known, but a decision
+  nobody has made.
 - **No schedule reclaims anything, and no quota is enforced.** Reclamation is not
   this side's act at all: it is the store's, on whatever terms that task sets.
 - **An unreachable store is a denial of service.** There is no buffer, no pause,
@@ -91,9 +103,18 @@ no part of the module claims a secret boundary it does not have.
 
 ## Consequences
 
-- The project's promise narrows to what it can hold: an ephemeral workload is
+- **The project's promise narrows to what it can hold**: an ephemeral workload is
   isolated by the kernel's user separation, its state is the store's problem, and
   its secrets are safe when the vault says they are.
+- **The module's own work is one mechanism deep.** With persistence and privileges
+  both expressed as capabilities, what remains is identity plus issuance: create an
+  account, let a secret be issued against it, start a unit. That is small enough to
+  review as a whole, and it is why the undefined privileged layer does not make the
+  contract incomplete.
+- Performance has no escalation path inside the contract. The three capabilities
+  that would buy it — a raw disk, a GPU, a hardware-assisted VM — are all
+  privileges the module does not grant, so a workload that needs one is slow or
+  impossible here by design rather than by accident.
 - The checkout case is bounded by memory. A small tmpfs is enough for editing a
   repository and not enough for a heavy build tree, and that is a stated
   operating limit rather than a tuning problem.
@@ -118,14 +139,18 @@ no part of the module claims a secret boundary it does not have.
 - **Buffer into the local home while the store is unreachable.** Turns a denial of
   service into silent data loss against a disk that is wiped on reboot.
 - **Share one bucket across workloads.** Persistence-side sharing, out of scope,
-  and it would blur what the per-workload key is for.
+  and it would blur what the per-workload identity is for.
+- **Let the account carry persistence instead of an identity.** A key in a home, a
+  mount in a unit file, a group on a path: each makes access ambient, and ambient
+  access is exactly what there is then no way to withdraw.
 - **Report and reclaim storage from this module.** Duplicates the store's own
   accounting and puts the decision about durable data in the folder that has
   promised to keep none.
 - **An interactive shell as the start path.** Leaves no unit to observe, restart
   or stop.
 - **Grant the device group to keep full speed.** A group on an otherwise empty
-  account, against a design whose first casualty is allowed to be performance.
+  account, or a capability on top of it, against a design whose first casualty is
+  allowed to be performance.
 - **Claim secret isolation until the vault provides workload identities.** The
   claim would be false, and nothing would force the vault work to land.
 

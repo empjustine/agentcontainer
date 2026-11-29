@@ -32,40 +32,46 @@ reasoning stays checkable.
 
 ## The ranking
 
-| rank | point                                          | kind      |
-| ---- | ---------------------------------------------- | --------- |
-| 1    | Workload identities from the vault             | missing   |
-| 2    | What the image carries                         | missing   |
-| 3    | Whether a sessionless unit starts what we need | missing   |
-| 4    | A full home                                    | missing   |
-| 5    | Where the unit's tests run                     | ambiguous |
-| 6    | The class label under Android naming           | ambiguous |
+| rank | point                                              | kind      |
+| ---- | -------------------------------------------------- | --------- |
+| 1    | Workload identity, and a capability issued from it | missing   |
+| 2    | What the image carries                             | missing   |
+| 3    | Whether a sessionless unit starts what we need     | missing   |
+| 4    | A full home                                        | missing   |
+| 5    | Where the unit's tests run                         | ambiguous |
+| 6    | The class label under Android naming               | ambiguous |
 
-## Workload identities from the vault
+## Workload identity, and a capability issued from it
 
 **Kind:** missing — and it belongs to another unit's work, not to a ruling here.
 
-R11 is the honest one: user separation stops a workload browsing another's files,
-and while secrets are mixed it does not stop one reading another's secret. Closing
-that is the vault task's ([d129](../docs/d129-agent-vault-2.md),
-[d046](../docs/d046-infisical-run.md)), where workload identities are one of the
-responsibilities — and the same identities are what a unit's bus address would
-answer to, so the sessionless unit's environment is short one piece until they
-land.
+Everything the contract does rest on one mechanism: a workload has an identity, and a
+capability is issued against it. That is what scopes persistence and what a grant
+would be revoked from, so until it exists the module can create an account and
+nothing more — a workload with no identity cannot be granted its own bucket and
+cannot be trusted with another's. The work is the vault task's
+([d129](../docs/d129-agent-vault-2.md), [d046](../docs/d046-infisical-run.md)),
+where workload identities are one responsibility among several, and the same
+identities are what a unit's bus address would answer to — so the sessionless unit's
+environment is short one piece until they land.
 
-This ranks first because it is the only entry that decides whether the module's
-claim is _isolation_ or _isolation of files_: everything else on this list changes
-how the module works, and this one changes what it is allowed to say.
+This ranks first because it is not one requirement among the seventeen: it is the
+mechanism every capability runs through, and it decides whether the module can say
+_isolation_ or only _isolation of files_.
 
-**What settles it:** the vault carrying a per-workload identity, then one test on
-this side — a workload of one class fails to reach another class's secret, and
-succeeds with its own.
+Asking for and revoking a capability is the same question as issuing one, which is
+why it is answered here rather than as an entry of its own: a request is what the
+issuer answers, and a revocation is what the issuer stops answering.
+
+**What settles it:** the vault carrying a per-workload identity, then two tests on
+this side — a workload with no capability reaches no store at all, and a granted one
+reaches its own bucket and fails on another's.
 
 ## What the image carries
 
 **Kind:** missing — a fact about the host, not a decision.
 
-R3, R9, R15 and the host family's three invariants rest on what a fresh Atomic
+R3, R10, R15 and the host family's three invariants rest on what a fresh Atomic
 host already has: an enforcing SELinux, a systemd new enough for the lingering
 user manager and `machinectl`, a `useradd` that allocates subuid/subgid, and
 enough of a tmpfs budget to give each account its home. Each is checkable in an
@@ -81,7 +87,7 @@ it. That is M1.
 
 **Kind:** missing.
 
-R9 starts a workload under `user@<uid>.service` with nobody logged in, and nothing
+R10 starts a workload under `user@<uid>.service` with nobody logged in, and nothing
 has shown that a rootless container and a VM both come back after a reboot from
 that position. The tmpfs runtime directory answers where the environment comes
 from; it does not answer whether the units run.
@@ -101,11 +107,12 @@ R4 makes the home a small tmpfs, which buys a clean reclaim story and owes an
 answer to what happens when it fills: a workload that runs out mid-write, a unit
 that restarts into the same wall, or a failure that stops it until an operator
 acts. The store is no fallback here, because the contract says the home is where a
-checkout lives.
+checkout lives, and performant disk is a privileged layer the contract does not
+define — so the remedy is out of scope and the entry is only about what the
+module reports when it happens.
 
-The answer is not a ruling so much as a decision about what the module reports when
-it happens, and it decides whether a build-heavy workload is merely slow or
-actually impossible.
+The answer is not a ruling so much as a decision about that report, and it decides
+whether a build-heavy workload is merely slow or impossibly so.
 
 **What settles it:** one measurement: fill the tmpfs with a checkout-shaped tree,
 record what the workload sees, whether the unit survives, and what the operator can
@@ -138,14 +145,19 @@ table the helper keeps. The last would violate R16.
 ## Settled by decision
 
 Listed so a later reader does not reopen them: isolation here and persistence
-there · a workload gets a key for its own bucket and a slow POSIX-compatible mount,
-both from the store, and nothing else crosses · encryption shape, re-keying,
-bucket lifecycle, reclamation and size reporting are quadronegro's · the profile's
-home is a small per-user tmpfs and a checkout there is disposable · an unreachable
-store is a denial of service, with no buffering · a workload is created and deleted
-and is ephemeral by construction · no device group, and performance is the accepted
-casualty · sealing is machine-bound on purpose and keys are portable by wrapping,
-both on the persistence side · profiles are named Android's way.
+there · **nothing is ambient**: a workload is born with no store access, and
+persistence arrives only as a capability — a secret issued against that workload's
+identity, which is what the store answers with a bucket, a key and a slow
+POSIX-compatible mountpoint · encryption shape, re-keying, bucket lifecycle,
+reclamation and size reporting are quadronegro's · the profile's home is a small
+per-user tmpfs and a checkout there is disposable · an unreachable store is a denial
+of service, with no buffering · a workload is created and deleted and is ephemeral
+by construction · no device group, and performance is the accepted casualty ·
+sealing is machine-bound on purpose and keys are portable by wrapping, both on the
+persistence side · a privileged layer — performant disk access, a GPU, hardware
+virtualization — is outside the contract entirely, undefined rather than deferred,
+and a workload that would want one runs without it · profiles are named Android's
+way.
 
 Two of those deserve their owner named rather than an entry: sealing and the
 portable wrapped key are [self-hosted-workload-identity](../docs/self-hosted-workload-identity.md)
@@ -156,12 +168,14 @@ land is the vault's.
 
 The questions earlier drafts ranked, kept so nobody reintroduces them: what the
 store promises and how to probe it (the store's task owns it, and the answer is a
-key plus a slow mount); where a split secret's two halves live (one key per
-workload, given to the account); how a secret reaches a unit (the vault's work);
+key plus a slow mount); whether conditional writes are obtainable through a
+filesystem layer (the API carries them, and the mount is slow on purpose); where a
+split secret's two halves live (one key per workload, given to the account); how a
+secret reaches a unit (the vault's work);
 what a wipe is and what a size report says (persistence, not here); what happens
 offline (a denial of service, accepted); whether the home is disk or memory (a
-per-user tmpfs); whether conditional writes are obtainable through a filesystem
-layer (the API carries them, the mount is slow on purpose); whether a class gets a
-device group (it does not); the host-side FUSE grant view and its `allow_other`
-line; the per-grant mount unit; the polkit rule and the session helper; the
+per-user tmpfs, because performant disk is a privilege this contract does not
+grant); whether a class gets a device group (it does not, and neither does it get a
+capability); the host-side FUSE grant view and its `allow_other` line; the
+per-grant mount unit; the polkit rule and the session helper; the
 `(owner, path, mode)` grant tuple and its listing surface.
