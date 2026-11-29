@@ -479,11 +479,21 @@ comm -23 \
 # stand-in, so re-read it when a unit is added.
 comm -23 \
   <(grep -rh '^parent: ' "${SPECS[@]}" | sed 's/^parent: *//; s/"//g' | sort -u) \
-  <(printf '%s\n' goal architecture coding-agent estige git llm-local-inference \
-      llm-local-inference-cache estige-ci \
-      pi-hyper-provider pi-verboo-provider pi-synthetic-provider pi-cline-pass-provider pi-coding-agent-provider \
-      pi-aperture-provider pi-summarized-thinking pi-neuralwatt-provider pi-tlalocayotl-provider \
-      pi-notify-on-settle \
+  <(printf '%s\n' goal architecture \
+      androidfied-bazzite cleanup codemode2 coding-agent datalakehouse estige git \
+      llm-local-bench llm-local-inference pi-acp pi-aperture-provider pi-cline-pass-provider \
+      pi-coding-agent-provider pi-hyper-provider pi-neuralwatt-provider pi-notify-on-settle \
+      pi-session-logs-dw pi-summarized-thinking pi-synthetic-provider pi-tlalocayotl-provider \
+      pi-verboo-provider sbex tersh \
+      estige-ci firefox-extension datalakehouse-elt llm-local-bench-roofline \
+      llm-local-inference-cache submodule-workflow-skills \
+      sbex-cold-persistence sbex-cold-tier-platforms sbex-container-image \
+      sbex-datalakehouse-port sbex-db-maintenance sbex-java-and-tooling \
+      sbex-memory sbex-messaging sbex-modulith-events sbex-non-functional-testing \
+      sbex-observability sbex-optimisation-findings sbex-pages-and-islands \
+      sbex-persistence-engines sbex-persistence sbex-pod-sizing sbex-queue-operations \
+      sbex-resource-isolation sbex-servlet-vs-reactive sbex-sqlite-replication \
+      sbex-static-analysis sbex-tenant-fairness \
       | sort)
 
 # a record used as a parent — must print nothing
@@ -492,7 +502,7 @@ grep -rl '^parent: d' "${SPECS[@]}"
 # module-design specs parked at the system level — read the list, judge each
 grep -rl '^type: module-design' "${SPECS[@]}" \
   | xargs grep -l '^parent: architecture' \
-  | xargs grep -L -E '^(id: (coding-agent|estige|git|llm-local-inference))$'
+  | xargs grep -L -E '^(id: (androidfied-bazzite|cleanup|codemode2|coding-agent|datalakehouse|estige|git|llm-local-bench|llm-local-inference|pi-acp|pi-aperture-provider|pi-cline-pass-provider|pi-coding-agent-provider|pi-hyper-provider|pi-neuralwatt-provider|pi-notify-on-settle|pi-session-logs-dw|pi-summarized-thinking|pi-synthetic-provider|pi-tlalocayotl-provider|pi-verboo-provider|sbex|tersh))$'
 ```
 
 The last one needs a reader. Output is not automatically wrong — an archived
