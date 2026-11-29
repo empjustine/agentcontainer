@@ -84,7 +84,8 @@ a path.
   key-encryption key, so re-keying re-wraps and never re-encrypts the contents,
   and a workload's key moves between hosts by being re-wrapped. This module
   depends on that shape and builds none of it; a layer deriving its content key
-  from a passphrase cannot serve. `(unconfirmed)`
+  from a passphrase cannot serve, and the handshake that confirms the shape is
+  [OPEN-POINTS](OPEN-POINTS.md)'s first entry. `(unconfirmed)`
 - **R8 — each workload has its own secret, and no other.** One secret per
   workload reaches that workload and never another's, and it is the identity its
   bucket answers to. How the secret is held and sealed is

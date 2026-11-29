@@ -165,7 +165,7 @@ Nothing is verified: no helper exists, so no acceptance check in
 [DESIGN.md](../androidfied-bazzite/DESIGN.md) has run. The questions this record
 left to measurement were settled by decision in
 [d255](d255-androidfied-bazzite-storage-and-sessions.md) or stood down, and the
-measurements that remain are M1–M6 in
+measurements that remain are M1–M5 in
 [SPIKES.md](../androidfied-bazzite/SPIKES.md), each with its pass criterion
 written before it runs. No requirement marked `(unconfirmed)` has a measured
 mechanism behind it.

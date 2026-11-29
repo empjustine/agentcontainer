@@ -16,7 +16,9 @@ written before it runs; it changes no helper and lands no code. It exists becaus
 the [contract](DESIGN.md) rests on properties another unit owns and on behavior
 no document can settle. Several earlier entries were answered by decision instead
 of measurement and are recorded below so they are not re-run. The reader is
-whoever runs the next one; each names the [open point](OPEN-POINTS.md) it settles.
+whoever runs the next one; each names the [open point](OPEN-POINTS.md) it settles,
+and the numbers run in the register's own order so the two lists cannot drift
+apart.
 
 ## How a measurement closes
 
@@ -28,7 +30,7 @@ measurement whose criterion fails keeps its record too — the negative result i
 what stops the next reader from proposing the same mechanism.
 
 Measurements run on the Bazzite deck/desk host, which is `local-inference-host`
-as well; M6 wants the second node, because the first has accumulated whatever it
+as well; M2 wants the second node, because the first has accumulated whatever it
 accumulated. Each logs the host's image version, systemd version and SELinux mode
 in its record, because those three decide most of the answers.
 
@@ -44,14 +46,18 @@ in its record, because those three decide most of the answers.
 - **Whether a class gets a device group.** Stood down: it does not, and a
   workload that wants one loses performance instead (d255). No measurement is
   taken of a thing the design declines to do.
+- **A group in read-only and read-write mode over a directory in another
+  profile's home.** Stood down with the host-path access it existed for: the farm
+  and the spool are API cases, not exports (R11).
 - **The shape of a profile account**, the **working tree's footing**, **what
   triggers a wipe**, **whether quotas are enforced**, **whether buckets are
-  shared** and **how a profile is named**: answered by ruling in d252 and d255,
-  recorded in their consequences rather than measured here.
+  shared**, **where the two halves of a secret live** and **how a profile is
+  named**: answered by ruling in d252 and d255, recorded in their consequences
+  rather than measured here.
 
-## M5 — Two conditional writes against one key
+## M1 — Two conditional writes against one key
 
-**Open point:** the handshake with the store. **Requirement served:** R10, R6.
+**Open point:** the handshake with the store. **Requirement served:** R6, R10.
 
 Two writers, one key, twice. First both attempt a create with
 `If-None-Match: *`; then both attempt an update with `If-Match` set to an ETag
@@ -68,24 +74,25 @@ direction that changes the design, and that answer is worth as much as a pass.
 
 **Second question:** if the shim lacks the headers, does the store's native
 client exist in the image and is it usable from a profile — which decides whether
-a workload speaks S3 at all.
+a workload speaks S3 at all, and which M2 answers.
 
-## M6 — What a fresh image carries
+## M2 — What a fresh image carries
 
-**Open point:** the module's footing on the host. **Requirement served:** R3, R9,
-R15 and the host family's three invariants.
+**Open point:** what the image carries. **Requirement served:** R3, R9, R15 and
+the host family's three invariants.
 
 Inventory a freshly installed Atomic host before anything is added: the TPM
 device node (`/dev/tpmrm0` rather than the raw char device) and its tooling, the
 store's client, the systemd version that decides `machinectl` and user-unit
-behavior, the SELinux mode, and whether `useradd` in fact allocates a
-subuid/subgid slice.
+behavior, the SELinux mode, whether `useradd` in fact allocates a subuid/subgid
+slice, and whether `/etc/subuid` already carries the account being created.
 
 **Pass criterion:** each item is a version or a yes/no taken from the image before
-a helper touched the host, with anything missing named as an open point rather
-than as something to install.
+a helper touched the host, with anything missing named as a register entry rather
+than as something to install. A missing TPM device or client retires options in
+M3 before they cost a day.
 
-## M1 — Give a unit its secret, and keep it from its neighbours
+## M3 — Give a unit its secret, and keep it from its neighbours
 
 **Open point:** how a workload's secret reaches its unit. **Requirement served:**
 R8, R9.
@@ -104,7 +111,7 @@ buys and the one worth confirming before it is relied on. That half is
 [self-hosted-workload-identity](../docs/self-hosted-workload-identity.md)'s
 ground; this record cites its result rather than repeating the probe.
 
-## M2 — A re-wrap that touches no stored object
+## M4 — A re-wrap that touches no stored object
 
 **Open point:** the handshake with the store, second property. **Requirement
 served:** R7.
@@ -118,27 +125,26 @@ decrypts, and nothing in the bucket was rewritten. A layer that re-encrypts on
 re-key fails this, and the failure is expensive to discover after a bucket is
 full.
 
-## M4 — A container unit and a VM unit survive a reboot
+## M5 — A container unit and a VM unit survive a reboot
 
-**Open point:** what a user unit needs without a session. **Requirement served:**
-R9, R3.
+**Open point:** what a unit has without a session. **Requirement served:** R9, R3.
 
 Create the profile, enable lingering, start one container unit and one VM unit,
-reboot, and record which returned. The VM half runs _without_ `/dev/kvm` by
-decision, so the measurement is also the answer to "how slow is the simplified
-design" — a number, not a complaint.
+reboot, and record which returned and what environment each saw. The VM half runs
+_without_ `/dev/kvm` by decision, so the measurement is also the answer to "how
+slow is the simplified design" — a number, not a complaint.
 
 **Pass criterion:** both units are visible in `systemctl --user` after the reboot
 without a login, and the VM's startup figure is recorded so the performance trade
 is a measured one rather than a preference. A unit that does not return names the
-missing permission or environment in the record.
+missing permission, group or environment in the record.
 
 ## Order
 
-M5 first: a store without conditional writes changes the design rather than a
-detail, and every later answer is cheaper once it is known. M6 second, because it
-is one afternoon on a clean host and it decides what the next three can even
-attempt. M1 next, because the module's own plumbing is the part nobody else is
-going to measure, and M2 after it, since the store owner's re-wrap answer is worth
-verifying once a workload can reach its bucket at all. M4 last of the four that
-need an account: it is the one whose failure costs a reboot rather than a day.
+M1 first: a store without conditional writes changes the design rather than a
+detail, and every later answer is cheaper once it is known. M2 second, because it
+is one afternoon on a clean host and it decides what the rest can even attempt.
+M3 next, because the secret's delivery is the module's own plumbing and nobody
+else is going to measure it. M4 after it, since the store owner's re-wrap claim is
+worth verifying once a workload can reach its bucket at all. M5 last of the ones
+that need an account: its failure costs a reboot rather than a day.
