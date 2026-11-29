@@ -34,12 +34,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
-const MODEL_DATA = join(
-	ROOT,
-	"llm-local-inference",
-	"lib",
-	"llamacpp-model-data.json",
-);
+const MODEL_DATA = join(ROOT, "llm-local-inference", "07-model-entries.json");
 const MANIFESTS = join(ROOT, "llm-local-inference", "lib", "hf-manifests");
 const SERVED_CONFIG = join(
 	ROOT,
@@ -609,7 +604,7 @@ function main() {
 
 	writeFileSync(
 		OUT,
-		JSON.stringify({ from: "llamacpp-model-data.json", models }, null, "\t") +
+		JSON.stringify({ from: "07-model-entries.json", models }, null, "\t") +
 			"\n",
 	);
 	console.log(`wrote ${OUT}: ${models.length} models`);

@@ -7,7 +7,7 @@
 # ///
 """10-fetch-hf-manifests.py — download and persist the HF repo file listing that
 llama-server resolves implicitly from `--hf-repo <org>/<repo>:<quant>`, and
-audit every configured model in llamacpp-model-data.json against it.
+audit every configured model in 07-model-entries.json against it.
 
 Background: llama.cpp has no "quantization-to-file" manifest. On every load it
 resolves the repo's default branch to a commit (GET /api/models/{repo}/refs,
@@ -42,10 +42,10 @@ full-precision upload carries no tag at all (XHToken ships
 `Spark-X2.6-1.7B.gguf`) is reported as label-only, because no tag can select
 it and the baked path is what serves.
 
-Refresh is repo-driven, not entry-driven: the repos the table names PLUS every
-repo lib/cache-scope.json declares (a candidate or a mirror that serves nothing,
-so it has no table entry to be found through), and --repo may name a repo outside
-the table by id. A repo with no manifest cannot be planned or audited at all, so
+Refresh is repo-driven, not entry-driven: the repos the entries name PLUS every
+repo 05-repos.json lists (a candidate or a mirror that serves nothing, so it has
+no entry to be found through), and --repo may name a repo outside the entries by
+id. A repo with no manifest cannot be planned or audited at all, so
 reaching it is this tool job — nothing downstream can guess a file list.
 
 Usage:
@@ -88,11 +88,11 @@ dep_log.install()
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent  # dev-tools.sh and its log.sh live at the repo root
-MODEL_DATA = HERE / "lib" / "llamacpp-model-data.json"
-# The repos this unit keeps in cache scope that the table cannot name: the
-# generator reads the same file for its plan, so a repo is either served, declared
-# audit-only, or out of scope — never merely forgotten (30-generate.mjs).
-SCOPE_FILE = HERE / "lib" / "cache-scope.json"
+MODEL_DATA = HERE / "07-model-entries.json"
+# The repos this unit keeps: the numbered surface 05 (docs/d254). It is the only
+# statement of in-scope, so a repo absent from it is never refreshed, audited or
+# kept in the cache — never merely forgotten (30-generate.mjs).
+REPOS_FILE = HERE / "05-repos.json"
 MANIFEST_DIR = HERE / "lib" / "hf-manifests"
 CARDS = HERE / "model-cards"
 
@@ -256,19 +256,19 @@ def main():
     entries = [m for m in data["models"]
                if not args.repo or any(r in m["hf-repo"] for r in args.repo)]
 
-    # lib/cache-scope.json is the CLOSED inventory (docs/d212): the refresh set
-    # is its keys and nothing else, so a repo cannot be refreshed, audited or
-    # provisioned merely because some table once mentioned it.
-    scope = json.loads(SCOPE_FILE.read_text()) if SCOPE_FILE.exists() else {}
-    # A served row whose scope line drifted still needs its facts (d212), so
-    # the table's repos join the closed inventory in the refresh set.
-    table_repos = {bare_repo(m["hf-repo"]) for m in data["models"]}
-    repos = sorted({r for r in [*scope, *table_repos]
+    # 05-repos.json is the CLOSED inventory (docs/d212, d254): the refresh set is
+    # its list and nothing else, so a repo cannot be refreshed, audited or kept
+    # merely because some entry once mentioned it.
+    listed = set(json.loads(REPOS_FILE.read_text())["repos"]) if REPOS_FILE.exists() else set()
+    # An entry whose repo left the listing still needs its facts (d212), so the
+    # entries' repos join the refresh set.
+    entry_repos = {bare_repo(m["hf-repo"]) for m in data["models"]}
+    repos = sorted({r for r in [*listed, *entry_repos]
                     if not args.repo or any(x in r for x in args.repo)})
     for wanted in args.repo or []:
-        if not any(wanted in r for r in scope):
+        if not any(wanted in r for r in listed):
             log.error(
-                "repo is not in lib/cache-scope.json — add it there first",
+                "repo is not in 05-repos.json — add it there first",
                 repo=wanted,
             )
             sys.exit(1)
@@ -290,7 +290,7 @@ def main():
         log.info(
             "repo manifest refreshed",
             repo=repo,
-            mode=scope.get(repo, "unscoped"),
+            listed=repo in listed,
             files=len(manifest["files"]) if manifest else 0,
         )
 

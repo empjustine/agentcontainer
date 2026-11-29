@@ -12,10 +12,12 @@ pass is 50-verify-cache.py); the classification itself is shared, so the report
 and the deletion cannot disagree (docs/d218).
 
 Reasons:
-  repo-out-of-scope   the repo has no lib/cache-scope.json line at all
-  repo-audit-only     in the inventory, no model entries: facts kept, weights not
+  unlisted            the repo has no 05-repos.json entry at all
   not-gguf            not something llama.cpp can be pointed at
-  not-declared        a GGUF the model manifest does not name
+  not-declared        a GGUF the model entries do not name
+
+A listed repo the entries do not serve is a CANDIDATE and is never reported:
+its bytes stay cached until it leaves 05-repos.json (docs/d254).
 
 Bytes are reported per file AND deduplicated by real blob path: the cache is
 content-addressed, so two names can be one blob and only the second number is a
@@ -58,13 +60,13 @@ def main() -> int:
         raise SystemExit(f"{root} is not a directory — nothing to audit")
 
     wanted = serving.serving_set()
-    declared = serving.scope()
+    listed = serving.repos()
     prunable = []
     kept = kept_bytes = 0
     blobs = {}
     for repo, cached in serving.cached_files(root):
         blobs[str(cached.blob_path)] = cached.size_on_disk
-        reason = serving.classify(repo, cached.file_name, wanted, declared)
+        reason = serving.classify(repo, cached.file_name, wanted, listed)
         if reason is None:
             kept += 1
             kept_bytes += cached.size_on_disk

@@ -12,7 +12,7 @@ one file per served repo: the entry labels it serves, every file those entries
 need (all shards, the resolved projector, any drafter sidecar) and the split
 index when the repo ships one. Nothing else is fetched.
 
-WHY the curated files and not lib/llamacpp-model-data.json: the model manifest
+WHY the curated files and not 07-model-entries.json: the model entries
 is the RAW record, so reading it here would fetch the quants the display rules
 hid and miss the projector the generator resolves from the repo manifest (no
 entry declares one). WHY not config.d: its cmd strings are a rendering (guest

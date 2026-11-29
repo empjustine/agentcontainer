@@ -1,5 +1,5 @@
 {
-	"from": "llamacpp-model-data.json",
+	"from": "07-model-entries.json",
 	"models": [
 		{
 			"id": "unsloth/Muse-Glimmer-30B-GGUF:Q8_0",

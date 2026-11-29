@@ -24,7 +24,7 @@ publish port above.
 llama-server's own default port (9931 in current llama.cpp) is deliberately
 unreachable from here: the LLAMA_SERVER macro in 00-general.yaml always passes
 `--port ${PORT}`, and llama-swap assigns ${PORT} from `startPort`
-(llama-swap-core.json). Backend ports stay llama-swap's internal concern, so no
+(03-llama-swap-core.json). Backend ports stay llama-swap's internal concern, so no
 client or outside host ever names one.
 
 d170 folded the former shell runner (run.sh + lib/workload-runtime.sh + the

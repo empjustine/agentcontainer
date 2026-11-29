@@ -28,6 +28,7 @@ sys.path.insert(0, str(unit))
 import _serving_set as serving
 
 serving.LIB = lib
+serving.HERE = tmp
 fails = 0
 
 
@@ -55,7 +56,7 @@ def manifest(repo, paths):
 # Rows name the weights, never a projector: the projector is a repo fact
 # (docs/d197). The sharded row names shard 1 only, so the rest comes from the
 # manifest too.
-(lib / "llamacpp-model-data.json").write_text(
+(tmp / "07-model-entries.json").write_text(
     json.dumps(
         {
             "models": [
@@ -68,8 +69,8 @@ def manifest(repo, paths):
         }
     )
 )
-(lib / "cache-scope.json").write_text(
-    json.dumps({"acme/served-GGUF": "served", "acme/audit-GGUF": "audit-only"})
+(tmp / "05-repos.json").write_text(
+    json.dumps({"repos": ["acme/served-GGUF", "acme/audit-GGUF"]})
 )
 manifest(
     "acme/served-GGUF",
@@ -104,9 +105,9 @@ check(
         "model-00003-of-00003.gguf",
     ],
 )
-# An audit-only repo is facts, not bytes: it is not in the keep set at all, so
-# every cached file of it classifies as prunable.
-check("an audit-only repo has no keep set", "acme/audit-GGUF" in wanted, False)
+# A listed repo with no entries is a CANDIDATE: nothing declares its file set, so
+# the whole repo is kept until the promotion decision lands (docs/d254).
+check("a candidate repo has no keep set to enumerate", "acme/audit-GGUF" in wanted, False)
 
 # The model-file vocabulary the two cache scanners share: a sidecar is not a
 # servable GGUF, and the n-gram/Engram table is a sidecar even though its name
@@ -129,17 +130,18 @@ for name, want in [
 ]:
     check("is a model file: " + name, hf_cache.is_model_file(name), want)
 
-declared = serving.scope()
+listed = serving.repos()
 for repo, name, want in [
     ("acme/served-GGUF", "mmproj-Q8_0.gguf", None),
     ("acme/served-GGUF", "stray.gguf", "not-declared"),
     ("acme/served-GGUF", "README.md", "not-gguf"),
-    ("acme/audit-GGUF", "weights.gguf", "repo-audit-only"),
-    ("acme/outside-GGUF", "weights.gguf", "repo-out-of-scope"),
+    ("acme/audit-GGUF", "weights.gguf", None),
+    ("acme/audit-GGUF", "README.md", None),
+    ("acme/outside-GGUF", "weights.gguf", "unlisted"),
 ]:
     check(
         "classify " + repo + "/" + name,
-        serving.classify(repo, name, wanted, declared),
+        serving.classify(repo, name, wanted, listed),
         want,
     )
 

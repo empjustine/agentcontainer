@@ -1,11 +1,12 @@
 /**
  * @fileoverview 20-propose-entries.mjs — the manifest-authoring aid: model entries
- * the cache scope declares but the model manifest does not, printed as a
- * lib/llamacpp-model-data.json fragment.
+ * for the repos 05-repos.json keeps and 07-model-entries.json does not serve
+ * yet, printed as a 07-model-entries.json fragment.
  *
- * Input is the two committed files the decision needs: lib/cache-scope.json
- * (which repos are audit-only, i.e. kept in scope and served by nothing) and
- * each repo's committed manifest (what it ships). Output is {"models": [...]}
+ * Input is the two numbered surfaces plus each repo's committed manifest:
+ * 05-repos.json (which repos this unit keeps), 07-model-entries.json (which of
+ * them already serve, so their quants are not re-offered) and the repo manifest
+ * of each candidate. Output is {"models": [...]}
  * with TAB indentation, exactly the shape and formatting of the manifest file,
  * so a reviewed block pastes in as-is.
  *
@@ -110,27 +111,35 @@ function entriesFor(libDir, repo) {
 }
 
 /**
- * @param {string} libDir this folder's own lib/
+ * A repo that already serves needs no proposal: the promotion it asks for has
+ * happened, and re-offering every quant of it would flood the fragment with
+ * rows the operator has already decided against.
+ * @param {string} scriptDir this tool's own folder, where the numbered surfaces sit
  * @returns {Record<string, string>[]} every proposed entry, repo-sorted
  */
-function propose(libDir) {
-	/** @type {Record<string, string>} */
-	const scope = JSON.parse(
-		readFileSync(join(libDir, "cache-scope.json"), "utf-8"),
-	);
+function propose(scriptDir) {
+	const libDir = join(scriptDir, "lib");
+	const listed = JSON.parse(
+		readFileSync(join(scriptDir, "05-repos.json"), "utf-8"),
+	).repos;
+	const served = new Set();
+	for (const row of JSON.parse(
+		readFileSync(join(scriptDir, "07-model-entries.json"), "utf-8"),
+	).models) {
+		served.add(String(row["hf-repo"]).split(":")[0]);
+	}
 	/** @type {Record<string, string>[]} */
 	const entries = [];
-	for (const repo of Object.keys(scope).sort()) {
-		if (scope[repo] !== "audit-only") {
-			continue;
+	for (const repo of [...listed].sort()) {
+		if (!served.has(repo)) {
+			entries.push(...entriesFor(libDir, repo));
 		}
-		entries.push(...entriesFor(libDir, repo));
 	}
 	return entries;
 }
 
 /**
- * The fragment is tab-indented to match lib/llamacpp-model-data.json, so a
+ * The fragment is tab-indented to match 07-model-entries.json, so a
  * reviewed block pastes into the models array without reformatting.
  * @param {Record<string, string>[]} entries
  * @returns {string}
@@ -154,8 +163,8 @@ function main() {
 	// setLogStream exists for exactly this).
 	setLogStream(process.stderr);
 
-	const libDir = join(dirname(fileURLToPath(import.meta.url)), "lib");
-	const proposed = propose(libDir);
+	const scriptDir = dirname(fileURLToPath(import.meta.url));
+	const proposed = propose(scriptDir);
 	process.stdout.write(render(proposed));
 	logInfo("proposal written", {
 		entries: proposed.length,

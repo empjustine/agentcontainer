@@ -52,7 +52,7 @@ ports are dead and never probed.
 
 **Backend ports are llama-swap's own.** Every model's `cmd` starts from the
 `LLAMA_SERVER` macro, which always passes `--port ${PORT}`, and llama-swap
-assigns `${PORT}` from `startPort` (`llama-swap-core.json`). llama.cpp's
+assigns `${PORT}` from `startPort` (`03-llama-swap-core.json`). llama.cpp's
 own default is therefore never in play — no client, user or outside host names
 a llama-server port, and llama.cpp moving that default (to 9931) changes
 nothing visible here (docs/d224).
@@ -79,8 +79,7 @@ endpoint.
 
 - **Generation-time, not runtime**: context windows are embedded into each
   model's `cmd` as `--ctx-size/--n-predict` at generation time from
-  `lib/llamacpp-model-data.json` — this folder's own copy, which it also owns
-  the _content_ of (`docs/d025`, `CACHE-DESIGN.md`); model ids are just the hf-repo
+  `07-model-entries.json` — the unit's own copy, whose _content_ it also owns (`docs/d025`, `CACHE-DESIGN.md`); model ids are just the hf-repo
   (quant lives in it; the active-b and ctx slug prefixes were retired with
   their tables, d170 — a second id spelling of the same entry only invites
   callers to pin a stale one).
@@ -112,7 +111,7 @@ endpoint.
   paths nothing checked. A root that exists but lacks an entry stays the
   warn-and-bake rule (d197); an empty root is a fresh host, not a fault.
 - **Offline generation**: the local layer is built from vendored tables
-  (`llamacpp-model-data.json`, `llama-swap-core.json`) plus a
+  (`07-model-entries.json`, `03-llama-swap-core.json`) plus a
   read of the host HF hub cache directory (no network) — the models.dev
   refresh and every HTTP probe went with that handoff and are gone. Quant
   display is pruned here too (d170): BF16/F16/F32 hidden where the row itself
@@ -148,7 +147,7 @@ endpoint.
 Copy unit = this folder alone (`docs/architecture.md`, docs/d113): it carries
 its own `lib/` copy — `log.mjs`/`log.py`, `artifact.mjs` +
 `canonical-json.mjs`, `host-capabilities.mjs`, and the data tables it reads
-(`llamacpp-model-data.json`, `hf-manifests/`). The HF-cache provisioning and
+(`07-model-entries.json`, `hf-manifests/`). The HF-cache provisioning and
 audit tooling that used to be the sibling `local-llm/` folder now lives FLAT in
 this folder too (`CACHE-DESIGN.md` is its sub-spec), so there is no separate
 cache unit to reach into. It does NOT carry `cloud-providers.mjs`,

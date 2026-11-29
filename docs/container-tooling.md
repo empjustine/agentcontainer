@@ -261,7 +261,7 @@ layers, and only the layers that work on the current host land in `config.d/`
   when podman is installed (d249) AND GPU devices (`/dev/kfd`,
   `/dev/dri/renderD*`) are present (the sibling `.paths` staleness manifest
   retired with its preflight, d170). The GGUF layer is built from
-  its own `lib/llamacpp-model-data.json` (docs/d041 fold), which resolves each model to an HF snapshot dir and bakes the
+  its own `07-model-entries.json` (docs/d041 fold, d254), which resolves each model to an HF snapshot dir and bakes the
   absolute paths into each `cmd` (docs/d029 option B; a cache miss is a
   generation error pointing at `llm-local-inference/40-download-models.py`).
   Exactly these two layers: the config.d-era cloud layers (`peer-cloud.yaml`,

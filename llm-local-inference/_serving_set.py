@@ -13,6 +13,9 @@ The serving set is the union of:
   - every projector a repo ships     the mmproj files of any repo in the set, so
                                      a projector is never prunable (docs/d218).
 
+A repo 05-repos.json lists without entries is a CANDIDATE: nothing declares its
+file set, so the whole repo is kept until a promotion decision lands (docs/d254).
+
 The repo manifests under lib/hf-manifests/ are NOT part of this: they are
 committed facts (kilobytes each) and never live in the HF cache, so an
 incorrectly fetched GGUF outweighs the whole manifest set by orders of
@@ -42,9 +45,10 @@ def hub_cache() -> Path:
     return Path(os.environ.get("HF_HUB_CACHE") or os.path.join(home, "hub"))
 
 
-def scope() -> dict:
-    """repo -> mode, the closed inventory (docs/d212)."""
-    return json.loads((LIB / "cache-scope.json").read_text())
+def repos() -> set:
+    """Every repo 05-repos.json keeps (docs/d254)."""
+    declared = json.loads((HERE / "05-repos.json").read_text())
+    return set(declared["repos"])
 
 
 def curated() -> dict:
@@ -93,7 +97,7 @@ def serving_set() -> dict:
     for repo, rec in curated().items():
         wanted.setdefault(repo, set()).update(rec["files"])
         wanted[repo].update(rec.get("optional", []))
-    rows = json.loads((LIB / "llamacpp-model-data.json").read_text())["models"]
+    rows = json.loads((HERE / "07-model-entries.json").read_text())["models"]
     for row in rows:
         repo = row["hf-repo"].split(":")[0]
         keep = wanted.setdefault(repo, set())
@@ -113,17 +117,20 @@ def serving_set() -> dict:
     return wanted
 
 
-def classify(repo: str, file_name: str, wanted: dict, declared: dict):
+def classify(repo: str, file_name: str, wanted: dict, listed: set):
     """Why a cached file is not part of the serving set, or None when it is.
 
     Reasons are the audit's vocabulary and the pruner's log labels:
-      repo-out-of-scope   the repo has no lib/cache-scope.json line at all
-      repo-audit-only     in the inventory, no entries: facts kept, weights not
+      unlisted            the repo has no 05-repos.json entry at all
+      not-declared        a GGUF the model entries do not name
       not-gguf            not something llama.cpp can be pointed at
-      not-declared        a GGUF the model manifest does not name
+
+    A listed repo the entries do not serve is a CANDIDATE and keeps everything
+    cached under it: nothing declares its file set, so any subset rule would be
+    a guess (docs/d254).
     """
     if repo not in wanted:
-        return "repo-audit-only" if declared.get(repo) == "audit-only" else "repo-out-of-scope"
+        return None if repo in listed else "unlisted"
     if file_name in wanted[repo]:
         return None
     if file_name.endswith((".gguf", INDEX_SUFFIX)):

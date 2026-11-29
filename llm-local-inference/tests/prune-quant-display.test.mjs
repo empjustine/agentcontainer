@@ -79,7 +79,12 @@ function generate(fixtures = {}) {
 	const { table, manifests, hubMissing = false } = fixtures;
 	const dir = mkdtempSync(join(tmpdir(), "quant-display-"));
 	try {
-		for (const name of ["30-generate.mjs", "llama-swap-core.json"]) {
+		for (const name of [
+			"30-generate.mjs",
+			"03-llama-swap-core.json",
+			"05-repos.json",
+			"07-model-entries.json",
+		]) {
 			cpSync(join(unitRoot, name), join(dir, name));
 		}
 		cpSync(join(unitRoot, "lib"), join(dir, "lib"), {
@@ -96,19 +101,18 @@ function generate(fixtures = {}) {
 					JSON.stringify({ repo, commit: "deadbeef", files: repoFiles }),
 				);
 			}
-			writeFileSync(join(dir, "lib", "llamacpp-model-data.json"), JSON.stringify(table));
-			// the closed cache inventory: every fixture repo is served, which is what
-			// the generator's two-way scope check requires (docs/d212)
+			writeFileSync(join(dir, "07-model-entries.json"), JSON.stringify(table));
+			// every fixture repo is served, so the listing names them all: an entry the
+			// listing omits is a warning, and this fixture must not warn (docs/d254)
 			writeFileSync(
-				join(dir, "lib", "cache-scope.json"),
-				JSON.stringify(
-					Object.fromEntries(
-						table.models.map((m) => [
-							((m["hf-repo"] ?? "").split(":")[0] ?? ""),
-							"served",
-						]),
-					),
-				),
+				join(dir, "05-repos.json"),
+				JSON.stringify({
+					repos: [
+						...new Set(
+							table.models.map((m) => (m["hf-repo"] ?? "").split(":")[0]),
+						),
+					],
+				}),
 			);
 			// no context facts for fixture repos: the fallback window is fine here
 			writeFileSync(join(dir, "lib", "gguf-facts.json"), "{}");
@@ -524,7 +528,7 @@ test("model: a repo's projector decides the one mode it serves", () => {
 });
 
 test("server: the macro pins the logging, lazy-loading and precision defaults", () => {
-	const core = JSON.parse(readFileSync(join(unitRoot, "llama-swap-core.json"), "utf-8"));
+	const core = JSON.parse(readFileSync(join(unitRoot, "03-llama-swap-core.json"), "utf-8"));
 	const server = core.macros.LLAMA_SERVER;
 	for (const flag of [
 		"--log-jsonl",
@@ -550,7 +554,7 @@ test("server: the macro pins the logging, lazy-loading and precision defaults", 
 test("spec: each variant's span policy lives in its own macro", () => {
 	// A dflash draft is a BLOCK of n-max + 1 tokens in one forward pass, so the
 	// ceiling is the block size there, while MTP drafts one token at a time.
-	const core = JSON.parse(readFileSync(join(unitRoot, "llama-swap-core.json"), "utf-8"));
+	const core = JSON.parse(readFileSync(join(unitRoot, "03-llama-swap-core.json"), "utf-8"));
 	assert.equal(core.macros.SPEC_DFLASH, "--spec-draft-n-max 3 --spec-draft-p-min 0.8");
 	assert.equal(core.macros.SPEC_MTP, "--spec-draft-n-max 16 --spec-draft-p-min 0.8");
 	// The macro is the artifact's fact (asserted above); which row carries it is
@@ -700,7 +704,7 @@ test("the committed table carries a key only when it deviates", () => {
 	// hides which rows actually differ, and a key nothing may deviate on is not a
 	// key at all. `parallel` is the second kind — the fleet serves one slot per
 	// model and the generator owns the flag; the key cache is the same (d206).
-	const table = JSON.parse(readFileSync(join(unitRoot, "lib", "llamacpp-model-data.json"), "utf-8"));
+	const table = JSON.parse(readFileSync(join(unitRoot, "07-model-entries.json"), "utf-8"));
 	for (const row of table.models) {
 		assert.equal(row.parallel, undefined, row["hf-repo"]);
 		assert.equal(row["cache-type-k"], undefined, row["hf-repo"]);
@@ -709,7 +713,7 @@ test("the committed table carries a key only when it deviates", () => {
 });
 
 test("the committed catalog never loses a repo to the rules", () => {
-	const table = JSON.parse(readFileSync(join(unitRoot, "lib", "llamacpp-model-data.json"), "utf-8"));
+	const table = JSON.parse(readFileSync(join(unitRoot, "07-model-entries.json"), "utf-8"));
 	const reposInTable = new Set(
 		table.models.map((/** @type {any} */ m) => m["hf-repo"].split(":")[0]),
 	);

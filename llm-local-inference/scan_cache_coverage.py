@@ -7,7 +7,7 @@ scan_cache_coverage.py  (PoC / MVP)
 ===============================
 
 Diff the local Hugging Face model cache against
-`lib/llamacpp-model-data.json`.
+`07-model-entries.json`.
 
 Fills the gap noted in llm-local-inference/refresh-llm-local-inference-manifest.md (Step 1): the repo has
 no tool that diffs "what is cached" vs "what the manifest serves". This is a
@@ -26,7 +26,7 @@ runbook).
 
 Usage:
     uv run llm-local-inference/scan_cache_coverage.py
-    uv run llm-local-inference/scan_cache_coverage.py --cache /path/to/hub --manifest /path/to/llamacpp-model-data.json
+    uv run llm-local-inference/scan_cache_coverage.py --cache /path/to/hub --manifest /path/to/07-model-entries.json
 """
 import argparse
 import json
@@ -67,10 +67,10 @@ def ambiguity(name):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    default_manifest = os.path.join(here, "lib", "llamacpp-model-data.json")
-    ap = argparse.ArgumentParser(description="Diff HF cache vs llamacpp-model-data.json (PoC)")
+    default_manifest = os.path.join(here, "07-model-entries.json")
+    ap = argparse.ArgumentParser(description="Diff HF cache vs 07-model-entries.json (PoC)")
     ap.add_argument("--cache", default=None, help="HF cache root (default $HF_HUB_CACHE or ~/.cache/huggingface/hub)")
-    ap.add_argument("--manifest", default=default_manifest, help="path to llamacpp-model-data.json")
+    ap.add_argument("--manifest", default=default_manifest, help="path to 07-model-entries.json")
     a = ap.parse_args()
 
     with open(a.manifest) as fh:

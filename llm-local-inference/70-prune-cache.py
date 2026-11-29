@@ -21,10 +21,10 @@ Deletion goes through HFCacheInfo.delete_files, the refcount-aware API (the CLI'
 no other revision references it. Hand-walking blobs would drop a blob another
 repo still uses.
 
-NOTHING here touches lib/hf-manifests/ or lib/llamacpp-model-data.json: those are
+NOTHING here touches lib/hf-manifests/ or 07-model-entries.json: those are
 committed facts of kilobytes each and never live in the cache, so they are not
 weights to prune. A repo left with a repo manifest but no weights is exactly the
-"audit-only" state: its facts stay usable offline for a later promotion.
+candidate state: its facts stay usable offline for a later promotion (d254).
 
 Why a separate tool and not a flag on 50-verify-cache.py: a no-flag tool must
 fail closed (d215), a preview is its own read-only tool (60-audit-snapshots.py),
@@ -56,12 +56,12 @@ dep_log.install()
 GIB = 2**30
 
 
-def cached_index(root, wanted, declared):
+def cached_index(root, wanted, listed):
     """(deletions, kept-per-repo) from one scan of the cache."""
     deletions = []
     kept_by_repo = {}
     for repo, cached in serving.cached_files(root):
-        reason = serving.classify(repo, cached.file_name, wanted, declared)
+        reason = serving.classify(repo, cached.file_name, wanted, listed)
         if reason is None:
             kept_by_repo.setdefault(repo, []).append(cached)
         else:
@@ -79,10 +79,10 @@ def main() -> int:
     if not root.is_dir():
         raise SystemExit(f"{root} is not a directory — nothing to prune")
     wanted = serving.serving_set()
-    declared = serving.scope()
+    listed = serving.repos()
 
     cache = scan_cache_dir(str(root))
-    deletions, kept_by_repo = cached_index(root, wanted, declared)
+    deletions, kept_by_repo = cached_index(root, wanted, listed)
 
     undeclared_bytes = sum(f.size_on_disk for _, _, f in deletions)
     for reason, repo, cached in deletions:

@@ -4,7 +4,7 @@
 # ///
 """
 scan_cache_for_manifest.py — scan the local Hugging Face model cache and
-emit new `llamacpp-model-data.json` entries for every GGUF that is cached but
+emit new `07-model-entries.json` entries for every GGUF that is cached but
 not yet listed in the manifest.
 
 Walks `snapshots/` symlinks (the same layout the serving container binds),
@@ -43,7 +43,7 @@ log.set_tool("llm-local-inference/scan-cache-for-manifest")
 log.set_stream(sys.stderr)
 
 HERE = Path(__file__).parent
-MODEL_DATA = HERE / "lib" / "llamacpp-model-data.json"
+MODEL_DATA = HERE / "07-model-entries.json"
 
 # The sidecar filter and cache-root order are shared with the coverage
 # scanner (same directory, so plain import: see _hf_cache.py).
@@ -210,7 +210,7 @@ def scan_cache(cache_root: str, parallel: int = 1):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Scan HF cache for GGUFs not in llamacpp-model-data.json"
+        description="Scan HF cache for GGUFs not in 07-model-entries.json"
     )
     ap.add_argument(
         "--cache",
@@ -244,7 +244,7 @@ def main():
     if not a.json_only:
         # Human-readable report
         print(f"\n{'=' * 80}", file=sys.stderr)
-        print("SCAN REPORT: HF Cache → llamacpp-model-data.json", file=sys.stderr)
+        print("SCAN REPORT: HF Cache → 07-model-entries.json", file=sys.stderr)
         print(f"{'=' * 80}", file=sys.stderr)
 
         print(f"\nGGUF repos with NEW entries: {len({e['hf-repo'].split(':')[0] for e in new_entries})}", file=sys.stderr)

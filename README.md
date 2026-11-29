@@ -117,9 +117,10 @@ agentcontainer/
 │   ├── *.py                             #   → the PEP 723 cache tools: run_all.py drives the chain (10-fetch-hf-manifests, 20-propose-entries.mjs, 30-generate.mjs, 40-download-models, 50-verify-cache, 60-audit-snapshots, 70-prune-cache) plus upkeep/scan_cache_*/gguf_context_length; run via `uv run`, no shell tooling left (d212-d218)
 │   ├── 20-propose-entries.mjs / 30-generate.mjs #  → config.d + curated manifests (capability-gated) · the manifest-authoring aid, docs/d212
 │   ├── build.mjs                        #   → pulls the llama-swap image (inference-endpoint gate, d087); `./node-run.sh llm-local-inference/build.mjs`
-│   ├── llama-swap-core.json             #   → general-purpose config source
+│   ├── 03-llama-swap-core.json          #   → general-purpose config source (globals + sampling macros)
 │   ├── config.d/                        #   → generated split config (loaded via -config-dir)
-│   ├── lib/                             #   → THIS FOLDER's own copy (d113): log.mjs/log.py, artifact.mjs, canonical-json.mjs, model-entries.mjs, host-capabilities.mjs, cache-scope.json (closed inventory), curated/ (per-repo provisioning input), llamacpp-model-data.json, hf-manifests/ (repo facts); the interpreter runner is repo-root, not per-folder (d138)
+│   ├── 05-repos.json / 07-model-entries.json # → the numbered hand-edited surfaces (d254): the repos kept (facts refreshed, bytes kept) · the entries served
+│   ├── lib/                             #   → THIS FOLDER's own copy (d113): log.mjs/log.py, artifact.mjs, canonical-json.mjs, model-entries.mjs, host-capabilities.mjs, curated/ (per-repo provisioning input), hf-manifests/ (repo facts); the interpreter runner is repo-root, not per-folder (d138)
 │   ├── CACHE-DESIGN.md                  #   → HF cache pipeline (the folded local-llm/ tooling, flat here since d113), table-write rule
 │   ├── DESIGN.md                        #   → llama-swap config.d layers, generation-time path baking, capability gating, bearer auth
 │   └── *.md                             #   → this unit's own living docs (d117): hf-cache-upkeep / refresh-...-manifest runbooks, gguf-model-tooling

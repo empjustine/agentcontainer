@@ -7,7 +7,7 @@ parent: llm-local-inference-cache
 tags: ["reference", "runbook", "manifest"]
 ---
 
-# Refreshing `llm-local-inference/lib/llamacpp-model-data.json`
+# Refreshing `llm-local-inference/07-model-entries.json`
 
 This is the operational runbook for keeping the GGUF model manifest in sync
 with the Hugging Face cache. Run it whenever a new GGUF model or a new quant of
@@ -20,9 +20,10 @@ folder was renamed/consolidated since this runbook was first written; the
 flow is unchanged):
 
 ```
-llamacpp-model-data.json  --(30-generate.mjs)-->  config.d/10-local-llm-inference.yaml
-llama-swap-core.json      --(30-generate.mjs)----------->  config.d/00-general.yaml   (globals + sampling macros)
-lib/hf-manifests/*.json   --(30-generate.mjs, param count + quant display)-->  which quants the layer shows
+05-repos.json            --(10-fetch-hf-manifests.py)-->  lib/hf-manifests/ + model-cards/
+07-model-entries.json    --(30-generate.mjs)-->  config.d/10-local-llm-inference.yaml
+03-llama-swap-core.json  --(30-generate.mjs)-->  config.d/00-general.yaml   (globals + sampling macros)
+lib/hf-manifests/*.json  --(30-generate.mjs, param count + quant display)-->  which quants the layer shows
 ```
 
 No part of this needs Infisical or the network — the generator reads local
@@ -49,12 +50,18 @@ The file is a flat `{ "models": [ … ] }` array. **The last element has no
 trailing comma** — append before the closing `]`/`}` and add a comma to the
 previous last element.
 
-## Step 0 — the repository → model manifest step
+## Step 0 — the listing, then the repository → entries step
 
-This is the one flow that turns a repo into model-manifest entries. A repo in
-cache scope with no model entry (an `audit-only` line in
-`lib/cache-scope.json`) already has a committed `lib/hf-manifests/` file,
-so its entries can be derived instead of typed:
+Every step starts at `05-repos.json`, the inventory: a repo absent from it is
+never refreshed, its card is never mirrored, `20-propose-entries.mjs` proposes
+nothing for it and `70-prune-cache.py` may reclaim its bytes. Adding a model is
+therefore two edits in two numbered surfaces — the repo id to `05-repos.json`,
+and, once chosen, the entry to `07-model-entries.json` (docs/d254). Served-ness
+is the entries' to declare: the listing only says what this unit keeps.
+
+A listed repo with no entry already has a committed `lib/hf-manifests/` file
+once `10-fetch-hf-manifests.py` has run, so its entries can be derived instead
+of typed:
 
     ./node-run.sh llm-local-inference/20-propose-entries.mjs
 
@@ -125,7 +132,7 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
   the target would leave the GPU: a drafter's precision is its acceptance rate,
   so `Q8_0` is a last resort, not a default.
 - **Each span shape has its macro.** `${SPEC_MTP}` / `${SPEC_DFLASH}` in
-  `llama-swap-core.json` split the ceiling by how a drafter emits tokens: MTP
+  `03-llama-swap-core.json` split the ceiling by how a drafter emits tokens: MTP
   emits one token at a time, so its ceiling is 16; dflash emits a whole BLOCK per
   forward pass, and the ceiling IS that block — `--spec-draft-n-max 3` for four
   tokens, because a longer block costs a full pass whether or not the confidence
@@ -169,12 +176,12 @@ and `parallel` are all derived (projector and parameter count
 from the hf-manifest, window from `lib/gguf-facts.json`, KV type and
 parallelism from the generator defaults); write one only to deviate.
 
-Family sampling macros live under the `macros` key of `llama-swap-core.json`
+Family sampling macros live under the `macros` key of `03-llama-swap-core.json`
 (the source of truth) and are emitted into `config.d/00-general.yaml` by
 `30-generate.mjs`. Current families include `qwen38`, `qwen36`,
 `glm47f`, `gemma4`, `devstral`, `ling`, `lfm25`, plus the base `LLAMA_SERVER`
-launcher (check `llama-swap-core.json` for the live list). To add/change a
-macro, edit `llama-swap-core.json` and re-run generation.
+launcher (check `03-llama-swap-core.json` for the live list). To add/change a
+macro, edit `03-llama-swap-core.json` and re-run generation.
 
 The `LLAMA_SERVER` launcher spells out every default the fleet depends on:
 `--log-jsonl` with `--no-log-timestamps` (structured lines; the relay adds its
@@ -220,9 +227,9 @@ in the layer if the manifest still lists only cheap quants for its repo.
 ## Step 5 — Validate
 
 ```sh
-node -e "require('./llm-local-inference/lib/llamacpp-model-data.json')"   # parses? (no output = ok)
+node -e "require('./llm-local-inference/07-model-entries.json')"   # parses? (no output = ok)
 
-git diff --exit-code llm-local-inference/lib/llamacpp-model-data.json    # you edited it by hand; the diff IS the change
+git diff --exit-code llm-local-inference/07-model-entries.json    # you edited it by hand; the diff IS the change
 
 # coverage: re-run the Step 1 scanner and confirm
 #   - every cached repo has >=1 manifest entry (no repo left at zero coverage)
@@ -262,13 +269,13 @@ step therefore runs as an agent-or-human action. The structural half —
 dangling `${…}` references, orphan macros, repeated flags inside one expanded
 `__argv` — is mechanical and can become a check of its own later.
 
-1. List the family macros under `macros` in `llama-swap-core.json`.
+1. List the family macros under `macros` in `03-llama-swap-core.json`.
 2. For each family macro, open the family's model card under
    `model-cards/<org>/<repo>.md` and compare the card's recommended sampling
    parameters against the macro's flags. Treat an unexplained deviation as a
    defect in one of the two, and fix the side that is wrong.
 3. Check the reverse direction: every macro must have at least one entry in
-   `lib/llamacpp-model-data.json` that references it through `__argv`, and
+   `07-model-entries.json` that references it through `__argv`, and
    every `${…}` in an entry must resolve in `macros`. When a family leaves the
    manifest, retire its macro and its `lib/hf-manifests/<org>--<repo>.json` in
    the same change.
@@ -307,7 +314,7 @@ llama-swap merges `config.d/` files additively at startup. Restart the
   that at launch, so a too-large number is a host problem, not a config lie.
 - **Sharded GGUFs.** `model` points at shard `00001-of-NNNNN`; the loader
   expands the prefix.
-- **Last array element has no trailing comma** in `llamacpp-model-data.json`.
+- **Last array element has no trailing comma** in `07-model-entries.json`.
 
 ## Related docs
 

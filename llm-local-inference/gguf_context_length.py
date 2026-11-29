@@ -129,7 +129,7 @@ def show(path):
 # the same bytes and the diff shows only facts that MOVED.
 
 FACTS = _pl.Path(__file__).resolve().parent / 'lib' / 'gguf-facts.json'
-TABLE = _pl.Path(__file__).resolve().parent / 'lib' / 'llamacpp-model-data.json'
+TABLE = _pl.Path(__file__).resolve().parent / '07-model-entries.json'
 
 
 def cache_root():

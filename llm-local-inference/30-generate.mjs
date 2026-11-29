@@ -3,7 +3,7 @@
  * the former generate.sh, gen-lib.mjs, generate-general.yaml.mjs and
  * generate-local-llm-models.yaml.mjs in): (re)generate the llama-swap config
  * in config.d/ for LOCAL GGUF inference. RUN THIS after a models/args change
- * (lib/llamacpp-model-data.json, llama-swap-core.json macros) or when a
+ * (07-model-entries.json, 03-llama-swap-core.json macros) or when a
  * host's capabilities changed (GPU added/removed, container backend
  * installed).
  *
@@ -29,7 +29,7 @@
  * Three inputs are committed facts, never hand-maintained: lib/hf-manifests/
  * (what a repo ships — file validation, projector choice, parameter counts),
  * lib/gguf-facts.json (GGUF header truth: context ceilings, docs/d197) and
- * llama-swap-core.json (macros).
+ * 03-llama-swap-core.json (macros).
  *
  * Layer-merge rules for the fragments (llama-swap's -config-dir loader;
  * d232): identity-keyed maps merge additively and a duplicate key across
@@ -49,11 +49,11 @@
  *                                    files its entries need, resolved from
  *                                    the committed repo manifest)
  *   config.d/*.yaml                  the llama-swap rendering
- * The cache scope (lib/cache-scope.json) is checked in both directions before
- * anything is written: an entry without a scope line, a served line without
- * entries and an audit-only line with entries are REPORTED as warnings (the row
- * edit is the decision, the scope line is bookkeeping); an unknown mode stops
- * the run (docs/d212).
+ * The repo listing (05-repos.json) and the model entries (07-model-entries.json)
+ * are checked in one direction before anything is written: an entry naming a
+ * repo the listing omits is REPORTED as a warning (the row edit is the decision,
+ * the listing is bookkeeping); a malformed listing stops the run (docs/d212,
+ * d254).
  *
  *   LOCAL_INFERENCE   1 = force the local-inference layer regardless of the
  *                       capability gate (emits container-side paths; debug)
@@ -100,7 +100,7 @@ import {
  */
 function loadCore(scriptDir) {
 	return JSON.parse(
-		readFileSync(join(scriptDir, "llama-swap-core.json"), "utf-8"),
+		readFileSync(join(scriptDir, "03-llama-swap-core.json"), "utf-8"),
 	);
 }
 
@@ -141,7 +141,7 @@ function generateGeneral(scriptDir, configDir) {
 
 // --- 10-local-llm-inference.yaml (folded generate-local-llm-models.yaml.mjs)
 // The local llama.cpp GGUF `models` map. Built from
-// lib/llamacpp-model-data.json (this folder's copy of the model manifest, d025/d113);
+// 07-model-entries.json (the model manifest, d025/d113/d254);
 // no network access. The `cmd` strings reference macros defined in
 // 00-general.yaml (${LLAMA_SERVER}, ${qwen36}, …) which llama-swap resolves
 // after merging config.d/.
@@ -881,9 +881,9 @@ function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
 }
 
 
-// --- curation: scope + repo manifests -> curated model manifests (docs/d212) --
+// --- curation: the listing + repo manifests -> curated manifests (docs/d212) --
 //
-// The chain: lib/cache-scope.json (which repos this unit keeps) -> the repo
+// The chain: 05-repos.json (which repos this unit keeps) -> the repo
 // manifests it names -> the model manifest's entries -> these curated files.
 // A curated file is ONE repo's provisioning input: the entry labels it serves
 // and every file they need, resolved from the committed repo manifest.
@@ -893,24 +893,18 @@ function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
 // WHY files and not a shared library: the provisioner is Python
 // (huggingface_hub is the vetted client) and this generator is JS, so the
 // interface is committed data — never a mode flag on either tool, and never a
-/**
- * The modes a scope line may declare: served (has model entries, downloads its
- * files) or audit-only (verified if already cached, never downloaded).
- * @type {Set<string>}
- */
-const SCOPE_MODES = new Set(["served", "audit-only"]);
+// shared schema: both sides read the same committed files.
 
 /**
- * lib/cache-scope.json — the CLOSED inventory: every repo this unit keeps, in
- * exactly one mode. It is the only place in-scope can be stated, so the
- * manifest-refresh step reads it and nothing else, and the checks below make
- * the inventory and the model entries agree in BOTH directions (the pretend
- * scope this replaces was a list of exceptions to an implicit manifest).
- * @param {string} libDir this folder's own lib/
- * @returns {Map<string, string>} repo -> mode
+ * 05-repos.json — the repos this unit keeps: theirs are the Hub facts that get
+ * refreshed and the cached bytes a prune leaves alone (docs/d254). It is the
+ * only statement of in-scope, so the manifest refresh reads it and nothing
+ * else; which of them serve is 07-model-entries.json's to declare.
+ * @param {string} scriptDir this generator's own folder
+ * @returns {Set<string>} repo ids
  */
-function readScope(libDir) {
-	const path = join(libDir, "cache-scope.json");
+function readRepos(scriptDir) {
+	const path = join(scriptDir, "05-repos.json");
 	let text;
 	try {
 		text = readFileSync(path, "utf-8");
@@ -919,71 +913,46 @@ function readScope(libDir) {
 		// and it can also say "unreadable", which the test reported as missing
 		// (docs/d228).
 		if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ENOENT") {
-			throw Object.assign(new Error("lib/cache-scope.json could not be read"), { path });
+			throw Object.assign(new Error("05-repos.json could not be read"), { path });
 		}
 		throw new Error(
-			"lib/cache-scope.json is missing — it is the closed inventory of the repos this unit keeps",
+			"05-repos.json is missing — it lists the repos whose facts this unit refreshes and whose bytes it keeps",
 		);
 	}
-	/** @type {Record<string, string>} */
 	const declared = JSON.parse(text);
-	for (const [repo, mode] of Object.entries(declared)) {
-		if (!SCOPE_MODES.has(mode)) {
-			throw new Error(
-				`lib/cache-scope.json: ${repo} declares unknown mode ${JSON.stringify(mode)} (known: ${[
-					...SCOPE_MODES,
-				].join()})`,
-			);
-		}
+	if (!Array.isArray(declared.repos)) {
+		throw new Error("05-repos.json must carry a repos array");
 	}
-	return new Map(Object.entries(declared));
+	return new Set(declared.repos);
 }
 
 /**
- * The model manifest is AUTHORITATIVE about what is served: a repo with rows
- * is served, full stop. lib/cache-scope.json is the inventory — what gets
- * refreshed and audited — plus a keep-only declaration for repos that serve
- * nothing; it cannot veto an entry.
+ * The model entries are AUTHORITATIVE about what is served: a repo with rows is
+ * served, full stop. 05-repos.json states which repos this unit keeps and
+ * cannot veto an entry (docs/d212, d254).
  *
- * WHY nothing here throws except an unknown mode: the scope is a generated
- * snapshot of a manifest that keeps moving (the first version made a stale
- * "served" line a hard error, so curating the manifest DOWN stopped
- * generation — the file outvoted the file it was derived from). Disagreement
- * is reported: the row edit is the decision, the scope line is bookkeeping
- * (docs/d212).
- * @param {Map<string, string>} scope repo -> mode
+ * WHY nothing here throws: the listing and the entries move independently, and
+ * the first version of this check made a stale listing line a hard error — so
+ * curating the manifest DOWN stopped generation, a bookkeeping file outvoting
+ * the file it was derived from. Disagreement is REPORTED; the row edit is the
+ * decision.
+ * @param {Set<string>} listed repo ids from 05-repos.json
  * @param {Record<string, any>[]} rows the RAW models array
  * @returns {void}
  */
-function validateScope(scope, rows) {
-	/** @type {Map<string, number>} */
-	const entriesPerRepo = new Map();
+function validateRepos(listed, rows) {
+	const unlisted = [];
 	for (const row of rows) {
 		const repo = row["hf-repo"].split(":")[0];
-		entriesPerRepo.set(repo, (entriesPerRepo.get(repo) ?? 0) + 1);
-	}
-	for (const repo of entriesPerRepo.keys()) {
-		if (!scope.has(repo)) {
-			logWarn(
-				"the model manifest serves a repo with no cache-scope line — it will not be refreshed or verified",
-				{ repo },
-			);
+		if (!listed.has(repo) && !unlisted.includes(repo)) {
+			unlisted.push(repo);
 		}
 	}
-	for (const [repo, mode] of scope) {
-		const count = entriesPerRepo.get(repo) ?? 0;
-		if (mode === "served" && count === 0) {
-			logWarn(
-				"cache-scope says served but the model manifest has no entries — nothing is curated for it",
-				{ repo },
-			);
-		}
-		if (mode === "audit-only" && count > 0) {
-			logWarn(
-				"cache-scope says audit-only but the model manifest serves it — the manifest wins",
-				{ repo, entries: count },
-			);
-		}
+	for (const repo of unlisted) {
+		logWarn(
+			"the model entries serve a repo 05-repos.json does not list — its facts will not be refreshed and a prune may reclaim its bytes",
+			{ repo },
+		);
 	}
 }
 
@@ -1083,16 +1052,16 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 	const libDir = join(scriptDir, "lib");
 	const configDir = join(scriptDir, "config.d");
 	const curatedDir = join(libDir, "curated");
-	// The model manifest lives in this folder's own lib/ (docs/d113: the copy
-	// is owned here, not shared through a repo-level lib/).
+	// The model manifest is the numbered surface 07 (docs/d254): owned here, not
+	// shared through a repo-level lib/ (docs/d113).
 	// before anything is baked: an invisible hub turns the verification off wholesale
 	requireVisibleHub(hubHost);
 	const modelData = JSON.parse(
-		readFileSync(join(libDir, "llamacpp-model-data.json"), "utf-8"),
+		readFileSync(join(scriptDir, "07-model-entries.json"), "utf-8"),
 	);
 	const imageTokens = indexImageTokens(modelData.models);
-	const scope = readScope(libDir);
-	validateScope(scope, modelData.models);
+	const listed = readRepos(scriptDir);
+	validateRepos(listed, modelData.models);
 	const entries = pruneQuantDisplay(modelData.models, manifests, libDir);
 	const curated = new Map();
 
@@ -1215,7 +1184,7 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 			// catalog, and the generated layer would no longer be a function of
 			// the model manifest (d050). Stop and make the operator choose.
 			throw new Error(
-				`duplicate derived model id "${id}" — two entries serve the same repo:quant; fix lib/llamacpp-model-data.json`,
+				`duplicate derived model id "${id}" — two entries serve the same repo:quant; fix 07-model-entries.json`,
 			);
 		}
 		// capabilities.context enriches llama-swap's served metadata with the

@@ -22,12 +22,12 @@ Per repo a curated file names every shard of each surviving quant (rows the
 display rules hide are absent), the projector the generator resolved (no entry
 declares one), any drafter sidecar, and the split index when the repo ships it.
 
-`lib/cache-scope.json` is the closed inventory: every repo this unit keeps,
-in one mode. `served` repos have model entries and curated manifests;
-`audit-only` repos are refreshed and verified but never downloaded, and their
-cached weights are prunable: the model manifest is the keep order, so an
-audit-only repo keeps its facts (the repo manifest) for an offline promotion
-and not its bytes (docs/d218). A repo with no line is out of scope.
+`05-repos.json` is the closed inventory: every repo this unit keeps. Its facts
+are refreshed and its cached bytes survive a prune; `07-model-entries.json`
+alone decides which of them serve. A listed repo with no entries is a candidate:
+kept whole — nothing declares its file set — and never downloaded, so a promotion
+finds its facts and its weights already there (docs/d218, d254). A repo in
+neither file is out of scope, and its bytes are prunable.
 
 The curated manifests are COMMITTED, so a host that only provisions needs no
 GPU, no endpoint and no Hub beyond the download itself: `40-download-models.py`
@@ -133,9 +133,8 @@ because `snapshot_download` resolves the branch to a single commit per call.
 `10-fetch-hf-manifests.py` mirrors the upstream `README.md` of every
 in-scope repo to `llm-local-inference/model-cards/<org>/<repo>.md` in the
 same pass that refreshes its tree manifest (docs/d230). The repo set is
-`lib/cache-scope.json` plus the model manifest's served rows: an audit-only
-candidate needs its card before it has an entry, and a served row whose scope
-line drifted still needs one. File names are the repo id verbatim — the same
+`05-repos.json` plus the entries' repos: a candidate needs its card before it
+has an entry, and an entry whose repo left the listing still needs one. File names are the repo id verbatim — the same
 value used in the derived model ids — so cards always match the ids. The card is
 fetched through the same `HfApi` at the manifest's commit, so gated repos
 use `HF_TOKEN` from the vault chain.

@@ -43,14 +43,14 @@ llama.cpp inference. They share two design constraints:
    newer than the pinned enum assumes can fail it; a metadata field type or a
    GGUF version it cannot parse still does.
 
-| Tool                        | Purpose                                                                                                                                                                                                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate_layer_cards.py`   | Extract per-tensor (layer) names/sizes and render markdown "layer cards"                                                                                                                                                                                    |
-| `fit_analysis.py`           | Compute how many layers must be evicted to CPU to fit a GPU budget                                                                                                                                                                                          |
-| `estimate_active_params.py` | Measure total and per-token ACTIVE parameter counts / bytes from the GGUF header                                                                                                                                                                            |
-| `10-fetch-hf-manifests.py`  | Persist HF repo file listings (to `llm-local-inference/lib/hf-manifests/`), mirror each repo's README to `model-cards/`, and audit each configured `--hf-file` against llama.cpp's implicit `repo:quant` → file heuristic                                   |
-| `scan_cache_coverage.py`    | **PoC/MVP** — diff the HF cache against `llamacpp-model-data.json`: repos with zero coverage, listed repos with extra cached quants, ambiguous `bpw`/multi-quant filenames (header-free; see `llm-local-inference/refresh-llm-local-inference-manifest.md`) |
-| `gguf_context_length.py`    | read `general.architecture` / `context_length` / `general.name` from a GGUF header via the PyPI `gguf` package (no weights loaded); `--facts` rewrites `lib/gguf-facts.json`, the committed context-ceiling artifact (d197)                                 |
+| Tool                        | Purpose                                                                                                                                                                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate_layer_cards.py`   | Extract per-tensor (layer) names/sizes and render markdown "layer cards"                                                                                                                                                                                 |
+| `fit_analysis.py`           | Compute how many layers must be evicted to CPU to fit a GPU budget                                                                                                                                                                                       |
+| `estimate_active_params.py` | Measure total and per-token ACTIVE parameter counts / bytes from the GGUF header                                                                                                                                                                         |
+| `10-fetch-hf-manifests.py`  | Persist HF repo file listings (to `llm-local-inference/lib/hf-manifests/`), mirror each repo's README to `model-cards/`, and audit each configured `--hf-file` against llama.cpp's implicit `repo:quant` → file heuristic                                |
+| `scan_cache_coverage.py`    | **PoC/MVP** — diff the HF cache against `07-model-entries.json`: repos with zero coverage, listed repos with extra cached quants, ambiguous `bpw`/multi-quant filenames (header-free; see `llm-local-inference/refresh-llm-local-inference-manifest.md`) |
+| `gguf_context_length.py`    | read `general.architecture` / `context_length` / `general.name` from a GGUF header via the PyPI `gguf` package (no weights loaded); `--facts` rewrites `lib/gguf-facts.json`, the committed context-ceiling artifact (d197)                              |
 
 All consume the same canonical model list in
 `llm-local-inference/` (generator owner; file in `lib/`) that drives
@@ -71,7 +71,7 @@ with subcommands (that consolidation pattern already failed once).
 `upkeep.py` (HF cache maintenance) stays standalone by design: a
 different concern, no GGUF parsing.
 
-### `llamacpp-model-data.json` — cross-language contract
+### `07-model-entries.json` — cross-language contract
 
 The flat, llama.cpp-shaped schema is consumed by the JS generator
 (`llm-local-inference/30-generate.mjs`) and, until they retire, the Python tools
@@ -130,7 +130,7 @@ table that tracks llama.cpp releases.
 
 ## fit_analysis.py
 
-Computes, for the **dense** models in `llamacpp-model-data.json`, how many
+Computes, for the **dense** models in `07-model-entries.json`, how many
 layers must be evicted from GPU to CPU so that weights + KV cache +
 activation/batch workspace + runtime overhead fit inside a GPU budget
 (default 15 GiB).
@@ -163,7 +163,7 @@ tensor).
 
 Measures **total** and **per-token active** parameter counts straight from the
 tensor shapes in the GGUF header, for every model entry in
-`llamacpp-model-data.json` (or a single `--gguf` file). This replaces the
+`07-model-entries.json` (or a single `--gguf` file). This replaces the
 hand-maintained marketing-style table in
 `openai-completions-gfx1030/active-b.json`, whose values were copied from model
 cards and drifted from reality.

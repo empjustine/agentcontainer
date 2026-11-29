@@ -43,12 +43,12 @@ unit = Path(os.environ["UNIT"])
 tmp = Path(os.environ["TMP"])
 lib = tmp / "lib"
 lib.mkdir()
-(lib / "cache-scope.json").write_text(json.dumps({
-    "acme/served-GGUF": "served",
-    "acme/audit-GGUF": "audit-only",
-    "acme/no-readme-GGUF": "audit-only",
-}))
-(lib / "llamacpp-model-data.json").write_text(json.dumps({"models": [
+(tmp / "05-repos.json").write_text(json.dumps({"repos": [
+    "acme/served-GGUF",
+    "acme/audit-GGUF",
+    "acme/no-readme-GGUF",
+]}))
+(tmp / "07-model-entries.json").write_text(json.dumps({"models": [
     {"hf-repo": "acme/served-GGUF:Q4_K_M", "model": "a-Q4_K_M.gguf"},
     {"hf-repo": "acme/drift-GGUF", "model": "a.gguf"},
 ]}))
@@ -60,8 +60,8 @@ with contextlib.redirect_stderr(buf):
     spec = importlib.util.spec_from_file_location("fetch", unit / "10-fetch-hf-manifests.py")
     fetch = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fetch)
-fetch.MODEL_DATA = lib / "llamacpp-model-data.json"
-fetch.SCOPE_FILE = lib / "cache-scope.json"
+fetch.MODEL_DATA = tmp / "07-model-entries.json"
+fetch.REPOS_FILE = tmp / "05-repos.json"
 fetch.MANIFEST_DIR = lib / "hf-manifests"
 fetch.CARDS = tmp / "model-cards"
 

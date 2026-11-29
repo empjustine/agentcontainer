@@ -64,21 +64,25 @@ const modelData = {
 	],
 };
 
-const scope = {
-	"acme/served-GGUF": "served",
-	"acme/sharded-GGUF": "served",
-	"acme/engram-GGUF": "served",
-	"acme/audit-GGUF": "audit-only",
-};
+const repos = [
+	"acme/served-GGUF",
+	"acme/sharded-GGUF",
+	"acme/engram-GGUF",
+	"acme/audit-GGUF",
+];
 
 /**
  * Build a throwaway copy of the unit with fixture inputs.
- * @param {{table?: unknown, scope?: Record<string, string>}} overrides
+ * @param {{table?: unknown, repos?: unknown}} overrides
  * @returns {string} the fixture unit root
  */
 function fixture(overrides = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "curation-"));
-	for (const name of ["30-generate.mjs", "20-propose-entries.mjs", "llama-swap-core.json"]) {
+	for (const name of [
+		"30-generate.mjs",
+		"20-propose-entries.mjs",
+		"03-llama-swap-core.json",
+	]) {
 		cpSync(join(unitRoot, name), join(dir, name));
 	}
 	cpSync(join(unitRoot, "lib"), join(dir, "lib"), {
@@ -92,8 +96,8 @@ function fixture(overrides = {}) {
 			JSON.stringify({ repo, commit: "deadbeef", files: repoFiles }),
 		);
 	}
-	writeFileSync(join(dir, "lib", "llamacpp-model-data.json"), JSON.stringify(overrides.table ?? modelData));
-	writeFileSync(join(dir, "lib", "cache-scope.json"), JSON.stringify(overrides.scope ?? scope));
+	writeFileSync(join(dir, "07-model-entries.json"), JSON.stringify(overrides.table ?? modelData));
+	writeFileSync(join(dir, "05-repos.json"), JSON.stringify({ repos: overrides.repos ?? repos }));
 	writeFileSync(join(dir, "lib", "gguf-facts.json"), "{}");
 	mkdirSync(join(dir, "hub"));
 	return dir;
@@ -214,14 +218,10 @@ test("a curated file disappears when its repo stops serving", () => {
 		assert.equal(run(dir, "30-generate.mjs").status, 0);
 		assert.equal(existsSync(join(dir, "lib", "curated", "acme--sharded-GGUF.json")), true);
 
-		// drop the only sharded entry and flip the mode in the same edit
+		// drop the only sharded entry: the entries decide, not the listing
 		writeFileSync(
-			join(dir, "lib", "llamacpp-model-data.json"),
+			join(dir, "07-model-entries.json"),
 			JSON.stringify({ models: modelData.models.filter((m) => !m["hf-repo"].startsWith("acme/sharded")) }),
-		);
-		writeFileSync(
-			join(dir, "lib", "cache-scope.json"),
-			JSON.stringify({ ...scope, "acme/sharded-GGUF": "audit-only" }),
 		);
 		const again = run(dir, "30-generate.mjs");
 		assert.equal(again.status, 0, again.stdout + again.stderr);
@@ -281,51 +281,29 @@ test("a repo's n-gram table is not a quantization choice", () => {
 	);
 });
 
-test("an unknown scope mode is refused", () => {
-	const dir = fixture({ scope: { ...scope, "acme/served-GGUF": "serbed" } });
+test("a listing without its repos array is refused", () => {
+	const dir = fixture({ repos: "not-an-array" });
 	try {
 		const result = run(dir, "30-generate.mjs");
 		assert.notEqual(result.status, 0);
-		assert.match(result.stdout + result.stderr, /declares unknown mode/);
+		assert.match(result.stdout + result.stderr, /must carry a repos array/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
 
-test("scope/manifest disagreement is reported, never enforced", () => {
-	// The manifest is authoritative: curating it DOWN (or UP) must never be
-	// blocked by the inventory file that was derived from it (docs/d212).
-	const cases = [
-		{
-			name: "entry without a line",
-			scope: { "acme/served-GGUF": "served", "acme/audit-GGUF": "audit-only" },
-			table: modelData,
-			message: /no cache-scope line/,
-		},
-		{
-			name: "served without entries",
-			scope: { ...scope, "acme/empty-GGUF": "served" },
-			table: modelData,
-			message: /nothing is curated for it/,
-		},
-		{
-			name: "audit-only with entries",
-			scope: { ...scope, "acme/served-GGUF": "audit-only" },
-			table: modelData,
-			message: /the manifest wins/,
-		},
-	];
-	for (const testCase of cases) {
-		const dir = fixture({ table: testCase.table, scope: testCase.scope });
-		try {
-			const result = run(dir, "30-generate.mjs");
-			assert.equal(result.status, 0, `${testCase.name}: ${result.stdout}${result.stderr}`);
-			assert.match(result.stdout + result.stderr, testCase.message, testCase.name);
-			// and the manifest still won: the served repo is curated
-			assert.equal(existsSync(join(dir, "lib", "curated", "acme--served-GGUF.json")), true, testCase.name);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
+test("an entry outside the listing is reported, never enforced", () => {
+	// The manifest is authoritative: curating it DOWN (or UP) must never be	// The entries are authoritative: curating them DOWN (or UP) must never be
+	// blocked by the listing file that annotates them (docs/d212, d254).
+	const dir = fixture({ repos: repos.filter((repo) => repo !== "acme/served-GGUF") });
+	try {
+		const result = run(dir, "30-generate.mjs");
+		assert.equal(result.status, 0, result.stdout + result.stderr);
+		assert.match(result.stdout + result.stderr, /05-repos.json does not list/);
+		// and the entries still won: the served repo is curated
+		assert.equal(existsSync(join(dir, "lib", "curated", "acme--served-GGUF.json")), true);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
 	}
 });
 

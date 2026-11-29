@@ -45,9 +45,9 @@ never anything produced by this pipeline.
 manifests first, because curation resolves each entry's files from them:
 
 0. `10-fetch-hf-manifests.py` — refresh the repo manifests of every repo
-   `lib/cache-scope.json` names (the scope is closed: nothing else is
-   refreshed), mirror each repo's README to `model-cards/`, then audit
-   each served row's `:quant` label (docs/d230).
+   `05-repos.json` lists (the inventory is closed: nothing else is refreshed),
+   mirror each repo's README to `model-cards/`, then audit each entry's
+   `:quant` label (docs/d230).
 1. `30-generate.mjs` — curation: the display rules, the projector each entry
    resolves from its repo manifest, and the shard fan, written as
    `lib/curated/<org>--<repo>.json` and rendered as `config.d`.
@@ -68,12 +68,12 @@ tooling left in this unit (docs/d212).
 - The plan is the interface between the two halves: the generator owns what
   serves (pruning, projector resolution, file fan) and the downloader owns the
   Hub (refs, etags, retries). Neither re-derives the other's rules.
-- `lib/cache-scope.json` declares the repos kept in cache scope that the model manifest
-  cannot name (a candidate, a mirror). `audit-only` means verified if already
-  cached and never downloaded; a repo in neither file is out of scope. A line
-  for a repo the model manifest serves is refused, so promotion removes it in the same
-  edit (docs/d212).
-- The canonical model list is `lib/llamacpp-model-data.json` — **this folder's
+- `05-repos.json` lists every repo this unit keeps: its Hub facts are refreshed
+  and its cached bytes survive a prune, whatever the entries say.
+  `07-model-entries.json` states which of them serve — the only authority — so a
+  listed repo with no entries is a candidate waiting on a promotion, and a repo in
+  neither file is out of scope (docs/d212, d254).
+- The canonical model list is `07-model-entries.json` — **this folder's
   own copy** (its manifest-refresh workflow is
   `llm-local-inference/refresh-llm-local-inference-manifest.md`). The pipeline
   never edits it — entries are hand-edited per the runbook (the one sanctioned
@@ -84,4 +84,5 @@ tooling left in this unit (docs/d212).
   write the model manifest, not a cross-unit contract.
 - Everything is flat here — no `local-llm/` subfolder, and no import from a
   sibling unit; the only lib reads are this folder's own `lib/`
-  (`log.py`, `llamacpp-model-data.json`, `hf-manifests/`).
+  (`log.py`, `hf-manifests/`, `curated/`); the hand-edited surfaces (03/05/07)
+sit at the folder root (docs/d254).
