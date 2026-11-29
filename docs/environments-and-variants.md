@@ -44,6 +44,14 @@ names.
 |                          | non-standard file paths               | any)         |                                                                   |                                 |
 | **small-cloud-vm**       | rootless podman or docker             | relay only   | `estige/` (rpm, relay service)                                    | `coding-agent/` (static config) |
 
+**Fedora Atomic hosts** are an OS family rather than a role: the Bazzite
+deck/desk host is an Atomic host that also serves as `local-inference-host`, and
+each further Atomic node joins the family. Workload isolation there is a
+dedicated user profile per workload class rather than a container mount
+manifest ([androidfied-bazzite](../androidfied-bazzite/README.md), d252); a host
+that is not Atomic gets no profiles, because the design leans on immutable
+`/usr`, enforcing SELinux and automatic subuid allocation.
+
 ### local-inference-host (full, default)
 
 GPU host (local inference only) — two serving processes, one concern each (docs/d027):

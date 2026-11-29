@@ -95,22 +95,17 @@ mount (docs/d216).
 
 ## Mount model
 
-The container HOME is immutable. An empty host helper at
-`$HOME/.agentcontainer/home` is bound RO at `/home/$USER`; the image's own
-home is never writable. Only nested RW mounts persist state.
+The container HOME is the image's own, writable, and ephemeral with the
+rootfs. One layer crosses the boundary: each named harness dir, read-write.
 
-| layer        | host source                                                                           | guest                                           | mode  |
-| ------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------- | ----- |
-| home helper  | `$HOME/.agentcontainer/home`                                                          | `/home/$USER`                                   | ro    |
-| XDG bases    | host config/data/state roots                                                          | `~/.config`, `~/.local/share`, `~/.local/state` | ro    |
-| cache        | none                                                                                  | `~/.cache`                                      | tmpfs |
-| harness dirs | pi, opencode config/data/state, Cline root/data, ThinkRail, Vibe, plus each DIRECTORY | each harness default                            | rw    |
+| layer        | host source                                                                           | guest                | mode |
+| ------------ | ------------------------------------------------------------------------------------- | -------------------- | ---- |
+| harness dirs | pi, opencode config/data/state, Cline root/data, ThinkRail, Vibe, plus each DIRECTORY | each harness default | rw   |
 
-The RO bases carry no `z,U`, because relabeling a home or an XDG tree on every
-launch is the cost docs/d066 removed for the HF cache. The RW harness dirs
-keep `z,U` so rootless podman can write them as the invoking user. The cache
-base is the writable exception: tools need scratch space without a host bind;
-a DIRECTORY naming `~/.cache` overlays the tmpfs.
+The harness dirs keep `z,U` so rootless podman can write them as the invoking
+user. The retired layers — the RO home helper, the RO XDG bases and the `~/.cache`
+tmpfs — and the reasons each was dropped are in the Amendment above; with no RO
+layer left, the relabel cost docs/d066 removed for the HF cache buys nothing.
 
 Two roots joined the manifest with this decision: OpenCode state
 (`$XDG_STATE_HOME/opencode`, holding locks and service registration) and
@@ -140,8 +135,9 @@ instead of silently widening the sandbox.
 
 - A host override cannot accidentally expose the whole home. Operators who
   keep harness state at HOME must move it; the failure names the path.
-- The container image's home files are no longer visible. Shell startup files
-  from the image are hidden by the empty helper mount.
+- The image's own home is the container home: its shell startup files stay
+  visible and writable, and a write that misses a mount lands there and dies
+  with the container.
 - Explicit pins make the sandbox's contract observable in argv. An unset
   variable adds no pin, so a harness reading a stale env value cannot shift
   its state away from the mount.
