@@ -1,0 +1,55 @@
+# /etc/crypttab — declarative quadronegro POC (not installed)
+# REFERENCE COPY. The installed artifact is rendered from config/quadronegro/pool.json by
+# quadronegro-render.py and installed by deploy-system.sh; this file is kept for its
+# reasoning. See config/quadronegro/README.md. Nothing here is read by the deploy.
+#
+# One line per LUKS member. The key field is either "none" (no key file: the
+# LUKS2 tokens are tried, so a TPM2-bound keyslot unlocks with no secret on
+# disk) or a real readable key file. Two routes, in order of preference:
+#
+# A. TPM2-bound keyslot — recommended when the host has a TPM2. The volume key
+#    is not extractable, a stolen disk is useless, and a changed boot chain can
+#    be made to refuse instead of leak by binding the token to PCRs:
+#
+#      systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7+11 \
+#        /dev/disk/by-uuid/<uuid>
+#
+#    Keep a recovery passphrase in a *separate* keyslot, stored offline and not
+#    in Infisical: the TPM is a single point of unlock, and a firmware update
+#    changes PCR 7 and forces re-enrolment. Without an ask-password agent a
+#    failed token lookup fails the unit; with one it waits for input.
+#
+# B. Encrypted systemd credential — the Infisical-fetched key, cached on disk.
+#    /etc/credstore.encrypted/<id> is AES-GCM ciphertext produced by
+#    "systemd-creds encrypt --name=luks-key", and systemd-cryptsetup does NOT
+#    decrypt credentials, so the unit needs a drop-in that loads the credential
+#    and points the key argument at it:
+#
+#      # /etc/systemd/system/systemd-cryptsetup@luks-<uuid>.service.d/credential.conf
+#      [Service]
+#      LoadCredentialEncrypted=luks-key:/etc/credstore.encrypted/luks-<uuid>
+#      TimeoutStartSec=90s
+#      ExecStart=
+#      ExecStart=/usr/lib/systemd/systemd-cryptsetup attach 'luks-<uuid>' '/dev/disk/by-uuid/<uuid>' ${CREDENTIALS_DIRECTORY}/luks-key ''
+#
+#    Do not single-quote ${CREDENTIALS_DIRECTORY}: systemd does not expand
+#    variables inside single quotes. The same drop-in is where TimeoutStartSec
+#    goes for route A too — the generated unit sets TimeoutSec=infinity, so a
+#    hung USB device otherwise blocks the job forever.
+#
+# With route B the credential file is only as strong as the host key at
+# /var/lib/systemd/credential.secret, which lives on the host's own root
+# filesystem; it protects against a leaked credential file, not a seized disk.
+#
+# The tracked luks2-by-uuid/ tree also carries 545db2db-...; verify with
+# "cryptsetup isLuks" before adding a fourth line.
+#
+# noauto keeps boot from waiting for optional disks; the quadronegro-pool.target
+# (see quadronegro-pool.target.example) pulls these units in, and fails its own start
+# when one of them does. Keep nofail out of this file: it only relaxes a failed
+# unlock, it cannot permit a degraded mount, and the target is what decides
+# whether the mounted state is reachable.
+
+luks-3ddf2a7e-ca8a-42a7-be96-27cbdf1ca49b  UUID=3ddf2a7e-ca8a-42a7-be96-27cbdf1ca49b  none  noauto
+luks-1e062823-d885-40bc-a3c3-2f62f93a4f05  UUID=1e062823-d885-40bc-a3c3-2f62f93a4f05  none  noauto
+luks-09e568da-76c4-4dd9-8198-9be1c36aa223  UUID=09e568da-76c4-4dd9-8198-9be1c36aa223  none  noauto

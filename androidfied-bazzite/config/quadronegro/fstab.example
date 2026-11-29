@@ -1,0 +1,79 @@
+# /etc/fstab — declarative quadronegro POC (not installed)
+# REFERENCE COPY. The installed artifact is rendered from config/quadronegro/pool.json by
+# quadronegro-render.py and installed by deploy-system.sh; this file is kept for its
+# reasoning. See config/quadronegro/README.md. Nothing here is read by the deploy.
+#
+# One Btrfs filesystem, N encrypted members. Replace <btrfs-fs-uuid> with the
+# filesystem UUID (not a member UUID); verify with "cryptsetup isLuks" and
+# "findmnt" before editing. Repository evidence says a95e1c63-... is the
+# filesystem/mount UUID: the tracked open-by-uuid/ marker and open.sh mount
+# it. 545db2db-... is a tracked LUKS candidate the current scripts omit.
+#
+# This line is the STRICT variant: every member is a hard requirement, so a
+# missing USB drive prevents the mount. That is the only variant fstab can
+# express for a multi-device Btrfs filesystem, and it is deliberate:
+#
+#  - udev's btrfs rule marks every device of an incomplete multi-device
+#    filesystem SYSTEMD_READY=0, so the devices never become ready and a
+#    .mount unit waits for the missing member until x-systemd.device-timeout
+#    expires, then fails WITHOUT ever running mount. "degraded" in the options
+#    line therefore has no effect; a tolerant policy needs a system-level
+#    oneshot that runs "btrfs device scan" and "mount -o degraded" itself.
+#  - RAID1 (two copies) needs at least two members, and it cannot pin a copy
+#    to a particular device: with three members roughly a third of the chunks
+#    keep both copies on the two USB drives, so losing both loses data even
+#    with the SATA member healthy.
+#
+# nofail is correct *because* the mount is never pulled in at boot: the
+# quadronegro-pool.target (config/quadronegro/quadronegro-pool.target.example) is the only
+# thing that starts it, and that target Requires= the mount. A missing member
+# therefore fails the target's start, so the mounted state is unreachable while
+# a failed mount stays non-fatal to boot. nofail never means "mount degraded".
+#
+# x-systemd.device-timeout bounds the SYSTEMD_READY wait so a missing member
+# fails in seconds instead of stalling for the 90 s default. Repeated
+# x-systemd.requires= adds both Requires= and After= for each
+# systemd-cryptsetup@.service.
+#
+# A member that vanishes while the mount is up propagates through the default
+# dependency chain (device -> cryptsetup service -> mapper .device -> mount), but
+# the chain stops at the unmount: systemd-cryptsetup's ExecStop is a plain
+# device-mapper remove that returns EBUSY while the filesystem is mounted, so
+# the close has to be retried after the unmount. The quadronegro-park.service
+# example does that and documents why it cannot be expressed as dependencies.
+#
+# The mount path is deliberately hyphen-free: systemd escapes "-" as \x2d in
+# path-derived unit names, so a hyphenated mount point would need
+# "var-mnt-<escaped>.mount" everywhere a unit is named (d256, DR-054 in the
+# dotfiles tree). Verify with
+# "systemd-escape -p --suffix=mount /var/mnt/quadronegro".
+#
+# One drop-in is still wanted on the mount, to make a *failed* cryptsetup
+# service stop the mount (Requires= only propagates stop jobs, not failures):
+#
+#   # /etc/systemd/system/var-mnt-quadronegro.mount.d/member-bind.conf
+#   [Unit]
+#   BindsTo=systemd-cryptsetup@luks-<uuid>.service   # one line per member
+#   After=systemd-cryptsetup@luks-<uuid>.service
+#   JobTimeoutSec=120
+#
+# (JobTimeoutSec= belongs in [Unit]; a TimeoutSec= under [Mount] bounds the
+# mount command itself. The generated cryptsetup units set TimeoutSec=infinity,
+# so bound those with TimeoutStartSec= in their own drop-ins.)
+#
+# Workloads join the mounted state with, in their unit:
+#
+#   [Unit]
+#   RequiresMountsFor=/var/mnt/quadronegro
+#   PartOf=quadronegro-pool.target
+#   [Install]
+#   WantedBy=quadronegro-pool.target
+#
+# RequiresMountsFor= keeps a workload from starting without the mount; PartOf=
+# makes it stop with the target (stopping a target does not stop the units it
+# pulls in, only the ones that are PartOf= it or Require= it).
+#
+# Mount hygiene worth adopting in the options line once verified: noatime,
+# nodev, nosuid, noexec (the pool holds data, not programs).
+
+UUID=<btrfs-fs-uuid>  /var/mnt/quadronegro  btrfs  noauto,nofail,x-systemd.device-timeout=15s,x-systemd.requires=systemd-cryptsetup@luks-3ddf2a7e-ca8a-42a7-be96-27cbdf1ca49b.service,x-systemd.requires=systemd-cryptsetup@luks-1e062823-d885-40bc-a3c3-2f62f93a4f05.service,x-systemd.requires=systemd-cryptsetup@luks-09e568da-76c4-4dd9-8198-9be1c36aa223.service  0  0

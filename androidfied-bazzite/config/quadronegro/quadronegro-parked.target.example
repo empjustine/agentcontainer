@@ -1,0 +1,27 @@
+# quadronegro-parked.target — the "members closed, nothing mounted" state
+# REFERENCE COPY. The installed artifact is rendered from config/quadronegro/pool.json by
+# quadronegro-render.py and installed by deploy-system.sh; this file is kept for its
+# reasoning. See config/quadronegro/README.md. Nothing here is read by the deploy.
+# (example, not installed)
+#
+# Install as /etc/systemd/system/quadronegro-parked.target (drop the
+# ".example") and enable it, so boot always lands here and never in the mounted
+# state:
+#
+#   systemctl enable quadronegro-parked.target
+#
+# It is the empty state: the close oneshot only has work to do when leaving the
+# pool state, and its script is a no-op when nothing is mounted.
+[Unit]
+Description=quadronegro pool parked (members closed)
+Wants=quadronegro-park.service
+After=quadronegro-park.service
+Conflicts=quadronegro-pool.target
+# Ordering is what makes the transition safe: without it, the close oneshot can
+# start in parallel with the pool target's stop, so umount and close run while
+# the workloads are still flushing — both fail EBUSY, and the pool reports
+# "parked" with the mappings open.
+After=quadronegro-pool.target
+
+[Install]
+WantedBy=multi-user.target

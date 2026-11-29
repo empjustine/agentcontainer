@@ -1,0 +1,94 @@
+# quadronegro-park.service — leave the pool state without leaving mappings open
+# REFERENCE COPY. The installed artifact is rendered from config/quadronegro/pool.json by
+# quadronegro-render.py and installed by deploy-system.sh; this file is kept for its
+# reasoning. See config/quadronegro/README.md. Nothing here is read by the deploy.
+# (example, not installed)
+#
+# Install as /etc/systemd/system/quadronegro-park.service (drop the ".example").
+#
+# Why a oneshot at all, when the targets already express the states: the
+# generated systemd-cryptsetup@ units carry "IgnoreOnIsolate=true" and
+# "DefaultDependencies=no", so neither "systemctl isolate quadronegro-parked.target"
+# nor stopping quadronegro-pool.target closes the LUKS mappings. Something has
+# to close them explicitly, and it has to run after the unmount.
+#
+# Writers are NOT stopped here. Each workload unit joins the pool state with
+# "PartOf=quadronegro-pool.target", so the target's stop already stops them
+# before this unit runs. The ordering below is what makes that safe: this unit
+# starts only after the pool target's stop job *and* the mount's stop job have
+# finished, so umount and close never race a container that is still flushing.
+[Unit]
+Description=quadronegro pool: sync, unmount, close members
+# Ordering only — deliberately not "Requires=var-mnt-quadronegro.mount": that
+# would pull the mount (and a TPM2 unseal) in the moment this unit starts at
+# boot, and a missing member would then take the parked target down with it.
+# Use "Requisite=" instead if a visible failure is preferred over silence.
+# "After=" also orders this unit after the mount's *stop*, which is what the
+# close pass needs.
+After=var-mnt-quadronegro.mount
+# The stop of the pool target is the signal that the workloads are stopping;
+# without this edge, isolating to the parked state starts the close pass in
+# parallel with it.
+After=quadronegro-pool.target
+# And no ConditionPathIsMountPoint= either: "the mount is already down" is the
+# member-vanished case, where the surviving mappings still have to be closed.
+# The script is a no-op when nothing is mounted, and it fails loudly when a
+# mapping survives the unmount.
+# No RemainAfterExit=: a oneshot returns to inactive, so every start job runs
+# the close pass again instead of being a no-op on an active unit.
+# No AllowIsolate=: the transition is "systemctl start quadronegro-parked.target"
+# (Conflicts= stops the pool target); "isolate" would stop every unit not
+# pulled in by the target, which is a much bigger hammer than a state change.
+
+[Service]
+Type=oneshot
+# No RemainAfterExit=: see above — a oneshot returns to inactive, so each
+# transition re-runs the close pass. With RemainAfterExit=yes the second
+# transition is a start job on an already-active unit and ExecStart is skipped.
+ExecStart=/usr/local/libexec/quadronegro-park
+
+# [Install]
+# WantedBy=quadronegro-parked.target
+#
+# /usr/local/libexec/quadronegro-park — no "set -e": absence is tolerated, a
+# surviving mapping is not.
+#
+#   #!/bin/sh
+#   set -u
+#   mnt=/var/mnt/quadronegro
+#   rc=0
+#   sync
+#   if findmnt -n --target "$mnt" >/dev/null 2>&1; then
+#       if ! umount "$mnt"; then
+#           # Best effort: at least leave a consistent, read-only tree behind.
+#           mount -o remount,ro "$mnt" 2>/dev/null || true
+#           echo "quadronegro: $mnt is still mounted after umount" >&2
+#           rc=1
+#       fi
+#   fi
+#   sync
+#   for name in \
+#       luks-3ddf2a7e-ca8a-42a7-be96-27cbdf1ca49b \
+#       luks-1e062823-d885-40bc-a3c3-2f62f93a4f05 \
+#       luks-09e568da-76c4-4dd9-8198-9be1c36aa223; do
+#       cryptsetup status "$name" >/dev/null 2>&1 || continue
+#       cryptsetup close "$name" || rc=1
+#   done
+#   # Verify: a mapping that survived is the end state the whole chain exists to
+#   # prevent, so the unit must fail and surface it.
+#   for name in \
+#       luks-3ddf2a7e-ca8a-42a7-be96-27cbdf1ca49b \
+#       luks-1e062823-d885-40bc-a3c3-2f62f93a4f05 \
+#       luks-09e568da-76c4-4dd9-8198-9be1c36aa223; do
+#       cryptsetup status "$name" >/dev/null 2>&1 && {
+#           echo "quadronegro: $name is still open" >&2
+#           rc=1
+#       }
+#   done
+#   sync
+#   exit "$rc"
+#
+# The member list is explicit on purpose: a /dev/mapper/luks-* glob would also
+# close an unrelated mapping that happens to be open but unmounted (a LUKS
+# backup disk mounted only for the backup window is the obvious case). Add the
+# fourth candidate (545db2db-...) once the inventory question is settled.
