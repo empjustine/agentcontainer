@@ -56,6 +56,10 @@ npm_body=$("$node_run" --input-type=commonjs -e '
 
 cd "$npm_unit"
 
-PATH=$("$node_run" -p 'process.stdout.write(require("path").dirname(process.execPath))'):$PATH
+# -e, not -p: the probe's expression IS a stdout.write, and -p additionally
+# echoes the expression's value — `true` — so PATH led with a `…/bintrue`
+# entry and the script only ever worked when some unrelated PATH entry
+# supplied node.
+PATH=$("$node_run" -e 'process.stdout.write(require("path").dirname(process.execPath))'):$PATH
 export PATH NODE_USE_ENV_PROXY=1
 exec sh -c "$npm_body \"\$@\"" npm-run "$@"
