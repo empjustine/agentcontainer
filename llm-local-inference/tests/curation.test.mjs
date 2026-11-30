@@ -163,7 +163,7 @@ async function generate(dir) {
 		return {
 			status: exitCodeOf(error) ?? 1,
 			stdout: logs.stdout,
-			stderr: logs.stderr + String(error?.message ?? error),
+			stderr: logs.stderr + String(/** @type {{message?: string}} */ (error)?.message ?? error),
 		};
 	}
 	return { status: 0, ...logs };

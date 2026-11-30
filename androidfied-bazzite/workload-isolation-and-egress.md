@@ -256,7 +256,7 @@ matter more than its feature list:
   absent from `CONFIG_LSM`/`lsm=` — that check runs before the ABI query, so
   even the version probe fails — and an older ABI rejects unknown rights with
   `EINVAL`. A launcher therefore fails closed on all three rather than warn and
-  continue (d258, dotfiles DR-056);
+  continue (d262, dotfiles DR-056);
 - a sandboxed thread cannot change filesystem topology (`mount(2)` and
   `pivot_root(2)` are denied). Apply the domain to the _workload_, never around
   `podman`/`runc`, or container startup breaks;
@@ -416,7 +416,7 @@ the difference.
   rules that filter or suppress. A missing record proves nothing if `audit=0`
   is on the cmdline or `auditd` is stopped.
 
-The rule that follows for the workload launcher (d258, dotfiles DR-056):
+The rule that follows for the workload launcher (d262, dotfiles DR-056):
 availability is
 checked by the launcher, never inferred from silence. `ENOSYS`, `EOPNOTSUPP`
 and an ABI older than the rights used are startup failures, and each unit

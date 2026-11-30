@@ -81,6 +81,7 @@ function readRepos(scriptDir) {
  * @returns {void}
  */
 function validateRepos(listed, rows) {
+	/** @type {string[]} */
 	const unlisted = [];
 	for (const row of rows) {
 		const repo = row["hf-repo"].split(":")[0];

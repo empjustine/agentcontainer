@@ -365,7 +365,7 @@ function resolvedFiles(m, manifests, libDir) {
  * gated by main; this function never re-checks viability.
  * @param {string} scriptDir this renderer's own folder
  * @param {string} hubHost the host HF hub cache root
- * @param {Record<string, Fact|{files: Record<string, Fact>}>} ggufFacts the committed GGUF header facts
+ * @param {Parameters<typeof factsCtxNative>[0]} ggufFacts the committed GGUF header facts
  * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
  *   the run's manifest cache (created by main, shared across this run)
  * @returns {void}
@@ -380,8 +380,8 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 	// be visible — an invisible root would turn every path check off at once
 	// (docs/d207).
 	requireVisibleHub(hubHost);
-	const modelData = JSON.parse(
-		readFileSync(join(scriptDir, "07-model-entries.json"), "utf-8"),
+	const modelData = /** @type {{models: any[]}} */ (
+		JSON.parse(readFileSync(join(scriptDir, "07-model-entries.json"), "utf-8"))
 	);
 	const imageTokens = indexImageTokens(modelData.models);
 	const curated = readCurated(curatedDir);

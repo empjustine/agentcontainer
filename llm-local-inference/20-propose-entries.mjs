@@ -96,12 +96,15 @@ function familyMacros(scriptDir) {
  *   needs a macro written first
  */
 function macroFor(model, macros) {
+	/** @param {string} s */
 	const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 	const name = norm(model.split("/").pop() ?? model);
 	// Longest prefix wins: "qwen38" must beat "qwen3" when both exist.
 	const hits = macros.filter((macro) => name.startsWith(norm(macro)));
 	hits.sort((a, b) => b.length - a.length);
-	return hits.length > 0 ? "${" + hits[0] + "}" : null;
+	// The binding's own spelling, not an interpolated value: the escaped dollar opens
+	// a macro reference in the manifest (docs/d254).
+	return hits.length > 0 ? `\${${hits[0]}}` : null;
 }
 
 /**
@@ -226,7 +229,7 @@ function cached(hubRoot, repo, file) {
  * Annotate one repo's candidate rows, and return the raw fragment rows.
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
- * @param {{manifests: Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>, macros: string[], ggufFacts: Record<string, unknown>, hubRoot: string}} context
+ * @param {{manifests: Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>, macros: string[], ggufFacts: Parameters<typeof factsCtxNative>[0], hubRoot: string}} context
  *   the run's shared inputs
  * @returns {Record<string, string>[]}
  */
@@ -237,7 +240,7 @@ function proposeFor(libDir, repo, context) {
 		return [];
 	}
 	const sizes = mainGgufSizes(manifest.files);
-	/** @type {{row: Record<string, string>, bytes: number}[]} */
+	/** @type {{row: {"hf-repo": string, model: string}, bytes: number}[]} */
 	const candidates = [];
 	for (const [key, bytes] of sizes) {
 		// The plain build wins where a repo ships both: a row whose label is the
@@ -317,6 +320,7 @@ function proposeFor(libDir, repo, context) {
  */
 function propose(scriptDir) {
 	const libDir = join(scriptDir, "lib");
+	/** @type {string[]} */
 	const listed = JSON.parse(
 		readFileSync(join(scriptDir, "05-repos.json"), "utf-8"),
 	).repos;

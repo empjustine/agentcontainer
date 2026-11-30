@@ -1,14 +1,14 @@
 ---
-id: d259
+id: d263
 type: module-design
 status: draft
-title: "d259 — storage core: gocryptfs wire format, straight copies, degraded domains, an S3 facade"
+title: "d263 — storage core: gocryptfs wire format, straight copies, degraded domains, an S3 facade"
 parent: androidfied-bazzite
 references: [sharing-and-durability, storage-overlay, quadronegro-gap-register]
 tags: ["storage", "gocryptfs", "durability", "s3", "garage"]
 ---
 
-# d259 — storage core: gocryptfs, straight copies, degraded domains
+# d263 — storage core: gocryptfs, straight copies, degraded domains
 
 This record fixes three inseparable choices of the storage core: the
 gocryptfs wire format for the crypto layer, straight verified copies counted by

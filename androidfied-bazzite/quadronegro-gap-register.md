@@ -20,7 +20,7 @@ tags: ["research", "quadronegro", "storage", "register"]
 # Quadronegro gap register
 
 The pool corpus arrived as one working session's worth of proposal: three research
-notes, decisions d256 through d259 (which dotfiles wrote as DR-054 through
+notes, decisions d260 through d263 (which dotfiles wrote as DR-054 through
 DR-057; the other `DR-NNN` names it cites stay that tree's own), a declaration
 and a renderer, a root deploy, a lifecycle manifest and two harnesses. It is
 coherent enough to read and incomplete enough that several decisions cannot be
@@ -56,13 +56,13 @@ They are worth stating once, because they decide what "fixed" can mean here:
 
 - **The Btrfs pool is the legacy system, not the foundation.** One Btrfs
   filesystem inside three LUKS members, mounted continuously, parked by an ordered
-  stop event: d259 replaces this with an object-storage core and drains the
+  stop event: d263 replaces this with an object-storage core and drains the
   current data into the new schema. Everything the register says about members,
   keyslots, mount options, the shutdown inhibitor, the allocator and the stop chain
   belongs to _this_ — and its answers are "how to keep it healthy while it is
   drained", not architecture the replacement inherits. A mount that fails at 3am
   is still a real failure while the data is still there.
-- **The target is object storage with an S3 facade.** d259 makes
+- **The target is object storage with an S3 facade.** d263 makes
   gocryptfs-wire-compatible durability the core and an S3 facade the consumer
   interface, with POSIX metadata compatibility intentionally discouraged. The
   workload side went the same way: the androidfied profile dropped its visible
@@ -93,11 +93,11 @@ Four entries now carry an owner's answer rather than a proposal:
 - **M5, A9, A15** — payload names and their subid/subgid slices are derived from
   the androidfied profile work rather than kept in a ledger. Recorded in the same
   README, and **deferred with the rest of the POSIX layer**: the pool's core is
-  object storage with an S3 facade (d259) and publishes no mountpoint, so the
+  object storage with an S3 facade (d263) and publishes no mountpoint, so the
   rule describes a layer nobody has built. It stays in _Deferred to a compatibility
   layer_ as reference, not as work.
 - **A1** — the pool is named `quadronegro` everywhere. Recorded in
-  [d256](../docs/d256-pool-is-named-quadronegro.md), which was retitled on the way
+  [d260](../docs/d260-pool-is-named-quadronegro.md), which was retitled on the way
   in so its title and its `## Decision` read the same token the renderer enforces.
 
 Each stays in the list while what it leaves unowned is open, which is why two of
@@ -156,7 +156,7 @@ which is how three of the converted links had to be re-pointed by hand.
   `config/upkeep/{quadronegro.json,jobs.json,declarative-poc.json}`,
   `config/quadlet/*`, `docs/declarative-upkeep.md`, the three
   `androidfied-bazzite/quadronegro-*.md` notes, the satellite notes they cite,
-  d256…d259 (DR-054…DR-057 in the dotfiles tree),
+  d260…d263 (DR-054…DR-057 in the dotfiles tree),
   `tests/deploy-system/run.sh`, `tests/upkeep-poc/run.sh`.
 - Read for the M5 settlement and not part of the corpus: this host's
   `/etc/subuid` (`deck:524288:65536`), `/etc/login.defs` (`SUB_UID_MIN
@@ -452,10 +452,10 @@ directory the workload can write is itself a decision.
 
 ### M8. The workload launcher and its Landlock domain are prose only · open
 
-**Where** [d258 › Decision](../docs/d258-every-workload-launcher-applies-a-landlock-domain.md#decision),
+**Where** [d262 › Decision](../docs/d262-every-workload-launcher-applies-a-landlock-domain.md#decision),
 [workload-isolation-and-egress.md › Minimum steps to start isolating](workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
 
-**What** DR-056 (now d258) records that the workload launcher applies a Landlock domain, and
+**What** DR-056 (now d262) records that the workload launcher applies a Landlock domain, and
 the isolation note specifies per-workload uids, slices and netns. No launcher
 exists, no `pool.json` user has a `landlock` field, and the pool corpus never
 names the thing that starts a workload: the Quadlet units are installed by
@@ -466,7 +466,7 @@ constrains a component that has not been designed.
 
 **Settled by** Whether the launcher is a new binary, a Quadlet wrapper, or the
 allocator, and whether the domain is declared per workload or derived. The
-record already says the rest: d258 landed `draft` and its `## Status` reads
+record already says the rest: d262 landed `draft` and its `## Status` reads
 "proposed and not in force", so nothing is left to re-label.
 
 **Start** `waits on M4` (same missing component) and on A12 (which manager).
@@ -558,7 +558,7 @@ More than one answer is live in the tree; the owner has to pick one.
 
 ### A1. `quadronegro` or `quadro-negro` · resolved
 
-**Where** [d256 › Decision](../docs/d256-pool-is-named-quadronegro.md#decision)
+**Where** [d260 › Decision](../docs/d260-pool-is-named-quadronegro.md#decision)
 (the title too), `config/quadronegro/pool.json` (the `mountpoint` key),
 `quadronegro-render.py:99-104`,
 [quadronegro-at-home-design.md › Model and invariants](quadronegro-at-home-design.md#model-and-invariants).
@@ -570,7 +570,7 @@ citing DR-054 — which was the amendment, not the title, so a reader arriving a
 the record first learnt the name that the code refuses.
 
 **Settled by** The record moved into this tree as
-[d256](../docs/d256-pool-is-named-quadronegro.md) and was retitled on the way:
+[d260](../docs/d260-pool-is-named-quadronegro.md) and was retitled on the way:
 the title, `## Decision` and `## Consequences` all read `quadronegro`, and the
 amendment stays as the account of why the hyphen went. Nothing here is left
 unowned, so the entry carries no `Start`.
@@ -930,7 +930,7 @@ written `now`.
 hyphen-free, `nofail` is forbidden, a home may not live on the pool, subid ranges
 must be ≥ 65536 and non-overlapping, uids live in 1000-59999. Most of these are
 argued in a comment beside the code and nowhere else; the hyphen rule cites
-d256, and the rest cite nothing. Both trees keep decisions in a `docs/` folder —
+d260, and the rest cite nothing. Both trees keep decisions in a `docs/` folder —
 the dotfiles tree split its records into `docs/decisions/`, this one keeps them
 directly in `docs/` — so for every refusal but the hyphen rule the enforcement
 is discoverable and the decision is not.
@@ -970,15 +970,15 @@ schema stops moving under the harness; leaving the rest as-is.
 
 **Start** `waits on A5`; the `allow_failure` half is `now`.
 
-### O7. d259 pins storage mechanics ahead of the storage design · open
+### O7. d263 pins storage mechanics ahead of the storage design · open
 
-**Where** [d259 › Decision](../docs/d259-storage-core-gocryptfs-copies-degraded-domains.md#decision)
+**Where** [d263 › Decision](../docs/d263-storage-core-gocryptfs-copies-degraded-domains.md#decision)
 (gocryptfs wire format, straight copies, degraded domains, S3 facade).
 
 **What** A draft record decides four mechanisms of a storage layer whose own
 research notes are still comparing options (the layer split, per-block AEAD,
 FEC-over-ciphertext, the sharing model). The pool corpus does not depend on
-d259, so this is cheap to fix now and expensive later: if the design moves, the
+d263, so this is cheap to fix now and expensive later: if the design moves, the
 record has to be superseded rather than amended.
 
 **Settled by** Confirming the four are settled, or downgrading the record to a
@@ -1479,7 +1479,7 @@ first.
 | A3    | Propagate `raid1` to the two notes that still say `RAID1c2`                                                                                  |
 | A14   | Derive the park unit's mount-unit name, or declare the literal intentional                                                                   |
 | A13   | Say which role `declarative-poc.json` has, and whether the harness should use it                                                             |
-| O5    | Turn the renderer's refusals into a record, or fold them into d256                                                                           |
+| O5    | Turn the renderer's refusals into a record, or fold them into d260                                                                           |
 | Y2    | Gate leg that validates fenced JSON in the docs against the allocator's schema                                                               |
 | M3    | One host session answering the ten questions (unblocks A2, A12, X4, A11)                                                                     |
 | O3    | One live test of the shutdown inhibitor (confirms or narrows the README's claim)                                                             |
@@ -1499,7 +1499,7 @@ a record, and several of them are the same decision):
 Five entries that were in this table are gone from it: M5, A7, A8, A9 and A15 all
 describe a POSIX payload layer the storage core does not have, so they are
 _Deferred to a compatibility layer_ — nothing starts on them, and nothing else
-waits on them either. A1's row is gone for the other reason: [d256](../docs/d256-pool-is-named-quadronegro.md)
+waits on them either. A1's row is gone for the other reason: [d260](../docs/d260-pool-is-named-quadronegro.md)
 now reads `quadronegro` in its title and its Decision, so there is nothing left
 to amend.
 

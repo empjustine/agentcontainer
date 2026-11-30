@@ -1,14 +1,14 @@
 ---
-id: d256
+id: d260
 type: module-design
 status: active
-title: "d256 — the pool is named `quadronegro`; `unraid` only in the `X-at-home` meme"
+title: "d260 — the pool is named `quadronegro`; `unraid` only in the `X-at-home` meme"
 parent: androidfied-bazzite
 references: [quadronegro-at-home-design, quadronegro-gap-register]
 tags: ["pool", "naming", "storage", "systemd"]
 ---
 
-# d256 — the pool is named `quadronegro`
+# d260 — the pool is named `quadronegro`
 
 This record fixes what the pool's components are called and what may carry the
 name: unit, job, mount-point, id and document names use `quadronegro`, the

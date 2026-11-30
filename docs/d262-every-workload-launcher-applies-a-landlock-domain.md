@@ -1,14 +1,14 @@
 ---
-id: d258
+id: d262
 type: module-design
 status: draft
-title: "d258 — every workload launcher applies a Landlock domain and fails closed"
+title: "d262 — every workload launcher applies a Landlock domain and fails closed"
 parent: androidfied-bazzite
 references: [workload-isolation-and-egress, workload-provisioning, d252]
 tags: ["landlock", "lsm", "workloads", "isolation", "kernel"]
 ---
 
-# d258 — every workload launcher applies a Landlock domain
+# d262 — every workload launcher applies a Landlock domain
 
 This record makes a Landlock domain a precondition of starting a workload:
 every launcher applies one ruleset before `exec`, and "cannot apply" is a

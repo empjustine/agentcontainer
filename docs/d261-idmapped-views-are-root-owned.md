@@ -1,14 +1,14 @@
 ---
-id: d257
+id: d261
 type: module-design
 status: draft
-title: "d257 — idmapped views are root-owned and map subids onto the usable ranges"
+title: "d261 — idmapped views are root-owned and map subids onto the usable ranges"
 parent: androidfied-bazzite
 references: [multi-uid-data-access, quadronegro-at-home-design, d252]
 tags: ["storage", "identity", "idmap", "pool"]
 ---
 
-# d257 — idmapped views are root-owned
+# d261 — idmapped views are root-owned
 
 This record adopts idmapped mounts as a **root-owned view layer** for the pool
 and rules them out as a rootless container feature: the system manager creates

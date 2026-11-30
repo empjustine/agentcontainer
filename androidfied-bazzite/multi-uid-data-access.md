@@ -140,7 +140,7 @@ An idmapped mount is the closest match to "same bytes, different uid per
 workload": it attaches a uid/gid translation to one mount, so the stored
 inode keeps its real owner while that mount shows another. It is the right
 tool for the complaint that follows from container root under rootless
-Podman, but the privilege it needs settles who may create it (d257, dotfiles
+Podman, but the privilege it needs settles who may create it (d261, dotfiles
 DR-055).
 
 Podman documents its `idmap` mount option as rootful-only (its mount

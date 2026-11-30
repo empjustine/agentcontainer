@@ -5,9 +5,9 @@ status: draft
 title: "quadronegro: the pool declaration, its renderer and the derived units"
 parent: androidfied-bazzite
 references:
-  - d256
-  - d257
-  - d259
+  - d260
+  - d261
+  - d263
   - multi-uid-data-access
   - quadronegro-at-home-design
   - quadronegro-gap-register
@@ -25,7 +25,7 @@ typed twice and the renderer rejects a declaration it cannot derive. The
 reasoning behind the pool's shape is not here — [the candidate
 design](../../quadronegro-at-home-design.md) and [the gap
 register](../../quadronegro-gap-register.md) own it, and
-[d256](../../../docs/d256-pool-is-named-quadronegro.md) owns the name.
+[d260](../../../docs/d260-pool-is-named-quadronegro.md) owns the name.
 
 This directory holds **one declaration** and the **annotated reference copies**
 of what used to be hand-written units. The installed units are generated, not
@@ -93,14 +93,14 @@ systemd-escape -p --suffix=mount /var/mnt/quadronegro
 The renderer computes the same name and refuses a mount point containing a
 hyphen: systemd escapes `-` as `\x2d` in path-derived names, so a hyphenated
 pool would put a backslash in every filename and every `after` edge
-([d256](../../../docs/d256-pool-is-named-quadronegro.md)).
+([d260](../../../docs/d260-pool-is-named-quadronegro.md)).
 
 ### Payload users
 
 > **Compatibility-layer reference only — nothing here applies to the pool today.**
 
 The storage core is object storage with an S3 consumer facade
-([d259](../../../docs/d259-storage-core-gocryptfs-copies-degraded-domains.md)), which
+([d263](../../../docs/d263-storage-core-gocryptfs-copies-degraded-domains.md)), which
 discounts POSIX metadata on purpose, and the workload side dropped its visible
 mountpoints the same way: **the pool publishes no mountpoint**, and a workload that
 needs a path mounts it itself. So there is no payload identity to create, no home

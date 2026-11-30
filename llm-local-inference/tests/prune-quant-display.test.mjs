@@ -89,7 +89,7 @@ function row(repo, quant, model, extra = {}) {
  * the emitted model ids. With no `fixtures`, the unit's own committed table and
  * manifests are the input.
  * @param {{table?: {models: Record<string, string>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean}} [fixtures]
- * @returns {any} the emitted layer, or the failing run when hubMissing is set
+ * @returns {Promise<any>} the emitted layer, or the failing run when hubMissing is set
  */
 async function generate(fixtures = {}) {
 	const { table, manifests, hubMissing = false } = fixtures;
@@ -157,7 +157,7 @@ async function generate(fixtures = {}) {
 		} catch (error) {
 			run = {
 				status: exitCodeOf(error) ?? 1,
-				output: String(error?.message ?? error),
+				output: String(/** @type {{message?: string}} */ (error)?.message ?? error),
 			};
 		}
 		if (hubMissing) {
