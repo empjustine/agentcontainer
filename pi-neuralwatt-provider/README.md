@@ -56,6 +56,63 @@ registrations from one entry follow the shape in docs/d100.
 - **no request-shaping stream wrapper**, except the one documented merge in
   [The one request-shaping step](#the-one-request-shaping-step).
 
+## The same tier without the extension: `models.json`
+
+The tier is a body field, so a host that does not load this folder can still ask
+for Flex — pi's config layer carries body fields as `samplingParams`, applied
+over the named request fields **last** by the OpenAI-compatible adapters (this
+folder's `api`). Two spellings, and the split matters:
+
+- **A provider this folder registers** (`neuralwatt-flex`,
+  `neuralwatt-standard`) takes a `modelOverrides` entry. pi composes those
+  above extension models and merges `samplingParams` key by key, so forcing
+  Flex on the standard lineup keeps the family's `chat_template_kwargs`.
+- **A provider declared straight in `models.json`** (the vendor's own pi page
+  setup — `https://api.neuralwatt.com/v1` plus `NEURALWATT_API_KEY`, no
+  extension) puts `samplingParams` inside each `models` row instead.
+
+```json
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "neuralwatt-standard": {
+      "modelOverrides": {
+        "nw-flash": { "samplingParams": { "service_tier": "flex" } }
+      }
+    }
+  }
+}
+```
+
+`models.json` names ids, so it cannot carry the three things this folder
+decides — read it as a tier request, not as the flex lineup:
+
+- **One exact id at a time.** There is no provider-level `samplingParams` and no
+  wildcard, so "every call" means one entry per served chat id. The lineup moves
+  with `GET /v1/models`, so a model added later stays on the standard tier until
+  its id is added, and an id that leaves the listing is ignored.
+- **No flex-capability rule.** A row is Flex-capable here only when its
+  `<id>-flex` twin is in the listing; `gemma-4-31b` has none today. A
+  `models.json` entry asks for the tier on any id, including one the gateway
+  serves no flex endpoint for — the check that keeps this folder off such a row
+  is not expressible in config.
+- **No tier prices, and no `-flex`/`-fast` suffix policy.** The flex lineup
+  republishes the twin's four discounted prices; an override leaves the standard
+  prices on the row, so the picker and pi's own usage costing report the
+  standard rate for a request that asked for the cheaper tier. Both suffix rules
+  stay here, in `merge.mjs`.
+
+**Where the file is.** pi's agent directory. In a containerized agent dir that
+file is a **generator artifact**, installed from the committed
+`coding-agent/models.json` and rebuilt by `generate.sh` (docs/d054) — a durable
+entry belongs in a `coding-agent/model-*.json` layer, not in a hand edit to the
+installed copy.
+
+**Verified** against `pi-coding-agent@1.6.1`: a `modelOverrides` entry reached a
+model registered by an extension and merged into its existing `samplingParams`
+(the family kwarg survived), and the resulting `service_tier: "flex"` landed in
+the captured request body of an `openai-completions` call.
+
 ## Documentation references
 
 Neuralwatt publishes a documentation MCP server. It is a **reference for what to
@@ -238,9 +295,9 @@ silent assumption: where a rule would be invented, the field stays unset.
   and does not branch on `scope`; a "public while a key is configured" warning
   is the open decision.
 - **The host version pin.** The types are checked against
-  `pi-coding-agent@1.5.2`; the vendor's pi page says it tested 1.6.0, where
-  `supportsDeveloperRole` defaults to `isOpenAI` (false for this provider) —
-  making the explicit `false` redundant but still correct.
+  `pi-coding-agent@1.6.1`, where `supportsDeveloperRole` defaults to `isOpenAI`
+  (false for this provider) — making the explicit `false` redundant but still
+  correct.
 - **Decision models as classifiers.** pi's arm exists and Neuralwatt is System
   One-compatible; the transport is the work. Deferred deliberately.
 
