@@ -3,7 +3,7 @@ id: quadronegro-at-home-design
 type: module-design
 status: draft
 title: "Candidate declarative design for the quadronegro pool"
-parent: androidfied-bazzite
+parent: quadronegro
 references:
   [
     files-and-volumes,
@@ -120,7 +120,7 @@ incomplete multi-device filesystem `ID_BTRFS_READY=0`, hence
 `.mount` job waits for the missing member and then fails at
 `x-systemd.device-timeout` without ever running `mount`. `degraded,nofail` and
 `x-systemd.wants=` on the USB members are therefore dead options; the strict
-line in `config/quadronegro/fstab.example` is the only shape fstab can express. A
+line in `config/fstab.example` is the only shape fstab can express. A
 tolerant mount needs a system-level service that:
 
 1. requires the SATA `systemd-cryptsetup@` unit and _wants_ the USB ones with a

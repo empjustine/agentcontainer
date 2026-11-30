@@ -33,7 +33,7 @@
 # users are all system-scope state.
 #
 # Almost nothing here is hand-written either. The pool is rendered from
-# config/quadronegro/pool.json by quadronegro-render.py, which is
+# config/pool.json by quadronegro-render.py, which is
 # unprivileged and side-effect free: "./quadronegro-render.py plan" lists the
 # same targets this script installs, with new/changed/unchanged per target, so
 # the deploy can be read before it is run. Only the probe is a plain copy.
@@ -121,7 +121,7 @@ fi
 render_dir=$(mktemp -d)
 trap 'rm -rf "$render_dir"' EXIT
 
-if ! "$repo/quadronegro-render.py" render --declaration "$repo/config/quadronegro/pool.json" --out "$render_dir" >/dev/null; then
+if ! "$repo/quadronegro-render.py" render --declaration "$repo/config/pool.json" --out "$render_dir" >/dev/null; then
 	printf '%s
 ' "deploy-system: the pool declaration did not render; nothing was installed" >&2
 	exit 1

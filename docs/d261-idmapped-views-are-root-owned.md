@@ -3,7 +3,7 @@ id: d261
 type: module-design
 status: draft
 title: "d261 — idmapped views are root-owned and map subids onto the usable ranges"
-parent: androidfied-bazzite
+parent: quadronegro
 references: [multi-uid-data-access, quadronegro-at-home-design, d252]
 tags: ["storage", "identity", "idmap", "pool"]
 ---
@@ -18,7 +18,7 @@ block onto the usable host ids, so consumers of the view see ordinary ids and no
 is still proposed — no host has created a view, so the map's argument order and
 the `stat` assertion that proves it are unconfirmed. It does not decide the
 identity layer or the ACL and SELinux rules, which [multi-uid
-access](../androidfied-bazzite/multi-uid-data-access.md) owns; read it before
+access](../quadronegro/multi-uid-data-access.md) owns; read it before
 adding an `idmap` option to a container unit, because the decision is that no
 such option can work rootless.
 
@@ -49,7 +49,7 @@ for the system identity, 2000 for the adb/shell user, 10200 for the workload
 itself — so consumers of the view see ordinary ids and no `podman unshare` is
 involved. Views live where the system manager owns them
 (`/var/mnt/quadronegro/views/<name>/` on the pool). The identity layer stays
-what [multi-uid access](../androidfied-bazzite/multi-uid-data-access.md) already
+what [multi-uid access](../quadronegro/multi-uid-data-access.md) already
 recommends: one real host uid per workload plus `UserNS=keep-id`, and an image
 that can be de-rooted is de-rooted rather than given a view. This record
 therefore adds no `idmap` option to `config/quadlet/*.container` and leaves

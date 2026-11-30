@@ -3,7 +3,7 @@ id: quadronegro-pool
 type: module-design
 status: draft
 title: "quadronegro: the pool declaration, its renderer and the derived units"
-parent: androidfied-bazzite
+parent: quadronegro
 references:
   - d260
   - d261
@@ -453,7 +453,7 @@ The failure modes are meant to be loud: a missing member fails the pool target
 ## Tests
 
 ```sh
-sh tests/deploy-system/run.sh
+sh tests/deploy-system.sh
 ```
 
 The harness runs the real `deploy-system.sh` against a staged prefix with fake

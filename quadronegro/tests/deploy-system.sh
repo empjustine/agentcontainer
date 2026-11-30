@@ -1,5 +1,5 @@
 #!/bin/sh
-# tests/deploy-system/run.sh - the system deploy and its renderer, on a staging prefix.
+# tests/deploy-system.sh - the system deploy and its renderer, on a staging prefix.
 #
 # The real deploy-system.sh writes to /etc and /usr/local/libexec; this harness
 # injects the renderer's --prefix instead, so the same code path fills a scratch
@@ -17,11 +17,11 @@
 # SC2312: every check takes a command substitution as its third argument; that is
 # the helper's shape, and a wrong count still fails the check.
 #
-# Usage: sh tests/deploy-system/run.sh
+# Usage: sh tests/deploy-system.sh
 
 set -u
 
-repo=$(cd -- "$(dirname -- "$0")/../.." && pwd)
+repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root=$work/root
@@ -88,12 +88,12 @@ stage() { # stage <declaration> <output>
 	sed -e "s#/etc/containers/systemd#$root/etc/containers/systemd#g" \
 		-e "s#/etc/globalping-probe#$root/etc/globalping-probe#g" \
 		-e 's/^if \[ "\$uid" -ne 0 \]; then/if false; then/' \
-		-e "s|--declaration \"\$repo/config/quadronegro/pool.json\"|--declaration \"$1\" --prefix \"$root\"|" \
+		-e "s|--declaration \"\$repo/config/pool.json\"|--declaration \"$1\" --prefix \"$root\"|" \
 		"$repo/deploy-system.sh" >"$2"
 	chmod 755 "$2"
 }
 
-stage "$repo/config/quadronegro/pool.json" "$stage_dir/deploy.sh"
+stage "$repo/config/pool.json" "$stage_dir/deploy.sh"
 check 'the harness injects --prefix' 1 "$(count_matching '--prefix' "$stage_dir/deploy.sh")"
 
 run() { # run <script> <output>; echoes rc
@@ -118,7 +118,7 @@ else
 fi
 
 # ---- 2. a declaration that does not render ---------------------------------
-sed 's/09e568da-76c4-4dd9-8198-9be1c36aa223/zzz/' "$repo/config/quadronegro/pool.json" >"$work/bad.json"
+sed 's/09e568da-76c4-4dd9-8198-9be1c36aa223/zzz/' "$repo/config/pool.json" >"$work/bad.json"
 stage "$work/bad.json" "$stage_dir/deploy-bad.sh"
 rc=$(run "$stage_dir/deploy-bad.sh" "$work/bad.out")
 check 'a bad declaration fails the deploy' 1 "$rc"
@@ -193,7 +193,7 @@ check 'the plan lists every artifact' 14 "$(printf '%s\n' "$plan" | wc -l | tr -
 check 'a converged tree plans as unchanged' 14 "$(printf '%s\n' "$plan" | grep -c '^unchanged')"
 
 # ---- 7. payload users, and the executors that create them -----------------
-python3 - "$repo/config/quadronegro/pool.json" "$work" <<'PY'
+python3 - "$repo/config/pool.json" "$work" <<'PY'
 import copy, json, sys
 base = json.load(open(sys.argv[1] + "/") if False else open(sys.argv[1]))
 out = sys.argv[2]

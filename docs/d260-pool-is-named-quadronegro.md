@@ -3,7 +3,7 @@ id: d260
 type: module-design
 status: active
 title: "d260 — the pool is named `quadronegro`; `unraid` only in the `X-at-home` meme"
-parent: androidfied-bazzite
+parent: quadronegro
 references: [quadronegro-at-home-design, quadronegro-gap-register]
 tags: ["pool", "naming", "storage", "systemd"]
 ---
@@ -18,8 +18,8 @@ drop the hyphen, because systemd escapes `-` as `\x2d` in unit names:
 `/var/mnt/quadro-negro` is `var-mnt-quadro\x2dnegro.mount`, so the pool target
 referenced a unit that did not exist. It decides the token only, not the
 filesystem, the member count or the mount layout — [the candidate
-design](../androidfied-bazzite/quadronegro-at-home-design.md) and [the gap
-register](../androidfied-bazzite/quadronegro-gap-register.md) own those — and the
+design](../quadronegro/quadronegro-at-home-design.md) and [the gap
+register](../quadronegro/quadronegro-gap-register.md) own those — and the
 amendment's `systemd-escape` check is the part to re-read before naming
 anything.
 
@@ -48,7 +48,7 @@ spec id or document name.
 
 ## Consequences
 
-`config/quadronegro/`, the dotfiles tree's `config/upkeep/quadronegro.json` and
+`config/`, the dotfiles tree's `config/upkeep/quadronegro.json` and
 its `quadronegro-*` jobs, `/var/mnt/quadronegro`, and the three research notes
 with their ids all moved in one step; the examples stay uninstalled, so the
 rename was a documentation change. The meme keeps working where it belongs, and

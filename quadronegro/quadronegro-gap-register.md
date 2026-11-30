@@ -3,7 +3,7 @@ id: quadronegro-gap-register
 type: module-design
 status: active
 title: "Quadronegro gap register: what the pool corpus is missing, leaves ambiguous, or already decides"
-parent: androidfied-bazzite
+parent: quadronegro
 references:
   [
     key-custody,
@@ -19,8 +19,8 @@ tags: ["research", "quadronegro", "storage", "register"]
 
 # Quadronegro gap register
 
-The pool corpus arrived as one working session's worth of proposal: three research
-notes, decisions d260 through d263 (which dotfiles wrote as DR-054 through
+The pool corpus arrived as one working session's worth of proposal: the design,
+audit and availability notes, decisions d260 through d263 (which dotfiles wrote as DR-054 through
 DR-057; the other `DR-NNN` names it cites stay that tree's own), a declaration
 and a renderer, a root deploy, a lifecycle manifest and two harnesses. It is
 coherent enough to read and incomplete enough that several decisions cannot be
@@ -34,7 +34,7 @@ carry the answer and the reasoning, and the settlement is recorded in the docume
 that owns it. No code and no declarative manifest has been changed, and no gap is
 closed by assertion — an entry is removed when its settlement lives where it
 belongs (a record for a decision, the owning note for a fact). Read it before
-acting on any part of the pool: it assumes the three layers named under [the
+acting on any part of the pool: it assumes the layers named under [the
 framing](#framing-the-legacy-system-its-replacement-and-the-layer-nobody-built).
 
 A path is this folder's unless it names the dotfiles tree, which kept the
@@ -56,18 +56,21 @@ They are worth stating once, because they decide what "fixed" can mean here:
 
 - **The Btrfs pool is the legacy system, not the foundation.** One Btrfs
   filesystem inside three LUKS members, mounted continuously, parked by an ordered
-  stop event: d263 replaces this with an object-storage core and drains the
-  current data into the new schema. Everything the register says about members,
+  stop event: d263 replaces this with the byte-transparent object store
+  ([juntapanelas](../juntapanelas/README.md)) and drains the current data into the
+  new schema. Everything the register says about members,
   keyslots, mount options, the shutdown inhibitor, the allocator and the stop chain
   belongs to _this_ — and its answers are "how to keep it healthy while it is
   drained", not architecture the replacement inherits. A mount that fails at 3am
   is still a real failure while the data is still there.
-- **The target is object storage with an S3 facade.** d263 makes
-  gocryptfs-wire-compatible durability the core and an S3 facade the consumer
-  interface, with POSIX metadata compatibility intentionally discouraged. The
-  workload side went the same way: the androidfied profile dropped its visible
-  mountpoints, so **the pool publishes no mountpoint**, and a workload that needs
-  a path mounts it itself.
+- **The target is object storage with an S3 facade.** d263 makes juntapanelas a
+  byte-transparent object store — multipathing and several disks, straight
+  verified copies — with an S3 facade as the consumer interface; d264 puts the
+  gocryptfs-wire crypto layer beside it rather than inside the object format, and
+  POSIX metadata compatibility is intentionally discouraged. The workload side
+  went the same way: the androidfied profile dropped its visible mountpoints, so
+  **the pool publishes no mountpoint**, and a workload that needs a path mounts a
+  front of its own (the crypto layer's FUSE view over the store).
 - **The POSIX payload layer is a layer nobody has built.** Payload identities,
   `u0_a<NNN>` names, uid→subid arithmetic, payload homes and pool layouts belong
   to a compatibility layer that is unbuilt, unproposed and unpromised. They are
@@ -85,11 +88,11 @@ Four entries now carry an owner's answer rather than a proposal:
 
 - **M1** — the pool is mounted continuously; maintenance is an explicit event that
   starts by stopping the writers. Recorded in
-  `androidfied-bazzite/quadronegro-availability-and-threats.md`.
+  `quadronegro-availability-and-threats.md`.
 - **M2** — the unlock stays by hand because TPM sealing was judged unreliable on
   an atomic system, where the measured boot state moves under the OS's own
   updates. The TPM2 procedure is kept as a deferred option. Recorded in
-  `config/quadronegro/README.md`.
+  `config/README.md`.
 - **M5, A9, A15** — payload names and their subid/subgid slices are derived from
   the androidfied profile work rather than kept in a ledger. Recorded in the same
   README, and **deferred with the rest of the POSIX layer**: the pool's core is
@@ -138,7 +141,7 @@ for:
   here is the reader's aid rather than a check.
 - **Code, config and unit files keep `path:line`**, because they have no headings
   and no other stable handle: `quadronegro-render.py:174-215`,
-  `deploy-system.sh:69-71`, `config/quadronegro/pool.json:12` — 61 of these.
+  `deploy-system.sh:69-71`, `config/pool.json:12` — 61 of these.
 - **Frontmatter and out-of-tree files keep `path:line` too**: frontmatter has no
   heading to name, and `~/dotfiles/...` has no file this tree's gate can read.
 
@@ -151,13 +154,13 @@ which is how three of the converted links had to be re-pointed by hand.
 
 ## Provenance
 
-- Read: `config/quadronegro/{pool.json,README.md,*.example}`,
+- Read: `config/{pool.json,README.md,*.example}`,
   `quadronegro-render.py`, `deploy-system.sh`,
   `config/upkeep/{quadronegro.json,jobs.json,declarative-poc.json}`,
   `config/quadlet/*`, `docs/declarative-upkeep.md`, the three
-  `androidfied-bazzite/quadronegro-*.md` notes, the satellite notes they cite,
+  `quadronegro-*.md` notes, the satellite notes they cite,
   d260…d263 (DR-054…DR-057 in the dotfiles tree),
-  `tests/deploy-system/run.sh`, `tests/upkeep-poc/run.sh`.
+  `tests/deploy-system.sh`, `tests/upkeep-poc/run.sh`.
 - Read for the M5 settlement and not part of the corpus: this host's
   `/etc/subuid` (`deck:524288:65536`), `/etc/login.defs` (`SUB_UID_MIN
   524288`, `SUB_UID_MAX 600100000`, `SUB_UID_COUNT 65536`), and `userdbctl`'s
@@ -168,7 +171,7 @@ which is how three of the converted links had to be re-pointed by hand.
   and `~/agentcontainer/docs/d252-androidfied-bazzite.md`. Anything from there is
   cited as a reference, not as this tree's contract.
 - Executed here: `node docs/spec-check.mjs` → exit 0; `quadronegro-render.py
-  plan` and `render`; `tests/deploy-system/run.sh` → 60 checks, exit 0;
+  plan` and `render`; `tests/deploy-system.sh` → 60 checks, exit 0;
   `tests/upkeep-poc/run.sh` → 102 checks, exit 0; `shfmt -d` and `shellcheck`
   over the 25 tracked `*.sh`/`*.bash` files → no findings. `zsh -n` was not run
   (no zsh, and it does not install from mise here — see Y5).
@@ -191,7 +194,7 @@ stops one step before an observable end state.
 ### M1. The pool is mounted continuously; maintenance is the only thing that takes it down · partial
 
 **Where** `deploy-system.sh:209-211`, `quadronegro-render.py:300-310`,
-[README.md › Shutdown is refused while the pool is mounted](config/quadronegro/README.md#shutdown-is-refused-while-the-pool-is-mounted),
+[README.md › Shutdown is refused while the pool is mounted](config/README.md#shutdown-is-refused-while-the-pool-is-mounted),
 [quadronegro-availability-and-threats.md › Open questions](quadronegro-availability-and-threats.md#open-questions).
 
 **What** The old entry asked whether the pool is up at boot or only in an
@@ -244,9 +247,9 @@ edited here:
 - `deploy-system.sh:205,210` prints
   `systemctl enable quadronegro-parked.target   # boot into the parked state`
   under the comment "parked is the safe state and the one worth enabling".
-- `config/quadronegro/quadronegro-pool.target.example:11` — "Boot belongs to
+- `config/quadronegro-pool.target.example:11` — "Boot belongs to
   quadronegro-parked.target".
-- `config/quadronegro/quadronegro-parked.target.example:7-9` — enable it "so boot
+- `config/quadronegro-parked.target.example:7-9` — enable it "so boot
   always lands here and never in the mounted state".
 - `quadronegro-render.py:252` — "nothing enables this target, so boot lands in
   the parked state".
@@ -262,11 +265,11 @@ target now matches this entry.
 ### M2. There is no key material by design; the deferred TPM path leaves machinery unowned · partial
 
 **Where**
-[README.md › If the unlock ever stops being by hand: TPM2](config/quadronegro/README.md#if-the-unlock-ever-stops-being-by-hand-tpm2)
+[README.md › If the unlock ever stops being by hand: TPM2](config/README.md#if-the-unlock-ever-stops-being-by-hand-tpm2)
 (the deferred procedure),
-[README.md › What this does and does not buy](config/quadronegro/README.md#what-this-does-and-does-not-buy)
+[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy)
 (the two-store claim it contradicts),
-`config/quadronegro/pool.json:18-30`, `quadronegro-render.py:139-150,362-374`,
+`config/pool.json:18-30`, `quadronegro-render.py:139-150,362-374`,
 `config/upkeep/quadronegro.json:40-42`,
 [key-custody.md › What TPM sealing actually gives](key-custody.md#what-tpm-sealing-actually-gives),
 and
@@ -305,7 +308,7 @@ Against the owner's requirement, each of the three is worse than it looks:
   already says so ("a TPM2-bound keyslot unlocks with no secret on disk"), and
   no member has one.
 
-`androidfied-bazzite/key-custody.md` already carries the reasoning and the limits — a
+`../workload-manager/key-custody.md` already carries the reasoning and the limits — a
 machine-in-hand attacker can boot it, PCR 7 is brittle across firmware updates,
 the passphrase keyslot stays as the escape from a cleared TPM.
 
@@ -347,7 +350,7 @@ because it did not.
 machinery for the deferred path is still in the tree and now has no owner — the
 renderer's `credential` field (`quadronegro-render.py:139-150,362-374`), the
 durable-copy bullets in
-[README.md › What this does and does not buy](config/quadronegro/README.md#what-this-does-and-does-not-buy),
+[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy),
 and the manifest's
 `${HOME}/.config/credstore.encrypted` read. Leaving them is a trap for the next
 reader; deleting them removes the only description of a shape that may be wanted
@@ -499,8 +502,8 @@ This is the entry most likely to be answered wrongly by guessing, because "run
 ### M10. A failed mount or a failed park has no documented operator path · open
 
 **Where** `quadronegro-render.py:113-121,323-352`,
-`config/quadronegro/quadronegro-park.service.example:88-98`,
-[README.md › Who opens the mapping](config/quadronegro/README.md#who-opens-the-mapping).
+`config/quadronegro-park.service.example:88-98`,
+[README.md › Who opens the mapping](config/README.md#who-opens-the-mapping).
 
 **What** The renderer's refusals (no `nofail`, no hyphen, no duplicate UUID) are
 the only guard, and they run at render time, not at boot. When a member is
@@ -559,7 +562,7 @@ More than one answer is live in the tree; the owner has to pick one.
 ### A1. `quadronegro` or `quadro-negro` · resolved
 
 **Where** [d260 › Decision](../docs/d260-pool-is-named-quadronegro.md#decision)
-(the title too), `config/quadronegro/pool.json` (the `mountpoint` key),
+(the title too), `config/pool.json` (the `mountpoint` key),
 `quadronegro-render.py:99-104`,
 [quadronegro-at-home-design.md › Model and invariants](quadronegro-at-home-design.md#model-and-invariants).
 
@@ -577,11 +580,11 @@ unowned, so the entry carries no `Start`.
 
 ### A2. `545db2db-…` is absent from the declaration and open in nine documents · open
 
-**Where** `config/quadronegro/pool.json:7`,
-[README.md › The filesystem UUID](config/quadronegro/README.md#the-filesystem-uuid),
-`config/quadronegro/crypttab.example:44`,
-`config/quadronegro/quadronegro-park.service.example:93-95`,
-`config/quadronegro/fstab.example`,
+**Where** `config/pool.json:7`,
+[README.md › The filesystem UUID](config/README.md#the-filesystem-uuid),
+`config/crypttab.example:44`,
+`config/quadronegro-park.service.example:93-95`,
+`config/fstab.example`,
 the dotfiles tree's `docs/declarative-upkeep.md`, “The quadronegro manifest”,
 the dotfiles tree's `docs/declarative-upkeep.md`, “Viability assessment”,
 [multi-uid-data-access.md › Open decisions](multi-uid-data-access.md#open-decisions),
@@ -627,7 +630,7 @@ propagation, not a new decision.
 
 ### A4. Mount options: `defaults,noatime` declared, `nodev,nosuid,noexec` recommended · open
 
-**Where** `config/quadronegro/pool.json:13`, `config/quadronegro/fstab.example:76-78`,
+**Where** `config/pool.json:13`, `config/fstab.example:76-78`,
 `quadronegro-render.py:113-121`.
 
 **What** The declaration the renderer installs says `defaults,noatime`. The
@@ -646,7 +649,7 @@ rejections.
 ### A5. Two credential schemes, two owners, one lifecycle · open
 
 **Where**
-[README.md › What this does and does not buy](config/quadronegro/README.md#what-this-does-and-does-not-buy),
+[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy),
 `config/upkeep/quadronegro.json:40-42`, `quadronegro-render.py:362-374`,
 the dotfiles tree's `docs/declarative-upkeep.md`, “Open decisions for a future record”.
 
@@ -672,7 +675,7 @@ unlock uses.
 ### A6. One lifecycle, two implementations, no stated authority · open
 
 **Where** `config/upkeep/quadronegro.json`, `quadronegro-render.py:376-450`,
-`config/quadronegro/*.target.example`,
+`config/*.target.example`,
 the dotfiles tree's `docs/declarative-upkeep.md`, “Why `/var/mnt/quadronegro` and not `/run/media/quadronegro`”,
 the dotfiles tree's `docs/declarative-upkeep.md`, “Open decisions for a future record”.
 
@@ -738,7 +741,7 @@ from the real limits.
 **Where** `config/quadlet/hister.container:16,33` ("a placeholder until one live
 stop is measured", `StopTimeout=30`), `syncthing.container:19` (30),
 `transmission.container:17` (60), `globalping-probe.container:35` (60),
-`androidfied-bazzite/quadronegro-at-home-design.md`.
+`quadronegro-at-home-design.md`.
 
 **What** Four units, three numbers, one of them labelled a placeholder, and no
 measurement behind any of them. The design note treats the stop chain as the
@@ -800,7 +803,7 @@ wording and delete the duplication).
 
 **Where** `quadronegro-render.py:433` (`After=var-mnt-quadronegro.mount`),
 `quadronegro-render.py:99-104` (the `mount_unit()` helper),
-`config/quadronegro/pool.json:12`.
+`config/pool.json:12`.
 
 **What** The mount point is declared and the unit name is derived everywhere
 except one literal in the park service's `After=`. Today the two agree; a
@@ -821,7 +824,7 @@ decision in code where the process expects a record.
 
 ### O1. `pool.json` is a strict schema over four unverified facts · open
 
-**Where** `config/quadronegro/pool.json`,
+**Where** `config/pool.json`,
 `quadronegro-render.py:50-56,113-208,410-450`.
 
 **What** Every field is required, unknown fields are errors, and four of the
@@ -841,7 +844,7 @@ check". The `_comment` belongs in the README either way.
 
 ### O2. Three timeouts encode one policy, and the numbers contradict the rationale · open
 
-**Where** `config/quadronegro/pool.json:14-30`,
+**Where** `config/pool.json:14-30`,
 `quadronegro-render.py:339-352,362-368`.
 
 **What** Three numbers, no derivation. `filesystem.timeout_sec: 120` becomes both
@@ -877,7 +880,7 @@ written for, and only the dropout case needs an answer.
 ### O3. The interim inhibitor is specified in detail before it is observed · open
 
 **Where**
-[README.md › Shutdown is refused while the pool is mounted](config/quadronegro/README.md#shutdown-is-refused-while-the-pool-is-mounted),
+[README.md › Shutdown is refused while the pool is mounted](config/README.md#shutdown-is-refused-while-the-pool-is-mounted),
 `quadronegro-render.py:258-296` (the `quadronegro-inhibit` unit).
 
 **What** The README states the observable behaviour of `systemd-inhibit
@@ -995,7 +998,7 @@ where no amount of reading settles which is right.
 
 **Where**
 the dotfiles tree's `docs/declarative-upkeep.md`, “Why `/var/mnt/quadronegro` and not `/run/media/quadronegro`”,
-`config/upkeep/quadronegro.json:40-42`, `config/quadronegro/pool.json:18-30`.
+`config/upkeep/quadronegro.json:40-42`, `config/pool.json:18-30`.
 
 **What** The note says `quadronegro.json` "exercises the same lifecycle through
 the allocator, and the two agree on the member list because both come from the
@@ -1015,8 +1018,8 @@ here is the check". A harness that compares the two would be better than either.
 ### X2. The README describes drop-ins the renderer does not render · open
 
 **Where**
-[README.md › What this does and does not buy](config/quadronegro/README.md#what-this-does-and-does-not-buy),
-`quadronegro-render.py:362-374`, `config/quadronegro/pool.json:18-30`.
+[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy),
+`quadronegro-render.py:362-374`, `config/pool.json:18-30`.
 
 **What** See M2/A5. Stated as a contradiction: the README says the
 `LoadCredentialEncrypted=` drop-ins are rendered and reference the root-owned
@@ -1039,9 +1042,9 @@ choice.
 **Where**
 [quadronegro-availability-and-threats.md › Availability arithmetic](quadronegro-availability-and-threats.md#availability-arithmetic)
 ("USB out of
-the pool … recommended"), `config/quadronegro/pool.json:18-30` (three members,
+the pool … recommended"), `config/pool.json:18-30` (three members,
 USB among them per the audit),
-`config/quadronegro/quadronegro-park.service.example:93-95` ("a LUKS backup disk
+`config/quadronegro-park.service.example:93-95` ("a LUKS backup disk
 mounted only for the backup window").
 
 **What** The availability note's recommendation is to take the USB transports out
@@ -1130,7 +1133,7 @@ converts several manual findings into a check.
 
 ### Y3. Nothing states the toolchain, so a missing `python3` or `cmp` reads as a failing tree · open
 
-**Where** `tests/deploy-system/run.sh`, `tests/upkeep-poc/run.sh`,
+**Where** `tests/deploy-system.sh`, `tests/upkeep-poc/run.sh`,
 `deploy-system.sh:69-71`
 and `:150`, `lint.sh:19-20`.
 
@@ -1142,7 +1145,7 @@ a missing tool:
 - No `python3`: `tests/upkeep-poc/run.sh` reports message-text mismatches
   (`phase must be one of`, `credentials are local`, `unknown type`, `unknown
   expansion`) because the assertions compare stderr from a command that never
-  ran; `tests/deploy-system/run.sh` reports 48 failures. A missing interpreter
+  ran; `tests/deploy-system.sh` reports 48 failures. A missing interpreter
   and a real regression are indistinguishable.
 - `python3` present, `cmp` absent: `install_file` (`deploy-system.sh:69-71`) runs
   `cmp -s` in a condition, so exit 127 is read as "the file differs" — every
@@ -1153,7 +1156,7 @@ a missing tool:
   rest pass, which reads exactly like a partially broken deploy.
 
 With the toolchain present both harnesses are green: 60 checks in
-`tests/deploy-system/run.sh`, 102 in `tests/upkeep-poc/run.sh`, exit 0 — so the
+`tests/deploy-system.sh`, 102 in `tests/upkeep-poc/run.sh`, exit 0 — so the
 coverage is real and this entry is only about the precondition. The recipe that
 got there, since mise is installed but selects none of it: `mise x
 shellcheck@0.11.0`/`shfmt@3.14.1` (or their install paths under
@@ -1213,7 +1216,7 @@ enough.
 
 ### Y6. The deploy harness sits where no gate glob reaches it · open
 
-**Where** `tests/deploy-system/run.sh` (this unit's `tests/`), `test.sh:13-14`
+**Where** `tests/deploy-system.sh` (this unit's `tests/`), `test.sh:13-14`
 and `:76`, the dotfiles tree's `lint.sh:54` and `:65`.
 
 **What** In the dotfiles tree `lint.sh` ran both harnesses explicitly, so the
@@ -1223,7 +1226,7 @@ land green. Nothing here runs it. `test.sh` states the glob as its contract —
 file, so a unit cannot add a test that the sweep silently skips" — but the node
 leg globs two levels (`./*/tests/*.test.mjs ./*/*/tests/*.test.mjs`) and the
 shell leg one (`./*/tests/*.sh`), and this harness sits two levels deep at
-`tests/deploy-system/run.sh`. It passes when run by hand; nothing runs it for
+`tests/deploy-system.sh`. It passes when run by hand; nothing runs it for
 you, and `lint.sh` here has no leg that would.
 
 **Settled by** One of three, in order of preference: the harness moved to
@@ -1252,7 +1255,7 @@ unowned is a compat layer's problem whenever it is built.
 [workload-provisioning.md › The declaration](workload-provisioning.md#the-declaration),
 [workload-provisioning.md › What has to be built, and what must not be](workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:174-215`,
-[README.md › Payload users](config/quadronegro/README.md#payload-users),
+[README.md › Payload users](config/README.md#payload-users),
 `~/agentcontainer/androidfied-bazzite/android-user-create-example.sh`,
 `~/agentcontainer/docs/d252-androidfied-bazzite.md:110`.
 
@@ -1326,7 +1329,7 @@ login name, but never compares `NNN` with the uid, so `u0_a0` at uid 10000 — o
 **And it falsified the example that was there.** The README's illustration used
 `"start": 524288`, which is uid 1000's own slice — the operator's — so the first
 payload user would have taken the login account's rootless range. Corrected to
-`603455488` in `config/quadronegro/README.md`, where the rule and both windows now
+`603455488` in `config/README.md`, where the rule and both windows now
 live.
 
 **Still open** (why this is `partial`, not `resolved`): the renderer requires a
@@ -1373,7 +1376,7 @@ renderer's member loop that nothing calls.
 [workload-provisioning.md › The declaration](workload-provisioning.md#the-declaration),
 [workload-provisioning.md › What has to be built, and what must not be](workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:196-215`,
-[README.md › The name and the range are both derived](config/quadronegro/README.md#the-name-and-the-range-are-both-derived).
+[README.md › The name and the range are both derived](config/README.md#the-name-and-the-range-are-both-derived).
 
 **What** The provisioning note's declaration uses `"subid": "auto"` and delegates
 allocation to a ledger; the renderer requires `{"start": int, "count": int}` and
@@ -1390,7 +1393,7 @@ document loses.
 
 ### A15. The `u0_` prefix and the uid range have no definition · partial
 
-**Where** [README.md › Payload users](config/quadronegro/README.md#payload-users)
+**Where** [README.md › Payload users](config/README.md#payload-users)
 (`u0_a200` / uid 10200),
 [workload-isolation-and-egress.md › Minimum steps to start isolating](workload-isolation-and-egress.md#minimum-steps-to-start-isolating)
 (`u0_syncthing` / 10201),
@@ -1400,7 +1403,7 @@ document loses.
 
 **What** Three payload users, two conventions: `u0_a200` (with `u0_syncthing`
 beside it) and a bare `promnesia`. The `u0_` prefix is Android's `u0_a…`, which
-`androidfied-bazzite/multi-uid-data-access.md` uses as its model, and nothing said so.
+`multi-uid-data-access.md` uses as its model, and nothing said so.
 
 **Settled (M5):** `u0_a<NNN>` for an Android-shaped payload uid, `10000 + NNN` with
 `200 ≤ NNN ≤ 9999` (uids `10200`–`19999`), and the uid picks the subid range
@@ -1444,7 +1447,7 @@ follow.
 ### A8. Payload homes: `/var/home/<name>` or `/var/lib/workloads/<name>` · open
 
 **Where** `quadronegro-render.py:184-190`,
-[README.md › Payload users](config/quadronegro/README.md#payload-users),
+[README.md › Payload users](config/README.md#payload-users),
 [workload-isolation-and-egress.md › Minimum steps to start isolating](workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
 
 **What** The renderer refuses any home that is not `/var/home/<name>` or

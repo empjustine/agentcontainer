@@ -3,7 +3,7 @@ id: quadronegro-at-home-audit
 type: module-design
 status: draft
 title: "Findings: quadronegro upkeep and declarative upkeep"
-parent: androidfied-bazzite
+parent: quadronegro
 references: [files-and-volumes]
 tags: ["research", "quadronegro", "storage", "pool", "audit"]
 ---

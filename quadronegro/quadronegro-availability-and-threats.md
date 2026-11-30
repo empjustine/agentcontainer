@@ -3,7 +3,7 @@ id: quadronegro-availability-and-threats
 type: module-design
 status: draft
 title: "quadronegro pool: member-loss availability and access threat scenarios"
-parent: androidfied-bazzite
+parent: quadronegro
 references:
   [
     multi-uid-data-access,
