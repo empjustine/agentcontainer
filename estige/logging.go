@@ -9,7 +9,10 @@
 //
 // The stream path is byte-identical to the old log.Println output: the
 // standard logger still carries it, so a test that redirects log.SetOutput
-// keeps working and the Combined Log Format stays parseable by stock tools.
+// keeps working. Every structured record on that stream is logfmt (d106's
+// session records and d269's access records), so one reader shape covers the
+// whole line — the stock Combined Log Format line the access log used to
+// write is gone.
 package main
 
 import (
@@ -82,8 +85,11 @@ type streamSink struct{}
 func (streamSink) emit(_ severity, text string, _ []journalField) { log.Print(text) }
 
 func init() {
-	// The access line carries its own bracketed timestamp; the standard
-	// logger's "2009/01/02 15:04:05" prefix would break the CLF grammar.
+	// Every record already stamps itself (ts= in the logfmt lines, the CLF's
+	// bracketed field until d269), and the operational sentences stay bare so
+	// journald's MESSAGE is what the stream wrote (d155). The standard
+	// logger's "2009/01/02 15:04:05" prefix would be a second clock on one of
+	// those lines and no clock on the others.
 	log.SetFlags(0)
 }
 
@@ -134,50 +140,121 @@ func (r sessionRecord) emit() {
 	activeSink.emit(s, r.text(), r.fields())
 }
 
+// logfmt builds one logfmt record: ts first, because every record orders by
+// it, then the fields in the order the record declares them (d151's "the
+// event leads" applies to the JSONL kernels; a logfmt line's first field is
+// the clock, which is what sorts a stream that has no other index).
+type logfmt struct{ strings.Builder }
+
+func newLogfmt() *logfmt {
+	b := &logfmt{}
+	b.WriteString("ts=")
+	b.WriteString(strconv.FormatInt(time.Now().UnixMilli(), 10))
+	return b
+}
+
+func (b *logfmt) add(k, v string) {
+	b.WriteByte(' ')
+	b.WriteString(k)
+	b.WriteByte('=')
+	b.WriteString(v)
+}
+
 // text renders the logfmt line d106 specifies. Quoting is %q on the
 // operator-supplied strings (label, target, URL) so neither a space nor a
 // newline can forge a second record; the closed vocabularies print bare.
 func (r sessionRecord) text() string {
-	var b strings.Builder
-	b.WriteString("ts=")
-	b.WriteString(strconv.FormatInt(time.Now().UnixMilli(), 10))
-	add := func(k, v string) {
-		b.WriteByte(' ')
-		b.WriteString(k)
-		b.WriteByte('=')
-		b.WriteString(v)
-	}
-	add("role", r.Role)
-	add("event", r.Event)
+	b := newLogfmt()
+	b.add("role", r.Role)
+	b.add("event", r.Event)
 	if r.ID != "" {
-		add("id", r.ID)
+		b.add("id", r.ID)
 	}
-	add("key", keyOrDash(r.Key))
+	b.add("key", keyOrDash(r.Key))
 	if r.Label != "" {
-		add("label", strconv.Quote(r.Label))
+		b.add("label", strconv.Quote(r.Label))
 	}
 	if r.Via != "" {
-		add("via", r.Via)
+		b.add("via", r.Via)
 	}
 	if r.Transport != "" {
-		add("transport", r.Transport)
+		b.add("transport", r.Transport)
 	}
 	if r.Target != "" {
-		add("target", strconv.Quote(r.Target))
+		b.add("target", strconv.Quote(r.Target))
 	}
 	if r.URL != "" {
-		add("url", strconv.Quote(r.URL))
+		b.add("url", strconv.Quote(r.URL))
 	}
 	if r.Event == eventClose {
-		add("bytes_up", strconv.FormatInt(r.Up, 10))
-		add("bytes_down", strconv.FormatInt(r.Down, 10))
-		add("duration_ms", strconv.FormatInt(r.Duration, 10))
-		add("outcome", r.Outcome)
+		b.add("bytes_up", strconv.FormatInt(r.Up, 10))
+		b.add("bytes_down", strconv.FormatInt(r.Down, 10))
+		b.add("duration_ms", strconv.FormatInt(r.Duration, 10))
+		b.add("outcome", r.Outcome)
 	}
 	if r.Reason != "" {
-		add("reason", r.Reason)
+		b.add("reason", r.Reason)
 	}
 	return b.String()
+}
+
+// accessRecord is the per-request line every HTTP surface writes (d269). It
+// replaces the stock Combined Log Format line: one stream means one shape, and
+// a record whose fields are named is readable by the same predicate as the
+// session records beside it. The cost is deliberate — GoAccess and friends no
+// longer read this edge — and the alternative was two disciplines in one file
+// (d134's Squid precedent), which d269 rejected.
+type accessRecord struct {
+	Role       string // exit: the access surface is the exit's (the relay's local door writes session records only)
+	Status     int
+	Bytes      int
+	DurationMS int64
+	Method     string
+	URI        string // already stripped by accessURI
+	Proto      string
+	Remote     string // host only; the port is the client's ephemeral one
+	Referrer   string // "-" when absent, the marker the CLF reader knew
+	UserAgent  string // "-" when absent
+}
+
+func (r accessRecord) emit() { activeSink.emit(sevInfo, r.text(), r.fields()) }
+
+// text renders the record. uri, referrer and ua are %q: they are the
+// client-supplied strings, so a space or a newline must not forge a record.
+// method and proto print bare — Go's request parser admits only token bytes
+// there, so neither can carry the delimiter.
+func (r accessRecord) text() string {
+	b := newLogfmt()
+	b.add("role", r.Role)
+	b.add("event", eventRequest)
+	b.add("status", strconv.Itoa(r.Status))
+	b.add("bytes", strconv.Itoa(r.Bytes))
+	b.add("duration_ms", strconv.FormatInt(r.DurationMS, 10))
+	b.add("method", r.Method)
+	b.add("uri", strconv.Quote(r.URI))
+	b.add("proto", r.Proto)
+	b.add("remote", r.Remote)
+	b.add("referrer", strconv.Quote(r.Referrer))
+	b.add("ua", strconv.Quote(r.UserAgent))
+	return b.String()
+}
+
+// fields is the same record in journal spelling (d155). No TS: journald
+// stamps its own clock, and the logfmt ts in MESSAGE is the stream's.
+func (r accessRecord) fields() []journalField {
+	return []journalField{
+		{"EVENT", eventRequest},
+		{"ROLE", r.Role},
+		{"STATUS", strconv.Itoa(r.Status)},
+		{"BYTES", strconv.Itoa(r.Bytes)},
+		{"DURATION_MS", strconv.FormatInt(r.DurationMS, 10)},
+		{"METHOD", r.Method},
+		{"URI", r.URI},
+		{"PROTO", r.Proto},
+		{"REMOTE", r.Remote},
+		{"REFERRER", r.Referrer},
+		{"USER_AGENT", r.UserAgent},
+	}
 }
 
 // fields is the same record in journal spelling (d155: d106's names made
@@ -249,12 +326,16 @@ func validSessionID(s string) bool {
 	return true
 }
 
-// Event discriminators (docs/d106). Three, and only three: a session opens,
-// closes, or never opens.
+// Event discriminators (docs/d106, d269). One per record class: a session
+// opens, closes, or never opens, and every HTTP request writes one access
+// line. One key on every record is what lets a single predicate read the
+// whole stream, so the access line extends this vocabulary instead of
+// carrying a discriminator of its own.
 const (
 	eventOpen    = "open"
 	eventClose   = "close"
 	eventRefused = "refused"
+	eventRequest = "request"
 )
 
 // via names the local surface a session arrived from (docs/d106). The exit

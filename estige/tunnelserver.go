@@ -14,7 +14,7 @@
 // hijack, so an unauthenticated upgrade never reaches a 101 (VPN-R39). The
 // capability that names this namespace lives at the Funnel edge and never
 // reaches us (docs/d085) — so there is no path secret left to keep out of
-// the CLF line.
+// the access record.
 package main
 
 import (
@@ -228,7 +228,7 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 	if err != nil {
 		writeProblem(lw, r, http.StatusInternalServerError, "hijack-failed",
 			"Could not switch protocols on the tunnel connection", err)
-		// Authenticated, but no 101 ever happened — the CLF line records
+		// Authenticated, but no 101 ever happened — the access record states
 		// the failure.
 		logAccess(r, http.StatusInternalServerError, lw.size, lw.start)
 		return
@@ -241,10 +241,9 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 		_ = conn.Close()
 		return
 	}
-	// net/http never saw the 101 through WriteHeader — record it so the
-	// CLF line is honest (the Unwrap chain keeps Hijack reachable,
-	// VPN-R13).
-	lw.recordSwitched(len(resp))
+	// The record states what this path committed: net/http never saw the
+	// 101 (the Unwrap chain keeps Hijack reachable, VPN-R13), so the caller
+	// is the only source for the status and the byte count.
 	logAccess(r, http.StatusSwitchingProtocols, len(resp), lw.start)
 
 	// The session outlives ServeHTTP: once hijacked, nothing on this
@@ -300,7 +299,8 @@ func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, 
 	lw.WriteHeader(http.StatusOK)
 	if err := http.NewResponseController(lw).Flush(); err != nil {
 		// Headers never made it out: the session cannot exist. The status
-		// was not committed, so this is the honest CLF outcome.
+		// was not committed, so the record states the status the handler did
+		// commit.
 		logAccess(r, http.StatusInternalServerError, lw.size, lw.start)
 		return
 	}

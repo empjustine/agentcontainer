@@ -18,9 +18,9 @@
 // The v2 host-allowlist reverse proxy (docs/d047, legacy allowlist relay) is gone
 // (docs/d108): a TLS-terminating edge sees plaintext provider keys, and no
 // credential scheme fixes that (d073's trust table). What survives of it is
-// the plumbing the tunnel shares — the collector 404 (VPN-R34) and the
-// Combined Log Format line — plus RFC 9457 problem details for tunnel-side
-// internal failures.
+// the plumbing the tunnel shares — the collector 404 (VPN-R34) and the access
+// record (d269) — plus RFC 9457 problem details for tunnel-side internal
+// failures.
 package main
 
 import (
@@ -33,7 +33,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 )
@@ -238,23 +237,19 @@ func errorDetails(err error) any {
 }
 
 // ---------------------------------------------------------------------------
-// Combined Log Format logging
+// Access records
 // ---------------------------------------------------------------------------
 
-// loggingResponseWriter wraps http.ResponseWriter to capture the status code
-// and total bytes written — tunnel handlers write straight to the
-// ResponseWriter (and hijack it for upgrades), so an interceptor is the only
-// way to log %>s %b, the standard Combined Log Format fields.
+// loggingResponseWriter counts what the access record prints: the bytes the
+// handler wrote and the moment it started. Tunnel handlers write straight to
+// the ResponseWriter (and hijack it for upgrades), so a wrapper is the only
+// place both facts exist — and the status is deliberately NOT one of them: a
+// hijacked or upgraded response never routes a status through here, so every
+// caller passes the status it committed (d269 retired the captured field).
 type loggingResponseWriter struct {
 	http.ResponseWriter
-	status int
-	size   int
-	start  time.Time // access-line duration; zero when the caller did not set it
-}
-
-func (lw *loggingResponseWriter) WriteHeader(status int) {
-	lw.status = status
-	lw.ResponseWriter.WriteHeader(status)
+	size  int
+	start time.Time
 }
 
 // Flush and Unwrap keep the underlying writer's streaming capability
@@ -280,37 +275,14 @@ func (lw *loggingResponseWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// recordSwitched notes a status written straight onto a hijacked
-// connection: net/http never routes those through WriteHeader, so without
-// this the CLF line would print a phantom status 0 (docs/d073 VPN-R13).
-func (lw *loggingResponseWriter) recordSwitched(size int) {
-	lw.status = http.StatusSwitchingProtocols
-	lw.size = size
-}
-
-// logCombinedRequestURI writes one line per request in nginx / Apache
-// Combined Log Format:
-//
-//	127.0.0.1 - - [10/Oct/2000:13:55:36 -0700] "GET /path HTTP/1.1" 200 1234 "-" "Mozilla/5.0"
-//
-// The format is load-bearing, not cosmetic: standard log analysis (GoAccess,
-// ELK, …) reads the edge without a custom parser. The URI is logged off r
-// unmodified — nothing request-shaped is credential-class any more
-// (docs/d085), so there is nothing left to scrub.
-func logCombinedRequestURI(r *http.Request, status int, size int) {
-	logAccess(r, status, size, time.Time{})
-}
-
-// logAccess writes the stock Combined Log Format line and hands the same
-// facts to the sink as fields (docs/d155: STATUS, BYTES and DURATION_MS ride
-// beside MESSAGE, because journald parses nothing out of a stream line).
+// logAccess renders one request as the access record (d269). The status is
+// the caller's: only it knows what it committed, and on the hijacked and
+// full-duplex paths net/http never saw it.
 func logAccess(r *http.Request, status int, size int, start time.Time) {
 	remoteAddr := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
 		remoteAddr = host
 	}
-	ts := time.Now().Format("02/Jan/2006:15:04:05 -0700")
-	requestLine := fmt.Sprintf("%s %s %s", r.Method, accessURI(r), r.Proto)
 	referrer := r.Referer()
 	if referrer == "" {
 		referrer = "-"
@@ -319,15 +291,18 @@ func logAccess(r *http.Request, status int, size int, start time.Time) {
 	if userAgent == "" {
 		userAgent = "-"
 	}
-	fields := []journalField{
-		{"STATUS", strconv.Itoa(status)},
-		{"BYTES", strconv.Itoa(size)},
-	}
-	if !start.IsZero() {
-		fields = append(fields, journalField{"DURATION_MS", strconv.FormatInt(time.Since(start).Milliseconds(), 10)})
-	}
-	activeSink.emit(sevInfo, fmt.Sprintf("%s - - [%s] %s %d %d %q %q",
-		remoteAddr, ts, requestLine, status, size, referrer, userAgent), fields)
+	accessRecord{
+		Role:       roleExit,
+		Status:     status,
+		Bytes:      size,
+		DurationMS: time.Since(start).Milliseconds(),
+		Method:     r.Method,
+		URI:        accessURI(r),
+		Proto:      r.Proto,
+		Remote:     remoteAddr,
+		Referrer:   referrer,
+		UserAgent:  userAgent,
+	}.emit()
 }
 
 // accessURI is what the access line logs. The tunnel and health paths carry
@@ -363,11 +338,12 @@ func accessURI(r *http.Request) string {
 // already authenticated, so no extra oracle is handed out. Operators debug
 // unknown-path mistakes from the proxy logs, not the response.
 func writeFunnel404(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusNotFound)
 	_, _ = fmt.Fprintln(w, "404 page not found")
-	logCombinedRequestURI(r, http.StatusNotFound, len("404 page not found\n"))
+	logAccess(r, http.StatusNotFound, len("404 page not found\n"), start)
 }
 
 // ---------------------------------------------------------------------------

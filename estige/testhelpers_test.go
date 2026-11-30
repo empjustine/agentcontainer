@@ -368,8 +368,8 @@ func upgradeEchoHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	// One-shot echo, then return: net/http closes the conn, the
 	// requesting relay observes a clean upstream EOF, and its handler
-	// (with the VPN-R13 CLF line) can complete. A fixture that kept
-	// echoing would hold that relay open forever.
+	// (which writes the VPN-R13 access record) can complete. A fixture that
+	// kept echoing would hold that relay open forever.
 	buf := make([]byte, 4096)
 	n, err := brw.Read(buf)
 	if err == nil && n > 0 {

@@ -141,7 +141,7 @@ func TestH2WindowedEndToEnd(t *testing.T) {
 	waitForLog(t, logBuf, "refused h2-post-unbounded at request initiation")
 	waitForLog(t, logBuf, "transport=h2-post-windowed")
 	waitForLog(t, logBuf, "carriers=h2-post-unbounded")
-	if n := strings.Count(logBuf.String(), "POST /vpn HTTP/1.1"); n < 3 {
+	if n := strings.Count(logBuf.String(), `method=POST uri="/vpn" proto=HTTP/1.1`); n < 3 {
 		t.Fatalf("exit logged %d windows, want at least 3; log:\n%s", n, logBuf.String())
 	}
 }
