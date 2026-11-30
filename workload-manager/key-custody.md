@@ -38,11 +38,11 @@ The short answer:
   encrypting RAM, or preventing the seizure.
 
 This note develops the cold-boot and DMA rows of the
-[availability and threat register](quadronegro-availability-and-threats.md)
-and the key hierarchy in the [storage note](storage-overlay.md); nothing was
+[availability and threat register](../quadronegro/quadronegro-availability-and-threats.md)
+and the key hierarchy in the [storage note](../juntapanelas/storage-overlay.md); nothing was
 run, and the hardware questions are the ones the register already lists. Read it
 before choosing where the unlock credential lives: it assumes the unlock chain of
-[the candidate design](quadronegro-at-home-design.md) and it does not cover
+[the candidate design](../quadronegro/quadronegro-at-home-design.md) and it does not cover
 rotation, the operator's password manager or the pool's own key slots.
 
 ## Split the threat by machine state
@@ -184,7 +184,7 @@ What actually helps, in order of value:
    cold-booted image is not readable on another machine (a warm reset is the
    edge case to check). A confidential VM (SEV-SNP or TDX) for the daemon goes
    further and protects it from the host — at the cost of the host's ability to
-   inspect it, which the [VM note](microvm-composition.md) treats as a feature.
+   inspect it, which the [VM note](../androidfied-bazzite/microvm-composition.md) treats as a feature.
 5. **Physical controls.** Chassis intrusion switch wired to power-off, tamper
    evidence, and — where the threat justifies it — soldered or epoxy-covered
    memory. These raise cost and give notice; they do not make the attack

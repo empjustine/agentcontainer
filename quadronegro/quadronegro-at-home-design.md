@@ -22,8 +22,8 @@ would need, and how to migrate without risking the Btrfs filesystem. It is a
 proposal, not an applied decision, and no unit, manifest or script was changed
 for it. It does not re-derive the audit's findings, and it leaves the
 workload-side questions to [multi-uid access](multi-uid-data-access.md),
-[workload isolation and egress](workload-isolation-and-egress.md) and
-[declarative workload provisioning](workload-provisioning.md). Read it with the
+[workload isolation and egress](../androidfied-bazzite/workload-isolation-and-egress.md) and
+[declarative workload provisioning](../workload-manager/workload-provisioning.md). Read it with the
 audit in hand: the vocabulary for the three-script lifecycle, the parked pool and
 the members comes from there, and the allocator's own decisions live in the
 dotfiles tree's `docs/declarative-upkeep.md`.
@@ -57,7 +57,7 @@ semantic shortcut.
 | periodic upkeep        | `upkeep-everything-2.py`                                                  | maintenance jobs that require the mount; no unlock/lock responsibility                                           |
 | shutdown               | systemd unit ordering plus a shutdown-only manifest                       | quiesce, stop, sync, unmount, close; fail loudly                                                                 |
 
-This follows the conclusion already in [files and volumes](files-and-volumes.md):
+This follows the conclusion already in [files and volumes](../juntapanelas/files-and-volumes.md):
 an udisks mount has no systemd unit, so `RequiresMountsFor=` cannot order
 the container chain. Use fstab with `x-systemd.automount`, an explicit
 `.mount` unit, or `systemd-mount` so the mount is systemd-known.

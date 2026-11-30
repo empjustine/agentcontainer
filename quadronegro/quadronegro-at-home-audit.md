@@ -92,7 +92,7 @@ pinned because the scripts use the older `infisical secrets get` spelling.
 The README is correct about the dependency chain: `udisksctl unlock` goes
 through D-Bus, udisksd, polkit and libblockdev before reaching cryptsetup. That
 worked and still works where udisksd is available. It is not a systemd-known
-mount, however. As [files and volumes](files-and-volumes.md) records,
+mount, however. As [files and volumes](../juntapanelas/files-and-volumes.md) records,
 `RequiresMountsFor=` only attaches to mount units in the same manager, so an
 udisks mount gives no ordering edge for containers or shutdown. The direct
 `cryptsetup luksOpen` variant removes the daemon dependency for unlocking but
@@ -150,7 +150,7 @@ container manager stops first.
 
 ## What the prior art already answers
 
-- [Files and volumes](files-and-volumes.md) and
+- [Files and volumes](../juntapanelas/files-and-volumes.md) and
   the dotfiles tree's `docs/research/upkeep-mapping.md` already conclude that udisks-mounted
   disks lack the systemd mount unit needed by `RequiresMountsFor=`, that
   Quadlet containers can stop gracefully with `StopTimeout=`, and that a

@@ -18,7 +18,7 @@ segmentation works over NFS and SFTP, and whether `systemd-homed` is the
 right mechanism. It is a draft design note, not an installed change.
 
 The companion documents are [the candidate quadronegro design](quadronegro-at-home-design.md),
-[the audit](quadronegro-at-home-audit.md), [files and volumes](files-and-volumes.md)
+[the audit](quadronegro-at-home-audit.md), [files and volumes](../juntapanelas/files-and-volumes.md)
 and the dotfiles tree's `docs/declarative-upkeep.md`. Read it before writing a
 sysusers, ACL or idmapped-mount change: it assumes the `/var/mnt/quadronegro`
 layout of the candidate design and the subid window this host already allocates.
@@ -260,7 +260,7 @@ What a view does and does not settle:
   stays wrong and `:ro,z` discipline stays mandatory.
 - it does not move the boundary. Creating these mounts is root work, so they
   belong to the system manager and the rootful side of the split, never to the
-  per-user rootless runtime that [workload provisioning](workload-provisioning.md)
+  per-user rootless runtime that [workload provisioning](../workload-manager/workload-provisioning.md)
   keeps unprivileged. The privilege is a static mount declaration rather than
   a container capability, but it is still root, and that is why this is not
   the default shape for the workload path.
@@ -353,7 +353,7 @@ crash is `EIO` for every consumer, and SELinux confines it to `fusefs_t` policy.
 All of it is mainline — no kernel module and no kernel build, which is what
 killed the out-of-tree route (Ubuntu's `shiftfs`) before idmapped mounts
 landed. The Landlock half, and the rest of the host's LSM stack, is analysed in
-[workload isolation](workload-isolation-and-egress.md#the-stackable-lsms).
+[workload isolation](../androidfied-bazzite/workload-isolation-and-egress.md#the-stackable-lsms).
 
 ## Worked example: uid 10200, workload u0_a200
 

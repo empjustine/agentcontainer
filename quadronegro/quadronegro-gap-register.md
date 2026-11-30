@@ -84,7 +84,7 @@ somebody proposes the layer, not before.
 
 ## Settled so far
 
-Four entries now carry an owner's answer rather than a proposal:
+Five entries now carry an owner's answer rather than a proposal:
 
 - **M1** — the pool is mounted continuously; maintenance is an explicit event that
   starts by stopping the writers. Recorded in
@@ -99,6 +99,7 @@ Four entries now carry an owner's answer rather than a proposal:
   object storage with an S3 facade (d263) and publishes no mountpoint, so the
   rule describes a layer nobody has built. It stays in _Deferred to a compatibility
   layer_ as reference, not as work.
+- **O7** — the storage core is byte transparent, distributed by multipath and several disks, with crypto as a separable layer and keys as workload identity. Recorded in [d263](../docs/d263-juntapanelas-is-byte-transparent-object-storage.md) and [d264](../docs/d264-gocryptfs-wire-is-a-separable-layer.md).
 - **A1** — the pool is named `quadronegro` everywhere. Recorded in
   [d260](../docs/d260-pool-is-named-quadronegro.md), which was retitled on the way
   in so its title and its `## Decision` read the same token the renderer enforces.
@@ -271,7 +272,7 @@ target now matches this entry.
 (the two-store claim it contradicts),
 `config/pool.json:18-30`, `quadronegro-render.py:139-150,362-374`,
 `config/upkeep/quadronegro.json:40-42`,
-[key-custody.md › What TPM sealing actually gives](key-custody.md#what-tpm-sealing-actually-gives),
+[key-custody.md › What TPM sealing actually gives](../workload-manager/key-custody.md#what-tpm-sealing-actually-gives),
 and
 [quadronegro-availability-and-threats.md › The host root volume is not the pool's problem](quadronegro-availability-and-threats.md#the-host-root-volume-is-not-the-pools-problem)
 — the rungs
@@ -390,10 +391,10 @@ the cheapest entry in the register and it unblocks A2 and A12.
 ### M4. `bin/workload-apply` and `config/workloads/*.json` are named, absent, and unreplaced · open
 
 **Where**
-[workload-provisioning.md › Two privilege domains, one applier](workload-provisioning.md#two-privilege-domains-one-applier),
-[workload-provisioning.md › The declaration](workload-provisioning.md#the-declaration),
-[workload-provisioning.md › What has to be built, and what must not be](workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
-[workload-provisioning.md › Open questions](workload-provisioning.md#open-questions).
+[workload-provisioning.md › Two privilege domains, one applier](../workload-manager/workload-provisioning.md#two-privilege-domains-one-applier),
+[workload-provisioning.md › The declaration](../workload-manager/workload-provisioning.md#the-declaration),
+[workload-provisioning.md › What has to be built, and what must not be](../workload-manager/workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
+[workload-provisioning.md › Open questions](../workload-manager/workload-provisioning.md#open-questions).
 
 **What** The provisioning note's worked example is an allocator job whose steps
 are `./bin/workload-apply apply --phase system config/workloads/promnesia.json`
@@ -415,7 +416,7 @@ working precedent to compare against; the code waits on the choice.
 ### M6. Five assert kinds the notes use do not exist in the assert library · open
 
 **Where**
-[workload-provisioning.md › Worked example: promnesia](workload-provisioning.md#worked-example-promnesia),
+[workload-provisioning.md › Worked example: promnesia](../workload-manager/workload-provisioning.md#worked-example-promnesia),
 `bin/upkeep_asserts.py:29-35`.
 
 **What** The provisioning note asserts `user_exists`, `subid_present`,
@@ -437,7 +438,7 @@ output, a connect attempt, or a container port mapping.
 ### M7. The `.owner` marker has no producer · open
 
 **Where**
-[workload-provisioning.md › Worked example: promnesia](workload-provisioning.md#worked-example-promnesia).
+[workload-provisioning.md › Worked example: promnesia](../workload-manager/workload-provisioning.md#worked-example-promnesia).
 
 **What** One assert reads `/var/mnt/quadronegro/workloads/promnesia/.owner` for
 the uid `10204`, which presumes something writes that file when a workload's
@@ -456,7 +457,7 @@ directory the workload can write is itself a decision.
 ### M8. The workload launcher and its Landlock domain are prose only · open
 
 **Where** [d262 › Decision](../docs/d262-every-workload-launcher-applies-a-landlock-domain.md#decision),
-[workload-isolation-and-egress.md › Minimum steps to start isolating](workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
+[workload-isolation-and-egress.md › Minimum steps to start isolating](../androidfied-bazzite/workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
 
 **What** DR-056 (now d262) records that the workload launcher applies a Landlock domain, and
 the isolation note specifies per-workload uids, slices and netns. No launcher
@@ -973,21 +974,23 @@ schema stops moving under the harness; leaving the rest as-is.
 
 **Start** `waits on A5`; the `allow_failure` half is `now`.
 
-### O7. d263 pins storage mechanics ahead of the storage design · open
+### O7. d263 pinned storage mechanics ahead of the storage design · resolved
 
-**Where** [d263 › Decision](../docs/d263-storage-core-gocryptfs-copies-degraded-domains.md#decision)
-(gocryptfs wire format, straight copies, degraded domains, S3 facade).
+**Where** [d263 › Decision](../docs/d263-juntapanelas-is-byte-transparent-object-storage.md#decision)
+(byte-transparent objects, straight copies, multipath and several disks, S3
+facade), [d264 › Decision](../docs/d264-gocryptfs-wire-is-a-separable-layer.md#decision).
 
-**What** A draft record decides four mechanisms of a storage layer whose own
-research notes are still comparing options (the layer split, per-block AEAD,
-FEC-over-ciphertext, the sharing model). The pool corpus does not depend on
-d263, so this is cheap to fix now and expensive later: if the design moves, the
-record has to be superseded rather than amended.
+**What** The record once decided gocryptfs inside the object format, straight
+copies, degraded domains and an S3 facade together, ahead of the notes that
+compare the layer split. The owner has since ruled on all four: the store is
+byte transparent and "distributed" means multipathing plus several disks, not
+availability zones; crypto is a separable gocryptfs-wire layer and inside the
+format is only an optimization; the key daemon is workload identity, not storage.
 
-**Settled by** Confirming the four are settled, or downgrading the record to a
-position paper until the design note it depends on leaves draft.
+**Settled by** d263 reworked and d264 added. The layers are independently
+replaceable and the record is a proposal rather than a position paper.
 
-**Start** `now`.
+**Start** done.
 
 ## Contradictions between notes
 
@@ -1115,7 +1118,7 @@ the import carry the work as found.
 ### Y2. The gate cannot see doc-named asserts that the library lacks · open
 
 **Where** `docs/spec-check.mjs`,
-[workload-provisioning.md › Worked example: promnesia](workload-provisioning.md#worked-example-promnesia),
+[workload-provisioning.md › Worked example: promnesia](../workload-manager/workload-provisioning.md#worked-example-promnesia),
 `bin/upkeep_asserts.py:29-35`.
 
 **What** M6 exists because nothing checks that a documented `assert` kind is
@@ -1251,9 +1254,9 @@ unowned is a compat layer's problem whenever it is built.
 ### M5. The uid/subid ledger has two incompatible shapes · partial
 
 **Where**
-[workload-provisioning.md › The shape of the answer](workload-provisioning.md#the-shape-of-the-answer),
-[workload-provisioning.md › The declaration](workload-provisioning.md#the-declaration),
-[workload-provisioning.md › What has to be built, and what must not be](workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
+[workload-provisioning.md › The shape of the answer](../workload-manager/workload-provisioning.md#the-shape-of-the-answer),
+[workload-provisioning.md › The declaration](../workload-manager/workload-provisioning.md#the-declaration),
+[workload-provisioning.md › What has to be built, and what must not be](../workload-manager/workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:174-215`,
 [README.md › Payload users](config/README.md#payload-users),
 `~/agentcontainer/androidfied-bazzite/android-user-create-example.sh`,
@@ -1347,7 +1350,7 @@ out.
 **And the rule contradicts two documents that were not touched.**
 [multi-uid-data-access.md › Idmapped views over subuid plumbing](multi-uid-data-access.md#idmapped-views-over-subuid-plumbing)
 and
-[workload-provisioning.md › Worked example: promnesia](workload-provisioning.md#worked-example-promnesia)
+[workload-provisioning.md › Worked example: promnesia](../workload-manager/workload-provisioning.md#worked-example-promnesia)
 both write
 `u0_a200:524288:65536` (the second as `promnesia:524288:65536`), and the former
 builds a worked example on that base: "gid 3003 in the namespace of the worked
@@ -1373,8 +1376,8 @@ renderer's member loop that nothing calls.
 ### A9. `"subid": "auto"` or a hand-written range · partial
 
 **Where**
-[workload-provisioning.md › The declaration](workload-provisioning.md#the-declaration),
-[workload-provisioning.md › What has to be built, and what must not be](workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
+[workload-provisioning.md › The declaration](../workload-manager/workload-provisioning.md#the-declaration),
+[workload-provisioning.md › What has to be built, and what must not be](../workload-manager/workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:196-215`,
 [README.md › The name and the range are both derived](config/README.md#the-name-and-the-range-are-both-derived).
 
@@ -1395,9 +1398,9 @@ document loses.
 
 **Where** [README.md › Payload users](config/README.md#payload-users)
 (`u0_a200` / uid 10200),
-[workload-isolation-and-egress.md › Minimum steps to start isolating](workload-isolation-and-egress.md#minimum-steps-to-start-isolating)
+[workload-isolation-and-egress.md › Minimum steps to start isolating](../androidfied-bazzite/workload-isolation-and-egress.md#minimum-steps-to-start-isolating)
 (`u0_syncthing` / 10201),
-[workload-provisioning.md › Worked example: promnesia](workload-provisioning.md#worked-example-promnesia)
+[workload-provisioning.md › Worked example: promnesia](../workload-manager/workload-provisioning.md#worked-example-promnesia)
 (`promnesia` / 10204),
 `quadronegro-render.py:174-179` (uid range 1000-59999, `USER_RE`).
 
@@ -1426,7 +1429,7 @@ then.
 
 **Where** `config/quadlet/syncthing-data.volume:16` and siblings
 (`/var/mnt/quadronegro/var/lib/<name>`),
-[workload-provisioning.md › Worked example: promnesia](workload-provisioning.md#worked-example-promnesia)
+[workload-provisioning.md › Worked example: promnesia](../workload-manager/workload-provisioning.md#worked-example-promnesia)
 (`/var/mnt/quadronegro/workloads/<name>`),
 [multi-uid-data-access.md › Idmapped views over subuid plumbing](multi-uid-data-access.md#idmapped-views-over-subuid-plumbing),
 [multi-uid-data-access.md › and gid together, so neither side is left at overflow](multi-uid-data-access.md#and-gid-together-so-neither-side-is-left-at-overflow)
@@ -1448,7 +1451,7 @@ follow.
 
 **Where** `quadronegro-render.py:184-190`,
 [README.md › Payload users](config/README.md#payload-users),
-[workload-isolation-and-egress.md › Minimum steps to start isolating](workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
+[workload-isolation-and-egress.md › Minimum steps to start isolating](../androidfied-bazzite/workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
 
 **What** The renderer refuses any home that is not `/var/home/<name>` or
 `/home/<name>`, and the README gives the reason (the pool is never a home, so a

@@ -23,9 +23,9 @@ annotated reference copies of the units that used to be hand-written. Read it
 before changing a UUID, a mount point or a payload range, because no fact is
 typed twice and the renderer rejects a declaration it cannot derive. The
 reasoning behind the pool's shape is not here — [the candidate
-design](../../quadronegro-at-home-design.md) and [the gap
-register](../../quadronegro-gap-register.md) own it, and
-[d260](../../../docs/d260-pool-is-named-quadronegro.md) owns the name.
+design](../quadronegro-at-home-design.md) and [the gap
+register](../quadronegro-gap-register.md) own it, and
+[d260](../../docs/d260-pool-is-named-quadronegro.md) owns the name.
 
 This directory holds **one declaration** and the **annotated reference copies**
 of what used to be hand-written units. The installed units are generated, not
@@ -93,15 +93,17 @@ systemd-escape -p --suffix=mount /var/mnt/quadronegro
 The renderer computes the same name and refuses a mount point containing a
 hyphen: systemd escapes `-` as `\x2d` in path-derived names, so a hyphenated
 pool would put a backslash in every filename and every `after` edge
-([d260](../../../docs/d260-pool-is-named-quadronegro.md)).
+([d260](../../docs/d260-pool-is-named-quadronegro.md)).
 
 ### Payload users
 
 > **Compatibility-layer reference only — nothing here applies to the pool today.**
 
-The storage core is object storage with an S3 consumer facade
-([d263](../../../docs/d263-storage-core-gocryptfs-copies-degraded-domains.md)), which
-discounts POSIX metadata on purpose, and the workload side dropped its visible
+The storage core is juntapanelas, byte-transparent object storage with an S3
+consumer facade ([d263](../../docs/d263-juntapanelas-is-byte-transparent-object-storage.md)),
+with the crypto layer separable beside it
+([d264](../../docs/d264-gocryptfs-wire-is-a-separable-layer.md)); POSIX metadata is
+discounted on purpose, and the workload side dropped its visible
 mountpoints the same way: **the pool publishes no mountpoint**, and a workload that
 needs a path mounts it itself. So there is no payload identity to create, no home
 to hand out and no subid range to write until some compatibility layer offers POSIX
@@ -134,7 +136,7 @@ identity.
 #### The name and the range are both derived
 
 Two conventions, borrowed from this unit's own Android profile work
-(`android-user-create-example.sh`, and [d252](../../../docs/d252-androidfied-bazzite.md)
+(`android-user-create-example.sh`, and [d252](../../docs/d252-androidfied-bazzite.md)
 for the reasoning), so that neither number is
 a decision anybody has to remember:
 
@@ -255,8 +257,8 @@ secret in the TPM was judged unreliable, because an atomic/ostree host moves the
 measured boot state under its own updates and a sealed secret then needs the
 escape hatch anyway — at the worst moment, during a boot that has to come back up.
 A passphrase also keeps working through a cleared TPM, a firmware change and a
-rebuilt machine. [Key custody](../../key-custody.md) carries the reasoning and
-the limits; [the gap register](../../quadronegro-gap-register.md) M2 records the
+rebuilt machine. [Key custody](../../workload-manager/key-custody.md) carries the reasoning and
+the limits; [the gap register](../quadronegro-gap-register.md) M2 records the
 decision and what it leaves unowned.
 
 What follows is therefore **a deferred option, not the direction**. It is kept

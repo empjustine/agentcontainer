@@ -25,13 +25,13 @@ the network attachment, the pool membership and the assertions that prove it.
 It is a design sketch with a worked `promnesia` example, not an installed
 change.
 
-The companion documents are [multi-uid access](multi-uid-data-access.md), which
+The companion documents are [multi-uid access](../quadronegro/multi-uid-data-access.md), which
 owns the uid/ACL/bind-mount detail, [workload isolation and
-egress](workload-isolation-and-egress.md), which owns the netns/VLAN/UPnP
-detail, [the pool design](quadronegro-at-home-design.md) and [its availability
-register](quadronegro-availability-and-threats.md), and the dotfiles tree's `docs/declarative-upkeep.md`, which owns the job schema. Read it
+egress](../androidfied-bazzite/workload-isolation-and-egress.md), which owns the netns/VLAN/UPnP
+detail, [the pool design](../quadronegro/quadronegro-at-home-design.md) and [its availability
+register](../quadronegro/quadronegro-availability-and-threats.md), and the dotfiles tree's `docs/declarative-upkeep.md`, which owns the job schema. Read it
 before materialising a workload by hand: it assumes the uid and ACL model of
-[multi-uid access](multi-uid-data-access.md) and the provisioning vocabulary
+[multi-uid access](../quadronegro/multi-uid-data-access.md) and the provisioning vocabulary
 (`RequiresMountsFor=`, lingering, subid ranges) is already familiar.
 
 ## What is manual today
@@ -178,7 +178,7 @@ What each field means, and the non-obvious ones:
   is broken by `bridge` and only works with `host`, `pasta` or
   `macvlan:<vlan>`, so `plan` should warn when a self-describing client asks for
   a shape that hides its address (see [isolation and
-  egress](workload-isolation-and-egress.md)).
+  egress](../androidfied-bazzite/workload-isolation-and-egress.md)).
 - `pool.target` is the state target the workload joins (`PartOf=`), which is
   what makes "stop the pool, stop its writers" true for a workload added later.
 - `retain` is the reclaim policy, defaulting to true — the materialiser never

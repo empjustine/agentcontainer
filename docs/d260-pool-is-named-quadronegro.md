@@ -49,8 +49,8 @@ spec id or document name.
 ## Consequences
 
 `config/`, the dotfiles tree's `config/upkeep/quadronegro.json` and
-its `quadronegro-*` jobs, `/var/mnt/quadronegro`, and the three research notes
-with their ids all moved in one step; the examples stay uninstalled, so the
+its `quadronegro-*` jobs, `/var/mnt/quadronegro`, and the pool notes with
+their ids all moved in one step; the examples stay uninstalled, so the
 rename was a documentation change. The meme keeps working where it belongs, and
 a future component cannot inherit the product name by accident.
 

@@ -24,7 +24,7 @@ device mix, and how much local access a physical opponent needs at each rung of
 the ladder. It is a register, not an installed change: no unit, example or
 manifest was altered for it except where the corrections in the second section
 say so, and the workload-side isolation and egress questions belong to
-[workload isolation and egress](workload-isolation-and-egress.md). The shape
+[workload isolation and egress](../androidfied-bazzite/workload-isolation-and-egress.md). The shape
 itself is in [the candidate design](quadronegro-at-home-design.md) and
 [the audit](quadronegro-at-home-audit.md).
 
@@ -34,7 +34,7 @@ Evidence is the systemd source at `054ca239`
 btrfs-progs profile tables; no claim here is a live-host claim, because the
 audit host has no `systemctl`, `cryptsetup` or `btrfs`. Read it before deciding
 anything about degraded-domain behaviour: it assumes the member layout of the
-candidate design, and [key custody](key-custody.md) develops the cold-boot and
+candidate design, and [key custody](../workload-manager/key-custody.md) develops the cold-boot and
 DMA rows.
 
 ## Corrections this round adds to the record
@@ -366,7 +366,7 @@ someday", which the repository README already acknowledges.
 ### Key custody
 
 The choice between TPM-sealed credentials and a remote injector, and what
-either does against cold boot, is developed in [key custody](key-custody.md):
+either does against cold boot, is developed in [key custody](../workload-manager/key-custody.md):
 the TPM protects a stolen disk and a tampered boot, the injector only adds
 value when it attests the caller, and cold boot defeats both while the pool is
 open.

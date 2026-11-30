@@ -48,7 +48,7 @@ in its record, because those three decide most of the answers.
   tests, because they exercise code rather than establish a host fact; only the
   vault's ability to answer narrowly is still owed, and another unit owns it.
 - **A host-side view scoped to one profile**, its `allow_other` line, and the
-  per-grant systemd mount unit. Stood down: the store supplies a mount that
+  per-grant systemd mount unit. Stood down: gocryptfs-wire supplies a view that
   belongs to the workload's own user (R6), so no host-wide view exists to scope.
 - **An interactive shell as the start path, and a device group for performance.**
   Stood down by decision (d256); no measurement is taken of a thing the design

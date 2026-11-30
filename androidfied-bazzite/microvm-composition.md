@@ -18,7 +18,7 @@ tags: ["research", "workloads", "microvm", "isolation"]
 
 # VMs and microVMs: trust direction, krun networking, virtio-fs and distribution
 
-The [storage note](storage-overlay.md) ends with an open question — is host
+The [storage note](../juntapanelas/storage-overlay.md) ends with an open question — is host
 root inside the threat model? The answer for this pool is **no, and that is
 deliberate**. The host is trusted, the guest is not, and being able to inspect
 a guest is a feature rather than a leak. This revision says so explicitly,

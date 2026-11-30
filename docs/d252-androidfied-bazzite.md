@@ -92,8 +92,8 @@ storage story is context rather than a source of requirements.
 - **Scoped storage behind a FUSE view.** A shared tree surfaces to one app
   through a view that carries only the granted mode. Android runs that view
   per-app, inside the app's own mount namespace — and that placement, not the
-  view, is the mechanism adopted: the store supplies each workload a
-  POSIX-compatible mount that belongs to the workload's own user, so the host
+  view, is the mechanism adopted: the crypto layer supplies each workload a
+  POSIX-compatible view over the store that belongs to the workload's own user, so the host
   mounts nothing on anybody's behalf. A host-side view was the first draft's
   shape and it cannot be scoped: FUSE serves one account or, with `allow_other`,
   every account on the host.
@@ -130,7 +130,7 @@ unit and owns that socket ([d258](d258-workload-manager.md)).
 - Durable state has exactly one place to be. A profile's home is memory-backed
   and emptied by a reboot, so a profile cannot accidentally treat its home as the
   store — which also means every workload's persistence path is
-  object-storage-shaped, and the mechanics of that side are quadronegro's.
+  object-storage-shaped, and the mechanics of that side are juntapanelas' and gocryptfs-wire's.
 - File separation is structural: one profile's leaked environment cannot read
   another's, because it cannot read another's home. Secret separation is structural
   on the read path — a workload asks over its own socket and the issuer resolves the
@@ -159,7 +159,7 @@ unit and owns that socket ([d258](d258-workload-manager.md)).
   `allow_other` widens it to every account on the host, and the widened form is
   the only one a second profile can read. It also forces a global
   `/etc/fuse.conf` edit and a unit per grant to achieve what one key and one
-  mount already achieve. The store supplies that mount; the host mounts nothing.
+  mount already achieve. The crypto layer supplies that view; the host mounts nothing.
 - **A session helper.** A setuid or polkit-guarded command to start a workload
   as a profile. The operator's own `sudo machinectl shell` does the job, so the
   helper would have been an elevation surface with no contract behind it.

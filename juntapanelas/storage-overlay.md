@@ -32,12 +32,12 @@ distributed filesystems are reference only. This one takes three further cuts:
 
 Nothing here was run against a live host. MooseFS claims are from the 4.59.2
 tree, Longhorn/Rook/Garage claims from their documentation, and the pool facts
-from the [audit](quadronegro-at-home-audit.md) and
-[design](quadronegro-at-home-design.md) notes in this tree, and the threat
-boundary from [its availability register](quadronegro-availability-and-threats.md).
+from the [audit](../quadronegro/quadronegro-at-home-audit.md) and
+[design](../quadronegro/quadronegro-at-home-design.md) notes in this tree, and the threat
+boundary from [its availability register](../quadronegro/quadronegro-availability-and-threats.md).
 It does not decide what a workload sees or how bytes are sealed and shared —
 [file-level sharing and per-folder durability markers](sharing-and-durability.md)
-owns the write path, and [VMs and microVMs](microvm-composition.md) owns the
+owns the write path, and [VMs and microVMs](../androidfied-bazzite/microvm-composition.md) owns the
 guest boundary. Read it before picking a storage mechanism for a workload: it
 assumes the pool's member layout from the candidate design and treats the
 abstraction ladder as the constraint on what a workload may ask for.
@@ -93,16 +93,16 @@ specified in [sharing and durability](sharing-and-durability.md).
 The eight properties, restated at the rung where they are cheapest to satisfy.
 The earlier draft's wording is kept where it still applies.
 
-| id  | as stated                                     | cheapest form                                                                                                                                                                                                         | what is cut                                            |
-| --- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| R1  | file-level encryption over plain files        | one encrypted object per file plus a per-directory manifest that is itself a plain file                                                                                                                               | chunk stores, packing, cluster namespace               |
-| R2  | per-volume keys, need-to-know                 | one gocryptfs-format master key per volume, wrapped by the offline root key; a local key daemon selects the volume by caller (custody in [key custody](key-custody.md)); a separate trust domain is a separate volume | KMS service, per-client agents, network auth           |
-| R3  | FEC plus redundant copies                     | copies across failure domains for availability; per-segment ciphertext digests for identity and repair; PAR2-style parity over the ciphertext (~1 % overhead) for bitrot                                              | EC across servers, rack-aware layout, k+m shard tables |
-| R4  | restore from alternatives, verifiably         | a verifier that walks manifests, checks roots and block hashes, restores any object from any copy, repairs bitrot from its parity, and reports what is unrecoverable                                                  | replication topology, per-server chunk maps            |
-| R5  | parallel ops over cold cloud and slow USB SMR | two queue classes with per-device concurrency, and one upload/download queue per provider                                                                                                                             | global scheduler, cluster load balancing               |
-| R6  | dynamic expansion and removal                 | drain a device: copy, verify, wipe; no rebalance across nodes                                                                                                                                                         | device removal inside a multi-device filesystem, CRUSH |
-| R7  | per-object/folder tiering                     | three states (hot, cold, trash) plus an age rule per directory                                                                                                                                                        | general policy language, labels, export groups         |
-| R8  | ACLs and uid/gid mapping                      | mode, owner and POSIX ACL entries in the manifest, resolved per workload at mount — **only for the `files` rung**                                                                                                     | network idmapping domains, per-subnet identity         |
+| id  | as stated                                     | cheapest form                                                                                                                                                                                                                                | what is cut                                            |
+| --- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| R1  | file-level encryption over plain files        | one encrypted object per file plus a per-directory manifest that is itself a plain file                                                                                                                                                      | chunk stores, packing, cluster namespace               |
+| R2  | per-volume keys, need-to-know                 | one gocryptfs-format master key per volume, wrapped by the offline root key; the workload identity selects the volume by caller (custody in [key custody](../workload-manager/key-custody.md)); a separate trust domain is a separate volume | KMS service, per-client agents, network auth           |
+| R3  | FEC plus redundant copies                     | copies across declared domains for durability; per-segment ciphertext digests for identity and repair; PAR2-style parity over the ciphertext (~1 % overhead) for bitrot                                                                      | EC across servers, rack-aware layout, k+m shard tables |
+| R4  | restore from alternatives, verifiably         | a verifier that walks manifests, checks roots and block hashes, restores any object from any copy, repairs bitrot from its parity, and reports what is unrecoverable                                                                         | replication topology, per-server chunk maps            |
+| R5  | parallel ops over cold cloud and slow USB SMR | two queue classes with per-device concurrency, and one upload/download queue per provider                                                                                                                                                    | global scheduler, cluster load balancing               |
+| R6  | dynamic expansion and removal                 | drain a device: copy, verify, wipe; no rebalance across nodes                                                                                                                                                                                | device removal inside a multi-device filesystem, CRUSH |
+| R7  | per-object/folder tiering                     | three states (hot, cold, trash) plus an age rule per directory                                                                                                                                                                               | general policy language, labels, export groups         |
+| R8  | ACLs and uid/gid mapping                      | mode, owner and POSIX ACL entries in the manifest, resolved per workload at mount — **only for the `files` rung**                                                                                                                            | network idmapping domains, per-subnet identity         |
 
 R8 shrinks with the ladder: `git` and `object` workloads have no uid/gid
 problem at all, and their access control is the KEK plus the prefix policy.
@@ -155,7 +155,7 @@ a lost device takes the object and its parity together, and a copy is still the
 only thing that survives that. The write barrier acknowledges only the copies
 that exist (`-ack<K>` in the sharing note); the remaining copies are made by a
 background scrub job and the gap is recorded, never hidden. The composition is:
-**copies for availability, authenticated ciphertext for integrity, PAR2 for
+**copies for durability, authenticated ciphertext for integrity, PAR2 for
 bitrot, and no erasure coding across domains.**
 
 ### AEAD, digests and what each one proves
@@ -289,21 +289,20 @@ chunkservers" problem in a different costume.
 
 ## The minimal system
 
-Five pieces, one process boundary, four optional fronts. Copies and parity are
+Four pieces, one process boundary, four optional fronts. Copies and parity are
 **one** durability layer: they share the object boundary, the domain model, the
 commit record, the verify/repair loop and the failure semantics, and splitting
 them creates two commit points for one decision.
 
-| piece         | job                                                                                            | smallest implementation                                                                                                                                           |
-| ------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| object format | one file → gocryptfs header + 4 KiB ciphertext blocks (+ optional PAR2 set) + sidecar manifest | per-block nonce stored in the block, AAD binds block number and file id; version, Merkle root, signature and policy live in the manifest                          |
-| index         | resolve object, copies, keys, state                                                            | SQLite cache over manifests; optionally replicated encrypted to a managed store                                                                                   |
-| key daemon    | hold the root key, unwrap volume keys, select by caller                                        | systemd service, credential-loaded root key, unix socket, uid check                                                                                               |
-| backends      | read/write on each medium                                                                      | two classes for v1: file-backed `data_dir` on local devices, and cloud object storage as the cold tier; USB/SMR append-only pack stays a policy on the file class |
-| durability    | copies, parity, placement, tier, drain, verify, repair                                         | a policy per directory; a placement table; the PAR2 codec as a library; a timer job that reports like `restic check --read-data`                                  |
+| piece         | job                                                                | smallest implementation                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| object format | one object → opaque bytes (+ optional PAR2 set) + sidecar manifest | no header is required; the manifest carries version, digest, parity and any fields a layer above uses                                                             |
+| index         | resolve object, copies, state                                      | SQLite cache over manifests; optionally replicated encrypted to a managed store                                                                                   |
+| backends      | read/write on each medium                                          | two classes for v1: file-backed `data_dir` on local devices, and cloud object storage as the cold tier; USB/SMR append-only pack stays a policy on the file class |
+| durability    | copies, parity, placement, tier, drain, verify, repair             | a policy per directory; a placement table; the PAR2 codec as a library; a timer job that reports like `restic check --read-data`                                  |
 
 Fronts, each enabled only when a rung exists: an S3-compatible endpoint for
-`object`, a FUSE mount for `files`, a LUKS'd LV/zvol for `block`, and nothing at
+`object`, a FUSE view supplied by the crypto layer for `files`, a LUKS'd LV/zvol for `block`, and nothing at
 all for `git` (a bare repository in a bucket is enough). A WebDAV facade is an
 optional fallback for clients that cannot speak the bucket API; it is another
 adapter over the same durability layer, not a second storage system. The
@@ -470,7 +469,7 @@ engine design would otherwise guess at, and it is reversible.
    not optional.
 4. **Parity stays with its object.** A repair that reads parity from cold
    storage takes as long as the object does; keep the parity set next to the
-   object, and treat copies as the availability mechanism, not parity.
+   object, and treat copies as the durability mechanism, not parity.
 5. **Cold retrieval is not POSIX.** Object stores make you ask, wait, then
    read. Model a retrieval state and let reads block with a deadline, or expose
    `recall` and accept that the POSIX view is warm-only.
@@ -549,7 +548,7 @@ rebuilt without the key.
    and how many may fail at once?
 5. Is host root inside the threat model? If yes, per-volume keys protect
    against the provider and a stolen disk only. Settled for this pool in the
-   [VM note](microvm-composition.md): the host is trusted on purpose, and
+   [VM note](../androidfied-bazzite/microvm-composition.md): the host is trusted on purpose, and
    inspecting a guest is a feature.
 6. How long may a cold read block, and is a two-step `recall` acceptable?
 7. Is deduplication wanted? Cross-domain dedup is forbidden by the domain

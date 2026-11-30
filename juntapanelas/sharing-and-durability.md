@@ -19,7 +19,7 @@ in the stack? It does not cover the index, the abstraction ladder or a
 workload's view of the pool — [the smallest single-node storage
 system](storage-overlay.md) owns those — and it assumes the gocryptfs
 volume-and-domain vocabulary of [the candidate
-design](quadronegro-at-home-design.md). Read it before designing the write path,
+design](../quadronegro/quadronegro-at-home-design.md). Read it before designing the write path,
 because the marker contract here is the specification that path must satisfy.
 
 ## Short answers
@@ -570,7 +570,7 @@ Keep it as a measured option for a bulk-media rung, not as the default.
 
 `virtio-fs` exports a **plain directory**, not the FUSE view: stacking FUSE on
 FUSE costs the file-handle fast path, DAX and a second round of xattr mapping,
-as the [VM note](microvm-composition.md) records. The consequence for this
+as the [VM note](../androidfied-bazzite/microvm-composition.md) records. The consequence for this
 design is blunt: **a plain-directory export bypasses the policy point**, so
 markers are not enforced for writes that enter through `virtio-fs`. A VM that
 needs marker semantics has three options: run the object client inside the
@@ -1395,6 +1395,6 @@ a permanently degraded Garage device model with scrub-owned rebalance, composefs
 metadata committed through its own slow ack barrier, and an S3 facade over
 durability with rclone as the client. The sharing comparison is grounded in the
 virtiofsd, libkrun and FUSE material cited in the
-[VM note](microvm-composition.md); the marker contract is new. No daemon was
+[VM note](../androidfied-bazzite/microvm-composition.md); the marker contract is new. No daemon was
 built, no marker was exercised, no device domain was created, and no host was
 queried.
