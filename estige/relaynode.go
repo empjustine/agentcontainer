@@ -367,7 +367,8 @@ func newRelayNode(cfg relayConfig) *relayNode {
 	return &relayNode{cfg: cfg, live: newLiveRegistry(), budget: newDialBudget()}
 }
 
-// Provisional until a node measures its own edge (d073 §13's spike rule): the
+// Provisional until a node measures its own edge (d073's spike-before-a-
+// constant rule): the
 // exit is the one peer every relay shares, so a local burst must not become its
 // connection storm (d136 named the shape for the carrier ladder).
 const (
@@ -790,6 +791,10 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 	// ALPN probe and its carrier dial all belong to the one session that
 	// holds it.
 	if err := c.budget.acquire(dialCtx); err != nil {
+		// Any other failure in this function reaches /healthz through
+		// noteError; a wait that gave up must too, or the only surface that
+		// reports tunnel failures stays silent about saturation.
+		c.noteError(err)
 		return nil, fmt.Errorf("tunnel dial budget: %w", err)
 	}
 	taken := true
@@ -1165,6 +1170,11 @@ func (c *relayNode) handleSOCKS(connCtx context.Context, conn net.Conn) {
 		socksReply(conn, socksRepForTunnelErr(err))
 		return
 	}
+	// The budget's queue wait is unbounded and runs inside the one absolute
+	// deadline this door armed at entry, so re-arm it: a request that queued
+	// past the window would otherwise establish a tunnel and then fail to
+	// write its reply — an exit connection paid for and thrown away (d270).
+	_ = conn.SetDeadline(time.Now().Add(socksHandshakeTimeout))
 	// BND.ADDR/BND.PORT 0.0.0.0:0 — the bound address is meaningless when
 	// the real one is behind the tunnel.
 	if _, err := conn.Write([]byte{socksVersion, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0}); err != nil {

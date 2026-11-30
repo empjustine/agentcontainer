@@ -30,7 +30,7 @@ func TestDialBudgetPacesEveryConnection(t *testing.T) {
 
 	const dials = 4
 	start := time.Now()
-	for i := 0; i < dials; i++ {
+	for range dials {
 		if _, err := paced(t.Context(), "tcp", "127.0.0.1:1"); err == nil {
 			t.Fatal("the fake dial must not report a connection")
 		}
@@ -65,7 +65,7 @@ func TestDialBudgetAbandonsAPacedWait(t *testing.T) {
 // wait on its context; freeing one admits the waiter.
 func TestDialBudgetHoldsSixLiveTunnels(t *testing.T) {
 	budget := newDialBudget()
-	for i := 0; i < relayDialInFlight; i++ {
+	for i := range relayDialInFlight {
 		if err := budget.acquire(t.Context()); err != nil {
 			t.Fatalf("slot %d: %v", i, err)
 		}
@@ -90,7 +90,7 @@ func TestDialBudgetHoldsSixLiveTunnels(t *testing.T) {
 // every tunnel path reaches, and a second Close must not hand it back twice.
 func TestBudgetedStreamReturnsItsSlotOnce(t *testing.T) {
 	budget := newDialBudget()
-	for i := 0; i < relayDialInFlight; i++ {
+	for i := range relayDialInFlight {
 		if err := budget.acquire(t.Context()); err != nil {
 			t.Fatalf("slot %d: %v", i, err)
 		}
@@ -114,7 +114,7 @@ func TestOpenTunnelReturnsItsSlotOnFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	node := newRelayNode(relayConfig{tunnelURL: u})
-	for i := 0; i < relayDialInFlight+1; i++ {
+	for i := range relayDialInFlight + 1 {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		if _, err := node.openTunnel(ctx, "upstream.test:443"); err == nil {
 			cancel()
@@ -159,8 +159,8 @@ func TestRelayCapsLiveTunnelsAtSix(t *testing.T) {
 		_ = conn.SetReadDeadline(time.Time{})
 	}
 
-	var held []net.Conn
-	for i := 0; i < relayDialInFlight; i++ {
+	held := make([]net.Conn, 0, relayDialInFlight)
+	for range relayDialInFlight {
 		conn := rawDial(t, httpAddr)
 		connect(conn)
 		// A request in flight is what keeps each upstream handler parked in
@@ -195,6 +195,97 @@ func TestRelayCapsLiveTunnelsAtSix(t *testing.T) {
 	status, err := seventhReader.ReadString('\n')
 	if err != nil || !strings.Contains(status, " 200 ") {
 		t.Fatalf("the seventh CONNECT was never admitted: %q err=%v", status, err)
+	}
+}
+
+// deadlineWatch records every deadline a door arms. The SOCKS door arms one
+// absolute deadline at entry and must re-arm it after the budget's unbounded
+// wait (d270); the recorded sequence is the only way to see that without
+// holding a test open for the whole handshake window.
+type deadlineWatch struct {
+	net.Conn
+	mu    sync.Mutex
+	armed []time.Time
+}
+
+func (w *deadlineWatch) SetDeadline(at time.Time) error {
+	w.mu.Lock()
+	w.armed = append(w.armed, at)
+	w.mu.Unlock()
+	return w.Conn.SetDeadline(at)
+}
+
+func (w *deadlineWatch) deadlines() []time.Time {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]time.Time(nil), w.armed...)
+}
+
+// TestSOCKSRearmsItsDeadlineAfterTheBudgetWait is the regression guard for the
+// one door that armed an absolute deadline before the budget could make it
+// wait: the tunnel opens, and without the re-arm the SOCKS reply is written
+// against an expired deadline, throwing away exactly the exit connection the
+// budget exists to save.
+func TestSOCKSRearmsItsDeadlineAfterTheBudgetWait(t *testing.T) {
+	upstream := newChainUpstream(t)
+	upPort := portOf(t, upstream.Listener.Addr().String())
+	exit := tunnelTestServer(t, upstream)
+	front := newTLSFront(t, exit, false)
+
+	writeTestRelayJSON(t, front.URL+tunnelPath)
+	t.Setenv(envClientLabel, "socks-deadline")
+	cfg, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, false)
+	if err != nil {
+		t.Fatalf("relayConfigFromEnv: %v", err)
+	}
+	node := newRelayNode(cfg)
+
+	server, client := net.Pipe()
+	defer client.Close()
+	watch := &deadlineWatch{Conn: server}
+	go node.handleSOCKS(t.Context(), watch)
+
+	// RFC 1928: no-auth greeting, then CONNECT to a domain the suite resolves
+	// to the loopback upstream.
+	mustWrite(t, client, "\x05\x01\x00")
+	greeting := make([]byte, 2)
+	if _, err := io.ReadFull(client, greeting); err != nil {
+		t.Fatalf("greeting: %v", err)
+	}
+	target := testTargetAlias + ":" + strconv.Itoa(int(upPort))
+	request := make([]byte, 0, 5+len(testTargetAlias)+2)
+	request = append(request, socksVersion, 1, 0, 3, byte(len(testTargetAlias)))
+	request = append(request, testTargetAlias...)
+	request = append(request, byte(upPort>>8), byte(upPort))
+	mustWrite(t, client, string(request))
+
+	reply := make([]byte, 10)
+	_ = client.SetReadDeadline(time.Now().Add(10 * time.Second))
+	if _, err := io.ReadFull(client, reply); err != nil {
+		t.Fatalf("SOCKS reply after the tunnel opened: %v (target %s)", err, target)
+	}
+	if reply[1] != 0x00 {
+		t.Fatalf("SOCKS reply = %#x, want 0x00 success", reply[1])
+	}
+
+	// The clear that hands the socket to the relay runs just after the reply
+	// the client already holds, so give the door a beat to reach it.
+	var armed []time.Time
+	for deadline := time.Now().Add(2 * time.Second); ; {
+		armed = watch.deadlines()
+		if len(armed) >= 3 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(armed) < 3 {
+		t.Fatalf("the door armed %d deadline(s) %v, want entry, re-arm and the clear", len(armed), armed)
+	}
+	if armed[1].IsZero() || !armed[1].After(armed[0]) {
+		t.Fatalf("the second deadline %v did not re-arm the entry one %v", armed[1], armed[0])
+	}
+	if !armed[len(armed)-1].IsZero() {
+		t.Fatalf("the door never cleared its deadline for the relay: %v", armed[len(armed)-1])
 	}
 }
 
