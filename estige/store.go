@@ -135,9 +135,11 @@ func loadExitStore(root string) (*exitStore, error) {
 	if err := readStoreJSON(root, "exit.json", &file); err != nil {
 		return nil, err
 	}
-	if len(file.Relays) == 0 {
-		return nil, errors.New("exit.json admits no relay")
-	}
+	// No row is a closed posture, not a broken store: zero admitted relays can
+	// admit nobody, so the exit starts, refuses every peer and says so (d267).
+	// Requiring a row made staging and revocation grant access first, because the
+	// only row that satisfies this loader admits the identity it names.
+
 	if len(file.Relays) > maxStorePeers {
 		return nil, fmt.Errorf("exit.json has %d relays, cap %d", len(file.Relays), maxStorePeers)
 	}

@@ -186,6 +186,25 @@ func TestExitAdmissionRefusesWrongPin(t *testing.T) {
 	}
 }
 
+// d267: a store that admits nobody must refuse a well-formed peer exactly as
+// it refuses an unpinned one — the empty set is a closed posture, not a bypass.
+func TestEmptyAdmissionTrustRefusesEveryPeer(t *testing.T) {
+	relayPriv := testHostKey(t)
+	relayDER := admissionMaterial(t, relayPriv)
+	headers, _, err := channelRequestHeaders(relayPriv, "relay", "exit", relayDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), admissionTrust{}, "exit", newNonceRing(4))
+	untrusted, ok := errors.AsType[*untrustedPeerError](err)
+	if !ok {
+		t.Fatalf("admission against an empty trust set = %v, want an untrusted peer", err)
+	}
+	if untrusted.Name != "relay" {
+		t.Fatalf("untrusted peer = %+v", untrusted)
+	}
+}
+
 func TestNonceRingEvictsAtCapacity(t *testing.T) {
 	ring := newNonceRing(2)
 	one, two, three := bytesOf(1), bytesOf(2), bytesOf(3)

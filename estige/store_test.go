@@ -83,6 +83,30 @@ func TestLoadExitStoreStagedNames(t *testing.T) {
 	}
 }
 
+// d267: an exit store that admits nobody is a closed posture, not a refusal.
+// The runtime already carried the empty trust set (d236 states the seen_hosts
+// budget "whether the trusted set is empty or not"); the loader disagreed, so
+// staging an exit needed a placeholder row — a minted identity the exit then
+// actually admitted.
+func TestLoadExitStoreAdmitsNobody(t *testing.T) {
+	store := newTestStore(t)
+	store.write(t, "exit.json", `{"relays":[],"egress":{"ports":[443]}}`)
+	loaded, err := loadExitStore(store.root)
+	if err != nil {
+		t.Fatalf("empty admission list refused: %v", err)
+	}
+	if len(loaded.Relays) != 0 || len(trustFromExitStore(loaded)) != 0 {
+		t.Fatalf("relays = %+v", loaded.Relays)
+	}
+	if len(loaded.Egress.Ports) != 1 {
+		t.Fatalf("egress = %+v", loaded.Egress)
+	}
+	summary, err := checkStore(store.root)
+	if err != nil || !strings.Contains(summary, "0 admitted relay(s)") {
+		t.Fatalf("key check = %q, %v", summary, err)
+	}
+}
+
 func TestStoreRefusals(t *testing.T) {
 	base := newTestStore(t)
 	goodRelay := fmt.Sprintf(`{"endpoint":"https://exit.example:8443/vpn","exit":[{"name":"exit-home","public":"%s"}]}`, base.public)

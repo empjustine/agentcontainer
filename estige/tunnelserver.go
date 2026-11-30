@@ -519,6 +519,13 @@ func (s *server) enableTunnel() error {
 	if err != nil {
 		return err
 	}
+	// A store that admits nobody is a legitimate posture (staging, or the gap
+	// left by dropping a revoked relay's row). It is closed, not silent: the
+	// operator must be able to tell it from an exit whose relay is merely idle,
+	// so the count also rides /status (d267).
+	if len(store.Relays) == 0 {
+		logLine(sevWarn, "[estige] exit armed with no admitted relay: every peer is refused until exit.json names one")
+	}
 	keys := make([]operatorKey, 0, len(store.Relays))
 	for _, entry := range store.Relays {
 		key := operatorKey{id: entry.Name}

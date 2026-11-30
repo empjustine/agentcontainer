@@ -147,7 +147,9 @@ The funnel points at that port. The relay node (`./estige -mode relay`, or the
 packaged `estige-relay.service`) dials in and serves the loopback proxies its
 clients use. A node with no store, or a store that does not parse, refuses to
 start — there is no other face left to serve (docs/d084's kill-switch law,
-docs/d108/d236).
+docs/d108/d236). An exit store that parses and **admits nobody** starts instead:
+that is a closed posture, so the exit warns, refuses every peer and reports a
+`relays` count of zero on its status surface (docs/d267).
 
 The loopback chain step is `estige proxy-env` (docs/d095): it prints
 `export KEY='value'` lines for the relay's listeners so the operator can hand a
@@ -283,7 +285,8 @@ cleartext `ws://` URL — without it the URL is refused at boot — and while it
 is set the parsed cleartext-forward door refuses and the blind doors close a
 client that opens with an HTTP request line. On the exit node, `-status-listen
 127.0.0.1:8081` (loopback only, off by default) serves `GET /status` with the
-live session set (docs/d106). `-L [<bind>:]<port>:<host>:<port>`
+live session set and the admitted-relay count (docs/d106, docs/d267).
+`-L [<bind>:]<port>:<host>:<port>`
 (docs/d144, repeatable, loopback binds only) adds an ssh-style listener whose
 every accepted connection buys its own tunnel. `/healthz` reports the live
 session set, the endpoint and the degraded flag; never the credential.

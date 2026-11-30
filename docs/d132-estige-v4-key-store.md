@@ -191,3 +191,8 @@ value is the host **certificate**'s unpadded base64url DER, not the bare SPKI.
   exit that admits nobody is refused, not started) — all refuse startup
   loudly with path context, and the preference is recorded:
   **disruptive, never insecure**.
+
+  One entry left that list in v5: an `exit.json` whose `relays` array is empty
+  boots, warns and refuses every peer instead of refusing startup — the closed
+  posture is the same either way, and the refusal forced a placeholder row that
+  admitted a real identity (d267). Every other entry stands.

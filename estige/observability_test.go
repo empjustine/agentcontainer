@@ -182,6 +182,30 @@ func dialUnixgram(t *testing.T, path string) net.Conn {
 	return conn
 }
 
+// d267: the admitted-relay count is the operator's answer to "is this exit
+// intentionally closed or merely idle?" — the boot warning is gone by the time
+// anyone looks, and an idle exit and a closed one both list zero sessions.
+func TestStatusSurfaceReportsAdmittedRelays(t *testing.T) {
+	s := &server{vpn: &tunnelServer{live: newLiveRegistry()}}
+	if got := s.tunnelRelayCount(); got != 0 {
+		t.Fatalf("count with no admitted relay = %d", got)
+	}
+	s.vpn.keys = []operatorKey{{id: "relay-home"}}
+	req := httptest.NewRequestWithContext(context.Background(), "GET", "/status", nil)
+	w := httptest.NewRecorder()
+	s.handleStatus(w, req)
+	var body struct {
+		Armed  bool `json:"armed"`
+		Relays int  `json:"relays"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("status body: %v", err)
+	}
+	if !body.Armed || body.Relays != 1 {
+		t.Fatalf("status = %+v", body)
+	}
+}
+
 func TestStatusSurfaceReportsInFlightAndDropsOnClose(t *testing.T) {
 	s := &server{vpn: &tunnelServer{live: newLiveRegistry()}}
 	stream := newStubStream(strings.Repeat("cd", 16))
@@ -192,6 +216,7 @@ func TestStatusSurfaceReportsInFlightAndDropsOnClose(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.handleStatus(w, req)
 	var body struct {
+		Relays   int              `json:"relays"`
 		Sessions []map[string]any `json:"sessions"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {

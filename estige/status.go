@@ -136,6 +136,7 @@ func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"status":   "ok",
 		"role":     nodeRole,
 		"armed":    s.vpn != nil,
+		"relays":   s.tunnelRelayCount(),
 		"sessions": s.tunnelSessions(),
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -150,6 +151,16 @@ func (s *server) tunnelSessions() []map[string]any {
 		return []map[string]any{}
 	}
 	return s.vpn.live.snapshot()
+}
+
+// tunnelRelayCount is the admitted relay row count, the same number `estige
+// key check` reports: it is what separates an exit that admits nobody from one
+// that admits a relay and happens to be idle (d267).
+func (s *server) tunnelRelayCount() int {
+	if s.vpn == nil {
+		return 0
+	}
+	return len(s.vpn.keys)
 }
 
 func (s *server) tunnelLiveCount() int {
