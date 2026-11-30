@@ -3,7 +3,7 @@ id: d257
 type: module-design
 status: draft
 title: "d257 — androidfied-bazzite: workload attestation over a root-owned socket, and what the issuer may ask for"
-parent: androidfied-bazzite
+parent: workload-manager
 depends-on: [d256]
 references:
   [

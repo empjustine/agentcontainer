@@ -3,7 +3,7 @@ id: key-custody
 type: module-design
 status: draft
 title: "Key custody: TPM, a remote injector, and what cold boot defeats"
-parent: androidfied-bazzite
+parent: workload-manager
 references:
   [
     microvm-composition,

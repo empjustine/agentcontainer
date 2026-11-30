@@ -3,7 +3,7 @@ id: workload-provisioning
 type: module-design
 status: draft
 title: "Declarative workload provisioning: from a declaration to units, uids and mountpoints"
-parent: androidfied-bazzite
+parent: workload-manager
 references:
   [
     multi-uid-data-access,
@@ -38,12 +38,12 @@ before materialising a workload by hand: it assumes the uid and ACL model of
 
 Three artefacts per workload are written by hand right now:
 
-| artefact                         | written by                                   | where it lives now                                                         |
-| -------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------- |
-| host identity, subids, linger    | nobody yet — every workload runs as uid 1000 | `androidfied-bazzite/multi-uid-data-access.md` proposes the sysusers shape |
-| data directory, ownership, label | implicitly, by `:U` on the container mount   | chowned to a subuid on every start                                         |
-| Quadlet volume + container       | hand-written INI                             | `config/quadlet/*.volume`, `*.container`                                   |
-| pool membership, netns, ports    | hand-written, inconsistently                 | `Network=host` for two, `PublishPort=` for one                             |
+| artefact                         | written by                                   | where it lives now                                                 |
+| -------------------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
+| host identity, subids, linger    | nobody yet — every workload runs as uid 1000 | `quadronegro/multi-uid-data-access.md` proposes the sysusers shape |
+| data directory, ownership, label | implicitly, by `:U` on the container mount   | chowned to a subuid on every start                                 |
+| Quadlet volume + container       | hand-written INI                             | `config/quadlet/*.volume`, `*.container`                           |
+| pool membership, netns, ports    | hand-written, inconsistently                 | `Network=host` for two, `PublishPort=` for one                     |
 
 The examples are "not installed" on purpose, and nothing reconciles them with
 what is on the host. That is the gap: a new workload (say `promnesia`) means an

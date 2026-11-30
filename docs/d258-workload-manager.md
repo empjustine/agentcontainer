@@ -3,7 +3,7 @@ id: d258
 type: module-design
 status: draft
 title: "d258 — androidfied-bazzite: the workload manager is the one root-owned side"
-parent: androidfied-bazzite
+parent: workload-manager
 depends-on: [d256, d257]
 references:
   [
