@@ -44,12 +44,13 @@ point that settles it is named beside it.
 
 ## The one boundary
 
-**Workload isolation is this module's. Workload persistence is quadronegro's.**
-Everything that survives a workload — the bucket, its encryption, its re-keying,
-its lifecycle, its reclamation, its size — belongs to the other side, and this
-folder implements none of it. What crosses is a key per workload and a slow
-POSIX-compatible mountpoint, both supplied by the store. That store is quadronegro,
-a unit of this tree rather than an outside service, and its own records settle its
+**Workload isolation is this module's. Workload persistence is juntapanelas'.**
+Everything that survives a workload — the bucket, its copies, its lifecycle, its
+reclamation, its size — belongs to that unit, and encryption and re-keying belong
+to the gocryptfs-wire layer; this folder implements neither. What crosses is a
+capability: a secret issued against the workload's identity, which buys a bucket
+and a slow POSIX view (gocryptfs-wire's FUSE front over juntapanelas). Both units
+are this tree's rather than outside services, and their own records settle their
 properties.
 
 The credential that crosses comes from the vault unit ([vault](../vault/README.md),
@@ -65,7 +66,7 @@ workload is isolated.
 A workload starts with no store access at all — no mount, no bucket, no key, no
 network reach into persistence. Persistence becomes available to it as a
 **capability**: a secret issued against that workload's identity, which is what the
-store answers to when it hands out a bucket, a key or a mountpoint. The mount and
+identity answers to when it hands out a bucket, a key or a mountpoint. The mount and
 the S3 API are therefore not defaults a workload is born with; they are what a
 granted identity gets.
 
@@ -154,10 +155,10 @@ path.
   workload and no other.
 - **R6 — a granted workload reaches its own bucket through a secret issued from
   its identity.** The store answers the secret with a bucket, a key and a
-  POSIX-compatible mountpoint that belongs to the workload's own user; the module
-  mounts nothing and stores nothing. Everything behind the mount — encryption
-  shape, re-keying, bucket lifecycle, reclamation, size reporting — is the store's,
-  and this module scopes none of it.
+  POSIX-compatible view that belongs to the workload's own user (gocryptfs-wire's
+  FUSE front over juntapanelas); the module mounts nothing and stores nothing.
+  Encryption shape and re-keying are gocryptfs-wire's; bucket lifecycle,
+  reclamation and size reporting are juntapanelas'; this module scopes none of it.
 - **R7 — a capability is issued over an attested socket, and the request names
   nobody.** A root-owned issuer owns `/run/agentcontainer/identity/<uid>.sock`
   (directory 0700, socket 0600 to that uid); it reads the peer's credentials from
@@ -243,7 +244,7 @@ all, and that is the default rather than a misconfiguration.
 
 The persistence-shaped cases — a shared read-only reference tree, a
 one-way spool, a remote mirror — are the other side's. Each is a bucket, a key and
-a flow policy inside quadronegro's task, and none of them reaches for a host
+a flow policy inside juntapanelas' task, and none of them reaches for a host
 path.
 
 ## Non-goals

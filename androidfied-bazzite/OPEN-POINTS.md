@@ -26,8 +26,8 @@ entries sit under is [DESIGN.md](DESIGN.md), and the measurements are
 Draft. Every `(unconfirmed)` requirement in the contract names one of these
 entries, and every measurement names one too, so the three documents move as one.
 The persistence side is not listed at all: bucket lifecycle, encryption,
-re-keying, reclamation and size belong to quadronegro — a unit of this tree, whose own records
-settle them — and an entry about them
+re-keying belong to gocryptfs-wire, and bucket lifecycle, reclamation and size
+belong to juntapanelas — units of this tree whose own records settle them — and an entry about them
 would be this side's work filed in the wrong folder. Questions decided rather than
 answered sit at the bottom rather than in a deleted section, so the ranking's
 reasoning stays checkable.
@@ -174,8 +174,8 @@ Listed so a later reader does not reopen them: isolation here and persistence
 there · **nothing is ambient**: a workload is born with no store access, and
 persistence arrives only as a capability — a secret issued against that workload's
 identity, which is what the store answers with a bucket, a key and a slow
-POSIX-compatible mountpoint · encryption shape, re-keying, bucket lifecycle,
-reclamation and size reporting are quadronegro's · the profile's home is a small
+POSIX-compatible view · encryption shape and re-keying are gocryptfs-wire's;
+bucket lifecycle, reclamation and size reporting are juntapanelas' · the profile's home is a small
 per-user tmpfs and a checkout there is disposable · an unreachable store is a denial
 of service, with no buffering · a workload is created and deleted and is ephemeral
 by construction · no device group, and performance is the accepted casualty ·

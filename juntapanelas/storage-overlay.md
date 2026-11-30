@@ -3,7 +3,7 @@ id: storage-overlay
 type: module-design
 status: draft
 title: "The smallest single-node storage system: abstraction ladder, index authority, and what FEC is actually for"
-parent: androidfied-bazzite
+parent: juntapanelas
 references:
   [
     files-and-volumes,

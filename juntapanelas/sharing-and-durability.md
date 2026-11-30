@@ -3,7 +3,7 @@ id: sharing-and-durability
 type: module-design
 status: draft
 title: "File-level sharing and per-folder durability markers"
-parent: androidfied-bazzite
+parent: juntapanelas
 references: [files-and-volumes, microvm-composition, multi-uid-data-access, storage-overlay]
 tags: ["research", "storage", "sharing", "durability"]
 ---

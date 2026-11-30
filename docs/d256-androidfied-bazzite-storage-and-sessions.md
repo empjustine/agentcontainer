@@ -42,13 +42,15 @@ Two sides, and each side owns its own problems.
 helper for not completely trustworthy applications: it creates workloads and
 deletes them, and it manages nothing that survives them.
 
-**The other side is workload persistence, and it is quadronegro's.** Every
-property of durable state — where it lives, how it is encrypted, what re-keying
-means, when it is reclaimed, what it costs — belongs to that task. This module
-neither implements nor scopes any of it. That task is a unit of the same repository
-rather than an outside service: it moves here from the dotfiles repository, where a
-store holding a workload's state sat beside code that maintains dotfiles instead of
-beside the code that manages workloads, and its own records settle its properties.
+**The other side is workload persistence, and it is juntapanelas'.** Every
+property of durable state — where it lives, how many copies, when it is reclaimed,
+what it costs — belongs to that unit. Encryption and re-keying are a separate
+layer, gocryptfs-wire, and workload identity and keys are the workload manager's.
+This module neither implements nor scopes any of them. The units are this
+repository's rather than outside services: they moved here from the dotfiles
+repository, where a store holding a workload's state sat beside code that maintains
+dotfiles instead of beside the code that manages workloads, and each unit's own
+records settle its properties.
 
 What crosses the boundary, concretely:
 
@@ -60,16 +62,16 @@ What crosses the boundary, concretely:
   the remaining problem small: there is no ambient access to withdraw.
 - **A capability is how a workload reaches its own bucket.** The secret the store
   accepts carries that workload's bucket and no other workload's, so the same
-  mechanism that scopes persistence also scopes the FUSE mount that comes with it.
+  mechanism that scopes persistence also scopes the POSIX view that comes with it.
   The secret arrives over a root-owned socket that answers only for the connecting
   uid ([d257](d257-workload-attestation-and-issuance.md)), which makes the channel
   as narrow as the grant.
-- **Conditional writes, encryption shape, re-keying, bucket lifecycle,
-  reclamation and size reporting are all the store's.** A workload that needs
-  create-if-absent or update-if-not-changed asks the API, not the mount.
-- **The mount comes with the capability, not with the account.** The store
-  supplies a POSIX-compatible FUSE mountpoint belonging to the workload's own user,
-  slow on purpose: compatibility over speed, and no host-wide grant or
+- **Conditional writes, bucket lifecycle, reclamation and size reporting are
+  juntapanelas'; encryption shape and re-keying are gocryptfs-wire's.** A workload
+  that needs create-if-absent or update-if-not-changed asks the API, not the view.
+- **The view comes with the capability, not with the account.** gocryptfs-wire
+  supplies a POSIX-compatible FUSE view over juntapanelas, belonging to the
+  workload's own user, slow on purpose: compatibility over speed, and no host-wide grant or
   `allow_other` question because the host mounts nothing for anybody.
 - **The workload's own home is a small per-user tmpfs, nested under a real
   holder.** systemd sizes only `$XDG_RUNTIME_DIR`, so the home is a mount the
@@ -151,9 +153,9 @@ no part of the module claims a secret boundary it does not have.
 
 ## Alternatives rejected
 
-- **Build the encryption or mount layer here.** Two units owning one format and
-  one mount; the store's task owns both, and its FUSE view means this module never
-  needs a view of its own.
+- **Build the encryption or mount layer here.** Three units owning one format and
+  one view; gocryptfs-wire owns the crypto and the view, juntapanelas owns the
+  bytes, and this module never needs a view of its own.
 - **Give the profile a disk-backed home.** A larger working tree at the price of
   a reclaim story, a quota story and a size report — three problems the tmpfs
   deletes.

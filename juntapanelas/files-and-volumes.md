@@ -3,7 +3,7 @@ id: files-and-volumes
 type: module-design
 status: draft
 title: "Prior art: files, mounts and volumes"
-parent: androidfied-bazzite
+parent: juntapanelas
 tags: ["research", "prior-art", "containers", "storage"]
 ---
 
@@ -215,7 +215,7 @@ Yes. The supported form is a `.volume` unit with:
 
 The device is written against the stable mount place, not the udisks namespace.
 `/var/mnt/quadronegro` is the systemd mount unit the pool should have (see
-`config/quadronegro/fstab.example`); `/run/media/<user>/<uuid>` is the same bytes
+`config/fstab.example`); `/run/media/<user>/<uuid>` is the same bytes
 under udisks, and it only exists while that daemon has the disk mounted.
 
 This generates `podman volume create --ignore` with the device and
