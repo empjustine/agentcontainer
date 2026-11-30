@@ -4,7 +4,7 @@ type: module-design
 status: draft
 title: "juntapanelas — byte-transparent object storage over several disks"
 parent: architecture
-references: [storage-overlay, sharing-and-durability, files-and-volumes, d263, d264]
+references: [storage-overlay, sharing-and-durability, files-and-volumes, d263, d264, d265]
 tags: ["storage", "object-storage", "replication", "multipath", "draft"]
 ---
 
@@ -21,8 +21,9 @@ archive, or ciphertext.
 It does not own encryption ([gocryptfs-wire](../gocryptfs-wire/README.md)), does
 not own workload identity or keys ([workload-manager](../workload-manager/README.md)),
 and does not own the legacy Btrfs pool being drained ([quadronegro](../quadronegro/README.md)).
-The reader is whoever builds, operates or restores the store; the decision that
-fixes this shape is [d263](../docs/d263-juntapanelas-is-byte-transparent-object-storage.md).
+The reader is whoever builds, operates or restores the store; why it exists at all
+is [d265](../docs/d265-juntapanelas-exists-because-quadronegro-could-not-compose.md),
+and the shape is [d263](../docs/d263-juntapanelas-is-byte-transparent-object-storage.md).
 
 ## Status
 
