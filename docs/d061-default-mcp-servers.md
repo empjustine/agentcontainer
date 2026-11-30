@@ -263,9 +263,10 @@ revision that dropped the `initialize` handshake in favour of a stateless POST
 carrying `MCP-Protocol-Version` and `Mcp-Method` headers. An `initialize` at
 `2025-06-18`, and a bare `tools/list` with no protocol header, both answer
 `-32022 "unsupported protocol version; this server speaks MCP 2026-07-28 only"`,
-and the request carrying the header answers normally. pi 1.5.2's client offers
+and the request carrying the header answers normally. pi's MCP client offers
 `LATEST_PROTOCOL_VERSION = "2025-11-25"` and falls back to `2025-06-18`,
-`2025-03-26` or `2024-11-05`, so every revision it can name is refused: enabling
+`2025-03-26` or `2024-11-05` (re-read at 1.6.1: the same four revisions, no
+`2026-*` one), so every revision it can name is refused: enabling
 the entry now buys a `failed` server line and no tool. It ships
 `"enabled": false` beside `"exposure": "hidden"` — the same inert encoding as
 the other provider surfaces — and the entry's `description` states the gate, so

@@ -34,7 +34,7 @@ corrected.
    surface (`/anthropic/v1/messages`) which the fleet does not use and this
    folder deliberately does not offer — one surface, one wire.
 4. ~~**Type-check `index.ts` for real.**~~ **CLOSED.** The folder carries
-   `@earendil-works/pi-coding-agent@1.5.2` as an exact devDependency (pnpm, one
+   `@earendil-works/pi-coding-agent@1.6.1` as an exact devDependency (pnpm, one
    store copy across the six folders) and the entry — now `index.mjs` — is inside
    the `tsconfig.json` program: `./check-types.sh` checks the registration, and
    `merge.mjs` returns pi's own `ProviderModelConfig`, so the emitted model shape

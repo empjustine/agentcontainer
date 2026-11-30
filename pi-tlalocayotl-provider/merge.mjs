@@ -49,7 +49,7 @@
 
 /**
  * The gateway's wire-compat facts, TRANSCRIBED from the host's own llama.cpp
- * provider (`@earendil-works/pi-coding-agent@1.5.2`
+ * provider (`@earendil-works/pi-coding-agent@1.6.1`
  * `dist/extensions/llama/provider.js`, `toPiModel`) — llama-swap starts and
  * fronts llama-server backends, so the OpenAI surface pi already binds for
  * llama.cpp is this one, not a guess about a generic gateway. It is the
@@ -57,12 +57,15 @@
  * kind of transcription): upstream can revise the table and this mirror has
  * no tripwire, so re-read that file before changing a value here.
  *
+ * `supportsDeveloperRole` left the host's table at 1.6.1 and is not restated
+ * here: pi-ai derives it as `isOpenAI`, false for a gateway base URL, so the
+ * dropped line changes nothing on the wire.
+ *
  * `thinkingFormat` is the one per-model member — only a model that published
  * reasoning gets "qwen-chat-template" — so `compatFor` adds it rather than
  * this table carrying it.
  * @type {Readonly<{
  *   supportsStore: false,
- *   supportsDeveloperRole: false,
  *   supportsReasoningEffort: false,
  *   supportsUsageInStreaming: true,
  *   supportsStrictMode: false,
@@ -71,7 +74,6 @@
  */
 const LLAMA_CPP_WIRE_COMPAT = Object.freeze({
 	supportsStore: false,
-	supportsDeveloperRole: false,
 	supportsReasoningEffort: false,
 	supportsUsageInStreaming: true,
 	supportsStrictMode: false,

@@ -28,7 +28,7 @@ applied to this gateway — read that one first, then this.
 ## The compat mirror is a TRANSCRIPTION, not a published fact
 
 `merge.mjs`'s `LLAMA_CPP_WIRE_COMPAT` and `LLAMA_CPP_THINKING_LEVEL_MAP` copy
-`@earendil-works/pi-coding-agent@1.5.2`
+`@earendil-works/pi-coding-agent@1.6.1`
 `dist/extensions/llama/provider.js` (`toPiModel`) — llama-swap starts and
 fronts llama-server backends, so pi's own llama.cpp binding is the right table
 for the same OpenAI surface rather than a guessed one. Upstream can revise it
@@ -63,7 +63,7 @@ business, but it is the same deployment: the gateway's `apiKeys` (set to
 `${env.TLALOCAYOTL_API_KEY}` in `../llm-local-inference/config.d/00-general.yaml`)
 gate both surfaces. The fleet entry in `../coding-agent/mcp.json` ships
 `enabled: false` + `exposure: hidden` because the server speaks MCP
-`2026-07-28` only and pi 1.5.2's client tops out at `2025-11-25` (measured:
+`2026-07-28` only and pi 1.6.1's client tops out at `2025-11-25` (measured:
 `-32022`, docs/d061). Do not "fix" that by enabling it, and do not add MCP
 registration code here — this folder registers a provider and nothing else.
 
