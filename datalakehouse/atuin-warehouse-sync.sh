@@ -1,27 +1,42 @@
 #!/bin/bash
 # atuin-warehouse-sync — atuin's history.db -> MotherDuck, conventional duckdb CLI only.
 #
+# WHY append-only (docs/d203): a row that already landed is left alone
+# (ON CONFLICT (id) DO NOTHING), because an upsert that rewrites an unchanged
+# row still stores a new version and moves the old one to MotherDuck's billed
+# failsafe — the session tables reached 8.7x their live size that way. Two
+# consequences are deliberate: a column added by a later atuin release is filled
+# for new rows only, and the copy that carried a row first owns its values.
+#
 # WHY runtime introspection: atuin's `history` table grew columns over releases
 # (deleted_at 2023, author/intent 2026, shell 2026, author_kind 2026...), so a
 # hardcoded SELECT list breaks on older hosts and CREATE OR REPLACE breaks on
 # newer ones. The source schema is read each run via duckdb_columns() over the
-# attached sqlite, and the target is created/ALTERed to match before upserting.
+# attached sqlite, and the target is created/ALTERed to match before inserting.
+#
+# WHY every candidate, not just atuin's: atuin reads exactly ONE history.db, and
+# a data-dir migration (~/.local/share/atuin -> ~/.atuin/data) leaves the older
+# file behind instead of removing it. That file still holds history the
+# warehouse would never otherwise see, so the sync reads every existing
+# candidate — the copy atuin itself would read comes first, so first-write-wins
+# settles an overlap in its favour. These are locations on ONE host; atuin's
+# remote sync stays out of scope.
 #
 # WHY pruning is opt-in (--prune): the warehouse outlives any single host, and a
 # partial or stale source copy would silently erase history that only exists
-# there. Default runs are additive/upsert-only; --prune states "this source is
-# authoritative for what it covers" and only then mirrors its deletions.
+# there. Default runs are additive; --prune states "the synced sources together
+# are authoritative" and only then mirrors their deletions.
 #
 # WHY a resolution mirror instead of asking atuin: the sync runs unattended
 # (cron/systemd), where a mandatory argv is a liability, and atuin itself is
-# not a dependency a shell script can link against. The source path therefore
-# follows atuin's own precedence — explicit argv > $PWD/history.db >
+# not a dependency a shell script can link against. The candidates therefore
+# follow atuin's own precedence — explicit argv > $PWD/history.db >
 # config.toml db_path/data_dir > the ATUIN_HOME/XDG/legacy data-dir rules —
 # reproduced from crates/atuin-common/src/dirs.rs (unconfigured_data_dir and
 # config_path). It mirrors PRECEDENCE, not toml semantics: values inside
 # config.toml are not shell- or env-expanded here (README's deviations).
 #
-# Usage: atuin-warehouse-sync.sh [--prune] [--print-source] [history.db | directory]
+# Usage: atuin-warehouse-sync.sh [--prune] [--print-source] [history.db | directory]...
 # Env:   motherduck_token   MotherDuck access token (MOTHERDUCK_TOKEN accepted too)
 #        ATUIN_WAREHOUSE_DB target md: database (default: atuin)
 #        ATUIN_HOME / ATUIN_CONFIG_DIR / XDG_DATA_HOME / XDG_CONFIG_HOME
@@ -31,12 +46,14 @@ set -euo pipefail
 
 usage() {
 	cat >&2 <<EOF
-usage: $0 [--prune] [--print-source] [history.db | directory]
-  source   explicit path > \$PWD/history.db > atuin's own resolution
-           (config.toml db_path/data_dir, ATUIN_HOME, XDG_DATA_HOME,
-           legacy ~/.local/share/atuin, ~/.atuin/data)
-  --print-source  resolve and print the source path, then exit (no token needed)
-  --prune  mirror source deletions into the warehouse (default: upsert only)
+usage: $0 [--prune] [--print-source] [history.db | directory]...
+  sources  every existing candidate, in atuin's precedence order: argv,
+           \$PWD/history.db, config.toml db_path/data_dir, ATUIN_HOME/data,
+           ~/.atuin/data, XDG_DATA_HOME/atuin, ~/.local/share/atuin
+  --print-source  resolve and print one source path per line, then exit
+           (no token needed)
+  --prune  mirror deletions from the union of the synced sources into the
+           warehouse (default: append only)
 env:      motherduck_token · ATUIN_WAREHOUSE_DB (default: atuin)
 EOF
 }
@@ -80,76 +97,67 @@ atuin_config_file() { # first existing config.toml in atuin's own precedence
 	return 0
 }
 
-atuin_data_dir() { # mirrors dirs.rs unconfigured_data_dir: ATUIN_HOME wins outright, otherwise
-	# the EXISTING directory decides (~/.atuin/data before the legacy XDG locations),
-	# and ~/.atuin/data is the default even when absent.
+atuin_history_files() { # <data dir>/history.db for EVERY dir atuin could be using
+	# dirs.rs unconfigured_data_dir stops at the first EXISTING candidate because
+	# atuin needs one file; the sync wants them all (header), so that order becomes
+	# a list and the existence test moves to resolve_sources.
 	local candidate
-	if [ -n "${ATUIN_HOME:-}" ]; then
-		printf '%s\n' "$ATUIN_HOME/data"
-		return 0
-	fi
-	if [ -d "$HOME/.atuin/data" ]; then
-		printf '%s\n' "$HOME/.atuin/data"
-		return 0
-	fi
-	for candidate in ${XDG_DATA_HOME:+"$XDG_DATA_HOME/atuin"} "$HOME/.local/share/atuin"; do
-		[ -d "$candidate" ] && {
-			printf '%s\n' "$candidate"
-			return 0
-		}
+	for candidate in \
+		${ATUIN_HOME:+"$ATUIN_HOME/data"} \
+		"$HOME/.atuin/data" \
+		${XDG_DATA_HOME:+"$XDG_DATA_HOME/atuin"} \
+		"$HOME/.local/share/atuin"; do
+		printf '%s/history.db\n' "$candidate"
 	done
-	printf '%s\n' "$HOME/.atuin/data"
 }
 
-resolve_source() { # echoes the history.db atuin itself would use; dies 66 listing what was tried.
-	# An explicit argv never falls back: naming a path that is not a file must
-	# fail loudly, or the sync would silently mirror a DIFFERENT host's history.
-	local resolved="" cfg="" value=""
-	if [ -n "$SRC" ]; then
-		resolved=$SRC
-		[ -d "$resolved" ] && resolved="$resolved/history.db"
-		[ -f "$resolved" ] || {
-			printf 'atuin-warehouse-sync: not a file: %s\n' "$resolved" >&2
-			return 66
-		}
-		printf '%s\n' "$resolved"
-		return 0
-	fi
-	if [ -f "$PWD/history.db" ]; then
-		printf '%s\n' "$PWD/history.db"
-		return 0
-	fi
+source_candidates() { # every path the sync reads, most specific first
+	local cfg value
+	printf '%s\n' "$PWD/history.db"
 	cfg=$(atuin_config_file)
 	if [ -n "$cfg" ]; then
 		value=$(config_value db_path "$cfg")
 		if [ -n "$value" ]; then
-			resolved=$(expand_home "$value")
+			printf '%s\n' "$(expand_home "$value")"
 		else
 			value=$(config_value data_dir "$cfg")
-			if [ -n "$value" ]; then
-				resolved="$(expand_home "$value")/history.db"
-			else
-				resolved="$(atuin_data_dir)/history.db"
-			fi
+			[ -z "$value" ] || printf '%s\n' "$(expand_home "$value")/history.db"
 		fi
-	else
-		resolved="$(atuin_data_dir)/history.db"
 	fi
-	if [ -f "$resolved" ]; then
-		printf '%s\n' "$resolved"
+	atuin_history_files
+}
+
+physical_path() { # the path with its DIRECTORY resolved, so one file spelled two
+	# ways collapses — $PWD/history.db run from inside the atuin data dir, or the
+	# same directory reached through a symlinked $HOME.
+	local dir
+	dir=$(cd -- "$(dirname -- "$1")" && pwd -P) || dir=$(dirname -- "$1")
+	printf '%s/%s\n' "$dir" "$(basename -- "$1")"
+}
+
+resolve_sources() { # the existing candidates, precedence order, deduplicated; 66 when none exist
+	local path key found=0 seen=" " tried=""
+	while IFS= read -r path; do
+		tried="${tried}  tried: ${path}"$'\n'
+		[ -f "$path" ] || continue
+		key=$(physical_path "$path")
+		case "$seen" in
+		*" $key "*) continue ;;
+		esac
+		seen="$seen$key "
+		found=$((found + 1))
+		printf '%s\n' "$path"
+	done < <(source_candidates)
+	if [ "$found" -gt 0 ]; then
 		return 0
 	fi
-	{
-		printf 'atuin-warehouse-sync: no history.db found\n'
-		printf '  tried: %s\n' "$PWD/history.db"
-		printf '  tried: %s%s\n' "$resolved" "${cfg:+ (from config: $cfg)}"
-	} >&2
+	printf 'atuin-warehouse-sync: no history.db found\n%s' "$tried" >&2
 	return 66
 }
 
 PRUNE=0
 PRINT_SOURCE=0
-SRC=""
+sources=()
 for arg in "$@"; do
 	case "$arg" in
 	--prune) PRUNE=1 ;;
@@ -163,18 +171,31 @@ for arg in "$@"; do
 		usage
 		exit 64
 		;;
-	*)
-		[ -z "$SRC" ] || { echo "only one source path" >&2; usage; exit 64; }
-		SRC="$arg"
-		;;
+	*) sources+=("$arg") ;;
 	esac
 done
 
 # Resolution precedes the token check so --print-source (and the tests) need no
 # credentials, and a path problem is reported before any vault round-trip.
-src=$(resolve_source) || exit $?
+if [ "${#sources[@]}" -gt 0 ]; then
+	for i in "${!sources[@]}"; do
+		resolved=${sources[i]}
+		[ -d "$resolved" ] && resolved="$resolved/history.db"
+		# An explicit argv never falls back: naming a path that is not a file must
+		# fail loudly, or the sync would silently mirror a DIFFERENT host's history.
+		[ -f "$resolved" ] || {
+			printf 'atuin-warehouse-sync: not a file: %s\n' "$resolved" >&2
+			exit 66
+		}
+		sources[i]=$resolved
+	done
+else
+	# Captured rather than read from a process substitution, so exit 66 survives.
+	resolved_list=$(resolve_sources) || exit $?
+	mapfile -t sources <<<"$resolved_list"
+fi
 if [ "$PRINT_SOURCE" = 1 ]; then
-	printf '%s\n' "$src"
+	printf '%s\n' "${sources[@]}"
 	exit 0
 fi
 
@@ -204,44 +225,50 @@ case "$WAREHOUSE_DB" in
 	exit 64
 	;;
 esac
-# The source path goes into ATTACH as a SQL string literal; a quote in a host
-# path would end it early. Escape it once, at the boundary.
-SRC_SQL=$(printf '%s' "$SRC" | sed "s/'/''/g")
 TGT_DB=mdw
 TGT_SCHEMA=main
 TGT_TABLE=history
 TGT="$TGT_DB.$TGT_SCHEMA.$TGT_TABLE"
 
+sql_literal() { # a path standing inside a SQL string literal: a quote would end
+	# it early, so it is doubled here, once, at the boundary.
+	printf '%s' "$1" | sed "s/'/''/g"
+}
+
 duck() { duckdb -json -c "$1"; }
 
-# Source columns as JSON [{name,type}]; fails cleanly when history.db has no history table.
-src_json=$(duck "
+for src in "${sources[@]}"; do
+	src_sql=$(sql_literal "$src")
+	# Source columns as JSON [{name,type}]; fails cleanly when history.db has no history table.
+	src_json=$(duck "
   INSTALL sqlite; LOAD sqlite;
-  ATTACH '$SRC_SQL' AS src (TYPE sqlite, READ_ONLY);
+  ATTACH '$src_sql' AS src (TYPE sqlite, READ_ONLY);
   SELECT column_name AS name, data_type AS type
   FROM duckdb_columns()
   WHERE database_name='src' AND table_name='history'
   ORDER BY column_index;")
-jq -e 'type == "array" and length > 0' <<<"$src_json" >/dev/null ||
-	{ echo "no history table in $SRC" >&2; exit 3; }
+	jq -e 'type == "array" and length > 0' <<<"$src_json" >/dev/null ||
+		{ echo "no history table in $src" >&2; exit 3; }
 
-# Unsuspected errors (bad token, missing md: database) surface here rather than
-# being read as "empty target": a missing table yields [] from duckdb_columns
-# without error, so suppression would only hide real failures.
-tgt_json=$(duck "
+	# Unsuspected errors (bad token, missing md: database) surface here rather than
+	# being read as "empty target": a missing table yields [] from duckdb_columns
+	# without error, so suppression would only hide real failures.
+	tgt_json=$(duck "
   INSTALL motherduck; LOAD motherduck;
   ATTACH 'md:$WAREHOUSE_DB' AS $TGT_DB;
   SELECT column_name AS name, data_type AS type
   FROM duckdb_columns()
   WHERE database_name='$TGT_DB' AND schema_name='$TGT_SCHEMA' AND table_name='$TGT_TABLE'
   ORDER BY column_index;")
-[ -n "$tgt_json" ] || tgt_json='[]'
+	[ -n "$tgt_json" ] || tgt_json='[]'
 
-# SQL is generated from the two introspections: create-or-ALTER the target to the
-# source's shape (unknown future atuin columns keep their attached sqlite type),
-# then upsert by id. The mirror DELETE is emitted only under --prune.
-sql=$(jq -r --argjson src "$src_json" --argjson tgt "$tgt_json" --argjson prune "$PRUNE" \
-	--arg target "$TGT" -n '
+	# SQL is generated from the two introspections: create-or-ALTER the target to the
+	# source's shape (unknown future atuin columns keep their attached sqlite type),
+	# then append by id. An id already in the warehouse is left untouched: the row
+	# landed on an earlier run, and rewriting it would cost failsafe for no new row
+	# version anyone reads (docs/d203).
+	sql=$(jq -r --argjson src "$src_json" --argjson tgt "$tgt_json" \
+		--arg target "$TGT" -n '
   def known_type:
     if . == "timestamp" or . == "deleted_at" then "TIMESTAMP"
     elif . == "duration" then "DOUBLE"
@@ -274,25 +301,39 @@ sql=$(jq -r --argjson src "$src_json" --argjson tgt "$tgt_json" --argjson prune 
      $s | map(select(.name as $n | ($tn | index($n)) == null))
          | map("ALTER TABLE " + $target + " ADD COLUMN " + .name + " " + coltype + ";")
    end) as $alter |
-  (["INSERT INTO " + $target + " (" + ($sn | join(", ")) + ")",
+  ($create + $alter +
+   ["INSERT INTO " + $target + " (" + ($sn | join(", ")) + ")",
     "SELECT " + ($s | map(.name | expr) | join(", ")) + " FROM src.history s",
-    "ON CONFLICT (id) DO UPDATE SET " +
-      ($sn | map(select(. != "id")) | map(. + "=excluded." + .) | join(", ")) + ";"]
-   + if $prune == 1 then
-       ["DELETE FROM " + $target + " t WHERE NOT EXISTS " +
-        "(SELECT 1 FROM src.history s WHERE s.id = t.id);"]
-     else [] end)
-  | ($create + $alter + .) | join("\n")')
+    "ON CONFLICT (id) DO NOTHING;"])
+  | join("\n")')
 
-result=$(duck "
+	result=$(duck "
   INSTALL sqlite; LOAD sqlite;
   INSTALL motherduck; LOAD motherduck;
-  ATTACH '$SRC_SQL' AS src (TYPE sqlite, READ_ONLY);
+  ATTACH '$src_sql' AS src (TYPE sqlite, READ_ONLY);
   ATTACH 'md:$WAREHOUSE_DB' AS $TGT_DB;
   CREATE SCHEMA IF NOT EXISTS $TGT_DB.$TGT_SCHEMA;
 $sql
 SELECT (SELECT count(*) FROM $TGT_DB.$TGT_SCHEMA.$TGT_TABLE) AS rows_target;")
 
-jq -n --argjson result "$result" --arg source "$src" --argjson prune "$PRUNE" \
-	--arg target "md:$WAREHOUSE_DB" \
-	'$result[0] + {source: $source, target: $target, prune: ($prune == 1)}'
+	jq -n --argjson result "$result" --arg source "$src" --argjson prune "$PRUNE" \
+		--arg target "md:$WAREHOUSE_DB" \
+		'$result[0] + {source: $source, target: $target, prune: ($prune == 1)}'
+done
+
+# One DELETE over the UNION: a row is erased only when no synced source still
+# carries it, because a per-source mirror would erase every row that only the
+# other source holds.
+if [ "$PRUNE" = 1 ]; then
+	attaches=""
+	absent=""
+	for i in "${!sources[@]}"; do
+		attaches+="ATTACH '$(sql_literal "${sources[i]}")' AS src$i (TYPE sqlite, READ_ONLY);"$'\n'
+		absent+="${absent:+ AND }NOT EXISTS (SELECT 1 FROM src$i.history s WHERE s.id = t.id)"
+	done
+	duck "
+  INSTALL sqlite; LOAD sqlite;
+  INSTALL motherduck; LOAD motherduck;
+${attaches}  ATTACH 'md:$WAREHOUSE_DB' AS $TGT_DB;
+  DELETE FROM $TGT t WHERE $absent;" >/dev/null
+fi

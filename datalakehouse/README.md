@@ -44,15 +44,16 @@ it yet — the browsing streams still reach the daemon's own spool.
 
 ```sh
 ./dev-tools.sh duckdb                          # once per host: pin the MotherDuck-compatible duckdb
-./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--prune] [--print-source] [path]
+./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--prune] [--print-source] [path...]
 ```
 
-- `path` — a `history.db` file, or a directory containing one. Optional: with
-  no argument the script resolves the source itself (order below).
-- `--print-source` — resolve and print the source path, then exit; needs no
-  token, so it is also the debugging entry point.
-- `--prune` — mirror source deletions into the warehouse. Default runs are
-  upsert-only.
+- `path` — a `history.db` file, or a directory containing one; repeat it to
+  sync more than one. Optional: with no argument the script resolves every
+  source itself (order below).
+- `--print-source` — resolve and print the source paths, one per line, then
+  exit; needs no token, so it is also the debugging entry point.
+- `--prune` — mirror deletions from the union of the synced sources into the
+  warehouse. Default runs are append-only.
 - Environment: `motherduck_token` (canonical; `MOTHERDUCK_TOKEN` is accepted
   too), `ATUIN_WAREHOUSE_DB` (target `md:` database, default `atuin`), and the
   atuin/XDG variables below for source discovery only.
@@ -61,19 +62,29 @@ it yet — the browsing streams still reach the daemon's own spool.
 
 ### Source resolution
 
-The resolution mirrors atuin's own precedence so an unattended run needs no
-argv; the first existing file wins:
+The resolution follows atuin's own precedence so an unattended run needs no
+argv, but it reads every candidate instead of only the one atuin itself would
+open. A data-dir migration (`~/.local/share/atuin` → `~/.atuin/data`) leaves the
+older file in place rather than removing it, and the history it holds is in no
+other file. Since the write is append-only, reading both cannot corrupt a row,
+and first-write-wins settles an overlap in favour of the copy atuin reads. The
+candidates are deduplicated by physical path, so a run started inside a data dir
+reads that file once. Most specific first:
 
 1. the explicit argv — which never falls back, because naming a path that is
    not a file must fail rather than silently mirror a different host's history;
 2. `$PWD/history.db`;
-3. `config.toml`'s `db_path`, else `data_dir/history.db`, with the config file
-   found in atuin's own order (`ATUIN_CONFIG_DIR`, `ATUIN_HOME`,
-   `~/.atuin/config.toml`, the legacy XDG config dir);
-4. atuin's `unconfigured_data_dir` rules: `ATUIN_HOME/data` when `ATUIN_HOME`
-   is set, else `~/.atuin/data` when that directory exists, else the first
-   existing legacy directory (`$XDG_DATA_HOME/atuin`, `~/.local/share/atuin`),
-   else `~/.atuin/data`.
+3. `config.toml`'s `db_path`, else `data_dir/history.db` — `db_path` suppresses
+   `data_dir` exactly as it does in atuin, and the config file is found in
+   atuin's own order (`ATUIN_CONFIG_DIR`, `ATUIN_HOME`, `~/.atuin/config.toml`,
+   the legacy XDG config dir);
+4. `ATUIN_HOME/data/history.db` when `ATUIN_HOME` is set;
+5. `~/.atuin/data/history.db`;
+6. `$XDG_DATA_HOME/atuin/history.db`;
+7. `~/.local/share/atuin/history.db`.
+
+Every candidate that exists is synced, in that order; a run where none exists
+exits `66` with the tried paths on stderr.
 
 **Deviations:** the mirror reproduces precedence, not toml semantics. A value
 inside `config.toml` receives no shell or environment expansion (a leading
@@ -443,9 +454,12 @@ in CI.
 `deleted_at`, `author`, `intent`, `shell`, `author_kind` as the installed atuin
 build provides them. Timestamps become real `TIMESTAMP`s (the source stores
 epoch nanoseconds; `duration` becomes seconds), `exit`/`author_kind` become
-`BIGINT`. Rows upsert by `id`; a source column the warehouse lacks is added by
-`ALTER TABLE` before the insert, so an atuin upgrade widens the target instead
-of failing the run.
+`BIGINT`. Rows append by `id` under first-write-wins (`ON CONFLICT (id) DO NOTHING`): a
+row already in the warehouse is never rewritten, so a re-run stores no new
+MotherDuck version (d203), and a column a later atuin release adds is filled for
+the rows that land afterwards rather than back-filled. A source column the
+warehouse lacks is added by `ALTER TABLE` before the insert, so an atuin upgrade
+widens the target instead of failing the run.
 
 ## The rest of the atuin data dir
 
@@ -492,16 +506,17 @@ somewhere, and `key`/`output-capture` stay out by design.
 - MotherDuck bills managed storage, failsafe included, and an
   `ON CONFLICT DO UPDATE` sync of unchanged rows grows that failsafe: the
   session table's `failsafe_bytes` can exceed its live bytes by an order of
-  magnitude (d203). The sync and the spool sender use first-write-wins
+  magnitude (d203). The atuin sync and the spool sender use first-write-wins
   (`ON CONFLICT DO NOTHING`), so an unchanged row is not rewritten.
-- End-to-end: fixture runs cover create, re-run idempotence, an atuin-style
-  `ALTER`-add-column drift, and prune; the resolution order has its own
-  `tests/resolve-source.sh` (no token, no network).
+- `tests/sync-sources.sh` asserts the statements the script builds against a
+  stub duckdb on PATH — create, `ALTER` drift, one append per source, the union
+  prune — and `tests/resolve-source.sh` covers the resolution order; neither
+  needs a token or the network.
 
 ## Assumptions
 
-- The source is a single host's local `history.db`; atuin's remote sync
-  (`records`) is out of scope.
+- The sources are locations on ONE host — the two standard data dirs, a
+  config-declared path, `$PWD`; atuin's remote sync (`records`) is out of scope.
 - `id` is the warehouse primary key — atuin's own history id.
 - The warehouse `main.history` outlives any one host, which is why deletion
   mirroring is opt-in: a partial or stale source must not silently erase

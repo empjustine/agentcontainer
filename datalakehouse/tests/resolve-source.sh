@@ -16,6 +16,16 @@ bad() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
 check() { # check <label> <expected> <actual>
 	if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$2], got [$3])"; fi
 }
+check_all() { # check_all <label> <actual> <expected line>... — the sync reads a LIST
+	want_label=$1 want_actual=$2
+	shift 2
+	want_lines=$(printf '%s\n' "$@")
+	if [ "$want_lines" = "$want_actual" ]; then
+		ok "$want_label"
+	else
+		bad "$want_label (expected [$want_lines], got [$want_actual])"
+	fi
+}
 expect_66() { # expect_66 <label> <stderr+output>
 	if printf '%s' "$2" | grep -q 'no history.db found\|not a file'; then
 		ok "$1"
@@ -55,7 +65,8 @@ mkdir -p "$tmp/cwd4" "$tmp/h4/.local/share/atuin"
 : >"$tmp/h4/.local/share/atuin/history.db"
 got=$(cd "$tmp/cwd4" &&
 	env -i PATH="$PATH" HOME="$tmp/h4" bash "$SCRIPT" --print-source 2>/dev/null) || got="rc=$?"
-check 'cwd history.db beats the atuin dirs' "$tmp/cwd4/history.db" "$got"
+check_all 'cwd copy first, the atuin dir follows' "$got" \
+	"$tmp/cwd4/history.db" "$tmp/h4/.local/share/atuin/history.db"
 
 # 5 — ATUIN_HOME/data (dirs.rs: ATUIN_HOME wins outright)
 mkdir -p "$tmp/ah5/data"
@@ -78,13 +89,16 @@ got=$(env -i PATH="$PATH" HOME="$tmp/h7" bash "$SCRIPT" --print-source 2>/dev/nu
 	got="rc=$?"
 check 'default legacy dir picked' "$tmp/h7/.local/share/atuin/history.db" "$got"
 
-# 8 — new-style ~/.atuin/data beats the legacy dir when BOTH exist
+# 8 — BOTH standard dirs exist: the default reads both, the new-style first
+# (atuin itself would read only that one, which is why first-write-wins settles
+# an overlap in its favour)
 mkdir -p "$tmp/h8/.atuin/data" "$tmp/h8/.local/share/atuin"
 : >"$tmp/h8/.atuin/data/history.db"
 : >"$tmp/h8/.local/share/atuin/history.db"
 got=$(env -i PATH="$PATH" HOME="$tmp/h8" bash "$SCRIPT" --print-source 2>/dev/null) ||
 	got="rc=$?"
-check 'new-style data dir wins over legacy' "$tmp/h8/.atuin/data/history.db" "$got"
+check_all 'default reads BOTH standard dirs, new-style first' "$got" \
+	"$tmp/h8/.atuin/data/history.db" "$tmp/h8/.local/share/atuin/history.db"
 
 # 9 — config.toml db_path is the top of atuin's own precedence
 mkdir -p "$tmp/cfg9" "$tmp/custom"
@@ -110,15 +124,14 @@ got=$(env -i PATH="$PATH" HOME="$tmp/h11" ATUIN_CONFIG_DIR="$tmp/cfg11" \
 	ATUIN_HOME="$tmp/ah11" bash "$SCRIPT" --print-source 2>/dev/null) || got="rc=$?"
 check 'keyless config falls through' "$tmp/ah11/data/history.db" "$got"
 
-# 12 — ATUIN_HOME set but empty: faithful to atuin, which would use the new
-# location and see NO history — the legacy copy must NOT be picked up
+# 12 — ATUIN_HOME set but without a data dir: atuin itself would read the new
+# location and see NO history, and the sync still collects the legacy copy —
+# that silent erasure-by-precedence is what the multi-source read is for
 mkdir -p "$tmp/ah12" "$tmp/h12/.local/share/atuin"
 : >"$tmp/h12/.local/share/atuin/history.db"
-err=$(env -i PATH="$PATH" HOME="$tmp/h12" ATUIN_HOME="$tmp/ah12" \
-	bash "$SCRIPT" --print-source 2>&1)
-rc=$?
-check 'ATUIN_HOME without data exits 66' "66" "$rc"
-expect_66 'ATUIN_HOME without data says so' "$err"
+got=$(env -i PATH="$PATH" HOME="$tmp/h12" ATUIN_HOME="$tmp/ah12" \
+	bash "$SCRIPT" --print-source 2>/dev/null) || got="rc=$?"
+check 'a stale ATUIN_HOME falls through to the legacy copy' "$tmp/h12/.local/share/atuin/history.db" "$got"
 
 # 13 — nothing anywhere: exit 66 with the tried paths on stderr
 mkdir -p "$tmp/h13"
@@ -138,6 +151,28 @@ rc=$?
 check 'unknown flag exits 64' "64" "$rc"
 
 # --print-source needs no motherduck_token in ANY case above (env -i has none).
+
+# 15 — one file spelled two ways is ONE source: the cwd is the atuin data dir
+# reached through a symlinked $HOME, so the duplicate must collapse on the
+# physical directory rather than on the string
+mkdir -p "$tmp/real15/.local/share/atuin"
+: >"$tmp/real15/.local/share/atuin/history.db"
+ln -s "$tmp/real15" "$tmp/link15"
+got=$(cd "$tmp/real15/.local/share/atuin" &&
+	env -i PATH="$PATH" HOME="$tmp/link15" bash "$SCRIPT" --print-source 2>/dev/null) || got="rc=$?"
+check_all 'one file spelled two ways is one source' "$got" \
+	"$tmp/real15/.local/share/atuin/history.db"
+
+# 16 — explicit argv takes more than one path (the union is now the unit of a run)
+got=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --print-source \
+	"$tmp/direct.db" "$tmp/adir" 2>/dev/null) || got="rc=$?"
+check_all 'two explicit paths are both kept' "$got" "$tmp/direct.db" "$tmp/adir/history.db"
+
+# 17 — a missing one among them still fails the run: argv never silently shrinks
+err=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --print-source \
+	"$tmp/direct.db" "$tmp/missing2.db" 2>&1)
+rc=$?
+check 'a missing path among explicit ones exits 66' "66" "$rc"
 
 if [ "$fails" -gt 0 ]; then
 	printf '%s resolution test(s) FAILED\n' "$fails" >&2
