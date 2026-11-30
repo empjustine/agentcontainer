@@ -10,7 +10,7 @@ tags: [pi, extensions, notifications]
 
 # pi-notify-on-settle — one alert when a pi agent loop settles
 
-The package alerts the operator when an agent loop reaches its final idle boundary: an in-app notice wherever the context has a UI, and the terminal bell plus an OSC 777 desktop notification in TUI mode. The notice carries the run's own outcome — completed, cancelled, or failed with the provider's message. `index.mjs` is the shipped extension; this file is its design record: the event table, the channel table, the mode guards, and the upstream example the code follows. The pi version measured here is 1.5.2.
+The package alerts the operator when an agent loop reaches its final idle boundary: an in-app notice wherever the context has a UI, and the terminal bell plus an OSC 777 desktop notification in TUI mode. The notice carries the run's own outcome — completed, cancelled, or failed with the provider's message. `index.mjs` is the shipped extension; this file is its design record: the event table, the channel table, the mode guards, and the upstream example the code follows. The pi version measured here is 1.5.2; the file paths below are the installed 1.6.1 tree.
 
 ## Findings
 
@@ -74,7 +74,7 @@ pi.on("agent_settled", async () => {
 });
 ```
 
-The file lives at `/home/deck/.local/share/mise/installs/pi/1.5.2/pi/examples/extensions/notify.ts` on this host.
+The file lives at `/home/deck/.local/share/mise/installs/pi/1.6.1/pi/examples/extensions/notify.ts` on this host.
 
 ### Verified surfaces
 
@@ -175,7 +175,7 @@ asserts the notice a mode produces, never the shape pi renders.
 
 ## Sources
 
-- `/home/deck/.local/share/mise/installs/pi/1.5.2/pi/docs/extensions.md`
-- `/home/deck/.local/share/mise/installs/pi/1.5.2/pi/docs/terminal-setup.md`
-- `/home/deck/.local/share/mise/installs/pi/1.5.2/pi/docs/message-types.md`
-- `/home/deck/.local/share/mise/installs/pi/1.5.2/pi/examples/extensions/notify.ts`
+- `/home/deck/.local/share/mise/installs/pi/1.6.1/pi/docs/extensions.md`
+- `/home/deck/.local/share/mise/installs/pi/1.6.1/pi/docs/terminal-setup.md`
+- `/home/deck/.local/share/mise/installs/pi/1.6.1/pi/docs/message-types.md`
+- `/home/deck/.local/share/mise/installs/pi/1.6.1/pi/examples/extensions/notify.ts`
