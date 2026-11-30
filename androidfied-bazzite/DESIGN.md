@@ -154,9 +154,10 @@ path.
   available only as a capability granted to its identity, and a grant names that
   workload and no other.
 - **R6 — a granted workload reaches its own bucket through a secret issued from
-  its identity.** The store answers the secret with a bucket, a key and a
-  POSIX-compatible view that belongs to the workload's own user (gocryptfs-wire's
-  FUSE front over juntapanelas); the module mounts nothing and stores nothing.
+  its identity.** The store answers the secret with a bucket; the manager issues the key against
+  that identity, and gocryptfs-wire supplies a POSIX-compatible view that belongs
+  to the workload's own user over juntapanelas. The module mounts nothing and
+  stores nothing.
   Encryption shape and re-keying are gocryptfs-wire's; bucket lifecycle,
   reclamation and size reporting are juntapanelas'; this module scopes none of it.
 - **R7 — a capability is issued over an attested socket, and the request names

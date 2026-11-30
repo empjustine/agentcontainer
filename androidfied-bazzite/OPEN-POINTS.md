@@ -173,8 +173,8 @@ table the helper keeps. The last would violate R16.
 Listed so a later reader does not reopen them: isolation here and persistence
 there · **nothing is ambient**: a workload is born with no store access, and
 persistence arrives only as a capability — a secret issued against that workload's
-identity, which is what the store answers with a bucket, a key and a slow
-POSIX-compatible view · encryption shape and re-keying are gocryptfs-wire's;
+identity, which is what the identity answers with a bucket and a view, the manager
+issuing the key · encryption shape and re-keying are gocryptfs-wire's;
 bucket lifecycle, reclamation and size reporting are juntapanelas' · the profile's home is a small
 per-user tmpfs and a checkout there is disposable · an unreachable store is a denial
 of service, with no buffering · a workload is created and deleted and is ephemeral

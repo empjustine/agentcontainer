@@ -79,8 +79,9 @@ the hosts the fleet already runs.
   position, the Android concepts that decided something, the rejected
   alternatives.
 - [d256](../docs/d256-androidfied-bazzite-storage-and-sessions.md) — the rulings:
-  isolation here and persistence there, a tmpfs home, one key and one mount per
-  workload, workloads as user units, and what is not isolation yet.
+  isolation here and persistence there, a tmpfs home, one key per workload and
+  one crypto view per workload, workloads as user units, and what is not isolation
+  yet.
 
 A helper lands in this folder as one script with its own `lib/` copy of the
 shared kernels it uses, and its tests in `tests/`. Nothing here is a resident
