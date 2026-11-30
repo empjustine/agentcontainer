@@ -431,13 +431,12 @@ test("NO cost is invented and the id is the honest name", () => {
 });
 
 test("the compat block is the host's llama.cpp transcription, thinkingFormat conditional", () => {
-	// Transcribed from @earendil-works/pi-coding-agent@1.5.2
+	// Transcribed from @earendil-works/pi-coding-agent@1.6.1
 	// dist/extensions/llama/provider.js (toPiModel) — llama-swap fronts
 	// llama-server, so this table is pi's own for the same OpenAI surface.
 	const reasoning = entry({ reasoning: true });
 	assert.deepEqual(reasoning.compat, {
 		supportsStore: false,
-		supportsDeveloperRole: false,
 		supportsReasoningEffort: false,
 		supportsUsageInStreaming: true,
 		supportsStrictMode: false,
@@ -447,7 +446,6 @@ test("the compat block is the host's llama.cpp transcription, thinkingFormat con
 	const plain = entry({ reasoning: false });
 	assert.deepEqual(plain.compat, {
 		supportsStore: false,
-		supportsDeveloperRole: false,
 		supportsReasoningEffort: false,
 		supportsUsageInStreaming: true,
 		supportsStrictMode: false,
