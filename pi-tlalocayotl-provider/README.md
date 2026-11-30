@@ -69,7 +69,7 @@ folder registers no classifier arm, so they are dropped.
 
 `merge.mjs` carries `LLAMA_CPP_WIRE_COMPAT` and `LLAMA_CPP_THINKING_LEVEL_MAP`
 copied from the host's own llama.cpp provider
-(`@earendil-works/pi-coding-agent@1.5.2` `dist/extensions/llama/provider.js`,
+(`@earendil-works/pi-coding-agent@1.6.1` `dist/extensions/llama/provider.js`,
 `toPiModel`): llama-swap starts and fronts llama-server processes, so that
 table describes this surface. It is the folder's ONE behavioral copy, and the
 one provenance risk that comes with it — upstream can revise it and this mirror
@@ -79,6 +79,42 @@ The reasoning half is the template switch, not an effort ladder: `off` and
 `medium` are the levels llama.cpp exposes (`chat_template_kwargs` with
 `enable_thinking`), everything between is unsupported, and `thinkingFormat:
 "qwen-chat-template"` is what sends it.
+
+## Prior art
+
+Six llama.cpp-as-a-pi-provider extensions sit in the reference farm
+(`~/Downloads/references/github.com/<owner>/<repo>.git`, all read 2026-11-30).
+None is a llama-swap gateway with this folder's rules, and all predate the
+built-in integration, but four of them settle questions this folder answers:
+
+| Repo                          | Last commit | What it settles                                                                                                                                                                                                                                                                                |
+| ----------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `danielmeneses/pi-llama-swap` | 2026-10-27  | the original llama-swap provider: the per-model window from `/v1/models` → `/running` → `/props` with a **256K default**; `reasoning: false` throughout; every row `input: ["text", "image"]`; a placeholder key when the gateway wants none; a failed refresh **keeps** the last registration |
+| `hypnoglow/pi-llama-swap`     | 2026-08-27  | the reasoning map, derived from `meta.llamaswap.reasoning`: `qwen3.6` as a boolean switch (`thinkingFormat: qwen-chat-template`, only `medium` enabled) and `qwen3.8` as listing-declared levels via `chatTemplateKwargs` with `$var: thinking.effort`                                         |
+| `gsanhueza/pi-llama-cpp`      | 2026-11-22  | the wide scope: router, single, legacy and llama-swap servers at once; load/unload/switch from the palette; SSE load progress; auth and custom headers                                                                                                                                         |
+| `mitsuhiko/pi-llamacpp`       | 2026-05-11  | a self-managed runtime — build, GGUF download, Hugging Face revision pinning, a watchdog — behind a fixed Qwen3.6 lineup                                                                                                                                                                       |
+| `am17an/pi-llama-server`      | 2026-10-15  | router autoload on model switch and footer perf stats: a loader/UI extension, not a catalog one                                                                                                                                                                                                |
+| `huggingface/pi-llama`        | 2026-11-09  | the one that closes the loop: its README states llama.cpp support is built into pi and the extension is no longer needed                                                                                                                                                                       |
+
+Where this folder parts company, and why:
+
+- **`supportsDeveloperRole`.** `hypnoglow` sets it `true`, `mitsuhiko` `false`,
+  and pi's own `toPiModel` had `false` at 1.5.2 and dropped the field at 1.6.1
+  (still absent at pi HEAD, 2026-11-27). The table here is a transcription, so
+  it follows pi and does not restate the field: pi derives it as `isOpenAI`,
+  false for a gateway base URL.
+- **A failed refresh.** The catalog providers keep the previous list; this
+  folder throws, because a remembered lineup claims what nobody verified
+  (docs/d190/d192).
+- **Reasoning.** None of them consults pi's own llama.cpp binding; the
+  per-family maps above are derived from the listing. This folder transcribes
+  pi's `thinkingFormat: "qwen-chat-template"` pair instead, because the
+  gateway fronts llama-server backends and pi's binding is that same wire.
+- **The built-in is not an alternative.** pi ships
+  `packages/coding-agent/src/extensions/llama/` (`provider`, `client`, `ui`,
+  and a Hugging Face downloader, plus `docs/llama-cpp.md`) and its source and
+  docs contain no `llama-swap` string at all: it serves llama.cpp's own
+  server/router, which is why this folder exists.
 
 ## Verification status
 
@@ -100,11 +136,12 @@ reached the gateway with the assistant message streaming under
 prompt processing is slow enough that a full pi system prompt takes minutes —
 and the wire facts above were checked directly instead.
 
-Not measured, and therefore not claimed: `supportsStrictMode`,
-`supportsStore` and `supportsDeveloperRole` are carried as `false` because the
-transcribed table says so — the surface answers a `developer` role, and no
-`store` field was ever sent. A refresh never loads a backend: the window is
-read from the listing, not from `/props`.
+Not measured, and therefore not claimed: `supportsStrictMode` and `supportsStore`
+are carried as `false` because the transcribed table says so — no `store` field
+was ever sent, and pi's strict mode is opt-in per model. `supportsDeveloperRole`
+is no longer in that table at 1.6.1; pi derives it as `isOpenAI`, which is
+false for this gateway's base URL. A refresh never loads a backend: the window
+is read from the listing, not from `/props`.
 
 ## The gateway's MCP endpoint
 
@@ -122,7 +159,7 @@ The fleet's `../coding-agent/mcp.json` carries it as `tlalocayotl`,
 `"enabled": false` with `"exposure": "hidden"` (docs/d061). The gate is a
 protocol revision rather than a credential: the endpoint speaks MCP
 `2026-07-28` only — the stateless-POST revision, `MCP-Protocol-Version` and
-`Mcp-Method` headers, no `initialize` handshake — while pi 1.5.2's MCP client
+`Mcp-Method` headers, no `initialize` handshake — while pi 1.6.1's MCP client
 offers `2025-11-25` and older and is refused with `-32022`. Enabling the entry
 before pi speaks that revision buys a `failed` server line and no tool.
 
