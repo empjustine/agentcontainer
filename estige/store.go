@@ -42,6 +42,15 @@ type storeKeyEntry struct {
 	Cert   *x509.Certificate `json:"-"`
 }
 
+// relayExitEntry is one pinned peer, and the endpoint it lives at travels with
+// it: one relay.json pins the exits it may dial, wherever they answer (d268).
+// Endpoint keeps parseStoreEndpoint's normalized spelling so the staged
+// comparison and the dialed URL are one value, not two spellings of it (d090).
+type relayExitEntry struct {
+	storeKeyEntry
+	Endpoint string `json:"endpoint"`
+}
+
 type relayPeerEntry struct {
 	storeKeyEntry
 	// Egress narrows this principal's target set (d078). Absent means the
@@ -55,11 +64,10 @@ type relayStore struct {
 	Principal string
 	Private   ed25519.PrivateKey
 	SelfDER   []byte
-	// Endpoint is the one place a relay learns where to dial (d132): the
-	// pairing line is endpoint ↔ principal ↔ pinned certificate, so the URL
-	// cannot desync from the key it was provisioned with.
-	Endpoint *url.URL
-	Exits    []storeKeyEntry
+	// Exits is the pinned peer set. A row is endpoint ↔ principal ↔
+	// certificate, so the URL cannot desync from the key it was provisioned
+	// with (d132), and two exits at different URLs are two rows (d268).
+	Exits []relayExitEntry
 }
 
 type exitStore struct {
@@ -73,24 +81,19 @@ type exitStore struct {
 	Egress egressConfig
 }
 
-// loadRelayStore reads the relay role: one host identity, the endpoint to
-// dial, and the exit certificate(s) it expects. Two rows may share a name —
-// the staged-rotation overlap (d133) — and any of them verifies.
+// loadRelayStore reads the relay role: one host identity, the peers it may dial
+// and the exit certificates it expects. Two rows may share a name — the
+// staged-rotation overlap (d133) — and any of them verifies.
 func loadRelayStore(root string) (*relayStore, error) {
 	principal, priv, selfDER, err := loadStoreIdentity(root)
 	if err != nil {
 		return nil, err
 	}
 	var file struct {
-		Endpoint string          `json:"endpoint"`
-		Exit     []storeKeyEntry `json:"exit"`
+		Exit []relayExitEntry `json:"exit"`
 	}
 	if err := readStoreJSON(root, "relay.json", &file); err != nil {
 		return nil, err
-	}
-	endpoint, err := parseStoreEndpoint(file.Endpoint)
-	if err != nil {
-		return nil, fmt.Errorf("relay.json: %w", err)
 	}
 	if len(file.Exit) == 0 {
 		return nil, errors.New("relay.json names no exit")
@@ -103,6 +106,11 @@ func loadRelayStore(root string) (*relayStore, error) {
 		if err := validPrincipal(entry.Name); err != nil {
 			return nil, fmt.Errorf("relay.json exit[%d]: %w", i, err)
 		}
+		endpoint, err := parseStoreEndpoint(entry.Endpoint)
+		if err != nil {
+			return nil, fmt.Errorf("relay.json exit[%d]: %w", i, err)
+		}
+		entry.Endpoint = endpoint.String()
 		cert, _, err := parseEPubHeader([]string{entry.Public})
 		if err != nil {
 			return nil, fmt.Errorf("relay.json exit[%d]: %w", i, err)
@@ -112,9 +120,12 @@ func loadRelayStore(root string) (*relayStore, error) {
 	if err := checkStagedNames(len(file.Exit), func(i int) string { return file.Exit[i].Name }); err != nil {
 		return nil, fmt.Errorf("relay.json: %w", err)
 	}
+	if err := checkStagedEndpoints(file.Exit); err != nil {
+		return nil, fmt.Errorf("relay.json: %w", err)
+	}
 	return &relayStore{
 		Root: root, Principal: principal, Private: priv, SelfDER: selfDER,
-		Endpoint: endpoint, Exits: file.Exit,
+		Exits: file.Exit,
 	}, nil
 }
 
@@ -185,25 +196,31 @@ func loadExitStore(root string) (*exitStore, error) {
 	}, nil
 }
 
-// selectExit resolves the exit a relay pins: the row name (the peer's
-// security principal), every certificate stored under that name — a staged
-// rotation overlaps two rows and either may be presented (d133) — and nothing
-// else. An empty name means the store's first row, which is the only place
-// row order is special (d236).
-func (s *relayStore) selectExit(name string) (string, []*x509.Certificate, error) {
+// selectExit resolves the peer to dial: the named exit, or the first row when
+// no name is given, together with every certificate its rows pin for that name
+// — a staged rotation overlaps two rows and either may be presented (d133) —
+// and the endpoint that name answers at. An empty name means the store's first
+// row, which is the only place row order is special (d236/d268).
+func (s *relayStore) selectExit(name string) (string, []*x509.Certificate, string, error) {
 	if name == "" {
 		name = s.Exits[0].Name
 	}
 	var certs []*x509.Certificate
+	var endpoint string
 	for _, row := range s.Exits {
-		if row.Name == name {
-			certs = append(certs, row.Cert)
+		if row.Name != name {
+			continue
 		}
+		if len(certs) == 0 {
+			// Staged rows agree on the endpoint (checkStagedEndpoints).
+			endpoint = row.Endpoint
+		}
+		certs = append(certs, row.Cert)
 	}
 	if len(certs) == 0 {
-		return "", nil, fmt.Errorf("relay.json pins no exit named %q", name)
+		return "", nil, "", fmt.Errorf("relay.json pins no exit named %q", name)
 	}
-	return name, certs, nil
+	return name, certs, endpoint, nil
 }
 
 // parseStoreEndpoint normalizes the store's dial URL the way the env spelling
@@ -266,6 +283,39 @@ func checkStagedEgress(relays []relayPeerEntry) error {
 		}
 	}
 	return nil
+}
+
+// checkStagedEndpoints refuses a staged rotation whose rows name different
+// endpoints: one principal answers at one URL, and letting row order pick the
+// dial target is the one thing order must never decide (d268).
+func checkStagedEndpoints(relays []relayExitEntry) error {
+	byName := make(map[string]string, len(relays))
+	for i := range relays {
+		first, staged := byName[relays[i].Name]
+		if !staged {
+			byName[relays[i].Name] = relays[i].Endpoint
+			continue
+		}
+		if first != relays[i].Endpoint {
+			return fmt.Errorf("%s has staged rows with different endpoints: one principal answers at one URL", relays[i].Name)
+		}
+	}
+	return nil
+}
+
+// stagedRotationNames lists the peers a store pins twice — the rotation overlap
+// (d133) — so boot and `key check` can name the peers that accept more than one
+// certificate (d268).
+func stagedRotationNames(relays []relayExitEntry) []string {
+	counts := make(map[string]int, len(relays))
+	var names []string
+	for i := range relays {
+		counts[relays[i].Name]++
+		if counts[relays[i].Name] == maxStagedNames {
+			names = append(names, relays[i].Name)
+		}
+	}
+	return names
 }
 
 // sameCidrSet and samePortSet compare two lists as sets: a rotation that

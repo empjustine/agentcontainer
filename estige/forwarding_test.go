@@ -80,7 +80,7 @@ func TestLocalForwardEndToEnd(t *testing.T) {
 	t.Setenv(envClientLabel, "forward-e2e")
 	httpAddr := freeLoopbackAddr(t)
 	socksAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -162,7 +162,7 @@ func TestRelayChainBadConfigRefusesStartup(t *testing.T) {
 	writeTestRelayJSON(t, "wss://example.invalid:8443/vpn")
 	t.Setenv("SOCKS_SERVER", "gate:1080")
 	t.Setenv("SOCKS_VERSION", "4a")
-	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), relaySelection{}, false, false); err == nil || !strings.Contains(err.Error(), "SOCKS_VERSION") {
+	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, false); err == nil || !strings.Contains(err.Error(), "SOCKS_VERSION") {
 		t.Fatalf("err=%v, want the SOCKS_VERSION refusal from relayConfigFromEnv", err)
 	}
 }

@@ -313,7 +313,7 @@ func TestH2WindowedRotationDoesNotNeedABusyReader(t *testing.T) {
 	cappedPort(t, s, backend)
 	front := newUpgradeStrippingH2Front(t, backend)
 	writeTestRelayJSON(t, front.URL+tunnelPath)
-	cfg, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

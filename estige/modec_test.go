@@ -79,7 +79,7 @@ func TestH2PostUnboundedEndToEndOverHTTP2Front(t *testing.T) {
 
 	httpAddr := freeLoopbackAddr(t)
 	socksAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

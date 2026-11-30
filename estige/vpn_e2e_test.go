@@ -107,7 +107,7 @@ func TestTunnelClientServerEndToEnd(t *testing.T) {
 	t.Setenv(envClientLabel, "e2e-label")
 	httpAddr := freeLoopbackAddr(t)
 	socksAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestCleartextForwardFailsClosedWithoutTunnel(t *testing.T) {
 	t.Setenv(envClientLabel, "dead-tunnel-fwd")
 	httpAddr := freeLoopbackAddr(t)
 	socksAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +457,7 @@ func TestRelayRefuseIPTargetsSwitch(t *testing.T) {
 		t.Helper()
 		httpAddr := freeLoopbackAddr(t)
 		socksAddr := freeLoopbackAddr(t)
-		cfg, err := relayConfigFromEnv(httpAddr, socksAddr, relaySelection{}, refuseIPTargets, false)
+		cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", refuseIPTargets, false)
 		if err != nil {
 			t.Fatal(err)
 		}

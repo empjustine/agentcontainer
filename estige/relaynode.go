@@ -58,21 +58,13 @@ const (
 	socksHandshakeTimeout = 10 * time.Second
 )
 
-// relaySelection is what argv may override about the pairing. An empty field
-// means the store's own value; the relay side is the only place row order is
-// special at all (an unset exit means the first row, d236).
-type relaySelection struct {
-	Exit     string
-	Endpoint string
-}
-
 // relayConfig is the relay node's full input surface; validate() is the one
 // place that decides it is safe to bind.
 type relayConfig struct {
 	tunnelURL *url.URL
 	label     string
-	// store is the v5 identity, its paired exits and the endpoint to dial —
-	// the whole credential surface (d236).
+	// store is the v5 identity, the peers it may dial and the endpoint of the
+	// one this process dials — the whole credential surface (d236/d268).
 	store *relayStore
 	// peerName and peerCerts are the selected exit's principal name and every
 	// certificate its store rows pin for that name: a staged rotation overlaps
@@ -122,15 +114,15 @@ const (
 // the environment. Nothing else may configure the relay node (one path, no
 // scattered defaults — d072's lesson applied).
 //
-// The endpoint comes from relay.json (`parseStoreEndpoint` normalizes it once
-// to the canonical ws/wss every carrier branches on, docs/d090 §1); the
-// environment contributes only the optional log label.
+// The dialed endpoint is the selected exit row's own (`parseStoreEndpoint`
+// normalizes it once to the canonical ws/wss every carrier branches on, docs/d090
+// §1); the environment contributes only the optional log label.
 //
 // refuseIPTargets rides as a parameter rather than the environment because it
 // is argv — the same side of the ledger as d145's relay-side flags, and a
 // switch this load-bearing must be visible in the process's own command
 // line (d163).
-func relayConfigFromEnv(proxyAddr, socksAddr string, selection relaySelection, refuseIPTargets, insecureExit bool) (relayConfig, error) {
+func relayConfigFromEnv(proxyAddr, socksAddr, exitName string, refuseIPTargets, insecureExit bool) (relayConfig, error) {
 	var cfg relayConfig
 	root, err := storeRoot()
 	if err != nil {
@@ -140,18 +132,13 @@ func relayConfigFromEnv(proxyAddr, socksAddr string, selection relaySelection, r
 	if err != nil {
 		return cfg, fmt.Errorf("relay store: %w", err)
 	}
-	peerName, peerCerts, err := store.selectExit(selection.Exit)
+	peerName, peerCerts, storedEndpoint, err := store.selectExit(exitName)
 	if err != nil {
 		return cfg, err
 	}
-	endpoint := store.Endpoint
-	if selection.Endpoint != "" {
-		// argv may re-route the dial, but never the trust: the pinned
-		// certificates of the selected exit still decide the peer.
-		endpoint, err = parseStoreEndpoint(selection.Endpoint)
-		if err != nil {
-			return cfg, fmt.Errorf("endpoint override: %w", err)
-		}
+	endpoint, err := parseStoreEndpoint(storedEndpoint)
+	if err != nil {
+		return cfg, fmt.Errorf("endpoint: %w", err)
 	}
 	cfg.store = store
 	cfg.tunnelURL = endpoint
@@ -183,6 +170,13 @@ func relayConfigFromEnv(proxyAddr, socksAddr string, selection relaySelection, r
 	// Refuse before any bind, with the old launcher's exit status (docs/d095).
 	if err := refuseSelfChain(cfg.proxyAddr, cfg.socksAddr); err != nil {
 		return relayConfig{}, err
+	}
+	// A staged rotation pins two certificates under one name (d133). It is a
+	// legal state, not a degraded one, so it is said once at boot: an operator
+	// reading a peer that refused the certificate it presented has to know a
+	// second pin is live until the old row is dropped (d268).
+	for _, name := range stagedRotationNames(store.Exits) {
+		logLine(sevWarn, "[vpn-relay] %s is in staged rotation: every pinned certificate for that peer is accepted until the old row is dropped (docs/d133)", name)
 	}
 	return cfg, nil
 }

@@ -213,7 +213,7 @@ func TestStoreRootNamesItsCause(t *testing.T) {
 	if _, err := storeRoot(); err == nil {
 		t.Fatal("storeRoot resolved without HOME or XDG_DATA_HOME")
 	}
-	_, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), relaySelection{}, false, true)
+	_, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, true)
 	if err == nil || !strings.Contains(err.Error(), "$HOME") {
 		t.Fatalf("relay boot error = %v, want it to name the unresolvable root", err)
 	}

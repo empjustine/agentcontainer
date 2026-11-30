@@ -170,7 +170,7 @@ env (docs/d236):
 
 ```
 $XDG_DATA_HOME/estige/          0700
-├── relay.json                  relay role: the dial endpoint + the pinned exit certificate(s)
+├── relay.json                  relay role: the pinned exit certificate(s), each with the endpoint it answers at
 ├── exit.json                   exit role: admitted relays (+ per-relay egress) + the process egress table
 └── prv/
     ├── <principal>.der         0600   this host's Ed25519 key (PKCS#8 DER)
@@ -179,19 +179,89 @@ $XDG_DATA_HOME/estige/          0700
 
 | fact                            | spelling                                                                                                                                                                                |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| arming fact (the capability)    | the store itself; a node with no parseable store refuses to boot (docs/d084/d236)                                                                                                       |
-| relay dial endpoint             | `relay.json` `endpoint` — http(s)/ws(s), normalized once (docs/d090)                                                                                                                    |
-| pinned peers                    | `relay.json` `exit[]` / `exit.json` `relays[]`, each `{"name", "public"}`; `public` is the certificate                                                                                  |
+| arming fact (the capability)    | the store itself; a node with no parseable store refuses to boot (docs/d084/d236), while an exit store that admits nobody boots and refuses every peer (docs/d267)                      |
+| relay dial endpoint             | each `relay.json` `exit[]` row's own `endpoint` — http(s)/ws(s), normalized once (docs/d090/d268)                                                                                       |
+| pinned peers                    | `relay.json` `exit[]` / `exit.json` `relays[]`, each `{"name", "public"}` (+ the row's `endpoint` on the relay side); `public` is the certificate                                       |
 | per-principal egress (optional) | an `exit.json` relay row's own `egress` block (docs/d078)                                                                                                                               |
 | egress policy (VPN-R38/d242)    | `exit.json` `egress`: `{"denyCidrs": ["169.254.169.254/32"], "allowCidrs": ["10.1.2.0/24"], "ports": [443], "refuseIPLiterals": false}`; absent = route everything the guarantee allows |
 | bind (tailscale edge)           | `PORT` (docs/d110): the Funnel-facing port, where h2-post-unbounded is allowed                                                                                                          |
 | bind (capped edge, optional)    | `PORT_CLOUDFLARE`: a second port whose connector fronts an edge that caps a request body; h2-post-unbounded is refused there at request initiation (docs/d222)                          |
 | relay label (optional)          | `VPN_CLIENT_LABEL`, log metadata only (defaults to the hostname)                                                                                                                        |
 
+#### The two role files, verbatim
+
+Each role reads exactly one of them. Both are decoded with
+`DisallowUnknownFields`, so a misspelled or retired key refuses the store
+instead of being ignored — the store is configuration, never a suggestion.
+
+`relay.json` — the relay role's pinned peer set. `endpoint` is required on every
+row and belongs to that peer, so one store pins exits that answer at different
+URLs (docs/d268/d132):
+
+```json
+{
+  "exit": [
+    {
+      "endpoint": "https://exit-home.example.com/vpn",
+      "name": "exit-home",
+      "public": "<base64url DER>"
+    },
+    {
+      "endpoint": "wss://exit-vps.example.net/vpn",
+      "name": "exit-vps",
+      "public": "<base64url DER>"
+    }
+  ]
+}
+```
+
+- Only `http`/`https`/`ws`/`wss` parse; `http`/`ws` normalize to `ws` and
+  `https`/`wss` to `wss`, the URL needs a host and a path, and it carries no
+  userinfo (docs/d090). A `ws://` row is refused at boot unless the relay runs
+  with `-insecure-exit` (docs/d171), and only when that is the row it dials.
+- Rows are `{endpoint, name, public}` and nothing else; the caps are 32 rows and
+  2 per `name`, the second being the staged rotation whose two rows must agree
+  on the endpoint (docs/d133/d268).
+- `-exit <name>` selects a row; with no flag the first row is the default and
+  row order is the only place order is special (docs/d236). There is no
+  failover: the relay dials one row.
+
+`exit.json` — the exit role's admission list and egress. `relays` may be empty,
+which boots the exit in a closed posture instead of refusing startup
+(docs/d267):
+
+```json
+{
+  "relays": [
+    { "name": "relay-home", "public": "<base64url DER>" },
+    { "name": "relay-laptop", "public": "<base64url DER>", "egress": { "ports": [443] } }
+  ],
+  "egress": {
+    "denyCidrs": ["169.254.169.254/32"],
+    "allowCidrs": ["10.1.2.0/24"],
+    "ports": [80, 443],
+    "refuseIPLiterals": false
+  }
+}
+```
+
+- A row's own `egress` narrows the process table for that principal (docs/d078);
+  staged rows must agree on it.
+- The caps are the relay file's, because they bound rows rather than peers: 32
+  `relays[]` rows and 2 per `name`, the second being the staged rotation that
+  accepts two certificates for one principal (docs/d133/d267).
+- `egress` absent means "route everything the guarantee allows"; `allowCidrs`
+  beats `denyCidrs`, and `ports` defaults to `[80, 443]` when unset
+  (VPN-R38/d242). `refuseIPLiterals` re-enables the address-target refusal.
+- `public` is the unpadded base64url DER of the peer's **certificate**, not its
+  SPKI (docs/d132). `estige keygen -principal <name>` prints that pair, so a
+  peer's identity is pasted rather than assembled by hand; the relay side adds
+  the row's `endpoint`, which no key can supply.
+
 Why: a credential in the environment is a second copy outside the store's
 `0700` boundary (VPN-R32), and the pairing line — endpoint ↔ principal ↔
-pinned certificate — belongs in one file a reader can audit at a glance
-(docs/d132). Nothing in the environment can _grant_ the capability: only the
+pinned certificate — belongs in one file readable at a glance, one row per peer
+(docs/d132/d268). Nothing in the environment can _grant_ the capability: only the
 store does, and older env spellings fail closed — no fallback, no downgrade.
 
 Provisioning is the binary's own verbs:
@@ -246,11 +316,11 @@ when a second edge's connector points at this exit (docs/d222). Its store's
 `exit.json` carries the admitted relays and the egress policy
 (docs/d108/d236); the environment adds only the two ports.
 
-Relay node: its store's `relay.json` carries the dial endpoint (http(s):// or
-ws(s):// — the URL's honest wire form, normalized to wss internally,
-docs/d090; the path is the Funnel mount plus the fixed `/vpn`, docs/d085) and
-the exit certificate(s) it expects, with `VPN_CLIENT_LABEL` optional (defaults
-to the hostname) and an OPTIONAL chain proxy via the conventional
+Relay node: each `relay.json` `exit[]` row carries the endpoint that peer
+answers at (http(s):// or ws(s):// — the URL's honest wire form, normalized to
+wss internally, docs/d090; the path is the Funnel mount plus the fixed `/vpn`,
+docs/d085) beside the exit certificate it pins, with `VPN_CLIENT_LABEL` optional
+(defaults to the hostname) and an OPTIONAL chain proxy via the conventional
 variables (`SOCKS_SERVER` beats a scheme-matched `http_proxy`/`https_proxy`,
 which beats `ALL_PROXY`; `SOCKS_VERSION` must be `5`; `NO_PROXY` deliberately
 not read — docs/d094: the chain is ONE blind TCP tunnel under the tunnel leg
@@ -273,11 +343,12 @@ proxy env already names its own listener (exit 94) — a self-chain would dial a
 loop.
 
 Which peer this relay dials is argv too: `-exit <name>` selects a `relay.json`
-exit row — its name is the peer's security principal, and every certificate
-stored under that name is pinned, so a staged rotation's two rows both verify
-(d133) — and `-endpoint <url>` re-routes the dial without changing trust (the
-pinned certificate still decides). With neither flag the store's first exit row
-and its endpoint are the defaults; row order is special nowhere else (d236).
+exit row — its name is the peer's security principal, every certificate stored
+under that name is pinned, so a staged rotation's two rows both verify (d133)
+— and the row carries the endpoint that peer answers at, so one store can pin
+exits at different URLs without any of them becoming a fallback (d268). With
+no flag the store's first exit row is the default; row order is special nowhere
+else (d236).
 
 Two postures and one extra listener are argv, not env: `-insecure-exit`
 (docs/d171) is the only way to skip tunnel-leg verification or accept a
@@ -312,9 +383,9 @@ case.
 
 Secrets (store-only — VPN-R32/d078/d236): an armed exit node (docs/d084/d085)
 holds its host key and the admitted relays' certificates in `exit.json`; the
-relay holds its own key, the dial endpoint and the pinned exit certificate in
-`relay.json`. No credential has an environment spelling, the private half
-never leaves its host, and only the public certificate crosses the wire.
+relay holds its own key, the pinned exit certificate and that peer's endpoint in
+its `relay.json` row (docs/d268). No credential has an environment spelling, the
+private half never leaves its host, and only the public certificate crosses the wire.
 
 ### Logs and rotation
 
