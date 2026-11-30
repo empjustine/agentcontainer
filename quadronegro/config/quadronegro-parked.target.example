@@ -1,7 +1,6 @@
 # quadronegro-parked.target — the "members closed, nothing mounted" state
-# REFERENCE COPY. The installed artifact is rendered from config/quadronegro/pool.json by
-# quadronegro-render.py and installed by deploy-system.sh; this file is kept for its
-# reasoning. See config/quadronegro/README.md. Nothing here is read by the deploy.
+# REFERENCE COPY. Nothing generates or installs it: it is the reference copy of the pool's unit, kept
+# for its reasoning. See config/README.md. Nothing here is installed.
 # (example, not installed)
 #
 # Install as /etc/systemd/system/quadronegro-parked.target (drop the

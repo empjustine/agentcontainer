@@ -2,7 +2,7 @@
 id: quadronegro
 type: module-design
 status: draft
-title: "quadronegro — the legacy Btrfs pool, its declaration, renderer and containers"
+title: "quadronegro — the legacy Btrfs pool, its declaration and example units"
 parent: architecture
 references:
   [
@@ -21,7 +21,7 @@ tags: ["storage", "pool", "systemd", "luks", "legacy"]
 
 `quadronegro` is the **legacy pool**: one Btrfs filesystem inside three LUKS
 members, mounted continuously and parked by an ordered stop event. This unit owns
-the pool's declaration and renderer, its annotated example units, and the research
+the pool's declaration and its annotated example units, and the research
 and records that describe it. Nothing here is deployed from this repository, and
 the rootful `globalping-probe` is deployed by neither repository. The
 pool is a system being drained, not the foundation: the replacement is
@@ -30,12 +30,12 @@ pool is a system being drained, not the foundation: the replacement is
 This unit does not own the new object store ([juntapanelas](../juntapanelas/README.md)),
 the crypto layer ([gocryptfs-wire](../gocryptfs-wire/README.md)), or workload
 isolation ([androidfied-bazzite](../androidfied-bazzite/README.md)). The reader is
-whoever operates or drains the current pool; the name is [d260](../docs/d260-pool-is-named-quadronegro.md)'s
+whoever operates or drains the current pool; the name is [d260](../docs/archive/d260-pool-is-named-quadronegro.md)'s
 and the idmapped views are [d261](../docs/d261-idmapped-views-are-root-owned.md)'s.
 
 ## Status
 
-Draft, and live on the host: the declaration and renderer are reference, nothing
+Draft, and live on the host: the declaration and examples are reference, nothing
 in this repository installs them, while the pool's boot and shutdown chain runs in the dotfiles tree's allocator
 (`config/upkeep/quadronegro.json`) until the data is drained. The gap register
 ([quadronegro-gap-register.md](quadronegro-gap-register.md)) is the open list —
@@ -44,12 +44,11 @@ short on purpose.
 
 ## Shape
 
-| path                    | what it is                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `config/pool.json`      | the one declaration: mount point, filesystem UUID, LUKS members, payload users                                    |
-| `config/README.md`      | the reference front door: derive every value, render, read                                                        |
-| `quadronegro-render.py` | validates the declaration and renders the mount/unlock units, both state targets, the close pass and the drop-ins |
-| `config/*.example`      | annotated reference copies of those units; none is installed                                                      |
+| path               | what it is                                                                     |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `config/pool.json` | the one declaration: mount point, filesystem UUID, LUKS members, payload users |
+| `config/README.md` | the reference front door: derive every value, render, read                     |
+| `config/*.example` | annotated reference copies of those units; none is installed                   |
 
 The pool publishes a mountpoint; the replacement does not. Workloads that need a
 path mount it themselves, which is why the per-uid access rules in

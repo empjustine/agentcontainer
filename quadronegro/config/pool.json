@@ -1,9 +1,9 @@
 {
   "_comment": [
-    "The host facts for the quadronegro pool: the one source the system units are rendered from.",
-    "quadronegro-render.py validates this and deploy-system.sh installs the result.",
+    "The host facts for the legacy pool: the one source for the pool's units.",
+    "Nothing validates or installs this: the examples beside it are reference.",
     "Every value here is a fact about the hardware, never a preference. Derive it with the commands in",
-    "config/quadronegro/README.md and paste the output; a wrong UUID is a unit that fails to start,",
+    "config/README.md and paste the output; a wrong UUID is a unit that fails to start,",
     "not a silent fallback. 545db2db-... is deliberately absent: it is an unverified fourth candidate."
   ],
   "mountpoint": "/var/mnt/quadronegro",

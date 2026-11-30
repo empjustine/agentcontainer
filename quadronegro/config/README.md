@@ -2,7 +2,7 @@
 id: quadronegro-pool
 type: module-design
 status: draft
-title: "quadronegro: the pool declaration, its renderer and the derived units"
+title: "quadronegro: the pool declaration and its reference units"
 parent: quadronegro
 references:
   - d260
@@ -15,41 +15,37 @@ references:
 tags: ["storage", "pool", "systemd", "luks", "declaration"]
 ---
 
-# quadronegro: the pool declaration, its renderer, and the two examples
+# quadronegro: the pool declaration and its example units
 
 This directory holds the pool's one declaration and the annotated reference
-copies of its units. Nothing here installs anything: the renderer validates the
-declaration and stages the derived tree for inspection or a hand install, and the
-live pool's boot/shutdown chain is the dotfiles allocator's
-(`config/upkeep/quadronegro.json`). Read it before changing a UUID, a mount point
-or a payload range, because no fact is typed twice and the renderer rejects a
-declaration it cannot derive. The
+copies of its units. Nothing here installs anything: the declaration and the
+examples are reference, and the live pool's boot/shutdown chain is the dotfiles
+allocator's (`config/upkeep/quadronegro.json`). Read it before changing a UUID, a
+mount point or a payload range, because no fact is typed twice and the rules
+below are the only check. The
 reasoning behind the pool's shape is not here — [the candidate
 design](../quadronegro-at-home-design.md) and [the gap
 register](../quadronegro-gap-register.md) own it, and
-[d260](../../docs/d260-pool-is-named-quadronegro.md) owns the name.
+[d260](../../docs/archive/d260-pool-is-named-quadronegro.md) owns the name.
 
 This directory holds **one declaration** and the **annotated reference copies**
-of what used to be hand-written units. The installed units are generated, not
-checked in:
+of the pool's units. Nothing here is generated or installed:
 
-| file                          | role                                                                                         |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `pool.json`                   | the host facts: mount point, filesystem UUID, LUKS members, payload users                    |
-| `../../quadronegro-render.py` | validates the declaration and renders the system artifacts                                   |
-| `*.example`                   | reference copies with the reasoning; they are **not** installed and are no longer the source |
+| file        | role                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `pool.json` | the host facts: mount point, filesystem UUID, LUKS members, payload users             |
+| `*.example` | reference copies with the reasoning; they are **not** installed and are the reference |
 
 The `*.example` files stay because their comments are the rationale (why
 `noauto`, why `BindsTo=`, why the parked target exists). When reasoning changes,
-change it here and in the renderer; when a UUID or a range changes, change
+change it here and in the examples; when a UUID or a range changes, change
 `pool.json` only.
 
 ## The rule: facts are derived, never typed
 
 Everything in `pool.json` is a fact about the machine. A UUID typed from memory
-is a unit that fails to start, not a silent fallback — which is why the
-declaration is validated strictly and why `plan` refuses a declaration it cannot
-render.
+is a unit that fails to start, not a silent fallback — which is why the rules below are stated rather than assumed, and a fact typed
+from memory is refused here.
 
 ### The LUKS members
 
@@ -91,10 +87,9 @@ systemd-escape -p --suffix=mount /var/mnt/quadronegro
 # var-mnt-quadronegro.mount
 ```
 
-The renderer computes the same name and refuses a mount point containing a
-hyphen: systemd escapes `-` as `\x2d` in path-derived names, so a hyphenated
+The same rule refuses a mount point containing a hyphen: systemd escapes `-` as `\x2d` in path-derived names, so a hyphenated
 pool would put a backslash in every filename and every `after` edge
-([d260](../../docs/d260-pool-is-named-quadronegro.md)).
+([d260](../../docs/archive/d260-pool-is-named-quadronegro.md)).
 
 ### Payload users
 
@@ -126,7 +121,7 @@ host identity, its scratch home, its groups, and a subid range:
 }
 ```
 
-The renderer refuses an overlapping range, a uid below 1000, a count under 65536
+The declaration's rules refuse an overlapping range, a uid below 1000, a count under 65536
 (rootless Podman needs at least a full 65536), and a home that is not
 `/var/home/<name>` or `/home/<name>`. The last one is the load-bearing check:
 the pool is never a home, because a parked disk would take logind,
@@ -149,8 +144,8 @@ a decision anybody has to remember:
 - **The subid/subgid range is `start = 524288 + (uid - 1000) * 65536`, count 65536**,
   for both `/etc/subuid` and `/etc/subgid` — a slice of the container uid window,
   indexed by the uid exactly as the androidfied script computes it. Derived, it
-  needs no ledger file, cannot collide inside the declaration (the renderer
-  rejects a duplicate uid), and cannot drift when entries are added, removed or
+  needs no ledger file, cannot collide inside the declaration (a duplicate uid is
+  refused), and cannot drift when entries are added, removed or
   reordered.
 
 That arithmetic is why the example above changed. The range written here used to
@@ -178,9 +173,9 @@ Two ranges look like they bound the formula, and neither of them can:
   and never consults it. Every valid payload starts above it (`u0_a200` →
   `603455488`), so `useradd` can never hand out a slice a payload already holds.
 
-The name range is what keeps both true, and that is the part nothing checks. The
-renderer accepts any uid in 1000–59999 and never looks at `NNN`: a declaration for
-`u0_a0` (uid 10000) or `u0_a20000` (uid 30000) renders without complaint. The
+The name range is what keeps both true, and that is the part nothing checks. Nothing
+in the declaration looks at `NNN`: a declaration for `u0_a0` (uid 10000) or
+`u0_a20000` (uid 30000) passes the rules below. The
 reserved band is the one that matters — `u0_a0` starts at `590348288` and `u0_a148`
 at `600047616`, the last slice `useradd` can still pick. Those 149 names are exactly
 the band the rule reserves; created anyway they would share the grid with the
@@ -188,44 +183,9 @@ host's own accounts, and only the account count would keep them apart. From
 `u0_a149` up (uid 10149, base `600113152`) the two allocations cannot meet however
 many accounts the host grows.
 
-Two more things neither the convention nor the renderer checks: a range already
+Two more things neither the convention nor the declaration checks: a range already
 present in the host's `/etc/subuid` for a _foreign_ user, and reuse of a uid whose
-payload was deleted (the derived range returns with it). The renderer's overlap
-check only sees the declaration.
-
-## Rendering the reference tree
-
-```sh
-# 1. derive the facts and edit pool.json (UUIDs, members, users)
-# 2. see what the declaration would produce:
-./quadronegro-render.py plan
-#    new       0644 /etc/systemd/system/var-mnt-quadronegro.mount
-#    changed   0644 /etc/crypttab
-#    unchanged 0644 /etc/subuid
-# 3. stage it for reading, or install it by hand:
-./quadronegro-render.py render --out /tmp/pool-units
-```
-
-`plan` and `render` are unprivileged and write nothing outside `--out`; nothing
-in this repository installs their output. `--prefix DIR` stages the whole tree
-under `DIR` (targets included).
-
-The units **do not choose the pool's state**.
-
-```sh
-systemctl start quadronegro-pool.target      # unlock (or adopt), mount, writers reach the pool
-systemctl enable quadronegro-parked.target   # enter maintenance by name, not by memorised order
-```
-
-Both are operator decisions, and enabling the parked target is the named
-maintenance window rather than a boot state.
-
-`quadronegro-pool.target` is never enabled: the two targets conflict. The parked
-target is worth enabling as a **name for the maintenance window** — stop the
-writers, then activate this instead of typing the close pass from memory. It is
-not a boot state: nothing is mounted at boot, so the close pass is a no-op there
-(the rendered unit says so in its own comment), and what keeps a reboot from
-happening on top of a mounted pool is the shutdown inhibitor, not this target.
+payload was deleted (the derived range returns with it). The declaration alone cannot see the host's `/etc/subuid`.
 
 ## Who opens the mapping
 
@@ -237,7 +197,7 @@ sudo cryptsetup open /dev/disk/by-uuid/<member-uuid> luks-<member-uuid>
 systemctl start quadronegro-pool.target
 ```
 
-The renderer makes that work rather than tolerating it. The mount's
+The unit naming makes that work rather than tolerating it. The mount's
 `Requires=`/`After=`/`BindsTo=` name the **mapper device unit**
 (`dev-mapper-luks\x2d<uuid>.device`, hyphens escaped like the mount name itself),
 not the `systemd-cryptsetup@` unit that may have created it: a device unit appears
@@ -293,7 +253,7 @@ sudo cryptsetup luksDump /dev/disk/by-uuid/<member-uuid> | sed -n '/^Keyslots:/,
 
 Nothing else changes. `pool.json` keeps `"key": "none"`, the rendered crypttab
 keeps `none  noauto`, and `systemd-cryptsetup` tries the LUKS2 token before it
-prompts (`quadronegro-render.py` says so in the crypttab comment). The unlock
+prompts (`crypttab.example` says so in its comment). The unlock
 is still `systemctl start quadronegro-pool.target`, with a PIN entry instead of a
 passphrase.
 
@@ -301,7 +261,7 @@ Keep the passphrase keyslot. It is the only way back in after a cleared TPM or a
 firmware update that moved PCR 7, and `systemd-cryptenroll` leaves it alone
 unless you ask it not to.
 
-### The alternative: a TPM-bound credential (the renderer's `credential` field)
+### The alternative: a TPM-bound credential (the declaration's `credential` field)
 
 Only if a key file must stay in the flow — and it inherits the same judgement, so
 it is an option, not a recommendation. The key becomes a keyslot, then the copy
@@ -326,7 +286,7 @@ goes away:
 }
 ```
 
-`./quadronegro-render.py plan` then shows a new drop-in per member carrying
+The `credential` path produces a new drop-in per member carrying
 `LoadCredentialEncrypted=luks-key:` and an `ExecStart=` that hands the decrypted
 credential to `systemd-cryptsetup attach`.
 
@@ -409,7 +369,7 @@ manager, and then each writer takes its own lock in its own `ExecStart` —
 container's, it names the writer in the dialog, the power button works whenever
 nothing is running, and no inhibitor unit exists at all.
 
-## What the renderer emits, and why
+## What the examples carry, and why
 
 | artifact                                                                                                          | why it cannot be hand-written                                                                                                       |
 | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -422,7 +382,7 @@ nothing is running, and no inhibitor unit exists at all.
 | `/etc/sysusers.d/quadronegro-users.conf`, `/etc/subuid`, `/etc/subgid`, `/etc/tmpfiles.d/quadronegro-linger.conf` | the identities and their ledger entries; the subid lines are the one place with no upstream executor                                |
 
 `/etc/crypttab`, `/etc/subuid` and `/etc/subgid` are shared files, so the
-renderer emits a **block** with `BEGIN`/`END` markers and an install replaces
+examples carry a **block** with `BEGIN`/`END` markers and an install replaces
 just that block: foreign lines survive, a second run changes nothing, and the
 existing file's mode is kept (`/etc/crypttab` is root-only on some hosts).
 `sysusers.d` and `tmpfiles.d` get files of their own, replaced whole.

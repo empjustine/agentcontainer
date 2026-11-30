@@ -1,7 +1,6 @@
 # quadronegro-pool.target — the "pool is mounted" state (example, not installed)
-# REFERENCE COPY. The installed artifact is rendered from config/quadronegro/pool.json by
-# quadronegro-render.py and installed by deploy-system.sh; this file is kept for its
-# reasoning. See config/quadronegro/README.md. Nothing here is read by the deploy.
+# REFERENCE COPY. Nothing generates or installs it: it is the reference copy of the pool's unit, kept
+# for its reasoning. See config/README.md. Nothing here is installed.
 #
 # Install as /etc/systemd/system/quadronegro-pool.target (drop the ".example") and
 # start it explicitly:
