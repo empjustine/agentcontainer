@@ -112,8 +112,8 @@ func logSeenHost(role, endpoint, name, public string) error {
 		return fmt.Errorf("encode seen_hosts: %w", err)
 	}
 	fields := []journalField{
-		{"EVENT", eventSeenHosts},
-		{"ROLE", role},
+		{fieldEvent, eventSeenHosts},
+		{fieldRole, role},
 		{"NAME", name},
 		{"PUBLIC", public},
 	}

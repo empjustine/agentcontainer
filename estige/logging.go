@@ -73,6 +73,15 @@ type journalField struct {
 	value string
 }
 
+// The two journal names more than one record family writes. Spelling them once
+// is d090's rule applied to the journal surface: a second spelling of a fact is
+// the drift class, and these three record families (session, access,
+// seen_hosts) sit in three files.
+const (
+	fieldEvent = "EVENT"
+	fieldRole  = "ROLE"
+)
+
 // logSink receives every line this process emits.
 type logSink interface {
 	emit(s severity, text string, fields []journalField)
@@ -243,8 +252,8 @@ func (r accessRecord) text() string {
 // stamps its own clock, and the logfmt ts in MESSAGE is the stream's.
 func (r accessRecord) fields() []journalField {
 	return []journalField{
-		{"EVENT", eventRequest},
-		{"ROLE", r.Role},
+		{fieldEvent, eventRequest},
+		{fieldRole, r.Role},
 		{"STATUS", strconv.Itoa(r.Status)},
 		{"BYTES", strconv.Itoa(r.Bytes)},
 		{"DURATION_MS", strconv.FormatInt(r.DurationMS, 10)},
@@ -262,8 +271,8 @@ func (r accessRecord) fields() []journalField {
 // and a second clock in the payload would be a second truth.
 func (r sessionRecord) fields() []journalField {
 	f := []journalField{
-		{"EVENT", r.Event},
-		{"ROLE", r.Role},
+		{fieldEvent, r.Event},
+		{fieldRole, r.Role},
 	}
 	add := func(k, v string) {
 		if v != "" {
