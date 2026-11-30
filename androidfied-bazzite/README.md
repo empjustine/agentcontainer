@@ -91,8 +91,7 @@ service: profiles hand each other data through the store's API, not calls.
 
 The dotfiles tree's DR-061 moved the workload and pool corpus here, and it is
 filed by subject rather than in this folder: `quadronegro/` owns the legacy Btrfs
-pool being drained, its declaration, renderer, root deploy and the containers
-that write into it; `juntapanelas/` owns the byte-transparent object-storage
+pool being drained, its declaration, renderer and annotated example units; `juntapanelas/` owns the byte-transparent object-storage
 layer (multipathing and several disks, not availability zones);
 `gocryptfs-wire/` owns the separable crypto layer; `workload-manager/` carries
 the proposed manager, attestation and workload identity. This folder keeps the

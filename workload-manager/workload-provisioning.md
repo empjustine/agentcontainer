@@ -42,7 +42,7 @@ Three artefacts per workload are written by hand right now:
 | -------------------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
 | host identity, subids, linger    | nobody yet — every workload runs as uid 1000 | `quadronegro/multi-uid-data-access.md` proposes the sysusers shape |
 | data directory, ownership, label | implicitly, by `:U` on the container mount   | chowned to a subuid on every start                                 |
-| Quadlet volume + container       | hand-written INI                             | `config/quadlet/*.volume`, `*.container`                           |
+| Quadlet volume + container       | hand-written INI                             | a Quadlet `.volume` + `.container` pair, rendered or hand-written  |
 | pool membership, netns, ports    | hand-written, inconsistently                 | `Network=host` for two, `PublishPort=` for one                     |
 
 The examples are "not installed" on purpose, and nothing reconciles them with

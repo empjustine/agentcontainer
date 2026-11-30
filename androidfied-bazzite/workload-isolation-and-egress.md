@@ -53,14 +53,14 @@ under uid 1000:
 | transmission | same image                               | `/var/lib/transmission` | `Network=host`          | `:z,U`         |
 | hister-nogon | `ghcr.io/asciimoo/nogon:latest`          | `/hister/data`          | `PublishPort=4433:4433` | `:Z,U`         |
 
-The third row now exists as `config/quadlet/hister.container` +
+The third row was once carried as a Quadlet unit +
 `hister-data.volume`, derived from the one-line `podman run` the owner supplied
 (`-p 4433:4433 -v hister_data:/hister/data --name hister-nogon`). It is the only
 one of the three that publishes a port instead of sharing the host stack, so it
 is also the only one whose inbound path is a static router forward rather than
-SSDP discovery. Neither a health endpoint nor a stop budget is known: the unit
-carries no `HealthCmd` and a 30 s `StopTimeout` that is a placeholder until one
-live stop is measured.
+SSDP discovery. Neither a health endpoint nor a stop budget is known: the run
+line carries no health command, and a 30 s stop timeout would be a placeholder
+until one live stop is measured.
 
 Four properties follow from "one user manager, one uid":
 

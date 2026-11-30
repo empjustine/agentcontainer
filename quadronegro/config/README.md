@@ -17,11 +17,13 @@ tags: ["storage", "pool", "systemd", "luks", "declaration"]
 
 # quadronegro: the pool declaration, its renderer, and the two examples
 
-This directory holds the pool's one declaration and everything derived from it:
-the renderer that validates it, the deploy that installs the result, and the
-annotated reference copies of the units that used to be hand-written. Read it
-before changing a UUID, a mount point or a payload range, because no fact is
-typed twice and the renderer rejects a declaration it cannot derive. The
+This directory holds the pool's one declaration and the annotated reference
+copies of its units. Nothing here installs anything: the renderer validates the
+declaration and stages the derived tree for inspection or a hand install, and the
+live pool's boot/shutdown chain is the dotfiles allocator's
+(`config/upkeep/quadronegro.json`). Read it before changing a UUID, a mount point
+or a payload range, because no fact is typed twice and the renderer rejects a
+declaration it cannot derive. The
 reasoning behind the pool's shape is not here — [the candidate
 design](../quadronegro-at-home-design.md) and [the gap
 register](../quadronegro-gap-register.md) own it, and
@@ -35,7 +37,6 @@ checked in:
 | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | `pool.json`                   | the host facts: mount point, filesystem UUID, LUKS members, payload users                    |
 | `../../quadronegro-render.py` | validates the declaration and renders the system artifacts                                   |
-| `../../deploy-system.sh`      | installs the rendered tree under `/etc` and `/usr/local/libexec`                             |
 | `*.example`                   | reference copies with the reasoning; they are **not** installed and are no longer the source |
 
 The `*.example` files stay because their comments are the rationale (why
@@ -187,38 +188,37 @@ host's own accounts, and only the account count would keep them apart. From
 `u0_a149` up (uid 10149, base `600113152`) the two allocations cannot meet however
 many accounts the host grows.
 
-Two more things neither the convention nor the deploy checks: a range already
+Two more things neither the convention nor the renderer checks: a range already
 present in the host's `/etc/subuid` for a _foreign_ user, and reuse of a uid whose
 payload was deleted (the derived range returns with it). The renderer's overlap
 check only sees the declaration.
 
-## The workflow
+## Rendering the reference tree
 
 ```sh
-# 1. edit pool.json (UUIDs, members, users)
-# 2. see exactly what would change, as the user who will run the deploy:
+# 1. derive the facts and edit pool.json (UUIDs, members, users)
+# 2. see what the declaration would produce:
 ./quadronegro-render.py plan
 #    new       0644 /etc/systemd/system/var-mnt-quadronegro.mount
 #    changed   0644 /etc/crypttab
 #    unchanged 0644 /etc/subuid
-# 3. install:
-sudo ./deploy-system.sh
+# 3. stage it for reading, or install it by hand:
+./quadronegro-render.py render --out /tmp/pool-units
 ```
 
-`plan` is the same code path as the deploy's first step: rendering is
-unprivileged and writes nothing outside `--out`, so a deploy can be read before
-it is run. `--prefix DIR` stages the whole tree under `DIR` (targets included),
-which is how the test harness runs the real script without root.
+`plan` and `render` are unprivileged and write nothing outside `--out`; nothing
+in this repository installs their output. `--prefix DIR` stages the whole tree
+under `DIR` (targets included).
 
-The deploy **installs**: it does not choose the pool's state.
+The units **do not choose the pool's state**.
 
 ```sh
 systemctl start quadronegro-pool.target      # unlock (or adopt), mount, writers reach the pool
 systemctl enable quadronegro-parked.target   # enter maintenance by name, not by memorised order
 ```
 
-Both are operator decisions and both are printed by the deploy rather than
-taken.
+Both are operator decisions, and enabling the parked target is the named
+maintenance window rather than a boot state.
 
 `quadronegro-pool.target` is never enabled: the two targets conflict. The parked
 target is worth enabling as a **name for the maintenance window** — stop the
@@ -328,7 +328,7 @@ goes away:
 
 `./quadronegro-render.py plan` then shows a new drop-in per member carrying
 `LoadCredentialEncrypted=luks-key:` and an `ExecStart=` that hands the decrypted
-credential to `systemd-cryptsetup attach`, and `deploy-system.sh` installs it.
+credential to `systemd-cryptsetup attach`.
 
 **`--with-key=host+tpm2` is not optional.** The default, `auto`, uses the TPM when
 it finds one and falls back to the host secret alone when it does not — and the
@@ -395,22 +395,21 @@ systemctl start quadronegro-parked.target   # close pass; fails loudly if a memb
 The parked target `Requires=` the close pass, so a failure there leaves you in the
 pool state with the mappings intact rather than "parked" over a busy mapper. If
 the close pass fails while a container is still writing, stop the writers first
-(`systemctl --user stop syncthing.service transmission.service` for the POC
-Quadlet units).
+(stop the containers the pool backs).
 
 Escape hatches, in order of preference: park; `systemctl stop
 quadronegro-pool.target` (which drops the inhibitor, at the cost of the clean
 close); `systemctl poweroff --force` twice; a five-second power-key hold.
 
 **This lock is interim.** It is one holder for the whole mounted state because
-today the writers are Quadlet units in the deck user manager, and Quadlet owns
-their `ExecStart`. The target shape gives each payload its own declarative user
+today the writers are the host's containers, and their manager owns
+`ExecStart`. The target shape gives each payload its own declarative user
 manager, and then each writer takes its own lock in its own `ExecStart` —
 `systemd-inhibit` is an exec wrapper, so the lock's lifetime is exactly the
 container's, it names the writer in the dialog, the power button works whenever
 nothing is running, and no inhibitor unit exists at all.
 
-## What gets installed, and why it is a renderer
+## What the renderer emits, and why
 
 | artifact                                                                                                          | why it cannot be hand-written                                                                                                       |
 | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -423,15 +422,14 @@ nothing is running, and no inhibitor unit exists at all.
 | `/etc/sysusers.d/quadronegro-users.conf`, `/etc/subuid`, `/etc/subgid`, `/etc/tmpfiles.d/quadronegro-linger.conf` | the identities and their ledger entries; the subid lines are the one place with no upstream executor                                |
 
 `/etc/crypttab`, `/etc/subuid` and `/etc/subgid` are shared files, so the
-renderer emits a **block** with `BEGIN`/`END` markers and the deploy replaces
+renderer emits a **block** with `BEGIN`/`END` markers and an install replaces
 just that block: foreign lines survive, a second run changes nothing, and the
 existing file's mode is kept (`/etc/crypttab` is root-only on some hosts).
 `sysusers.d` and `tmpfiles.d` get files of their own, replaced whole.
 
 Three things follow from `/etc` being one copy per ostree deployment and not
-storage: the tree is re-installed on every run (`cmp -s` decides
-`unchanged`/`installed`), a rollback restores an older `/etc` and therefore
-needs the deploy run again, and nothing here writes to `/var/lib`.
+storage: an install replaces the whole tree, a rollback restores an older `/etc`
+and therefore needs another install, and nothing here writes to `/var/lib`.
 
 ## Verifying on a real host
 
@@ -451,17 +449,3 @@ The failure modes are meant to be loud: a missing member fails the pool target
 (not a degraded mount), a failed member stops the mount (`BindsTo=`, which
 `Requires=` alone does not), and a mapping that survives the close pass fails
 `quadronegro-park.service` instead of being cleaned up quietly.
-
-## Tests
-
-```sh
-sh tests/deploy-system.sh
-```
-
-The harness runs the real `deploy-system.sh` against a staged prefix with fake
-`systemctl`/`podman`/`systemd-sysusers`/`systemd-tmpfiles`: fresh install,
-unchanged re-run, drift correction, foreign-line survival in `/etc/crypttab`,
-the renderer's rejections, and the payload-user path. Nothing runs it for you —
-`./lint.sh` does not know this unit's harness — so run it by hand before
-changing the renderer or the declaration, and from this unit's root, since it
-resolves the repository by `$0`.

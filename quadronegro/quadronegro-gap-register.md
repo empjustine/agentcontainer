@@ -22,7 +22,7 @@ tags: ["research", "quadronegro", "storage", "register"]
 The pool corpus arrived as one working session's worth of proposal: the design,
 audit and availability notes, decisions d260 through d263 (which dotfiles wrote as DR-054 through
 DR-057; the other `DR-NNN` names it cites stay that tree's own), a declaration
-and a renderer, a root deploy, a lifecycle manifest and two harnesses. It is
+and a renderer, a lifecycle manifest and a harness. It is
 coherent enough to read and incomplete enough that several decisions cannot be
 taken without the owner, and the incompleteness is unevenly distributed — some
 parts stop at a name, others decide more precisely than the evidence behind them
@@ -83,6 +83,23 @@ record that owns the decision; the deferred layer's entries get re-derived when
 somebody proposes the layer, not before.
 
 ## Settled so far
+
+Five listed entries carry an owner's answer rather than a proposal, and the
+2026-11-30 rulings deleted the ones whose subject vanished:
+
+- **The deploy, its harness and the nine Quadlet units are deleted.** The pool
+  was never going to be deployed from this repository as normal Quadlet units,
+  and the rootful `globalping-probe` is deployed by neither repository. Every
+  entry below that cites `deploy-system.sh`, `tests/deploy-system.sh` or
+  `config/quadlet/` is therefore a historical reference to a deleted file; its
+  remaining substance must be re-read against the host's actual containers.
+- **Parity/FEC and the effective-copy tag rule stay** in juntapanelas. The tag
+  arithmetic models correlations between disks, not availability zones.
+- **Garage is prior art only.** It never detects or prevents corrupted data from
+  being served, so the store needs an underlayer with checksums (LUKS/Btrfs) and
+  verifies object digests before replicating or repairing.
+- **The gocryptfs-over-object-store placement is a hypothesis**, to be verified
+  when both layers exist.
 
 Five entries now carry an owner's answer rather than a proposal:
 
@@ -905,25 +922,6 @@ absolutely.
 **Start** `now` for the test — it needs no decision, only a spare five minutes at
 the machine — and `waits on A12` for the writers' own locks that would replace it.
 
-### O4. Per-unit Quadlet policy is pinned with no shared rule · open
-
-**Where**
-`config/quadlet/{hister,syncthing,transmission,ts6,globalping-probe}.container`.
-
-**What** Five units decide health checks, `StopTimeout`, `Pull=`, `PublishPort=`,
-`[Install]` presence and bind-vs-volume independently, each with a comment
-explaining that one unit's choice. `Pull=never` on `ts6` versus the default on the
-others is the clearest case: it is a per-unit judgement about image tags that
-reads as policy. Since none of these units is installed by anything (M8), the
-policy is being fixed before the mechanism that would apply it exists.
-
-**Settled by** One paragraph of shared Quadlet policy (pull policy, stop budget,
-health check, install) plus per-unit exceptions, or an explicit "each unit is a
-separate draft" note.
-
-**Start** `waits on A12` (which manager) but the shared-policy paragraph can be
-written `now`.
-
 ### O5. Several renderer rejections are policy recorded only as Python · open
 
 **Where** `quadronegro-render.py:99-104` (hyphen),
@@ -1216,29 +1214,6 @@ carries zsh, or the skip is promoted to a warning line the gate surfaces.
 
 **Start** `now` (one-line change), or never, if the skip line is considered
 enough.
-
-### Y6. The deploy harness sits where no gate glob reaches it · open
-
-**Where** `tests/deploy-system.sh` (this unit's `tests/`), `test.sh:13-14`
-and `:76`, the dotfiles tree's `lint.sh:54` and `:65`.
-
-**What** In the dotfiles tree `lint.sh` ran both harnesses explicitly, so the
-deploy harness was part of the gate and a broken deploy unit could not
-land green. Nothing here runs it. `test.sh` states the glob as its contract —
-"a new `*/tests/*.test.mjs` or `*/tests/*.sh` is picked up without editing this
-file, so a unit cannot add a test that the sweep silently skips" — but the node
-leg globs two levels (`./*/tests/*.test.mjs ./*/*/tests/*.test.mjs`) and the
-shell leg one (`./*/tests/*.sh`), and this harness sits two levels deep at
-`tests/deploy-system.sh`. It passes when run by hand; nothing runs it for
-you, and `lint.sh` here has no leg that would.
-
-**Settled by** One of three, in order of preference: the harness moved to
-`tests/run.sh` under this unit with its `$0` resolution adjusted, so the existing
-shell glob picks it up; a `lint.sh` leg that runs it; or a widened `test.sh` glob
-— which needs Y3 first, because without the preflight a missing `python3` or
-`cmp` turns `./test.sh` red across the whole tree with 48 misleading failures.
-
-**Start** `now`, but wire it only after Y3.
 
 ## Deferred to a compatibility layer
 

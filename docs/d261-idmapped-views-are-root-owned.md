@@ -52,7 +52,7 @@ involved. Views live where the system manager owns them
 what [multi-uid access](../quadronegro/multi-uid-data-access.md) already
 recommends: one real host uid per workload plus `UserNS=keep-id`, and an image
 that can be de-rooted is de-rooted rather than given a view. This record
-therefore adds no `idmap` option to `config/quadlet/*.container` and leaves
+therefore adds no `idmap` option to a container unit and leaves
 the dotfiles tree's `bin/-start-transmission.sh` as it is.
 
 ## Consequences
