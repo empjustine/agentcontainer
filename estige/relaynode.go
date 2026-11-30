@@ -39,6 +39,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -342,6 +343,10 @@ type relayNode struct {
 	cfg     relayConfig
 	live    liveRegistry // in-flight tunnels (docs/d106: state, not a lifetime total)
 	lastErr atomic.Value // string: last tunnel failure, for /healthz
+	// budget bounds what this node sends at its exit (d270). It lives on the
+	// node, not the package, because one relay process serves one exit: a
+	// second node in one process would be a second door and deserves its own.
+	budget *dialBudget
 	// h2Posture is what the exit's edge port has taught this process about
 	// h2-post-unbounded (docs/d222): unknown until the first dial, then
 	// unbounded or windowed. It is the relay's whole per-edge configuration —
@@ -349,14 +354,116 @@ type relayNode struct {
 	h2Posture atomic.Int32
 }
 
+// newRelayNode is the one construction path (d072's drift lesson): the live
+// registry and the dial budget are set here, so a fixture cannot build a relay
+// that runs without the limits production runs with.
+func newRelayNode(cfg relayConfig) *relayNode {
+	return &relayNode{cfg: cfg, live: newLiveRegistry(), budget: newDialBudget()}
+}
+
+// Provisional until a node measures its own edge (d073 §13's spike rule): the
+// exit is the one peer every relay shares, so a local burst must not become its
+// connection storm (d136 named the shape for the carrier ladder).
+const (
+	relayDialInterval = 15 * time.Millisecond
+	relayDialInFlight = 6
+)
+
+// dialBudget is what one relay may spend at its exit (d270): a pace of one
+// connection per relayDialInterval and relayDialInFlight live tunnel sessions.
+//
+// WHY the live session holds the slot instead of the dial: the exit sees
+// connections, not intent — an agent fanning out twenty tunnels holds twenty
+// TCP+TLS legs on the exit for as long as its streams run, and capping only the
+// setup would let the count climb immediately after the cap released. The cost
+// is deliberate: the seventh concurrent tunnel WAITS for one to close rather
+// than opening early.
+type dialBudget struct {
+	mu   sync.Mutex
+	next time.Time     // earliest instant the next TCP connection may leave
+	live chan struct{} // one slot per live tunnel session
+}
+
+func newDialBudget() *dialBudget {
+	return &dialBudget{live: make(chan struct{}, relayDialInFlight)}
+}
+
+// dial wraps a dialFunc so every TCP connection this budget pays for waits its
+// turn. The wrapper sits here, not in each carrier, because tunnelDial is the
+// one leg every carrier (and the ALPN probe, and the chain hop) rides.
+func (b *dialBudget) dial(inner dialFunc) dialFunc {
+	return func(dialCtx context.Context, network, addr string) (net.Conn, error) {
+		if err := b.pace(dialCtx); err != nil {
+			return nil, fmt.Errorf("dial budget: %w", err)
+		}
+		return inner(dialCtx, network, addr)
+	}
+}
+
+// pace reserves this connection's instant under the mutex and sleeps until it.
+// Reserving before sleeping keeps the queue in arrival order: two dialers that
+// both reserved cannot leave at once merely because they woke together.
+func (b *dialBudget) pace(ctx context.Context) error {
+	now := time.Now()
+	b.mu.Lock()
+	at := b.next
+	if at.Before(now) {
+		at = now
+	}
+	b.next = at.Add(relayDialInterval)
+	b.mu.Unlock()
+	d := time.Until(at)
+	if d <= 0 {
+		return nil
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// acquire takes a live-session slot, or gives up when the caller's context
+// does: a client that walked away must not keep a place in the queue.
+func (b *dialBudget) acquire(ctx context.Context) error {
+	select {
+	case b.live <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (b *dialBudget) release() { <-b.live }
+
+// budgetedStream hands the session slot back when the tunnel closes. Close is
+// the one event every path agrees on — relay()'s stop(), the forward branch's
+// deferred Close, and openTunnel's own failure cleanup — so the slot cannot
+// outlive the connection it was taken for.
+type budgetedStream struct {
+	tunnelStream
+	once    sync.Once
+	release func()
+}
+
+func (s *budgetedStream) Close() error {
+	s.once.Do(s.release)
+	return s.tunnelStream.Close()
+}
+
 // tunnelDial is the one TCP leg every carrier's dial rides (docs/d094):
 // direct in the ordinary deployment, through the chain proxy when one is
-// configured — one route, one spelling, no per-transport discretion.
+// configured — one route, one spelling, no per-transport discretion. Every
+// connection pays the node's budget here, so no carrier can dial around it
+// (d270).
 func (c *relayNode) tunnelDial() dialFunc {
 	if c.cfg.chain != nil {
-		return c.cfg.chain.dial
+		return c.budget.dial(c.cfg.chain.dial)
 	}
-	return directDial
+	return c.budget.dial(directDial)
 }
 
 func (c *relayNode) noteError(err error) {
@@ -382,7 +489,7 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		_ = proxyLn.Close()
 		return fmt.Errorf("socks5 listen: %w", err)
 	}
-	c := &relayNode{cfg: cfg, live: newLiveRegistry()}
+	c := newRelayNode(cfg)
 	// The log shows WHICH tunnel endpoint (host only): the path embeds the
 	// capability prefix, which must not land in any log (VPN-R44).
 	// The log shows WHICH carriers are on offer (d077 §4): the ladder is
@@ -638,6 +745,21 @@ func (c *relayNode) openWebSocket(dialCtx context.Context, id string) (tunnelStr
 }
 
 func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelStream, error) {
+	// d270's ceiling: a request that needs a seventh live tunnel waits HERE,
+	// before any connection leaves the host, and gives up only when its own
+	// context does. The slot is taken before the ladder so its retries, its
+	// ALPN probe and its carrier dial all belong to the one session that
+	// holds it.
+	if err := c.budget.acquire(dialCtx); err != nil {
+		return nil, fmt.Errorf("tunnel dial budget: %w", err)
+	}
+	taken := true
+	defer func() {
+		if taken {
+			c.budget.release()
+		}
+	}()
+
 	// One id per app connection: the demotion ladder's attempts and the
 	// carrier that finally wins share it (docs/d106).
 	id, err := newSessionID()
@@ -719,7 +841,8 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 	// The relay owns the deadlines from here (VPN-R14).
 	_ = s.setReadDeadline(time.Time{})
 	ok = true
-	return s, nil
+	taken = false
+	return &budgetedStream{tunnelStream: s, release: c.budget.release}, nil
 }
 
 // ---------------------------------------------------------------------------

@@ -44,7 +44,7 @@ func TestLooksLikeHTTPRequest(t *testing.T) {
 func TestDegradedGuardClosesARequestLineAndPassesAClientHello(t *testing.T) {
 	var buf strings.Builder
 	defer captureTo(&buf)()
-	node := &relayNode{cfg: relayConfig{label: "guard-test", insecureExit: true}}
+	node := newRelayNode(relayConfig{label: "guard-test", insecureExit: true})
 
 	t.Run("HTTP request line closes the tunnel", func(t *testing.T) {
 		client, server := net.Pipe()
@@ -101,7 +101,7 @@ func TestCleartextTunnelURLRequiresTheSwitch(t *testing.T) {
 func TestDegradedForwardDoorRefusesBeforeAnyTunnel(t *testing.T) {
 	var buf strings.Builder
 	defer captureTo(&buf)()
-	c := &relayNode{cfg: relayConfig{label: "fwd", insecureExit: true}}
+	c := newRelayNode(relayConfig{label: "fwd", insecureExit: true})
 	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://origin.test/p?q=1", nil)
 	w := httptest.NewRecorder()
 	c.handleForward(w, r)
@@ -121,7 +121,7 @@ func TestHealthReportsTheDegradedPosture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &relayNode{cfg: relayConfig{insecureExit: true, tunnelURL: u}, live: newLiveRegistry()}
+	c := newRelayNode(relayConfig{insecureExit: true, tunnelURL: u})
 	w := httptest.NewRecorder()
 	c.handleHealth(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/healthz", nil))
 	if !strings.Contains(w.Body.String(), "\"degraded\":true") {

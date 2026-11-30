@@ -319,7 +319,7 @@ func TestH2WindowedRotationDoesNotNeedABusyReader(t *testing.T) {
 	}
 	// The constructor lives on the node (it owns the dial), so the fixture
 	// builds the minimum node around the config exactly as runRelayNode does.
-	node := &relayNode{cfg: cfg, live: newLiveRegistry()}
+	node := newRelayNode(cfg)
 	stream, err := node.openH2Windowed(t.Context(), "000000000000000000000000000000d1", false)
 	if err != nil {
 		t.Fatal(err)
