@@ -19,7 +19,9 @@ transparency ([d263](d263-juntapanelas-is-byte-transparent-object-storage.md)).
 
 ## Status
 
-Proposed, and no implementation exists. The interim is upstream gocryptfs.
+Proposed, and no implementation exists. The interim is upstream gocryptfs. The
+placement is a hypothesis: it follows from byte transparency, but it is not
+measured until the store and the crypto layer exist.
 
 ## Context
 
@@ -49,11 +51,12 @@ product's central guarantee would be a claim.
   implementation, and a replacement that reads and writes the same format
   inherits the data. The layer can be built, tested and swapped without changing
   the store.
-- **Above the store is supported; below it is at risk and unsupported.** The
+- **Above the store is the working hypothesis; below it is the risk case.** The
   store replicates ciphertext objects in the supported placement. Below the
   store, gocryptfs does not respect the durability concerns the store exists to
   serve, so the store would be asked to verify a filesystem it cannot see
-  through.
+  through. That is a hypothesis to verify with a pilot when both layers exist,
+  not a measured impossibility.
 - **Crypto inside the object format is an optimization, not a requirement.** The
   manifest reserves an optional ciphertext slot and a crypto-version field; a
   store with no crypto at all is valid, and a layer that adds crypto later does
@@ -69,5 +72,5 @@ can land after it. The durability layer never needs a key, so a restorer holding
 only ciphertext and the manifest can still verify a copy. The manifest fields
 d263 reserves stay useful: the optional ciphertext slot is where the optimization
 lands, and the sidecar's version/root/signature are the crypto layer's, not the
-store's. Placing crypto below the store is a decision that would need its own
-record, and this record's evidence says no.
+store's. Placing crypto below the store would need its own record and a measurement;
+this record treats it as the risk case, not a settled impossibility.

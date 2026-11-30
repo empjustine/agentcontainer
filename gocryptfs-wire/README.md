@@ -33,14 +33,15 @@ value is that the wire format, not an implementation, is the contract.
 The store is byte transparent, so the crypto layer can sit on either side of it —
 but only one side is supported:
 
-| placement       | path                                           | verdict                                                                                                                                                                                                                                    |
-| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| above the store | application → gocryptfs → juntapanelas → disks | **supported**: the store replicates ciphertext objects, which are opaque to it                                                                                                                                                             |
-| below the store | application → juntapanelas → gocryptfs → disks | **at risk, unsupported**: gocryptfs is a FUSE filesystem, not an object store; it carries no object identity, scrub or parity semantics, so the durability layer would be replicating a mutable filesystem it cannot verify across domains |
+| placement       | path                                           | verdict                                                                                                                                                                                                                                                                          |
+| --------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| above the store | application → gocryptfs → juntapanelas → disks | **supported**: the store replicates ciphertext objects, which are opaque to it                                                                                                                                                                                                   |
+| below the store | application → juntapanelas → gocryptfs → disks | **risk case**: gocryptfs is a FUSE filesystem, not an object store; it carries no object identity, scrub or parity semantics, so the durability layer would be replicating a mutable filesystem it cannot verify across domains — a hypothesis to measure when both layers exist |
 
 The distinction matters because durability is the product: a copy that cannot be
-verified is a claim, not a copy. The supported placement keeps the store's
-verify/repair loop on ciphertext it can compare byte for byte.
+verified is a claim, not a copy. The working placement keeps the store's
+verify/repair loop on ciphertext it can compare byte for byte; the other side is
+not built, and the experiment that would decide it is part of the later work.
 
 ## What the layer owns
 

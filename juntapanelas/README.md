@@ -27,7 +27,9 @@ fixes this shape is [d263](../docs/d263-juntapanelas-is-byte-transparent-object-
 ## Status
 
 Draft, and nothing is built. There is no daemon, scrub, domain map or S3 facade
-yet; the Btrfs pool stays as it is until this layer can drain it. The design is
+yet; the Btrfs pool stays as it is until this layer can drain it. It is a
+standalone copy unit here — its own folder and node — and whether it should
+become its own repository is an open question. The design is
 in [the smallest single-node storage
 system](storage-overlay.md) and [file-level sharing and per-folder durability
 markers](sharing-and-durability.md); the prior art it earned is in
@@ -38,17 +40,19 @@ markers](sharing-and-durability.md); the prior art it earned is in
 Two properties follow from taking bytes and nothing else, and both are load
 bearing:
 
-- **Crypto can be placed above or below without touching the store.** A
-  ciphertext object is an object; a plaintext object is an object. That is what
-  makes the [gocryptfs-wire](../gocryptfs-wire/README.md) layer separable, and
-  what lets the interim be real gocryptfs while the layer is built.
+- **Crypto can be placed above the store without touching it.** A ciphertext
+  object is an object; a plaintext object is an object. That is what makes the
+  [gocryptfs-wire](../gocryptfs-wire/README.md) layer separable, and what lets the
+  interim be real gocryptfs while the layer is built. The below-store placement is
+  the risk case a later measurement decides.
 - **Durability never needs a key.** Straight verified copies, a scrub and a
   repair all run on bytes, so a restorer holding only ciphertext and the manifest
   can still tell whether a copy is intact.
 
-The placement that is _not_ supported is crypto below the store (in front of the
-disks): gocryptfs is a FUSE filesystem, not an object store, and it does not
-carry the object identity or scrub/parity semantics durability needs. See
+The risk case is crypto below the store (in front of the disks): gocryptfs is a
+FUSE filesystem, not an object store, and it does not carry the object identity or
+scrub/parity semantics durability needs; it is a hypothesis to verify later, not a
+measured impossibility. See
 [d264](../docs/d264-gocryptfs-wire-is-a-separable-layer.md).
 
 ## Shape

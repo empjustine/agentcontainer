@@ -39,9 +39,12 @@ layer above has to share a format with it.
 **Distribution is multipathing plus several disks.** One host, several devices,
 one object namespace; a `data_dir` is one device-level domain, and an object is
 reachable through more than one path. There is no cluster, no shared filesystem,
-no availability-zone model, and no HA claim. Garage's primary/secondary rebalance
-is the prior art: keep surplus copies, delete only after the destination is
-acked and named, and let the scrub own too few, too many and unbalanced. Two
+no availability-zone model, and no HA claim. Garage is prior art only, not the model: its placement is informative, but it
+never detects or prevents corrupted data from being served, so the durability
+layer needs an underlayer that does — LUKS or Btrfs data checksums — and it
+verifies each object's digest before it replicates or repairs it. Surplus copies
+are kept, a copy is deleted only after the destination is acked and named, and
+the scrub owns too few, too many and unbalanced. Two
 disks in one hub count 1.5 effective copies under the shared-tag rule, not 2.
 
 **The consumer interface is an S3 facade.** Objects go in and out over S3; the
