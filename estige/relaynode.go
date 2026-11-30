@@ -352,6 +352,12 @@ type relayNode struct {
 	// unbounded or windowed. It is the relay's whole per-edge configuration —
 	// the exit's port role is the fact, and one refusal is the discovery.
 	h2Posture atomic.Int32
+	// alpn* is the edge's ALPN answer and how long it stays trusted (d270
+	// negotiatedALPN). The zero value is "never probed", which is exactly what
+	// a fresh node should be.
+	alpnMu        sync.Mutex
+	alpnProto     string
+	alpnGoodUntil time.Time
 }
 
 // newRelayNode is the one construction path (d072's drift lesson): the live
@@ -368,6 +374,12 @@ const (
 	relayDialInterval = 15 * time.Millisecond
 	relayDialInFlight = 6
 )
+
+// alpnMemory is how long one ALPN probe's answer is trusted before the edge is
+// asked again (d270): long enough that the probe stops being per-tunnel, short
+// enough that an edge change costs five minutes of extra handshakes, not a
+// restart.
+const alpnMemory = 5 * time.Minute
 
 // dialBudget is what one relay may spend at its exit (d270): a pace of one
 // connection per relayDialInterval and relayDialInFlight live tunnel sessions.
@@ -708,11 +720,11 @@ func (c *relayNode) dialTransport(dialCtx context.Context, id string) (tunnelStr
 		strings.Join(attempts, "; "))
 }
 
-// openH2Carrier probes ALPN and opens one of the h2 POST carriers. The probe
-// is one TLS handshake the session does not reuse — the carriers dial fresh,
-// as d077 §4 requires for carrier selection.
+// openH2Carrier asks what ALPN the edge offers and opens one of the h2 POST
+// carriers. The answer is remembered (negotiatedALPN), so the probe's whole
+// throwaway handshake is paid once per alpnMemory rather than once per tunnel.
 func (c *relayNode) openH2Carrier(dialCtx context.Context, id string, windowed bool) (tunnelStream, error) {
-	proto, err := alpnNegotiate(dialCtx, c.cfg.tunnelURL, []string{"h2", protoHTTP11}, c.tunnelDial(), c.cfg.insecureExit)
+	proto, err := c.negotiatedALPN(dialCtx)
 	if err != nil {
 		return nil, fmt.Errorf("ALPN probe: %w", err)
 	}
@@ -723,6 +735,33 @@ func (c *relayNode) openH2Carrier(dialCtx context.Context, id string, windowed b
 		return c.openH2Windowed(dialCtx, id, c.cfg.insecureExit)
 	}
 	return c.openH2Unbounded(dialCtx, id, c.cfg.insecureExit)
+}
+
+// negotiatedALPN is the edge's ALPN answer, probed at most once per
+// alpnMemory (d270). WHY the memory exists: alpnNegotiate opens a TLS
+// connection, reads the negotiated protocol and closes it, so probing per
+// tunnel made the h2 path pay two connections for every session — the probe
+// was half the fan-out the dial budget is there to bound. WHY it expires: the
+// answer is the edge's, not ours, and a five-minute staleness means an edge
+// change is rediscovered without a restart, which a process-lifetime cache
+// would not do. Only a successful probe is remembered; an error is retried on
+// the next dial.
+func (c *relayNode) negotiatedALPN(dialCtx context.Context) (string, error) {
+	now := time.Now()
+	c.alpnMu.Lock()
+	proto, trusted := c.alpnProto, now.Before(c.alpnGoodUntil)
+	c.alpnMu.Unlock()
+	if trusted {
+		return proto, nil
+	}
+	proto, err := alpnNegotiate(dialCtx, c.cfg.tunnelURL, []string{"h2", protoHTTP11}, c.tunnelDial(), c.cfg.insecureExit)
+	if err != nil {
+		return "", err
+	}
+	c.alpnMu.Lock()
+	c.alpnProto, c.alpnGoodUntil = proto, now.Add(alpnMemory)
+	c.alpnMu.Unlock()
+	return proto, nil
 }
 
 // openWebSocket is the WebSocket rung, extracted so every ladder shares one

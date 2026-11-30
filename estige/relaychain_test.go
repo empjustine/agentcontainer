@@ -379,6 +379,57 @@ func TestALPNProbeRidesHTTPChain(t *testing.T) {
 	}
 }
 
+// TestALPNMemorySkipsTheProbeWithinItsWindow: what one probe learned is
+// remembered (d270), so a second dial inside alpnMemory pays the carrier's own
+// connection and nothing else — and the probe runs again once the window has
+// passed, which is what keeps an edge change discoverable without a restart.
+func TestALPNMemorySkipsTheProbeWithinItsWindow(t *testing.T) {
+	backend := newHTTPServer(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
+	front := newTLSFront(t, backend, true)
+
+	proxyURL, hops := newCONNECTChainProxy(t)
+	chain, err := parseChainProxy(proxyURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(front.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Scheme = "wss"
+	// The hop counter is the observation point: the probe is the only
+	// connection this call makes, so each probe is exactly one chain CONNECT.
+	node := newRelayNode(relayConfig{tunnelURL: u, chain: chain})
+	dialCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	proto, err := node.negotiatedALPN(dialCtx)
+	if err != nil {
+		t.Fatalf("first probe: %v", err)
+	}
+	if proto != "h2" {
+		t.Fatalf("proto=%q, want h2", proto)
+	}
+	if n := len(hops()); n != 1 {
+		t.Fatalf("hops after the first dial = %d, want 1 (the probe)", n)
+	}
+
+	if _, err := node.negotiatedALPN(dialCtx); err != nil {
+		t.Fatalf("remembered answer: %v", err)
+	}
+	if n := len(hops()); n != 1 {
+		t.Fatalf("hops after a dial inside the window = %d, want 1 (no second probe)", n)
+	}
+
+	node.alpnGoodUntil = time.Now().Add(-time.Second)
+	if _, err := node.negotiatedALPN(dialCtx); err != nil {
+		t.Fatalf("probe after expiry: %v", err)
+	}
+	if n := len(hops()); n != 2 {
+		t.Fatalf("hops after the window expired = %d, want 2 (probed again)", n)
+	}
+}
+
 // TestSOCKS5ChainCredentials pins the RFC 1929 client path against a
 // requiring proxy, and the fail-closed refusal when none are configured.
 func TestSOCKS5ChainCredentials(t *testing.T) {
