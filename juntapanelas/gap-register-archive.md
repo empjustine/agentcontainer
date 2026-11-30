@@ -505,7 +505,7 @@ the machine — and `waits on A12` for the writers' own locks that would replace
 hyphen-free, `nofail` is forbidden, a home may not live on the pool, subid ranges
 must be ≥ 65536 and non-overlapping, uids live in 1000-59999. Most of these are
 argued in a comment beside the code and nowhere else; the hyphen rule cites
-d260, and the rest cite nothing. Both trees keep decisions in a `docs/` folder —
+d266, and the rest cite nothing. Both trees keep decisions in a `docs/` folder —
 the dotfiles tree split its records into `docs/decisions/`, this one keeps them
 directly in `docs/` — so for every refusal but the hyphen rule the enforcement
 is discoverable and the decision is not.
@@ -818,7 +818,7 @@ first.
 | A3    | Propagate `raid1` to the two notes that still say `RAID1c2`                                                                                  |
 | A14   | Derive the park unit's mount-unit name, or declare the literal intentional                                                                   |
 | A13   | Say which role `declarative-poc.json` has, and whether the harness should use it                                                             |
-| O5    | Turn the renderer's refusals into a record, or fold them into d260                                                                           |
+| O5    | Turn the renderer's refusals into a record, or fold them into d266                                                                           |
 | Y2    | Gate leg that validates fenced JSON in the docs against the allocator's schema                                                               |
 | M3    | One host session answering the ten questions (unblocks A2, A12, X4, A11)                                                                     |
 | O3    | One live test of the shutdown inhibitor (confirms or narrows the README's claim)                                                             |

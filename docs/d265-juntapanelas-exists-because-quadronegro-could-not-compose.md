@@ -23,7 +23,7 @@ implemented.
 
 ## Decision
 
-- **`quadronegro` is not the current pool's name.** [d260](archive/d260-pool-is-named-quadronegro.md)
+- **`quadronegro` is not the current pool's name.** [d266](archive/d266-pool-is-named-quadronegro.md) (originally d260)
   named the legacy Btrfs pool after it; that record is deprecated and archived. The
   current system is the legacy pool being drained, and it will not become
   quadronegro.
@@ -43,7 +43,7 @@ implemented.
 
 ## Consequences
 
-d260 is deprecated and archived, and its decision is not in force. A reader asking
+d266 (originally d260) is deprecated and archived, and its decision is not in force. A reader asking
 "what is quadronegro" gets this record; a reader asking "what is the store" gets
 d263. The retired token survives only in the reference notes' titles; the pool's host
 labels (`/var/mnt/quadronegro`, the installed unit names) stay until it is

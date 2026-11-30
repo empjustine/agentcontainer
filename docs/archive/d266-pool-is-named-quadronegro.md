@@ -1,14 +1,14 @@
 ---
-id: d260
+id: d266
 type: module-design
 status: deprecated
-title: "d260 — the pool is named `quadronegro`; `unraid` only in the `X-at-home` meme"
+title: "d266 — the pool is named `quadronegro`; `unraid` only in the `X-at-home` meme"
 parent: architecture
 references: [quadronegro-at-home-design, quadronegro-gap-register]
 tags: ["pool", "naming", "storage", "systemd"]
 ---
 
-# d260 — the pool is named `quadronegro`
+# d266 — the pool is named `quadronegro`
 
 This record fixes what the pool's components are called and what may carry the
 name: unit, job, mount-point, id and document names use `quadronegro`, the

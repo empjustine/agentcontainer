@@ -20,7 +20,7 @@ tags: ["research", "quadronegro", "storage", "register"]
 # Quadronegro gap register
 
 The pool corpus arrived as one working session's worth of proposal: the design,
-audit and availability notes, decisions d260 through d263 (which dotfiles wrote as DR-054 through
+audit and availability notes, decisions d261 through d263 and d266 (which dotfiles wrote as DR-054 through
 DR-057; the other `DR-NNN` names it cites stay that tree's own), a declaration
 and a renderer (since deleted), a lifecycle manifest and a harness. It is
 coherent enough to read and incomplete enough that several decisions cannot be
@@ -179,7 +179,7 @@ which is how three of the converted links had to be re-pointed by hand.
   `config/upkeep/{quadronegro.json,jobs.json,declarative-poc.json}`,
   `config/quadlet/*`, `docs/declarative-upkeep.md`, the three
   `quadronegro-*.md` notes, the satellite notes they cite,
-  d260…d263 (DR-054…DR-057 in the dotfiles tree),
+  d261…d263 and d266 (DR-054…DR-057 in the dotfiles tree),
   `tests/deploy-system.sh`, `tests/upkeep-poc/run.sh`.
 - Read for the M5 settlement and not part of the corpus: this host's
   `/etc/subuid` (`deck:524288:65536`), `/etc/login.defs` (`SUB_UID_MIN
