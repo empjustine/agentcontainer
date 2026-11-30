@@ -25,12 +25,12 @@ Android gives every app its own uid, and what happens to inbound connectivity
 It also records how far a container escape is from host root under that uid
 shape. It is a draft design note; nothing here is installed.
 
-The companion documents are [multi-uid access](../quadronegro/multi-uid-data-access.md), which
-owns the ACL/bind-mount/NFS detail, [the quadronegro design](../quadronegro/quadronegro-at-home-design.md),
-[the availability and threat register](../quadronegro/quadronegro-availability-and-threats.md) and
+The companion documents are [multi-uid access](../juntapanelas/multi-uid-data-access.md), which
+owns the ACL/bind-mount/NFS detail, [the quadronegro design](../juntapanelas/quadronegro-at-home-design.md),
+[the availability and threat register](../juntapanelas/quadronegro-availability-and-threats.md) and
 the dotfiles tree's `docs/declarative-upkeep.md`. Read it before giving a workload
 its own identity or its own network: the isolation half assumes the uid model of
-[multi-uid access](../quadronegro/multi-uid-data-access.md), and the egress half assumes the
+[multi-uid access](../juntapanelas/multi-uid-data-access.md), and the egress half assumes the
 physical topology below.
 
 ## The physical topology

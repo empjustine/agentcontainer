@@ -3,8 +3,8 @@ id: quadronegro-gap-register-archive
 type: module-design
 status: done
 title: "Quadronegro gap register — entries whose files were deleted"
-parent: quadronegro
-references: [quadronegro-gap-register, quadronegro, d265]
+parent: juntapanelas
+references: [quadronegro-gap-register, d265]
 ---
 
 # Archived gap-register entries
@@ -20,7 +20,7 @@ re-derive it against the host, not against this file.
 ### M1. The pool is mounted continuously; maintenance is the only thing that takes it down · partial
 
 **Where** `deploy-system.sh:209-211`, `quadronegro-render.py:300-310`,
-[README.md › Shutdown is refused while the pool is mounted](config/README.md#shutdown-is-refused-while-the-pool-is-mounted),
+`README.md › Shutdown is refused while the pool is mounted`,
 [quadronegro-availability-and-threats.md › Open questions](quadronegro-availability-and-threats.md#open-questions).
 
 **What** The old entry asked whether the pool is up at boot or only in an
@@ -91,9 +91,9 @@ target now matches this entry.
 ### M2. There is no key material by design; the deferred TPM path leaves machinery unowned · partial
 
 **Where**
-[README.md › If the unlock ever stops being by hand: TPM2](config/README.md#if-the-unlock-ever-stops-being-by-hand-tpm2)
+`README.md › If the unlock ever stops being by hand: TPM2`
 (the deferred procedure),
-[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy)
+`README.md › What this does and does not buy`
 (the two-store claim it contradicts),
 `config/pool.json:18-30`, `quadronegro-render.py:139-150,362-374`,
 `config/upkeep/quadronegro.json:40-42`,
@@ -176,7 +176,7 @@ because it did not.
 machinery for the deferred path is still in the tree and now has no owner — the
 renderer's `credential` field (`quadronegro-render.py:139-150,362-374`), the
 durable-copy bullets in
-[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy),
+`README.md › What this does and does not buy`,
 and the manifest's
 `${HOME}/.config/credstore.encrypted` read. Leaving them is a trap for the next
 reader; deleting them removes the only description of a shape that may be wanted
@@ -217,7 +217,7 @@ This is the entry most likely to be answered wrongly by guessing, because "run
 
 **Where** `quadronegro-render.py:113-121,323-352`,
 `config/quadronegro-park.service.example:88-98`,
-[README.md › Who opens the mapping](config/README.md#who-opens-the-mapping).
+`README.md › Who opens the mapping`.
 
 **What** The renderer's refusals (no `nofail`, no hyphen, no duplicate UUID) are
 the only guard, and they run at render time, not at boot. When a member is
@@ -286,7 +286,7 @@ rejections.
 ### A5. Two credential schemes, two owners, one lifecycle · open
 
 **Where**
-[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy),
+`README.md › What this does and does not buy`,
 `config/upkeep/quadronegro.json:40-42`, `quadronegro-render.py:362-374`,
 the dotfiles tree's `docs/declarative-upkeep.md`, “Open decisions for a future record”.
 
@@ -471,7 +471,7 @@ written for, and only the dropout case needs an answer.
 ### O3. The interim inhibitor is specified in detail before it is observed · open
 
 **Where**
-[README.md › Shutdown is refused while the pool is mounted](config/README.md#shutdown-is-refused-while-the-pool-is-mounted),
+`README.md › Shutdown is refused while the pool is mounted`,
 `quadronegro-render.py:258-296` (the `quadronegro-inhibit` unit).
 
 **What** The README states the observable behaviour of `systemd-inhibit
@@ -527,7 +527,7 @@ _Deferred to a compatibility layer_.
 ### X2. The README describes drop-ins the renderer does not render · open
 
 **Where**
-[README.md › What this does and does not buy](config/README.md#what-this-does-and-does-not-buy),
+`README.md › What this does and does not buy`,
 `quadronegro-render.py:362-374`, `config/pool.json:18-30`.
 
 **What** See M2/A5. Stated as a contradiction: the README says the
@@ -591,7 +591,7 @@ are no longer unverified; the missing precondition is what stays open.
 [workload-provisioning.md › The declaration](../workload-manager/workload-provisioning.md#the-declaration),
 [workload-provisioning.md › What has to be built, and what must not be](../workload-manager/workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:174-215`,
-[README.md › Payload users](config/README.md#payload-users),
+`README.md › Payload users`,
 `~/agentcontainer/androidfied-bazzite/android-user-create-example.sh`,
 `~/agentcontainer/docs/d252-androidfied-bazzite.md:110`.
 
@@ -712,7 +712,7 @@ renderer's member loop that nothing calls.
 [workload-provisioning.md › The declaration](../workload-manager/workload-provisioning.md#the-declaration),
 [workload-provisioning.md › What has to be built, and what must not be](../workload-manager/workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:196-215`,
-[README.md › The name and the range are both derived](config/README.md#the-name-and-the-range-are-both-derived).
+`README.md › The name and the range are both derived`.
 
 **What** The provisioning note's declaration uses `"subid": "auto"` and delegates
 allocation to a ledger; the renderer requires `{"start": int, "count": int}` and
@@ -729,7 +729,7 @@ document loses.
 
 ### A15. The `u0_` prefix and the uid range have no definition · partial
 
-**Where** [README.md › Payload users](config/README.md#payload-users)
+**Where** `README.md › Payload users`
 (`u0_a200` / uid 10200),
 [workload-isolation-and-egress.md › Minimum steps to start isolating](../androidfied-bazzite/workload-isolation-and-egress.md#minimum-steps-to-start-isolating)
 (`u0_syncthing` / 10201),
@@ -783,7 +783,7 @@ follow.
 ### A8. Payload homes: `/var/home/<name>` or `/var/lib/workloads/<name>` · open
 
 **Where** `quadronegro-render.py:184-190`,
-[README.md › Payload users](config/README.md#payload-users),
+`README.md › Payload users`,
 [workload-isolation-and-egress.md › Minimum steps to start isolating](../androidfied-bazzite/workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
 
 **What** The renderer refuses any home that is not `/var/home/<name>` or

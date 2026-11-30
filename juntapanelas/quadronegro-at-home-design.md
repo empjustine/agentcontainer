@@ -3,7 +3,7 @@ id: quadronegro-at-home-design
 type: module-design
 status: draft
 title: "Candidate declarative design for the quadronegro pool"
-parent: quadronegro
+parent: juntapanelas
 references:
   [
     files-and-volumes,

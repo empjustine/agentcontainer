@@ -19,7 +19,7 @@ identity.
 
 It does not decide durability or distribution ([juntapanelas](../juntapanelas/README.md)),
 workload identity or the key daemon ([workload-manager](../workload-manager/README.md)),
-or the legacy pool ([quadronegro](../quadronegro/README.md)). The reader is
+or the legacy pool being drained. The reader is
 whoever builds or replaces the crypto layer; the decision that fixes this shape is
 [d264](../docs/d264-gocryptfs-wire-is-a-separable-layer.md).
 

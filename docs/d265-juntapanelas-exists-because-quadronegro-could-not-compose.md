@@ -24,7 +24,7 @@ implemented.
 ## Decision
 
 - **`quadronegro` is not the current pool's name.** [d260](archive/d260-pool-is-named-quadronegro.md)
-  named the legacy Btrfs pool after it; that record is stale and archived. The
+  named the legacy Btrfs pool after it; that record is deprecated and archived. The
   current system is the legacy pool being drained, and it will not become
   quadronegro.
 - **`quadronegro` was the composable-persistence ambition, and it failed on
@@ -43,7 +43,8 @@ implemented.
 
 ## Consequences
 
-d260 is stale and archived, and its decision is not in force. A reader asking
+d260 is deprecated and archived, and its decision is not in force. A reader asking
 "what is quadronegro" gets this record; a reader asking "what is the store" gets
-d263. The `quadronegro/` folder and `~/dotfiles/config/upkeep/quadronegro.json`
-still carry the legacy label — a pending rename, not an endorsement.
+d263. The retired token survives only in the reference notes' titles; the pool's host
+labels (`/var/mnt/quadronegro`, the installed unit names) stay until it is
+drained, and the dotfiles manifest is deleted with the declaration.

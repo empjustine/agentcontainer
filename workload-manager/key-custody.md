@@ -38,11 +38,11 @@ The short answer:
   encrypting RAM, or preventing the seizure.
 
 This note develops the cold-boot and DMA rows of the
-[availability and threat register](../quadronegro/quadronegro-availability-and-threats.md)
+[availability and threat register](../juntapanelas/quadronegro-availability-and-threats.md)
 and the key hierarchy in the [storage note](../juntapanelas/storage-overlay.md); nothing was
 run, and the hardware questions are the ones the register already lists. Read it
 before choosing where the unlock credential lives: it assumes the unlock chain of
-[the candidate design](../quadronegro/quadronegro-at-home-design.md) and it does not cover
+[the candidate design](../juntapanelas/quadronegro-at-home-design.md) and it does not cover
 rotation, the operator's password manager or the pool's own key slots.
 
 ## Split the threat by machine state

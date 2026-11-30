@@ -28,7 +28,7 @@ user's surfaces.
 The companion documents are [workload isolation and
 egress](workload-isolation-and-egress.md) for the uid/slice/netns frame,
 [workload provisioning](../workload-manager/workload-provisioning.md) for turning these into
-declarations, and [multi-uid access](../quadronegro/multi-uid-data-access.md) for the data
+declarations, and [multi-uid access](../juntapanelas/multi-uid-data-access.md) for the data
 side. The hardware facts are from the `~/agentcontainer` notes
 (`docs/container-tooling.md`, `docs/d020-libvirt-qemu-sandbox.md`) and the
 runner (`llm-local-inference/run.py`). Read it before attributing a security

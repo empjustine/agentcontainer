@@ -3,7 +3,7 @@ id: multi-uid-data-access
 type: module-design
 status: draft
 title: "Multi-uid access to the quadronegro data mount"
-parent: quadronegro
+parent: juntapanelas
 references: [files-and-volumes, quadronegro-at-home-audit, quadronegro-at-home-design]
 tags: ["research", "quadronegro", "storage", "identity", "uids"]
 ---

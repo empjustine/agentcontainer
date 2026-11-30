@@ -25,9 +25,10 @@ the fields the consequences enumerate.
 ## Status
 
 Proposed, and nothing it describes exists. The Btrfs pool stays as it is until
-the new schema drains it; that pool is now [quadronegro](../quadronegro/README.md)'s,
-a legacy system with its own boot/shutdown chain, and this layer has no such
-chain at all.
+the new schema drains it; that pool is the legacy system being drained — its
+notes are in this unit, from the [design](../juntapanelas/quadronegro-at-home-design.md)
+to the [gap register](../juntapanelas/quadronegro-gap-register.md) — with its own
+boot/shutdown chain, and this layer has no such chain at all.
 
 ## Decision
 

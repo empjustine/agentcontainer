@@ -3,7 +3,7 @@ id: quadronegro-gap-register
 type: module-design
 status: active
 title: "Quadronegro gap register: what the pool corpus is missing, leaves ambiguous, or already decides"
-parent: quadronegro
+parent: juntapanelas
 references:
   [
     key-custody,
@@ -38,16 +38,17 @@ acting on any part of the pool: it assumes the layers named under [the
 framing](#framing-the-legacy-system-its-replacement-and-the-layer-nobody-built).
 
 A path is this folder's unless it names the dotfiles tree, which kept the
-allocator and its neighbours: `bin/…`, `config/upkeep/…`,
-`config/systemd/user/…` (the user-side tmux units it sets up),
-`tests/upkeep-poc/…`, `deploy.sh` (its user half), a bare
+allocator and its neighbours: `bin/…`, `config/upkeep/…` (the pool manifest is
+deleted), `config/systemd/user/…`, `tests/upkeep-poc/…`, `deploy.sh`, a bare
 `declarative-upkeep.md` or `known-issues.md`, `docs/declarative-upkeep.md`,
-`docs/system.md`, `docs/execution-map.md`, `docs/research/…` and its record
-folder `docs/decisions/`. A `docs/dNNN-*.md`
-or `docs/spec-check.mjs` path is this tree's. The entries whose files the
-2026-11-30 ruling deleted are in [the register archive](gap-register-archive.md). The paths that exist in neither
-tree — `bin/workload-apply`, `config/workloads/` — are named as absent under
-M4.
+`docs/system.md`, `docs/execution-map.md`, `docs/research/…` and
+`docs/decisions/`. A `docs/dNNN-*.md` or `docs/spec-check.mjs` path is this
+tree's. The declaration, its examples, the renderer, the deploy and the Quadlet
+units are deleted; a `config/…`, `deploy-system.sh` or `quadronegro-render.py`
+path below is a historical reference, and the entries whose files the 2026-11-30
+rulings deleted are in [the register archive](gap-register-archive.md). The paths
+that exist in neither tree — `bin/workload-apply`, `config/workloads/` — are
+named as absent under M4.
 
 ## Framing: the legacy system, its replacement, and the layer nobody built
 
@@ -58,7 +59,7 @@ They are worth stating once, because they decide what "fixed" can mean here:
 - **The Btrfs pool is the legacy system, not the foundation.** One Btrfs
   filesystem inside three LUKS members, mounted continuously, parked by an ordered
   stop event: d263 replaces this with the byte-transparent object store
-  ([juntapanelas](../juntapanelas/README.md)) and drains the current data into the
+  ([juntapanelas](README.md)) and drains the current data into the
   new schema. Everything the register says about members,
   keyslots, mount options, the shutdown inhibitor, the allocator and the stop chain
   belongs to _this_ — and its answers are "how to keep it healthy while it is
@@ -352,7 +353,7 @@ More than one answer is live in the tree; the owner has to pick one.
 ### A2. `545db2db-…` is absent from the declaration and open in nine documents · open
 
 **Where** `config/pool.json:7`,
-[README.md › The filesystem UUID](config/README.md#the-filesystem-uuid),
+`README.md › The filesystem UUID`,
 `config/crypttab.example:44`,
 `config/quadronegro-park.service.example:93-95`,
 `config/fstab.example`,

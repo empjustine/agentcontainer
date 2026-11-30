@@ -32,9 +32,9 @@ distributed filesystems are reference only. This one takes three further cuts:
 
 Nothing here was run against a live host. MooseFS claims are from the 4.59.2
 tree, Longhorn/Rook/Garage claims from their documentation, and the pool facts
-from the [audit](../quadronegro/quadronegro-at-home-audit.md) and
-[design](../quadronegro/quadronegro-at-home-design.md) notes in this tree, and the threat
-boundary from [its availability register](../quadronegro/quadronegro-availability-and-threats.md).
+from the [audit](./quadronegro-at-home-audit.md) and
+[design](./quadronegro-at-home-design.md) notes in this tree, and the threat
+boundary from [its availability register](./quadronegro-availability-and-threats.md).
 It does not decide what a workload sees or how bytes are sealed and shared —
 [file-level sharing and per-folder durability markers](sharing-and-durability.md)
 owns the write path, and [VMs and microVMs](../androidfied-bazzite/microvm-composition.md) owns the

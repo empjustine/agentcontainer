@@ -19,7 +19,7 @@ in the stack? It does not cover the index, the abstraction ladder or a
 workload's view of the pool — [the smallest single-node storage
 system](storage-overlay.md) owns those — and it assumes the gocryptfs
 volume-and-domain vocabulary of [the candidate
-design](../quadronegro/quadronegro-at-home-design.md). Read it before designing the write path,
+design](./quadronegro-at-home-design.md). Read it before designing the write path,
 because the marker contract here is the specification that path must satisfy.
 
 ## Short answers

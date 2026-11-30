@@ -20,7 +20,9 @@ archive, or ciphertext.
 
 It does not own encryption ([gocryptfs-wire](../gocryptfs-wire/README.md)), does
 not own workload identity or keys ([workload-manager](../workload-manager/README.md)),
-and does not own the legacy Btrfs pool being drained ([quadronegro](../quadronegro/README.md)).
+and does not own the legacy Btrfs pool being drained; its reference notes live
+here, from the [design](quadronegro-at-home-design.md) to the
+[gap register](quadronegro-gap-register.md).
 The reader is whoever builds, operates or restores the store; why it exists at all
 is [d265](../docs/d265-juntapanelas-exists-because-quadronegro-could-not-compose.md),
 and the shape is [d263](../docs/d263-juntapanelas-is-byte-transparent-object-storage.md).
