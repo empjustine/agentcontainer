@@ -39,10 +39,11 @@ deployment, and h2-post-unbounded's unauthenticated tunnel probes. No JSON, no U
 distinctive header: a differential body would confirm to a prober that custom
 software lives here, and a client from the deleted deployment learns nothing
 about why its old route stopped working. Mistakes are debugged from the
-Combined Log Format line, which records each request, and from the session
-records beside it (docs/d106): an open/close pair per session on both nodes,
-joined by one id, carrying the matched key, the carrier, the target, byte
-counters and the outcome — never the credential and never a forward URL's query.
+per-request access record, which names each request, and from the session
+records beside it (docs/d106, d269): an open/close pair per session on both
+nodes, joined by one id, carrying the matched key, the carrier, the target,
+byte counters and the outcome — never the credential and never a forward
+URL's query.
 
 ## Error reporting (RFC 9457)
 

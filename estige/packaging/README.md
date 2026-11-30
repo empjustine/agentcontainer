@@ -9,7 +9,7 @@ itself is `main.go` + `deb.go` + `rpm.go` here.
 | `VERSION`                      | the one version spelling: `-version` output and both package versions (override with `ESTIGE_VERSION`) |
 | `termux/env`                   | Termux exit-node env template, installed as `$PREFIX/etc/estige/env` mode 0600                         |
 | `termux/service/run`           | runit run script: sources that env, execs `estige -mode exit`                                          |
-| `termux/service/log/run`       | `svlogd` sink for the Combined Log Format stdout (docs/d106)                                           |
+| `termux/service/log/run`       | `svlogd` sink for the logfmt stdout (docs/d269)                                                        |
 | `termux/service/down`          | shipped on purpose: `sv-enable` is the explicit start                                                  |
 | `termux/postinst`              | prints the enable step; never starts an unedited credential                                            |
 | `ol/estige.env`                | exit-node env template, `/etc/estige/estige.env` mode 0600                                             |

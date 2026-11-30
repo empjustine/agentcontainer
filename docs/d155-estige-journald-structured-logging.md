@@ -5,7 +5,7 @@ status: draft
 title: "d155 — estige writes structured journald entries: detection by JOURNAL_STREAM, transport by the journal protocol"
 parent: estige
 depends-on: [d106, d151]
-references: [d045, d081, d120, d134, d154]
+references: [d045, d081, d120, d134, d154, d269]
 tags: [estige, logging, journald, systemd, observability, packaging]
 ---
 
@@ -193,3 +193,29 @@ narrows a query; neither needs the limit moved.
   fields regardless.
 - **Leave the journal untidy and rely on `-o cat | jq`.** The current state: one
   query costs a pipe, and `journalctl -p` cannot be used at all.
+
+## Amendment — the access line is a logfmt record (d269)
+
+R6 is superseded: the access line no longer keeps the Combined Log Format
+shape. d269 replaced it with a logfmt record (`ts= role=exit event=request
+status= bytes= duration_ms= method= uri= proto= remote= referrer= ua=`), so
+every structured line in the stream has one shape and one reader predicate.
+
+What stays exactly as this record decided:
+
+- **Detection, transport and the fallback.** `JOURNAL_STREAM`, the journal
+  socket protocol, and the stderr path on a host without a journal.
+- **`MESSAGE` is the stream text.** Under the journal the entry's text is the
+  logfmt line the stream path would have written — byte-identical, so
+  `journalctl -o cat` still needs no second decoder.
+- **No `TS` field.** journald stamps `__REALTIME_TIMESTAMP`; the logfmt `ts` in
+  MESSAGE belongs to the format, not to a second clock in the payload.
+- **Both severities on every entry**, from the one table in `logging.go`.
+
+The access entry's fields gain the request identity (`METHOD`, `URI`, `PROTO`,
+`REMOTE`, `REFERRER`, `USER_AGENT`) beside the existing `STATUS`, `BYTES` and
+`DURATION_MS`, and the entry now carries `EVENT=request` like the session
+records carry their own event values (d269).
+
+`log.SetFlags(0)` still holds; the reason its `init` comment gives is now the
+records' own clocks and MESSAGE's bareness, not the CLF grammar.

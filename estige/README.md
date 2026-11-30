@@ -75,9 +75,8 @@ $ $EDITOR $PREFIX/etc/estige/env        # mode 0600
 $ sv-enable estige && sv start estige
 ```
 
-The service ships `down`, so installing starts nothing. Logs are Combined Log
-Format on stdout (docs/d106), collected by `svlogd` under
-`$PREFIX/var/log/sv/estige`.
+The service ships `down`, so installing starts nothing. Logs are logfmt on
+stdout (docs/d269), collected by `svlogd` under `$PREFIX/var/log/sv/estige`.
 
 **Oracle Linux 8/9 (x86_64, systemd)**
 
@@ -389,11 +388,13 @@ private half never leaves its host, and only the public certificate crosses the 
 
 ### Logs and rotation
 
-Every line is still one line: the access line stays stock Combined Log Format
-and session records are logfmt (`ts= role= event= id= key= …`, docs/d106).
-Under systemd the same lines become journal entries with fields — detected by
-`JOURNAL_STREAM`, no flag — so `journalctl -o json` can be queried by `ID`
-or `EVENT` while `journalctl -o cat` still parses the access log (docs/d155).
+Every line is still one line, and every structured one is logfmt: session
+records (`ts= role= event= id= key= …`, docs/d106) and the per-request access
+record (`ts= role=exit event=request status= … method= uri= …`, docs/d269)
+share the shape, so one `jq` or `grep` predicate reads the whole stream. Under
+systemd the same lines become journal entries with fields — detected by
+`JOURNAL_STREAM`, no flag — so `journalctl -o json` can be queried by `ID` or
+`EVENT` while `journalctl -o cat` reads the logfmt line (docs/d155).
 
 Rotating a principal's key is a staged overlap, never a cut (docs/d133): mint
 the new key on its host, add its certificate row **in the peer's store** beside

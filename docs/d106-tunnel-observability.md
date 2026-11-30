@@ -5,7 +5,7 @@ status: draft
 title: "d106 — tunnel observability: two session records, one correlation id, and a snapshot surface"
 parent: estige
 depends-on: [d073, d077, d103, d105]
-references: [d045, d078, d080, d081, d085, d088, d093, d094, d104, d134]
+references: [d045, d078, d080, d081, d085, d088, d093, d094, d104, d134, d269]
 tags: ["serving", "proxy", "vpn", "ssl-vpn", "tunnel", "observability", "logging"]
 ---
 
@@ -480,3 +480,32 @@ to the exit's on `via=connect`.
   privacy risk; estige logs unconditionally (d045) to `podman logs`. Two more
   records per session are cheap in bytes and expensive in a journal that is
   never rotated — worth one sentence in the operational docs.
+
+## Amendment — the access line is a logfmt record (d269)
+
+The access line left the Combined Log Format. d269 replaced it with a logfmt
+record in this record's own vocabulary: `ts= role=exit event=request status=
+bytes= duration_ms= method= uri= proto= remote= referrer= ua=`, with the
+journal fields `EVENT`, `ROLE`, `STATUS`, `BYTES`, `DURATION_MS`, `METHOD`,
+`URI`, `PROTO`, `REMOTE`, `REFERRER`, `USER_AGENT`.
+
+What this amendment supersedes in the text above:
+
+- **"CLF stays byte-for-byte compatible"** and the rejected alternative
+  **"Appending `id` (or anything) to the CLF line"** — no CLF line is written,
+  so there is no positional format to keep stock and no extension to refuse.
+  The access line carries no session `id` for the same reason it never did:
+  the correlation id belongs to the session records beside it.
+- **The `event` row's three values.** The vocabulary is four: `open`, `close`,
+  `refused`, `request`. One discriminator covers the whole stream.
+- **The `ts` row's note** ("turning flags on would prefix CLF lines and break
+  stock parsers"). `log.SetFlags(0)` still holds, for the records' own clocks
+  rather than for a positional format.
+- **The rejected "`ts` via `log.SetFlags(log.LstdFlags)`"** — its reason was
+  CLF compatibility; the rejection stands on the simpler ground that every
+  record already carries `ts=` and a logger prefix is a second clock.
+
+The access line's `duration_ms` is now on every record, including the 404 path,
+which previously dropped the field because it passed a zero start time. The
+"What the code emits today" table above remains the pre-d106 measurement it
+says it is; read it as history, not as the current shape.
