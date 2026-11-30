@@ -27,6 +27,13 @@ level beside the pinned `exit` rows, `exit.json` carries `egress` beside the
 admitted relays and a relay row may carry its own `egress`, and every `public`
 value is the host **certificate**'s unpadded base64url DER, not the bare SPKI.
 
+One of those corrections has since moved again: the dial `endpoint` now sits
+inside each `exit[]` row beside the principal it belongs to, so one store pins
+peers at different URLs and the file stops expressing "one relay, one exit"
+(d268). The JSON sample and the schema sentence below keep the top-level
+spelling — that is the shape this record decided, and the row spelling is where
+the endpoint lives now.
+
 ## Key store — role-scoped directories and two helper files
 
 ```
@@ -191,3 +198,8 @@ value is the host **certificate**'s unpadded base64url DER, not the bare SPKI.
   exit that admits nobody is refused, not started) — all refuse startup
   loudly with path context, and the preference is recorded:
   **disruptive, never insecure**.
+
+  One entry left that list in v5: an `exit.json` whose `relays` array is empty
+  boots, warns and refuses every peer instead of refusing startup — the closed
+  posture is the same either way, and the refusal forced a placeholder row that
+  admitted a real identity (d267). Every other entry stands.

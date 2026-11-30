@@ -230,6 +230,10 @@ and `estige/run.go`:
   at top level, `exit.json` carries `egress` beside the admitted relays, and a
   relay row may carry its own `egress`; every `public` value is the
   certificate's DER (this record's "Store and key material").
+- d268 moves `relay.json`'s dial endpoint out of the top level and onto each
+  `exit[]` row — one store, several peers, one URL each — and retires
+  `-endpoint` with it; the staged-rotation rule gains an endpoint agreement
+  and a boot line naming the peer. Everything else in the bullet above stands.
 - d083 keeps the per-unit build entry; its image target moves from Node to Go.
 
 ## Verification

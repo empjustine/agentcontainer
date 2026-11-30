@@ -154,7 +154,7 @@ func installTestV5Store() error {
 // path reads exactly what production reads (d236) — no test shortcut config.
 func writeTestRoleFiles(endpoint string, egress *egressConfig) error {
 	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeEPub(testV5CertDER))
-	relayFile := fmt.Sprintf(`{"endpoint":%q,"exit":[{%s}]}`, endpoint, entry)
+	relayFile := fmt.Sprintf(`{"exit":[{"endpoint":%q,%s}]}`, endpoint, entry)
 	exitFile := fmt.Sprintf(`{"relays":[{%s}]%s}`, entry, egressBlock(egress))
 	if err := os.WriteFile(filepath.Join(testV5StoreRoot, "relay.json"), []byte(relayFile), 0o600); err != nil {
 		return err
@@ -198,7 +198,25 @@ func writeTestRoleFile(t *testing.T, name, body string) {
 func writeTestRelayJSON(t *testing.T, endpoint string) {
 	t.Helper()
 	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeEPub(testV5CertDER))
-	writeTestRoleFile(t, "relay.json", fmt.Sprintf(`{"endpoint":%q,"exit":[{%s}]}`, endpoint, entry))
+	writeTestRoleFile(t, "relay.json", fmt.Sprintf(`{"exit":[{"endpoint":%q,%s}]}`, endpoint, entry))
+}
+
+// testRelayRow is one pinned peer for writeTestRelayJSONRows.
+type testRelayRow struct {
+	endpoint string
+	name     string
+	public   string
+}
+
+// writeTestRelayJSONRows rewrites relay.json with these rows — the shape a
+// store has when it pins several exits that answer at several endpoints (d268).
+func writeTestRelayJSONRows(t *testing.T, rows []testRelayRow) {
+	t.Helper()
+	entries := make([]string, 0, len(rows))
+	for _, row := range rows {
+		entries = append(entries, fmt.Sprintf(`{"endpoint":%q,"name":%q,"public":%q}`, row.endpoint, row.name, row.public))
+	}
+	writeTestRoleFile(t, "relay.json", fmt.Sprintf(`{"exit":[%s]}`, strings.Join(entries, ",")))
 }
 
 // writeTestExitJSON sets the exit's admitted relay row(s) and its egress for
@@ -505,7 +523,7 @@ func wireRelayNode(t *testing.T, tunnelURL string) (string, func()) {
 	t.Setenv(envClientLabel, "e2e")
 	httpAddr := freeLoopbackAddr(t)
 	socksAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", false, false)
 	if err != nil {
 		t.Fatalf("relayConfigFromEnv: %v", err)
 	}

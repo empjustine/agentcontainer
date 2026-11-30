@@ -54,6 +54,12 @@ func checkStore(root string) (string, error) {
 			return "", err
 		}
 		reports = append(reports, fmt.Sprintf("%s: %d pinned exit(s)", roleRelay, len(store.Exits)))
+		if staged := stagedRotationNames(store.Exits); len(staged) > 0 {
+			// A staged rotation is legal, and the gate names it for the same
+			// reason boot warns: the operator about to rotate has to see that
+			// two pins for one peer are live (d133/d268).
+			reports[len(reports)-1] += "; staged rotation: " + strings.Join(staged, ", ")
+		}
 	}
 	if exitErr == nil {
 		store, err := loadExitStore(root)

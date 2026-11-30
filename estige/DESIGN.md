@@ -87,11 +87,15 @@ path" is exactly the oracle the 404 policy exists to remove.
   `egress.denyCidrs` (with `allowCidrs` as its exception list, and a relay row
   able to narrow its own — docs/d078/d236/d242). The port set defaults to
   80/443.
-- No silent degradation: a node that is not armed refuses to boot rather than
-  binding a port that answers 404 to everything (docs/d084's kill-switch law),
-  and a degraded relay posture exists only behind `-insecure-exit` (docs/d171).
-  The exit's state is readable on its own loopback surface (`-status-listen`,
-  docs/d106), never on the funnel face.
+- No silent degradation: a node that is not armed — no store, or one that does
+  not parse — refuses to boot rather than binding a port that answers 404 to
+  everything (docs/d084's kill-switch law), and a degraded relay posture exists
+  only behind `-insecure-exit` (docs/d171). An armed exit that **admits nobody**
+  is the one closed posture that starts: it warns, serves the camouflage face and
+  refuses every peer, because zero admitted relays is a staging and revocation
+  state rather than an insecure one (docs/d267). That state is readable on the
+  exit's own loopback surface (`-status-listen`, docs/d106) as `armed` plus the
+  admitted-relay count, never on the funnel face.
 
 ## The SSL-VPN transport family (docs/d073, delivered in phases)
 

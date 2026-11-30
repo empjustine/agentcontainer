@@ -186,6 +186,25 @@ func TestExitAdmissionRefusesWrongPin(t *testing.T) {
 	}
 }
 
+// d267: a store that admits nobody must refuse a well-formed peer exactly as
+// it refuses an unpinned one — the empty set is a closed posture, not a bypass.
+func TestEmptyAdmissionTrustRefusesEveryPeer(t *testing.T) {
+	relayPriv := testHostKey(t)
+	relayDER := admissionMaterial(t, relayPriv)
+	headers, _, err := channelRequestHeaders(relayPriv, "relay", "exit", relayDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), admissionTrust{}, "exit", newNonceRing(4))
+	untrusted, ok := errors.AsType[*untrustedPeerError](err)
+	if !ok {
+		t.Fatalf("admission against an empty trust set = %v, want an untrusted peer", err)
+	}
+	if untrusted.Name != "relay" {
+		t.Fatalf("untrusted peer = %+v", untrusted)
+	}
+}
+
 func TestNonceRingEvictsAtCapacity(t *testing.T) {
 	ring := newNonceRing(2)
 	one, two, three := bytesOf(1), bytesOf(2), bytesOf(3)
@@ -212,7 +231,7 @@ func TestWrongExitPinStopsTheLadder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	relayFile := fmt.Sprintf(`{"endpoint":"wss://%s%s","exit":[{"name":%q,"public":%q}]}`,
+	relayFile := fmt.Sprintf(`{"exit":[{"endpoint":"wss://%s%s","name":%q,"public":%q}]}`,
 		exitAddr, tunnelPath, testV5Principal, encodeEPub(foreignDER))
 	writeTestRoleFile(t, "relay.json", relayFile)
 	logBuf := captureLog(t)
@@ -221,7 +240,7 @@ func TestWrongExitPinStopsTheLadder(t *testing.T) {
 	// anything.
 	resetSeenHosts()
 	httpAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,13 +303,12 @@ func TestStagedExitRotationPinsEveryRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	relayFile := fmt.Sprintf(`{"endpoint":"wss://%s%s","exit":[{"name":%q,"public":%q},{"name":%q,"public":%q}]}`,
-		exitAddr, tunnelPath,
-		testV5Principal, encodeEPub(foreignDER),
-		testV5Principal, encodeEPub(testV5CertDER))
+	relayFile := fmt.Sprintf(`{"exit":[{"endpoint":"wss://%s%s","name":%q,"public":%q},{"endpoint":"wss://%s%s","name":%q,"public":%q}]}`,
+		exitAddr, tunnelPath, testV5Principal, encodeEPub(foreignDER),
+		exitAddr, tunnelPath, testV5Principal, encodeEPub(testV5CertDER))
 	writeTestRoleFile(t, "relay.json", relayFile)
 	httpAddr := freeLoopbackAddr(t)
-	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), relaySelection{}, false, false)
+	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), "", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,42 +337,55 @@ func TestStagedExitRotationPinsEveryRow(t *testing.T) {
 	}
 }
 
-// argv may name the peer (exit row / security principal) and re-route the
-// endpoint; the store's first row is only the implicit default.
+// argv may name the peer (exit row / security principal), and each row carries
+// the endpoint it answers at; the store's first row is only the implicit
+// default (d236/d268).
 func TestRelaySelectionNamesTheExit(t *testing.T) {
 	store, err := loadRelayStore(mustStoreRoot(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, certs, err := store.selectExit(""); err != nil || len(certs) == 0 {
-		t.Fatalf("default selection: certs=%d err=%v", len(certs), err)
+	if name, certs, endpoint, err := store.selectExit(""); err != nil || len(certs) == 0 || name != testV5Principal || endpoint == "" {
+		t.Fatalf("default selection: name=%q certs=%d endpoint=%q err=%v", name, len(certs), endpoint, err)
 	}
-	if _, _, err := store.selectExit("no-such-exit"); err == nil {
+	if _, _, _, err := store.selectExit("no-such-exit"); err == nil {
 		t.Fatal("an exit name the store does not pin was accepted")
 	}
-	writeTestRelayJSON(t, "wss://example.invalid/vpn")
+
+	// Two peers at two endpoints: the dial follows the selected row, and the
+	// other row is never a fallback (d268).
+	writeTestRelayJSONRows(t, []testRelayRow{
+		{endpoint: "https://exit-a.example:8443/vpn", name: testV5Principal, public: encodeEPub(testV5CertDER)},
+		{endpoint: "wss://exit-b.example/vpn", name: "exit-far", public: encodeEPub(testV5CertDER)},
+	})
 	t.Setenv(envClientLabel, "selection")
-	cfg, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), relaySelection{Exit: testV5Principal}, false, true)
+	cfg, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.peerName != testV5Principal || len(cfg.peerCerts) == 0 {
-		t.Fatalf("selected peer = %q with %d certs", cfg.peerName, len(cfg.peerCerts))
+	if cfg.peerName != testV5Principal || cfg.tunnelURL.Host != "exit-a.example:8443" {
+		t.Fatalf("default row = %q at %s", cfg.peerName, cfg.tunnelURL)
 	}
-	override, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t),
-		relaySelection{Endpoint: "https://override.example:8443/vpn"}, false, true)
+	far, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "exit-far", false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if override.tunnelURL.Host != "override.example:8443" || override.tunnelURL.Scheme != schemeWSS {
-		t.Fatalf("endpoint override = %s", override.tunnelURL)
+	if far.peerName != "exit-far" || far.tunnelURL.Host != "exit-b.example" || far.tunnelURL.Scheme != schemeWSS {
+		t.Fatalf("named row = %q at %s", far.peerName, far.tunnelURL)
 	}
-	if len(override.peerCerts) == 0 {
-		t.Fatal("the endpoint override dropped the pinned certificate set")
+	if len(far.admission) != 1 || len(far.admission["exit-far"]) == 0 {
+		t.Fatalf("admission = %+v", far.admission)
 	}
-	// A cleartext override still needs the degraded switch.
-	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t),
-		relaySelection{Endpoint: "ws://override.example/vpn"}, false, false); err == nil {
-		t.Fatal("a cleartext endpoint override bypassed -insecure-exit")
+
+	// The degraded switch reads the row being dialed, not the rows left alone.
+	writeTestRelayJSONRows(t, []testRelayRow{
+		{endpoint: "wss://exit-a.example/vpn", name: testV5Principal, public: encodeEPub(testV5CertDER)},
+		{endpoint: "ws://exit-b.example/vpn", name: "exit-far", public: encodeEPub(testV5CertDER)},
+	})
+	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "exit-far", false, false); err == nil {
+		t.Fatal("a cleartext row reached the dial without -insecure-exit")
+	}
+	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, false); err != nil {
+		t.Fatalf("an unselected cleartext row refused the dial: %v", err)
 	}
 }
