@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -105,6 +106,82 @@ func captureTo(buf *strings.Builder) func() {
 type sinkFunc func(severity, string, []journalField)
 
 func (f sinkFunc) emit(s severity, text string, fields []journalField) { f(s, text, fields) }
+
+// TestAccessRecordIsOneLogfmtLine is d269's shape: the request line the stock
+// Combined Log Format used to write is now a record like the session lines
+// beside it, so one reader predicate covers the stream.
+func TestAccessRecordIsOneLogfmtLine(t *testing.T) {
+	var buf strings.Builder
+	defer captureTo(&buf)()
+
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/vpn", nil)
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.Header.Set("User-Agent", "Go-http-client/2.0")
+	logAccess(r, http.StatusOK, 42228, time.Now().Add(-20*time.Millisecond))
+
+	line := strings.TrimSpace(buf.String())
+	if !strings.HasPrefix(line, "ts=") {
+		t.Fatalf("the record must lead with its clock: %s", line)
+	}
+	for _, want := range []string{
+		" role=exit ", " event=request ", " status=200 ", " bytes=42228 ",
+		" duration_ms=", " method=POST ", ` uri="/vpn" `, " proto=",
+		" remote=127.0.0.1 ", ` referrer="-" `, ` ua="Go-http-client/2.0"`,
+	} {
+		if !strings.Contains(line, want) {
+			t.Errorf("access record missing %q: %s", want, line)
+		}
+	}
+	if strings.Contains(line, " - - [") {
+		t.Fatalf("a Combined Log Format line survived d269: %s", line)
+	}
+	if strings.Contains(buf.String(), "5555") {
+		t.Fatalf("the client's ephemeral port reached the record: %s", line)
+	}
+}
+
+// TestAccessRecordQuotesTheClientStrings: uri/ua are the client's bytes, so a
+// space or a newline must not forge a second record.
+func TestAccessRecordQuotesTheClientStrings(t *testing.T) {
+	line := accessRecord{
+		Role: roleExit, Status: 200, Method: "GET",
+		URI: "/a b\nrole=exit event=refused", Proto: "HTTP/1.1",
+		Remote: "127.0.0.1", Referrer: "-", UserAgent: "x y",
+	}.text()
+	if strings.Contains(line, "\n") {
+		t.Fatalf("a newline escaped into the record: %q", line)
+	}
+	if !strings.Contains(line, `uri="/a b\nrole=exit event=refused"`) {
+		t.Fatalf("uri was not quoted: %s", line)
+	}
+}
+
+// TestAccessRecordFieldsCarryTheJournalNames: d155's field set on the access
+// entry, with no TS of its own (journald stamps __REALTIME_TIMESTAMP).
+func TestAccessRecordFieldsCarryTheJournalNames(t *testing.T) {
+	rec := accessRecord{
+		Role: roleExit, Status: 101, Bytes: 688, DurationMS: 3, Method: "GET",
+		URI: "/vpn", Proto: "HTTP/1.1", Remote: "127.0.0.1",
+		Referrer: "-", UserAgent: "-",
+	}
+	got := map[string]string{}
+	for _, f := range rec.fields() {
+		got[f.name] = f.value
+	}
+	want := map[string]string{
+		"EVENT": "request", "ROLE": "exit", "STATUS": "101", "BYTES": "688",
+		"DURATION_MS": "3", "METHOD": "GET", "URI": "/vpn", "PROTO": "HTTP/1.1",
+		"REMOTE": "127.0.0.1", "REFERRER": "-", "USER_AGENT": "-",
+	}
+	for name, value := range want {
+		if got[name] != value {
+			t.Errorf("field %s = %q, want %q", name, got[name], value)
+		}
+	}
+	if _, ok := got["TS"]; ok {
+		t.Error("journald stamps its own clock; the access entry must not carry TS")
+	}
+}
 
 func TestJournalDatagramCarriesBothSeverities(t *testing.T) {
 	dgram := journalDatagram(sevWarn, "hello", []journalField{{"EVENT", eventRefused}})
