@@ -7,7 +7,7 @@
 		"generate": "echo '{\"msg\": \"nothing to generate in pi-synthetic-provider\"}'",
 		"test": "node --test tests/*.test.mjs"
 	},
-	"description": "The Synthetic provider",
+	"description": "Synthetic provider",
 	"keywords": [
 		"pi-package",
 		"pi-extension",

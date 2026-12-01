@@ -7,7 +7,7 @@
 		"generate": "echo '{\"msg\": \"nothing to generate in pi-hyper-provider\"}'",
 		"test": "node --test tests/*.test.mjs"
 	},
-	"description": "The Charm Hyper provider",
+	"description": "Charm Hyper provider",
 	"keywords": [
 		"pi-package",
 		"pi-extension",
