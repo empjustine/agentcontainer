@@ -7,7 +7,7 @@
 		"generate": "echo '{\"msg\": \"nothing to generate in pi-notify-on-settle\"}'",
 		"test": "node --test tests/*.test.mjs"
 	},
-	"description": "pi extension: one alert (in-app notice, terminal bell, OSC 777) when an agent loop settles, with the run outcome attached",
+	"description": "One alert when an agent loop settles",
 	"keywords": [
 		"pi-package",
 		"pi-extension",
@@ -27,6 +27,6 @@
 		}
 	},
 	"devDependencies": {
-		"@earendil-works/pi-coding-agent": "1.6.1"
+		"@earendil-works/pi-coding-agent": "1.7.0"
 	}
 }
