@@ -76,6 +76,18 @@ case "$warehouse" in
 	exit 64
 	;;
 esac
+# A --table value reaches duckdb SQL verbatim (FROM mdw.$table), so it is
+# held to the db name's spelling rule before anything interpolates it: one
+# typo — a space, a quote, a semicolon — is otherwise an operator's own
+# input executed inside the snapshot query.
+for t in "${TABLES[@]}"; do
+	case "$t" in
+	"" | *[!A-Za-z0-9_.]*)
+		echo "cold-export: --table must be letters, digits, underscore and dots: $t" >&2
+		exit 64
+		;;
+	esac
+done
 out=$(env_or AGENT_WAREHOUSE_EXPORT_DIR "")
 [ -n "$OUT" ] && out="$OUT"
 [ -n "$out" ] || out=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/exports
