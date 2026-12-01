@@ -189,7 +189,7 @@ arguing with the gate.
   tree there, vendored text included, so a formatted diff now means somebody
   wrote markdown the formatter disagrees with — not that the sweep is noisy.
   Write the prose, then let the formatter place it.
-- **The code inside documents is gated** (docs/d271, rules in
+- **The code inside documents is gated** (docs/d272, rules in
   `docs/writing-style.md` → "Code in documents"). A fence's language tag is a
   claim: `sh`/`bash`/`shell`, `py`/`python`, `js`/`javascript`/`mjs` and `json`
   must parse, and a fragment — an elision, a placeholder, a transcript — is

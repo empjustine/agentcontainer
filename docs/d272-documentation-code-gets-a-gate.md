@@ -1,15 +1,15 @@
 ---
-id: d271
+id: d272
 type: architecture-design
 status: active
-title: "d271 — the code inside documents gets a gate"
+title: "d272 — the code inside documents gets a gate"
 parent: architecture
 depends-on: [d042, d140]
 references: [writing-style, spec-graph-standard, d107]
 tags: ["docs", "gates", "tooling", "markdown", "lint"]
 ---
 
-# d271 — the code inside documents gets a gate
+# d272 — the code inside documents gets a gate
 
 A document's prose has had a contract and a gate since d142: `oxfmt` decides its
 shape and `docs/spec-graph-standard.md` states the invariants

@@ -227,7 +227,7 @@ entry — device provisioning stopped being a stage of somebody else's build.
   `lint.sh` also carries the `spec graph` leg — `docs/spec-check.mjs` against
   `docs/spec-graph-standard.md` (docs/d140) — and the `documentation code` leg —
   `docs/code-check.mjs` against `docs/writing-style.md`'s "Code in documents"
-  (docs/d271), which is the fence tags, `./` paths and relative links a document
+  (docs/d272), which is the fence tags, `./` paths and relative links a document
   carries.
 - `freshness.sh` — the sweep's one **network** gate (docs/d122). The offline
   gates cannot see a stale cache: it parses, its tests pass, and plain
@@ -284,7 +284,7 @@ are working on, through the root runner (docs/d138).
   `./lint.sh` (shellcheck, shfmt advisory,
   oxfmt markdown, biome, oxlint, knip, ruff, `uv sync --frozen`, ty, the
   capability-URL/runner-copy/retired-root-lib text gates, the spec-graph
-  contract of docs/d140, the documentation-code contract of docs/d271, and
+  contract of docs/d140, the documentation-code contract of docs/d272, and
   golangci-lint whose Go rule set is
   `estige/.golangci.yml` — docs/d107/d137), `./check-types.sh` (tsc over every
   unit's JS), `./test.sh` (runs every `<unit>/tests/` plus estige's in-package

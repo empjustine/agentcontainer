@@ -1,5 +1,5 @@
 /**
- * @fileoverview The documentation-code contract, enforced mechanically (docs/d271).
+ * @fileoverview The documentation-code contract, enforced mechanically (docs/d272).
  *
  * WHAT: walks every Markdown file in the tree (minus the tool-owned scratch
  * folders) and reports the four faults a machine can decide about the CODE a
@@ -16,7 +16,7 @@
  * Measured when this landed: 20 blocks carried a language tag they did not
  * parse under, 15 links pointed at moved files, and 20 paths named things that
  * had been renamed or folded away — every one of them fixed in the same change,
- * because a leg that lands red is wallpaper (d271's argument, d107's posture).
+ * because a leg that lands red is wallpaper (d272's argument, d107's posture).
  *
  * USAGE: `./node-run.sh docs/code-check.mjs [root]` — the gate leg in lint.sh.
  * Exit 0 clean, 1 findings, 2 cannot read the tree. Findings print as
@@ -86,7 +86,7 @@ function isRecord(doc) {
  * Tag → parser family. `undefined` is a language the gate knows and does not
  * parse: JSONC has no parser in this toolchain, the Java/Go/TypeScript/SQL
  * blocks would need their compilers in an offline lint leg, and the rest is
- * prose in a fence (docs/d271's deferrals). An unknown tag is a finding — a
+ * prose in a fence (docs/d272's deferrals). An unknown tag is a finding — a
  * fragment is `text`, and the tag says what the block is.
  * @type {Map<string, string | undefined>}
  */

@@ -332,7 +332,7 @@ log_info "spec graph (gating — docs/spec-graph-standard.md)"
 	log_die 96 "spec graph is off-contract" \
 		hint="fix the findings above (docs/spec-graph-standard.md)"
 
-# Documentation-code gate (docs/d271): the code a document carries — the
+# Documentation-code gate (docs/d272): the code a document carries — the
 # language its fence claims, the paths that code names, and the links between
 # documents. The prose has had a contract and a gate since d142; the code inside
 # the documents had neither, so a fence could claim `json` over a transcript and
@@ -342,7 +342,7 @@ log_info "spec graph (gating — docs/spec-graph-standard.md)"
 # `.venv`'s interpreter, which `uv sync --frozen` above installs. On a host
 # without one the script says so and reports those blocks unparsed rather than
 # failing a box that cannot run python (the skip posture of the Go and Java legs).
-log_info "documentation code (gating — docs/writing-style.md, docs/d271)"
+log_info "documentation code (gating — docs/writing-style.md, docs/d272)"
 "$repo_root/node-run.sh" "$repo_root/docs/code-check.mjs" "$repo_root" ||
 	log_die 96 "documentation code is off-contract" \
 		hint="fix the findings above (docs/writing-style.md's 'Code in documents')"

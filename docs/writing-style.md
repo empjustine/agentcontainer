@@ -5,7 +5,7 @@ status: active
 title: "Writing style: the prose contract for documents and decision records"
 parent: architecture
 depends-on: [d042, d142, d143]
-references: [spec-graph-standard, d140, d072, d271]
+references: [spec-graph-standard, d140, d072, d272]
 tags: ["docs", "writing", "style", "contract"]
 ---
 
@@ -45,7 +45,7 @@ the tree migrates one document at a time, and the counts under [Why this
 contract exists](#why-this-contract-exists) are the baseline the migration is
 measured against. The code rules are the exception: `docs/code-check.mjs` gates
 them and `./lint.sh` runs it, because a fence tag, a path and a link are
-decidable without judgement (`docs/d271`).
+decidable without judgement (`docs/d272`).
 
 ## Why this contract exists
 
@@ -261,7 +261,7 @@ formula — is `text`. The vocabulary is the `LANGUAGE_FAMILY` table in
 `docs/code-check.mjs`, and learning a language is one row plus its parser there.
 A tag the gate does not know is a finding, never a silent pass.
 
-`Source:` `docs/d271`'s measurement — 20 blocks claimed a language they did not
+`Source:` `docs/d272`'s measurement — 20 blocks claimed a language they did not
 parse.
 
 ### A `./` path is a claim about this tree
@@ -275,7 +275,7 @@ there says nothing about the document.
 A path that lives somewhere else loses the prefix — another repository, a mount,
 a URL. The prefix is the claim, so dropping it is what says "not here".
 
-`Source:` `docs/d271`'s measurement — 20 paths named files that had been renamed
+`Source:` `docs/d272`'s measurement — 20 paths named files that had been renamed
 or folded away.
 
 ### A link is navigation
@@ -288,14 +288,14 @@ A record's **paths** are exempt, and so are a document's when its `status` is
 `done` or `deprecated`: a finished document narrates the tree it was written in,
 and what it measured then is not a claim about today.
 
-`Source:` `docs/d271`'s measurement — 15 links pointed at moved files.
+`Source:` `docs/d272`'s measurement — 15 links pointed at moved files.
 
 ### Know what the gate does not read
 
 Four codes are the whole surface: `fence-language`, `fence-syntax`,
 `path-missing`, `link-missing`. No prose rule, no path in running text (a word is
 a word), and no snippet is executed — a documented command that fails on a live
-host is out of an offline gate's reach. `docs/d271` records what that leaves
+host is out of an offline gate's reach. `docs/d272` records what that leaves
 deferred.
 
 ## Before a document lands

@@ -1,5 +1,5 @@
 /**
- * @fileoverview Pins the documentation-code gate (docs/d271): one fixture per
+ * @fileoverview Pins the documentation-code gate (docs/d272): one fixture per
  * finding code, plus the two facts a reader of the gate relies on — the
  * COMMITTED tree is clean, and the CLI's exit status is 0/1.
  *
