@@ -99,6 +99,9 @@
 		// the spec-graph gate ./lint.sh executes (docs/d140): it walks the tree
 		// and nothing imports it
 		"docs/spec-check.mjs",
+		// the documentation-code gate ./lint.sh executes (docs/d271), same reason;
+		// its test imports it, which is not enough to make it a project file
+		"docs/code-check.mjs",
 		// the codemode2 enumeration (docs/d194): a CLI over the reference farm,
 		// run by hand — nothing imports it
 		"codemode2/enumerate.mjs",

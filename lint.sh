@@ -332,6 +332,21 @@ log_info "spec graph (gating — docs/spec-graph-standard.md)"
 	log_die 96 "spec graph is off-contract" \
 		hint="fix the findings above (docs/spec-graph-standard.md)"
 
+# Documentation-code gate (docs/d271): the code a document carries — the
+# language its fence claims, the paths that code names, and the links between
+# documents. The prose has had a contract and a gate since d142; the code inside
+# the documents had neither, so a fence could claim `json` over a transcript and
+# a `./build.sh` could outlive the script it named by two refactors.
+#
+# Placed after the python legs on purpose: the py/python blocks are parsed by
+# `.venv`'s interpreter, which `uv sync --frozen` above installs. On a host
+# without one the script says so and reports those blocks unparsed rather than
+# failing a box that cannot run python (the skip posture of the Go and Java legs).
+log_info "documentation code (gating — docs/writing-style.md, docs/d271)"
+"$repo_root/node-run.sh" "$repo_root/docs/code-check.mjs" "$repo_root" ||
+	log_die 96 "documentation code is off-contract" \
+		hint="fix the findings above (docs/writing-style.md's 'Code in documents')"
+
 # golangci-lint — the Go lint gate (docs/d137). estige is the repo's only Go
 # unit (docs/d102/d113) and its rule set rides in the folder
 # (estige/.golangci.yml), so it travels with the unit on the docs/d082 split.

@@ -36,7 +36,7 @@ Comments must **not** restate the HOW. If a comment narrates what the next
 lines do, delete the comment and make the code say it instead, by choosing
 **correct, unambiguous names** for functions, types, classes, and variables.
 
-```js
+```text
 // BAD — HOW, restates the code
 // loop over providers, read key from env, then push the object
 for (const provider of providers) { ... }
@@ -189,6 +189,15 @@ arguing with the gate.
   tree there, vendored text included, so a formatted diff now means somebody
   wrote markdown the formatter disagrees with — not that the sweep is noisy.
   Write the prose, then let the formatter place it.
+- **The code inside documents is gated** (docs/d271, rules in
+  `docs/writing-style.md` → "Code in documents"). A fence's language tag is a
+  claim: `sh`/`bash`/`shell`, `py`/`python`, `js`/`javascript`/`mjs` and `json`
+  must parse, and a fragment — an elision, a placeholder, a transcript — is
+  `text`. Inside code, `./<path>` and `../<path>` mean "relative to this
+  document, in this repository" and must resolve (a path in another repository
+  loses the prefix; a `<…>` placeholder is a wildcard). Relative links must exist
+  in every document, records included. `./node-run.sh docs/code-check.mjs`
+  reports it; `./lint.sh` gates it.
 - `README.md` is an orientation map, not a manifest, and **neither of its
   tables enumerates files**: keep folder-layout rows honest when folders are
   added, moved, or retired, and keep the documentation index to _patterns_
