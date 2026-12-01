@@ -50,6 +50,15 @@ come from that package.**
   lockfile's cksum under `node_modules`, and skips an unchanged folder.
   `--frozen-lockfile` makes a drifted `package.json` fail at the gate instead of
   resolving silently.
+- **A vulnerable host pin is held by a per-folder `pnpm-workspace.yaml`
+  override, never by a lockfile edit.** The host pins some transitive deps
+  exactly (cross-spawn, minimatch) and can lag a fix that the folders must
+  still clear; the fix is an override in the folder that carries the lock —
+  pnpm 12 reads overrides only from `pnpm-workspace.yaml` (the
+  `pnpm.overrides` spelling in `package.json` is silently ignored, measured),
+  and the file is per folder, not at the root, because a copy unit installs from
+  its own lock. The recorded bytes stay generated: regenerate the lockfile with
+  `pnpm install` after any override changes, never hand-edit it.
 - **The entry is `index.mjs`**, its factory typed by a JSDoc
   `@typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI}`, and the
   refresh context is DERIVED — `Parameters<NonNullable<ProviderConfig["refreshModels"]>>[0]`
