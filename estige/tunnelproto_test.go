@@ -8,7 +8,7 @@ import (
 )
 
 func TestFrameRoundTrip(t *testing.T) {
-	for _, typ := range []byte{frameHello, frameHelloOK, frameConnect, frameConnected, frameConnectErr, frameClose, framePing, framePong, frameData} {
+	for _, typ := range []byte{frameHello, frameHelloOK, frameConnect, frameConnected, frameConnectErr, frameClose, framePing, framePong, frameData, frameAbort, frameAck, frameResume, frameResumeOK, frameResumeErr} {
 		payload := []byte("payload-" + string(rune('A'+typ)))
 		msg, err := encodeFrame(typ, tunnelStreamV1, payload)
 		if err != nil {
@@ -119,6 +119,62 @@ func TestConnectErrReasonsAreStable(t *testing.T) {
 	}
 	if len(got) != len(want) {
 		t.Errorf("reason set size changed: %v", got)
+	}
+}
+
+// The session layer's vocabulary is closed on purpose: an unknown type byte is
+// a protocol error, and every reason it carries is one byte with a name the log
+// can render. A rename would split wire from log silently, so pin both.
+func TestSessionVocabularyIsClosed(t *testing.T) {
+	for typ := byte(1); typ <= frameResumeErr; typ++ {
+		if !definedFrameType(typ) {
+			t.Errorf("frame type %d is not in the closed vocabulary", typ)
+		}
+	}
+	for _, typ := range []byte{0, frameResumeErr + 1, 200} {
+		if definedFrameType(typ) {
+			t.Errorf("frame type %d must not be defined", typ)
+		}
+	}
+
+	if got := abortReasonName(abortLocalError); got != "local-error" {
+		t.Errorf("local-error reason = %q", got)
+	}
+	if got := abortReasonName(abortIdle); got != "idle" {
+		t.Errorf("idle reason = %q", got)
+	}
+	if got := abortReasonName(200); got != "unknown" {
+		t.Errorf("out-of-range reason = %q, want unknown", got)
+	}
+
+	for _, c := range []struct {
+		payload []byte
+		want    string
+	}{
+		{[]byte{resumeErrUnknown}, "unknown-session"},
+		{[]byte{resumeErrBusy}, "session-busy"},
+		{nil, "malformed"},
+		{[]byte{9, 9}, "malformed"},
+	} {
+		if got := resumeErrName(c.payload); got != c.want {
+			t.Errorf("resumeErrName(%v) = %q, want %q", c.payload, got, c.want)
+		}
+	}
+}
+
+// The offset codec is the whole payload of ACK, RESUME and RESUME_OK: one u64
+// in the wire's byte order, and nothing else is accepted.
+func TestOffsetCodecRoundTrips(t *testing.T) {
+	for _, v := range []uint64{0, 1, 1 << 20, ^uint64(0)} {
+		got, err := decodeOffset(encodeOffset(v))
+		if err != nil || got != v {
+			t.Fatalf("offset %d round trip = %d, %v", v, got, err)
+		}
+	}
+	for _, bad := range [][]byte{nil, {0, 0, 0}, make([]byte, 9)} {
+		if _, err := decodeOffset(bad); !errors.Is(err, ErrProtocol) {
+			t.Errorf("offset payload of %d bytes: expected ErrProtocol, got %v", len(bad), err)
+		}
 	}
 }
 
