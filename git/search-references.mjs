@@ -56,6 +56,14 @@ import {
 setLogTool("git/search-references");
 
 /**
+ * docs/d060's "Run inputs still read from the environment" schedules the three
+ * run inputs among the ambient reads below — `ZOEKT_IMAGE`, `ZOEKT_SERVER` and
+ * `ZOEKT_PORT`, which choose what a run queries — for a flag at the next edit.
+ * `REFERENCES_INDEX` (an index path) and `CONTAINER_TOOL` (this host's engine)
+ * are host state and stay in the environment.
+ */
+
+/**
  * Where index shards live when `--index` is not given. A sibling of the farm,
  * for the same reason `DEFAULT_DEST` is: never write into a tree the farm
  * walk or a future `--delete-originals` touches.

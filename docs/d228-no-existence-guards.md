@@ -221,8 +221,8 @@ which decides which container path to bake; `coding-agent/lib/workload-runtime.m
 is the path to hand back;
 `coding-agent/run.mjs`'s credential-warning filter;
 `datalakehouse/atuin-warehouse-sync.sh`'s `atuin_config_file`,
-`atuin_data_dir` and `resolve_source`, which compute the db atuin itself would
-use; `agent-warehouse-sync.sh`'s worktree-versus-session classifier;
+`atuin_history_files` and `resolve_sources`, which compute the dbs atuin itself
+could be using; `agent-warehouse-sync.sh`'s worktree-versus-session classifier;
 `vault/environment.sh`'s file-or-PATH target resolution and its `-x` binary search;
 the `[ -f x ] || continue` loops over a discovered list in `test.sh`,
 `lint.sh`, `freshness.sh` and the datalakehouse senders.

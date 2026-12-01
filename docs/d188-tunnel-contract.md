@@ -179,3 +179,22 @@ MITMs.
   session records share an id.
 - Policy that used to belong to the process can belong to a principal
   (d078); d104's store is still where it moves next.
+
+## Deferred carrier work
+
+Three carrier-lifetime changes are registered but not in force, and d271 owns
+their detail. This register adds no `VPN-R` id for them until they land, and
+all three reuse the frame layer: the tunnel adds no second reliable stream and
+no per-stream TCP.
+
+- **Close vocabulary.** `CLOSE` is a half-close today, and a carrier break
+  reaches the far side as the same event as a clean peer close. A terminal
+  close with a reason, and a warning before an h2-post-windowed rotation, keep
+  the four ends distinguishable.
+- **Resumption.** A carrier break ends a session (`relay()` stops on any
+  error; d222 refuses a window retry). A resumable session pauses, re-dials and
+  replays from a sequence acknowledgement, reusing the carrier's own
+  reliability.
+- **Same-host pipelining.** Several CONNECTs to one target host on one carrier,
+  serialized, is the bounded step toward VPN-R17's mux. Different hosts keep
+  separate carriers, so no scheduler and no per-stream flow control enter.

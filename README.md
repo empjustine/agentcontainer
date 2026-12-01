@@ -243,7 +243,7 @@ agentcontainer/
 │   └── non-bare-issues.md               #   → why bare mirrors, the farm audit, pickaxe notes
 │
 ├── datalakehouse/                       # local history/session stores → MotherDuck, duckdb CLI only (d046's chain supplies the token)
-│   ├── atuin-warehouse-sync.sh          #   → argv-free source resolution (CWD, config, atuin's own dirs), drift-tolerant upsert into md:atuin, --prune opt-in
+│   ├── atuin-warehouse-sync.sh          #   → argv-free source resolution (CWD, config, every atuin data dir), drift-tolerant first-write-wins append into md:atuin, --prune opt-in
 │   ├── README.md                        #   → module doc: usage, the data-dir file assessment, verified findings, gotchas
 │   └── tests/                           #   → source-resolution, spool-send, daemon self-send and route/sync tests (no token or network)
 │
