@@ -86,11 +86,12 @@ properties:
   the same rule pi-synthetic-provider's sources state). No served model is
   `"always"`; a re-derive is due before trusting the v1 surface if that
   changes.
-  The client-identity header (`User-Agent: npm:@agentcontainer/pi-hyper-provider`)
-  is a UA the upstream can attribute, spelled with OUR package name (the
-  vendor's own has since moved to a versioned `<name>/<version>` shape); the
-  fleet's model-016 layer carries its own static literal and the two should be
-  unified when the coding-agent seam closes.
+- **The client-identity header** (`User-Agent:
+  npm:@agentcontainer/pi-hyper-provider`) is a UA the upstream can attribute,
+  spelled with OUR package name (the vendor's own has since moved to a
+  versioned `<name>/<version>` shape); the fleet's model-016 layer carries its
+  own static literal and the two should be unified when the coding-agent seam
+  closes.
 
 ## Tests
 
