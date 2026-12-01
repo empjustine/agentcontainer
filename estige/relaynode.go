@@ -560,14 +560,25 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		for _, ln := range forwardLns {
 			_ = ln.Close()
 		}
-		go func() { _ = httpSrv.Shutdown(shutdownCtx) }()
+		go func() {
+			if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+				logLine(sevWarn, "[vpn-relay] drain: %v", err)
+			}
+		}()
 		// Hijacked CONNECT sessions are not net/http handlers; the registry
 		// is the real wait (docs/d106).
 		drainLive(&c.live, drainGrace)
 		<-time.After(200 * time.Millisecond)
 		return nil
 	case err := <-serveErr:
+		// The HTTP listener died on its own, so nothing else will close the
+		// forward listeners bound above: leaving them would keep every -L port
+		// bound after this function has returned (an in-process caller meets
+		// it as "address already in use" on the next start).
 		_ = socksLn.Close()
+		for _, ln := range forwardLns {
+			_ = ln.Close()
+		}
 		if errors.Is(err, http.ErrServerClosed) || strings.Contains(err.Error(), "use of closed network connection") {
 			return nil
 		}
@@ -882,7 +893,7 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 		c.noteError(rej)
 		return nil, rej
 	default:
-		err = fmt.Errorf("%w: unexpected frame %d after CONNECT", ErrProtocol, typ)
+		err = fmt.Errorf("%w: unexpected frame %d after CONNECT", errProtocol, typ)
 		c.noteError(err)
 		return nil, err
 	}
@@ -936,7 +947,7 @@ func (c *relayNode) helloExit(s tunnelStream) error {
 	}
 	typ, _, payload, err := decodeFrame(msg)
 	if err != nil || typ != frameHelloOK || len(payload) != 1 || payload[0] != tunnelVersion {
-		return fmt.Errorf("%w: unexpected HELLO_OK", ErrProtocol)
+		return fmt.Errorf("%w: unexpected HELLO_OK", errProtocol)
 	}
 	return nil
 }
@@ -986,7 +997,7 @@ func (c *relayNode) resumeDial(dialCtx context.Context, id string, recv uint64) 
 	case frameResumeErr:
 		return nil, 0, fmt.Errorf("%w: %s", errResumeRefused, resumeErrName(payload))
 	default:
-		return nil, 0, fmt.Errorf("%w: unexpected frame %d after RESUME", ErrProtocol, typ)
+		return nil, 0, fmt.Errorf("%w: unexpected frame %d after RESUME", errProtocol, typ)
 	}
 }
 
@@ -1176,7 +1187,14 @@ func (c *relayNode) serveSOCKS(runCtx context.Context, ln net.Listener) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
-			return // listener closed on shutdown
+			// Shutdown closes the listener under us; anything else (a file
+			// descriptor limit is the realistic one) takes the whole SOCKS
+			// surface away, which the operator has to hear about.
+			if runCtx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				return
+			}
+			logLine(sevWarn, "[vpn-relay] socks5 accept: %v", err)
+			return
 		}
 		go c.handleSOCKS(runCtx, conn)
 	}

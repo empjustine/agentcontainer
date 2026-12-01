@@ -153,8 +153,8 @@ func TestSplitConnectTarget(t *testing.T) {
 		"host%2fx:443",
 	}
 	for _, target := range rejected {
-		if _, _, err := splitConnectTarget(target); !errors.Is(err, ErrProtocol) {
-			t.Errorf("%q: expected ErrProtocol, got %v", target, err)
+		if _, _, err := splitConnectTarget(target); !errors.Is(err, errProtocol) {
+			t.Errorf("%q: expected errProtocol, got %v", target, err)
 		}
 	}
 }

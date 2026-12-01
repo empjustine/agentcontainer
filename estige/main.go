@@ -125,6 +125,9 @@ func cloudflarePortFromEnv() string {
 // Error classification → RFC 9457 problem details
 // ---------------------------------------------------------------------------
 
+// problem is one RFC 9457 problem-details body: the shape every refusal and
+// failure this process answers with, whether the cause is its own policy or
+// an error mapped back from the tunnel (writeProblem is the only writer).
 type problem struct {
 	// Type IS the machine-readable cause (dnserror, econnrefused, …).
 	// The old `type: "urn:…:error:<code>"` URN and the separate `code` member
@@ -350,6 +353,11 @@ func writeFunnel404(w http.ResponseWriter, r *http.Request) {
 // HTTP surface
 // ---------------------------------------------------------------------------
 
+// server is the network face both edges share: the funnel route table when a
+// tunnel is armed, the status surface when the operator asked for one, and the
+// 404 everything else gets (docs/d073's camouflage). The two listeners differ
+// only by which port a request arrived on, which is why that port is the one
+// per-edge field.
 type server struct {
 	// vpn is nil unless the tunnel is enabled; nil is not "denied", it is
 	// "this process does not do that" — every path then answers the funnel's
@@ -595,9 +603,20 @@ func main() {
 		// waits for the handlers net/http knows about. Hijacked sessions are
 		// invisible to it, so the live registry is the real wait: every
 		// carrier must reach zero, or the deadline.
-		go func() { _ = srv.Shutdown(deadline) }()
+		// A deadline here means some handler did not finish draining, which
+		// the operator's next "why was my stream cut" question needs answered
+		// in the log rather than inferred from exit timing.
+		go func() {
+			if err := srv.Shutdown(deadline); err != nil {
+				logLine(sevWarn, "[estige] drain: %v", err)
+			}
+		}()
 		if cfSrv != nil {
-			go func() { _ = cfSrv.Shutdown(deadline) }()
+			go func() {
+				if err := cfSrv.Shutdown(deadline); err != nil {
+					logLine(sevWarn, "[estige] drain (capped edge): %v", err)
+				}
+			}()
 		}
 		s.drainTunnelSessions(drainGrace)
 		<-time.After(300 * time.Millisecond)

@@ -80,7 +80,7 @@ func (s *exchangeStream) drainBound(readFrame func() ([]byte, error), bound int6
 		}
 		window += int64(len(msg))
 		if window > bound {
-			return fmt.Errorf("%w: window body %d exceeds its declared bound %d", ErrProtocol, window, bound)
+			return fmt.Errorf("%w: window body %d exceeds its declared bound %d", errProtocol, window, bound)
 		}
 		// Backpressure, not a queue cap: a window may legitimately exceed the
 		// h1.1 carrier's 128 KiB queue bound, so the channel's blocking send is
@@ -472,10 +472,13 @@ func (w *h2WindowedStream) writeTunnelMsg(msg []byte) error {
 		conn := w.conn
 		w.mu.Unlock()
 		// The write bound: a peer that stops draining must surface as an
-		// error, not a parked write (VPN-R39).
+		// error, not a parked write (VPN-R39). Stopped explicitly rather than
+		// deferred: a defer inside this loop reads as a timer that outlives
+		// the write it bounds, and the next frame's rotation must never meet
+		// the previous frame's timer.
 		bounded := time.AfterFunc(tunnelKeepaliveInterval, func() { _ = w.Close() })
-		defer bounded.Stop()
 		_, err := conn.Write(msg)
+		bounded.Stop()
 		return err
 	}
 }

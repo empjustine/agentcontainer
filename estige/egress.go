@@ -295,22 +295,22 @@ func (p *egressPolicy) targetVerdict(host string, port uint16) string {
 func splitConnectTarget(target string) (host string, port uint16, err error) {
 	h, p, err := net.SplitHostPort(target)
 	if err != nil {
-		return "", 0, fmt.Errorf("%w: target %q is not host:port", ErrProtocol, target)
+		return "", 0, fmt.Errorf("%w: target %q is not host:port", errProtocol, target)
 	}
 	if h == "" {
-		return "", 0, fmt.Errorf("%w: target %q has no host", ErrProtocol, target)
+		return "", 0, fmt.Errorf("%w: target %q has no host", errProtocol, target)
 	}
 	if len(h) > 253 || len(h) < 1 {
-		return "", 0, fmt.Errorf("%w: target host length %d out of bounds", ErrProtocol, len(h))
+		return "", 0, fmt.Errorf("%w: target host length %d out of bounds", errProtocol, len(h))
 	}
 	for _, r := range h {
 		if r == '@' || r == '/' || r == '\\' || r == '%' || r == ' ' || r < 0x21 || r > 0x7e {
-			return "", 0, fmt.Errorf("%w: target host %q contains an illegal character", ErrProtocol, h)
+			return "", 0, fmt.Errorf("%w: target host %q contains an illegal character", errProtocol, h)
 		}
 	}
 	n, err := strconv.ParseUint(p, 10, 16)
 	if err != nil || n == 0 {
-		return "", 0, fmt.Errorf("%w: target port %q is not a valid port", ErrProtocol, p)
+		return "", 0, fmt.Errorf("%w: target port %q is not a valid port", errProtocol, p)
 	}
 	return h, uint16(n), nil
 }

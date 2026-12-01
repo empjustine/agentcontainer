@@ -107,16 +107,21 @@ func parseForwardPort(s string) (uint16, error) {
 
 // bindForwards binds every listener before serving any: half a forward set
 // is a configuration the operator did not ask for, so a failure closes what
-// was opened and refuses startup.
+// was opened and refuses startup. A close that fails is joined into the error:
+// a port left bound would make the operator's retry fail with "address already
+// in use" and hide the bind that actually refused.
 func (c *relayNode) bindForwards(runCtx context.Context, specs []forwardSpec) ([]net.Listener, error) {
 	listeners := make([]net.Listener, 0, len(specs))
 	for _, spec := range specs {
 		ln, err := new(net.ListenConfig).Listen(runCtx, "tcp", spec.listenAddr())
 		if err != nil {
+			rollback := make([]error, 0, len(listeners))
 			for _, opened := range listeners {
-				_ = opened.Close()
+				if closeErr := opened.Close(); closeErr != nil {
+					rollback = append(rollback, fmt.Errorf("close forward %s: %w", opened.Addr(), closeErr))
+				}
 			}
-			return nil, fmt.Errorf("forward %s: %w", spec.listenAddr(), err)
+			return nil, errors.Join(fmt.Errorf("forward %s: %w", spec.listenAddr(), err), errors.Join(rollback...))
 		}
 		listeners = append(listeners, ln)
 		logLine(sevInfo, "[vpn-relay] forward %s -> %s (docs/d144)", spec.listenAddr(), spec.target())
@@ -130,6 +135,13 @@ func (c *relayNode) serveForward(runCtx context.Context, ln net.Listener, spec f
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
+			// Shutdown closes the listener under us; anything else ended this
+			// forward while the process still believes it serves it, and no
+			// other line would say so.
+			if runCtx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				return
+			}
+			logLine(sevWarn, "[vpn-relay] forward %s: accept: %v", spec.listenAddr(), err)
 			return
 		}
 		go c.runForwardConn(runCtx, conn, spec)
@@ -149,4 +161,8 @@ func (c *relayNode) runForwardConn(runCtx context.Context, conn net.Conn, spec f
 	live, finish := c.beginRelaySession(s, target, viaForward, "")
 	stats, _ := relay(s, conn, live)
 	finish(stats.outcome)
+	// stats.abort is the peer's abort REASON, and logSessionAbort is its only
+	// reader: the close record above carries the outcome, not why the peer
+	// aborted.
+	logSessionAbort("vpn-relay", s.sessionID(), stats)
 }

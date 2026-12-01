@@ -51,6 +51,8 @@ type relayExitEntry struct {
 	Endpoint string `json:"endpoint"`
 }
 
+// relayPeerEntry is one admitted relay principal: the certificate it proves
+// with, and the egress table that narrows what it may reach (d078).
 type relayPeerEntry struct {
 	storeKeyEntry
 	// Egress narrows this principal's target set (d078). Absent means the
@@ -59,6 +61,9 @@ type relayPeerEntry struct {
 	Egress *egressConfig `json:"egress,omitempty"`
 }
 
+// relayStore is the relay role's whole store: this host's identity plus the
+// exits it may dial. The store IS the arming fact — no store, no listener
+// (docs/d084's kill-switch law) — so it is loaded once, at boot.
 type relayStore struct {
 	Root      string
 	Principal string
@@ -70,6 +75,10 @@ type relayStore struct {
 	Exits []relayExitEntry
 }
 
+// exitStore is the exit role's whole store: this host's identity, the relays
+// it admits, and the egress policy it serves them under. Same arming rule as
+// relayStore — a missing or unparseable file refuses at boot rather than
+// binding a port that can only refuse.
 type exitStore struct {
 	Root      string
 	Principal string
