@@ -66,6 +66,7 @@ only record of an investigation, or because history references them. Deprecated 
 | [d038-proxy-full-provider-catalog.md](d038-proxy-full-provider-catalog.md)                                                   | llm-reverse-proxy routes a union of three catalog sources                                                         | `deprecated` — d108 deleted the routing table                                         |
 | [d079-proxy-first-harness-and-git-sourced-catalogs.md](d079-proxy-first-harness-and-git-sourced-catalogs.md)                 | proxy-first transport with git-sourced catalogs                                                                   | `deprecated` — d074's env proxy, d191's per-run fetch                                 |
 | [d114-models-dev-relay-fallback.md](d114-models-dev-relay-fallback.md)                                                       | the catalog fetch chain direct → relay → stale vendored copy                                                      | `deprecated` — d191: no committed catalog, no fallback                                |
+| [d195-mmproj-offload-parameter-ceiling.md](d195-mmproj-offload-parameter-ceiling.md)                                         | the GPU-projector mode ceiling, re-landed on parameters                                                           | `deprecated` — d220 keeps one mode per model; no ceiling is left to gate              |
 
 ## Reading notes
 
