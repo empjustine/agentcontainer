@@ -65,6 +65,11 @@ func (k *operatorKey) policyOr(def *egressPolicy) *egressPolicy {
 	return def
 }
 
+// tunnelServer is the exit's tunnel face: the admitted principals, the egress
+// policy they are held to, and the two registries — per trace id for the
+// windowed POST carriers, and live across every carrier for the status surface
+// and the drain. It owns no socket of its own: every session arrives as an
+// HTTP request.
 type tunnelServer struct {
 	keys      []operatorKey
 	admission admissionTrust

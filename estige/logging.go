@@ -93,12 +93,13 @@ type streamSink struct{}
 
 func (streamSink) emit(_ severity, text string, _ []journalField) { log.Print(text) }
 
+// init drops the standard logger's timestamp prefix. Every record already
+// stamps itself (ts= in the logfmt lines, the CLF's bracketed field until
+// d269), and the operational sentences stay bare so journald's MESSAGE is
+// what the stream wrote (d155). The standard logger's "2009/01/02 15:04:05"
+// prefix would be a second clock on one of those lines and no clock on the
+// others.
 func init() {
-	// Every record already stamps itself (ts= in the logfmt lines, the CLF's
-	// bracketed field until d269), and the operational sentences stay bare so
-	// journald's MESSAGE is what the stream wrote (d155). The standard
-	// logger's "2009/01/02 15:04:05" prefix would be a second clock on one of
-	// those lines and no clock on the others.
 	log.SetFlags(0)
 }
 
