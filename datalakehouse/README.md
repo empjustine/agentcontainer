@@ -123,6 +123,18 @@ read-scaling token cannot create one, so create it once in the MotherDuck UI if 
 run refuses. The resolver, `--print-roots`, `--dry`, `--print-rows` and
 `--report-orphans` need no token, and resolution precedes the vault round-trip
 exactly as the atuin sibling's does.
+
+**What deletes a session before a sweep reads it.** ThinkRail removes a workspace
+by unlinking every transcript whose header `cwd` is that worktree — an unlink, not
+the OS trash — and only then force-removes the worktree and prunes git (d184's
+_What a ThinkRail removal deletes first_). The sweep therefore reads the sessions
+of worktrees deleted outside the app, and reads nothing the app deleted between two
+runs, so its interval is the exposure window. The match is string comparison on the
+recorded `cwd`: a session started in a subdirectory of the worktree, and a hand-run
+`pi` whose path is spelled differently, outlive it. Deleting a single chat is the
+gentler path, because that transcript goes to the OS trash, and
+`uninstall --remove-data` leaves pi's `~/.pi` alone.
+
 The **mistral-vibe** read is `harness-read.mjs`, a node module the sweep calls
 (d221): both of vibe's persistence generations, each gated on its own shape and
 refused rather than guessed when a store declares a newer minor (d167). It

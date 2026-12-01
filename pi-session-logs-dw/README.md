@@ -98,12 +98,59 @@ removed or replaced. The extension works, but its integrity is placement:
   extensions dir over the writable one (a launcher change) or the image to bake
   the package in (a Containerfile change). Neither exists today.
 
+## What a ThinkRail extension could enforce
+
+Read against `JetBrains/thinkrail` `0880a55`, `packages/extension-sdk/src/server.ts`
+for the published API and `packages/server/src/agent/extensions.ts` for how the host
+loads it. An installed extension's descriptor is `ServerExtension`: `extensions`
+(pi factories), `sessionExtensions`, `childExtensions`, `interactiveTools`,
+`artifactTools`, `settings`, `skillPackages`. Its session view is
+`ExtensionSessionServices` — `setting(key)`, `workspaceFiles` (`check`,
+`ensureArtifactsDir`, `scratchDir`, `artifactsDir`) and the interactive-tool wait.
+The hooks a host extension gets for free — `queries` with its `apiVersion`,
+`supersedesPackages` — are refused for an installed descriptor, and those are the
+ones that reach `sessionsRoot` and the transcript anchors.
+
+**It cannot enforce preservation.** `workspace.remove` is host code, and nothing in
+the descriptor shape observes or vetoes it (d184's _What a ThinkRail removal
+deletes first_). An extension cannot refuse a removal, cannot run after one, and
+cannot intercept the unlink that takes the transcript. Closing the window is a host
+change: `trashFile` in place of that unlink, or a sweep trigger inside
+`archiveTeardown` before `reclaimWorktree`.
+
+**Three things it does buy**, each out of a pi extension's reach:
+
+- **Placement, with a caveat.** An installed extension's server half runs in the
+  app, not in the agent's pi session, so an agent cannot unload it from the session
+  it is inside. Its files still sit under the data dir, and this repo's launcher
+  mounts that read-write (d247), so an agent that can write `~/.thinkrail` can delete
+  the package there; placement is real integrity on the normal install, where the
+  data dir is not mounted.
+- **Child coverage.** `childExtensions` supplies pi factories to the delegated
+  child sessions, loaded after every host-owned child factory, so the subagent gap
+  d182 leaves to the file sweep is closable from this side.
+- **A real switch.** `settings` gives the boolean this feature needs; the pi
+  extension's equivalent is a hand-edited file in the agent dir.
+
+**It has nowhere durable to write.** `workspaceFiles.scratchDir` is
+`.thinkrail/context/mockups/` and `artifactsDir` is `.thinkrail/context/`, both
+inside the worktree the removal deletes, and the one host-side folder an extension
+owns, `<dataDir>/extensions/<name>/`, arrives through the host-only `queries`
+surface. A copy an extension makes of a transcript dies with the workspace unless it
+writes an absolute path the API never names.
+
+So the split stands: the live emitter narrows the loss window to the last un-pushed
+turn, a ThinkRail package adds child coverage and an emitter the agent session does
+not load, the sweep (d184) covers what neither reached, and the window itself closes
+upstream.
+
 ## What it cannot cover
 
 - **ThinkRail children.** A parent session gets pi's disk discovery; a
   delegated child session loads only the embedder's curated set, so a
   disk-discovered extension never reaches it (d182). The sweep (d184) reads the
-  delegation root, so child coverage is the file path's job.
+  delegation root, so child coverage is the file path's job unless a ThinkRail
+  package supplies `childExtensions` (_What a ThinkRail extension could enforce_).
 - **A removed or compromised extension.** The route cannot compel emission
   (d026/d181's non-goal).
 - **The archive.** The extension only POSTs; the host receiver remains the
