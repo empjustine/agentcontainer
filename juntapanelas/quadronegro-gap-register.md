@@ -186,8 +186,8 @@ which is how three of the converted links had to be re-pointed by hand.
   524288`, `SUB_UID_MAX 600100000`, `SUB_UID_COUNT 65536`), and `userdbctl`'s
   container-user window (`524288`–`1879048191`) reported by the owner from the
   booted host — the container is a sandbox and has no `userdbctl`. Plus the
-  reference the owner named,
-  `~/agentcontainer/androidfied-bazzite/android-user-create-example.sh`
+  reference the owner named (carried in the tree as the procedure),
+  `~/agentcontainer/androidfied-bazzite/android-user-creation.md`
   and `~/agentcontainer/docs/d252-androidfied-bazzite.md`. Anything from there is
   cited as a reference, not as this tree's contract.
 - Executed here: `node docs/spec-check.mjs` → exit 0; `quadronegro-render.py
