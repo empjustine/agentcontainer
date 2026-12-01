@@ -93,6 +93,14 @@ type relayConfig struct {
 	// forwards is the -L listener set (docs/d144), parsed from argv by
 	// main before this config is built. Empty means no forwarding.
 	forwards []forwardSpec
+	// proxyListen is the one seam on the relay's listen path: nil in every
+	// production assembly (relayConfigFromEnv leaves it unset and the relay
+	// binds cfg.proxyAddr itself). A test that needs to drive Serve's own
+	// death — the serve-error arm of runRelayNode's select — hands in a
+	// listener it holds, because closing it is the only way Serve returns
+	// while the context is still live. The same test style already sets
+	// forwards directly.
+	proxyListen net.Listener
 }
 
 // channelHeaders mints one fresh blind proof and pins the paired exit's
@@ -503,9 +511,15 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		return err
 	}
 	var lc net.ListenConfig
-	proxyLn, err := lc.Listen(runCtx, "tcp", cfg.proxyAddr)
-	if err != nil {
-		return fmt.Errorf("http proxy listen: %w", err)
+	// An injected listener (cfg.proxyListen, the one test seam) skips the
+	// bind; production always takes the bind below.
+	proxyLn := cfg.proxyListen
+	if proxyLn == nil {
+		var bindErr error
+		proxyLn, bindErr = lc.Listen(runCtx, "tcp", cfg.proxyAddr)
+		if bindErr != nil {
+			return fmt.Errorf("http proxy listen: %w", bindErr)
+		}
 	}
 	socksLn, err := lc.Listen(runCtx, "tcp", cfg.socksAddr)
 	if err != nil {

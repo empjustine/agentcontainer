@@ -225,6 +225,113 @@ func TestRelayStopsWithEveryListenerUnbound(t *testing.T) {
 }
 
 // freePort picks an unused loopback port the same way the e2e fixtures do,
+// The serve-error arm (b7d7198): Serve dying on its own must leave every
+// auxiliary listener unbound and read as a clean stop when the listener was
+// closed. Closing Serve's own listener is the only way it returns while the
+// context is live, which is exactly why cfg.proxyListen exists: the test
+// holds the handle production never has.
+func TestServeErrReleasesEveryListener(t *testing.T) {
+	upstream := newHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("serveerr-ok"))
+	}))
+	upPort := portOf(t, upstream.Listener.Addr().String())
+	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
+	exit := newHTTPSServer(t, s)
+	writeTestRelayJSON(t, "wss://"+exit.Listener.Addr().String()+tunnelPath)
+	t.Setenv(envClientLabel, "serveerr")
+	proxyLn, err := new(net.ListenConfig).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	socksAddr := freeLoopbackAddr(t)
+	cfg, err := relayConfigFromEnv(proxyLn.Addr().String(), socksAddr, "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.proxyListen = proxyLn
+	fwdPort := freePort(t)
+	cfg.forwards = []forwardSpec{{bind: "127.0.0.1", port: fwdPort, host: testTargetAlias, dest: upPort}}
+
+	runCtx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runRelayNode(runCtx, cfg) }()
+	waitForHealth(t, "http://"+proxyLn.Addr().String()+healthPath)
+
+	// Kill Serve where it lives: the context stays live, so the select's
+	// serve-error arm is the arm that answers.
+	_ = proxyLn.Close()
+	select {
+	case err := <-done:
+		// A closed listener is the drain shape's own error, read as a clean
+		// stop — but only AFTER the arm closed the ports it owned.
+		if err != nil {
+			t.Fatalf("runRelayNode on a closed listener: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("relay did not stop when Serve died")
+	}
+	for name, addr := range map[string]string{
+		"forward": fmt.Sprintf("127.0.0.1:%d", fwdPort),
+		"socks":   socksAddr,
+	} {
+		ln, err := new(net.ListenConfig).Listen(context.Background(), "tcp", addr)
+		if err != nil {
+			t.Fatalf("the %s listener survived the serve error: %v", name, err)
+		}
+		ln.Close()
+	}
+}
+
+// The drain's Shutdown deadline is the one signal an unfinished drain sends
+// (b7d7198): a connection still reading its headers past the grace means
+// httpSrv.Shutdown timed out, and nothing but this warn reports it. The
+// grace is shrunk through the drainGrace seam; the half-open connection is
+// what holds Shutdown past it.
+func TestDrainReportsAnUnfinishedShutdown(t *testing.T) {
+	oldGrace := drainGrace
+	drainGrace = 100 * time.Millisecond
+	t.Cleanup(func() { drainGrace = oldGrace })
+
+	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}})
+	exit := newHTTPSServer(t, s)
+	writeTestRelayJSON(t, "wss://"+exit.Listener.Addr().String()+tunnelPath)
+	t.Setenv(envClientLabel, "drain-warn")
+	httpAddr := freeLoopbackAddr(t)
+	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logBuf := captureLog(t)
+	runCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runRelayNode(runCtx, cfg) }()
+	waitForHealth(t, "http://"+httpAddr+healthPath)
+
+	// A header that never finishes: the server holds this connection in
+	// StateActive, and Shutdown must wait out its whole deadline on it.
+	stalled := rawDial(t, httpAddr)
+	defer stalled.Close()
+	mustWrite(t, stalled, "GET / HTTP/1.1\r\nHost: local.test\r\n")
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runRelayNode: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("relay did not stop on cancel")
+	}
+	// The warn arrives from the shutdown goroutine, racing the return: the
+	// log is the wait, and it must name the deadline that expired.
+	waitForLog(t, logBuf, "[vpn-relay] drain:")
+	if !strings.Contains(logBuf.String(), "context deadline exceeded") {
+		t.Fatalf("the drain warn does not name the expired grace:\n%s", logBuf.String())
+	}
+}
+
 // as a uint16 for forwardSpec.
 func freePort(t *testing.T) uint16 {
 	t.Helper()
