@@ -19,6 +19,12 @@ has() { if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1 (miss
 hasi() { if printf '%s' "$2" | grep -qiF -- "$3"; then ok "$1"; else bad "$1 (missing [$3] in [$2])"; fi; }
 lacks() { if printf '%s' "$2" | grep -qF -- "$3"; then bad "$1 (unexpected [$3])"; else ok "$1"; fi; }
 is() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$3], got [$2])"; fi; }
+# The sqlite assertions read the store with the SAME interpreter the daemon runs
+# under (`uv run`, its own comment's "pinned python"). A bare `python3` here made
+# the three of them depend on the host's PATH instead: measured on a container
+# whose python comes from uv, where every HTTP check passed and the first sqlite
+# read died `python3: command not found`.
+py() { ( cd "$repo" && uv run python "$@" ); }
 
 # The canonicaliser is the contract /visited answers against, so it is asserted
 # before anything talks HTTP: mobile.twitter and twitter must fold to one key.
@@ -162,7 +168,7 @@ out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: appli
 	  {"src":"firefox-bookmarks","kind":"bookmark","key":"b2","node_type":"bookmark","url":"https://bookmark-only.example/saved","title":"Saved Only","parent_id":"f2","position":5,"date_added":1712345600000,"date_modified":1712345800000}]}' \
 	"$base/ingest/slurp")
 has 'a bookmark move is accepted' "$out" '"accepted":1'
-moved=$(python3 - "$BROWSE_DB" <<'PYINNER'
+moved=$(py - "$BROWSE_DB" <<'PYINNER'
 import sqlite3
 import sys
 
@@ -353,7 +359,7 @@ out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: appli
 	  {"src":"firefox-history","kind":"title","key":"title:append","url":"https://append.example/page","title":"Late Title","seen_at":1712345699000}]}' \
 	"$base/ingest/slurp")
 has 'a late title is accepted' "$out" '"accepted":1'
-append_state=$(python3 - "$BROWSE_DB" <<'PYDB'
+append_state=$(py - "$BROWSE_DB" <<'PYDB'
 import sqlite3
 import sys
 
@@ -384,7 +390,7 @@ out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: appli
 	  {"src":"firefox-bookmarks","kind":"bookmark","key":"append-b1","node_type":"bookmark","url":"https://append2.example/page","title":"Bookmark Title","parent_id":"root________","position":9,"date_added":1712345600000}]}' \
 	"$base/ingest/slurp")
 has 'a bookmark for an untitled page is accepted' "$out" '"accepted":1'
-append_state=$(python3 - "$BROWSE_DB" <<'PYDB'
+append_state=$(py - "$BROWSE_DB" <<'PYDB'
 import sqlite3
 import sys
 
