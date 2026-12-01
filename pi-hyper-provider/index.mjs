@@ -16,8 +16,9 @@
  *
  * Deliberately absent: OAuth flows (API-key provider), quota/status UI, and
  * any request-shaping stream wrapper. The wire-compat mirror
- * (supportsStore/thinkingFormat/maxTokensField) is a TRANSCRIPTION from the
- * vendor extension, not a published fact — see merge.mjs's HYPER_WIRE_COMPAT
+ * (supportsStore, session affinity, thinkingFormat, maxTokensField) is a
+ * TRANSCRIPTION from the vendor extension, not a published fact — see
+ * merge.mjs's HYPER_WIRE_COMPAT
  * and the README's provenance section before touching it.
  *
  * No model list is registered or committed (docs/d190): `refreshModels` reads

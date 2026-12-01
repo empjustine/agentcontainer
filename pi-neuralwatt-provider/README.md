@@ -193,18 +193,32 @@ with no twin appears only in `neuralwatt-standard`; `gemma-4-31b` is one today.
 
 ## Compat decisions
 
-The four fields the catalog cannot answer. Each is a statement about request
+The fields the catalog cannot answer. Each is a statement about request
 handling, not about a model.
 
-| pi `compat` field                             | Value                                                | Citation                                                                                                                                                                                            | Why the catalog cannot carry it                                                                                                |
-| --------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `supportsDeveloperRole`                       | `false`                                              | `/api-reference/inference/create-a-chat-completion`: roles are `system, user, assistant, tool`; "`developer` is not in this list. **It is forwarded verbatim rather than mapped, so use `system`**" | the capability flag says the model refuses it; only the docs say the gateway passes it through unmapped instead of translating |
-| `requiresReasoningContentOnAssistantMessages` | `false`                                              | `/api/chat-completions#preserving-reasoning-across-turns`: "Avoid appending an empty companion field just to satisfy a client compatibility toggle"                                                 | the flag's whole effect is that appended empty field, which the docs forbid                                                    |
-| `maxTokensField`                              | @"max_completion_tokens"@                            | `/api/chat-completions`: "`max_completion_tokens` … OpenAI's newer name for `max_tokens`; **wins when both are sent**"                                                                              | field precedence is server behaviour; it is not a model property                                                               |
-| `supportsReasoningEffort`                     | `metadata.capabilities.reasoning_effort` (per model) | `/api/models#metadata-capabilities`: "Honors the `reasoning_effort` parameter on chat completions"                                                                                                  | this one IS per model, so it is read from the catalog rather than fixed here                                                   |
+| pi `compat` field                             | Value                                                | Citation                                                                                                                                                                                                                    | Why the catalog cannot carry it                                                                                                |
+| --------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `supportsDeveloperRole`                       | `false`                                              | `/api-reference/inference/create-a-chat-completion`: roles are `system, user, assistant, tool`; "`developer` is not in this list. **It is forwarded verbatim rather than mapped, so use `system`**"                         | the capability flag says the model refuses it; only the docs say the gateway passes it through unmapped instead of translating |
+| `requiresReasoningContentOnAssistantMessages` | `false`                                              | `/api/chat-completions#preserving-reasoning-across-turns`: "Avoid appending an empty companion field just to satisfy a client compatibility toggle"                                                                         | the flag's whole effect is that appended empty field, which the docs forbid                                                    |
+| `maxTokensField`                              | @"max_completion_tokens"@                            | `/api/chat-completions`: "`max_completion_tokens` … OpenAI's newer name for `max_tokens`; **wins when both are sent**"                                                                                                      | field precedence is server behaviour; it is not a model property                                                               |
+| `supportsReasoningEffort`                     | `metadata.capabilities.reasoning_effort` (per model) | `/api/models#metadata-capabilities`: "Honors the `reasoning_effort` parameter on chat completions"                                                                                                                          | this one IS per model, so it is read from the catalog rather than fixed here                                                   |
+| `thinkingTokenBudgetField`                    | `"thinking_token_budget"` (per family)               | `/api/chat-completions#support-per-model`: "Verified across the whole catalog on 2026-08-26" — `gemma-4-31b` (and the unserved `deepseek-v4-flash` family) "Rejected with a `400`"; "Every other model we serve — Accepted" | support tracks the vLLM build a model runs on, not the family, and the listing publishes no budget field                       |
 
 `supportsUsageInStreaming` needs no entry: pi's default is `true` and
 `/guides/streaming` documents `stream_options.include_usage`.
+
+`thinkingTokenBudgetField` rides only reasoning rows on a family the docs
+table does not reject, keyed by `metadata.huggingface_id` for the same
+alias-mobility reason the thinking-preservation kwargs are: an `nw-*`
+tracking alias that moves takes its budget capability with it. The table's
+other rejecter (`deepseek-v4-flash`) is not in today's catalog and no source
+this folder reads publishes its huggingface id, so it is not keyed — if that
+family returns, re-read the docs table before trusting the
+accept-everything-else default. The field is user-settable only upstream and
+pi sends it solely when a thinking budget is configured, so enabling it changes
+nothing on the wire until someone asks for a budget; a family that loses
+support across a vLLM image bump surfaces the provider's own explicit 400
+rather than a silent no-op.
 
 ### Unpublished means off
 
@@ -286,10 +300,6 @@ silent assumption: where a rule would be invented, the field stays unset.
 - **`supportsStore` / `supportsLongCacheRetention`.** Detected `true` by pi for
   an unknown base URL (see above), unset here, tolerated by the provider. Decide
   whether to stop sending them.
-- **`thinking_token_budget`.** It is a documented per-model vLLM passthrough, and
-  `gemma-4-31b` returns `400` for it (`/api/chat-completions#support-per-model`).
-  Neither the flex nor the standard lineup sets the field today, which is the
-  safe shape; enabling it means a per-model compat, not a provider-wide one.
 - **`scope`.** `/v1/models` answers 200 with the public catalog when a key is
   missing or dropped. This folder reads the listing with the key when one is set
   and does not branch on `scope`; a "public while a key is configured" warning
