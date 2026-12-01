@@ -99,6 +99,7 @@ relies on those must pass the path explicitly.
   [--print-rows] [--report-orphans]
 ./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
+./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
 ```
 
 The sync is the postmortem sweep of d184: it walks the pi session root and the
@@ -225,7 +226,13 @@ taken by different content — goes to `<spool>.changed.ndjson`
 (`AGENT_WAREHOUSE_CHANGEDLOG`) under the same rules, carrying the row, its target
 and a content hash, because that copy is then the only one (d272). Each batch
 reports what it staged, added, found already there and declined; the gain is
-measured from the target's own row count, never assumed from what was staged. The rotation is
+measured from the target's own row count, never assumed from what was staged.
+A row landed before `row_hash` existed carries NULL, which the change check reads
+as unknown rather than as differing, so a revision of it could never be noticed:
+`--backfill-hash` fills those once with the expression the insert itself uses,
+over the stored columns. It is one narrow upsert on NULL rows, so a hashed row
+keeps its version and the cost is one version per repaired row; it takes the
+shared lock and never rotates a spool, and `--dry` reports the count first. The rotation is
 unilateral: the daemon appends by path on every request, so the next append creates
 a fresh spool, and a daemon holding a persistent file handle would keep writing the
 renamed inode. **A direct run of the sync clears the consumed spool**: it rotates

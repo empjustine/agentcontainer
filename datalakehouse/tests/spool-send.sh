@@ -339,6 +339,38 @@ $row2" "$real/c1.ndjson")
 $row3" "$real/c2.ndjson")
 	has 'an identical repeat inside one batch lands once' "$out" 'harness.entry staged=2 added=1 same=0'
 	check 'an identical repeat is not quarantined' 0 "$(records "$real/c2.ndjson")"
+
+	# A row landed before the row_hash column existed carries NULL, which the
+	# change check reads as unknown — so a revision of it could never be noticed.
+	# --backfill-hash fills those once, and the agreement that matters is that the
+	# identical batch afterwards reports NO change: it proves the insert's hash and
+	# the backfill's hash are the same value.
+	row5='{"source":"vibe_unified","session_id":"s5","id":"e5","rev":"7","payload":{"t":"legacy"}}'
+	out=$(send_local "$row5" "$real/c5.ndjson")
+	has 'a row lands with a hash' "$out" 'harness.entry staged=1 added=1'
+	backfill_local() {
+		env -i PATH="$real/bin:$PATH" HOME="$tmp/nohome" LOCALDB="$real/wh.db" \
+			AGENT_WAREHOUSE_SPOOL="$real/no-such-spool.ndjson" \
+			DUCKDB_BIN="$duckdb_bin" motherduck_token=stub \
+			bash "$SCRIPT" --backfill-hash "$@" 2>&1
+	}
+	unknown_s5() {
+		"$duckdb_bin" -json -c "ATTACH '$real/wh.db' AS mdw (READ_ONLY); SELECT count(*) AS n FROM mdw.harness.entry WHERE session_id = 's5' AND row_hash IS NULL;" | jq -r '.[0].n'
+	}
+	# Make it look like a pre-column row: the column exists, the value does not.
+	"$duckdb_bin" -c "ATTACH '$real/wh.db' AS mdw; UPDATE mdw.harness.entry SET row_hash = NULL WHERE session_id = 's5';" >/dev/null
+	check 'a legacy row reads as unknown' 1 "$(unknown_s5)"
+	out=$(backfill_local --dry)
+	has 'a dry backfill counts the unknown rows' "$out" 'harness_entry null=1 remaining=1'
+	has 'a dry backfill says it wrote nothing' "$out" 'dry run, nothing written'
+	check 'a dry backfill leaves the row alone' 1 "$(unknown_s5)"
+	out=$(backfill_local)
+	has 'the backfill fills the unknown row' "$out" 'harness_entry null=1 remaining=0'
+	check 'no row is left unknown' 0 "$(unknown_s5)"
+	out=$(backfill_local)
+	has 'a second backfill finds nothing to do' "$out" 'harness_entry null=0 remaining=0'
+	out=$(send_local "$row5" "$real/c6.ndjson")
+	has 'a backfilled row is not changed content' "$out" 'same=1 changed=0'
 else
 	printf 'skip the real-engine leg (no duckdb; ./dev-tools.sh duckdb to run it)\n'
 fi

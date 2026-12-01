@@ -96,18 +96,25 @@ primary keys do not carry a revision — so a revised row is _quarantined_ rathe
 than archived as its own version, which keeps every revision and defers the key
 migration to its own change.
 
-The transition has one gap this record states rather than implies: a row landed
+The transition has one gap, and it has a repair rather than a plan. A row landed
 before the `row_hash` column existed carries NULL, which the change check reads
-as unknown rather than as differing. A **re-land** of those keys is the repair —
-the same batch flow with `dump=full` semantics — and it must re-hash the stored
-column's values rather than the raw spool text, because a `ts` string in the
-spool is a `TIMESTAMP` in the archive.
+as unknown rather than as differing, so a revision of it could never be noticed.
+`agent-warehouse-spool-send.sh --backfill-hash` fills those once: one narrow
+upsert per table on `row_hash IS NULL`, using the expression the insert itself
+uses, so a hashed row keeps its version and the cost is one version per repaired
+row. The agreement that makes it safe is not obvious and is the reason the
+insert's hash casts first: the hash covers the **stored** types — a `ts` arrives
+in the spool as text and lands as a `TIMESTAMP` — so an insert and a backfill
+compute the same value, and the identical batch afterwards reports no change
+rather than quarantining every legacy row.
 
 ## What the record does not decide
 
-- The archive's revision-keyed tables: a primary key that carries `rev` is a
-  migration of every existing table, so the quarantined revision is the interim
-  answer.
+- The archive's revision-keyed tables: DuckDB refuses to add or drop a primary
+  key, and a unique index cannot stand in as an `ON CONFLICT` target, so the only
+  shape is a new table filled by `INSERT … SELECT`, then a drop and a rename —
+  a full table copy on a 150 k-row table. Until that runs, the quarantined
+  revision is the interim answer.
 - Whether the changed queue ever gets a consumer. It is operator evidence, like
   the dead letter.
 - Retention of the queue, which is the same open question the dead letter

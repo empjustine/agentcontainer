@@ -51,6 +51,9 @@ cleanup() {
 trap cleanup EXIT
 acquire_lock() { # $1 = spool path
 	local path=$1 dir="$1.lock.d" pid=""
+	# A mode that never touched this spool (--backfill-hash) may be the first to
+	# need the lock, so its directory is created here rather than assumed.
+	mkdir -p "$(dirname -- "$path")" || true
 	if command -v flock >/dev/null 2>&1; then
 		exec 9>"$path.lock"
 		if ! flock -n 9; then
@@ -96,12 +99,16 @@ usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
   --keep             do not delete a spool file after folding it
   --dry              normalise and count, write and delete nothing (no token)
   --print-rows       print the normalised rows, write and delete nothing (no token)
+  --backfill-hash    fill row_hash on rows landed before the column existed (one
+                     narrow upsert on NULL rows, once; use --dry to see the count)
   a row's source decides its target: absent or "pi" -> mdw.pi, anything else ->
   mdw.harness (docs/d221)
 env: motherduck_token · AGENT_WAREHOUSE_DB · AGENT_WAREHOUSE_SPOOL
      AGENT_WAREHOUSE_BATCH_ROWS · AGENT_WAREHOUSE_BATCH_BYTES
      AGENT_WAREHOUSE_DEADLOG · AGENT_WAREHOUSE_DLQ_CONTEXT
      AGENT_WAREHOUSE_CHANGEDLOG
+notes: --backfill-hash takes the shared <spool>.lock and never rotates a spool;
+       run it with the daemon's self-fold off, then check `remaining=0`
 EOF
 }
 
@@ -135,6 +142,7 @@ CHANGEDLOG=""
 KEEP=0
 DRY=0
 PRINT_ROWS=0
+BACKFILL_HASH=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--spool | --db | --batch-rows | --deadlog | --changedlog)
@@ -151,6 +159,7 @@ while [ $# -gt 0 ]; do
 	--keep) KEEP=1; shift ;;
 	--dry) DRY=1; shift ;;
 	--print-rows) PRINT_ROWS=1; shift ;;
+	--backfill-hash) BACKFILL_HASH=1; shift ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown flag: $1" >&2; usage; exit 64 ;;
 	esac
@@ -192,8 +201,8 @@ if [ "$side_effects" = 1 ]; then
 	acquire_lock "$spool"
 fi
 # Freeze the live tail under the lock, so what this run consumes cannot race a
-# concurrent daemon append.
-if [ "$side_effects" = 1 ]; then
+# concurrent daemon append. A backfill reads no spool, so it must not rotate one.
+if [ "$side_effects" = 1 ] && [ "$BACKFILL_HASH" = 0 ]; then
 	# The move's own ENOENT is the answer: the daemon may have rotated the tail
 	# already, and freezing a tail that is gone is freezing nothing (docs/d228).
 	mv "$spool" "$spool.rm.$$" 2>/dev/null || :
@@ -316,6 +325,85 @@ prepare_warehouse() {
 	ensure_done=1
 }
 
+# The archive's shape: every writer starts from this, so a later column is added
+# in one place. ADD COLUMN IF NOT EXISTS spares an existing archive a migration,
+# and a row landed before the column existed carries a NULL row_hash, which the
+# change check reads as unknown, never as differing (--backfill-hash repairs
+# those once; see below).
+schema_sql="INSTALL motherduck; LOAD motherduck;
+ATTACH 'md:$warehouse' AS mdw;
+CREATE SCHEMA IF NOT EXISTS mdw.pi;
+CREATE TABLE IF NOT EXISTS mdw.pi.session(
+  session_id VARCHAR PRIMARY KEY, session_file VARCHAR, cwd VARCHAR,
+  version INTEGER, parent_session VARCHAR, started_at TIMESTAMP, store VARCHAR);
+CREATE TABLE IF NOT EXISTS mdw.pi.entry(
+  session_id VARCHAR, session_file VARCHAR, id VARCHAR, parent_id VARCHAR,
+  type VARCHAR, ts TIMESTAMP, line_no BIGINT, store VARCHAR, payload JSON,
+  PRIMARY KEY (session_id, id));
+CREATE SCHEMA IF NOT EXISTS mdw.harness;
+CREATE TABLE IF NOT EXISTS mdw.harness.session(
+  source VARCHAR, session_id VARCHAR, parent_session VARCHAR, cwd VARCHAR,
+  started_at TIMESTAMP, payload JSON, PRIMARY KEY (source, session_id));
+CREATE TABLE IF NOT EXISTS mdw.harness.entry(
+  source VARCHAR, session_id VARCHAR, id VARCHAR, parent_id VARCHAR, seq BIGINT,
+  type VARCHAR, ts TIMESTAMP, store VARCHAR, payload JSON,
+  PRIMARY KEY (source, session_id, id));
+-- Columns a later sender adds.
+ALTER TABLE mdw.pi.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.pi.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS rev VARCHAR;
+ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS rev VARCHAR;
+ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;"
+
+# A row landed before the row_hash column existed carries NULL, which the change
+# check reads as unknown rather than as differing — so a revision of it can never
+# be noticed. This mode fills those hashes once, with the expression the insert
+# itself uses, over the STORED columns (a spool timestamp is text and lands as a
+# TIMESTAMP, so a hash over the text would never match). It touches only rows
+# whose hash is NULL, so every hashed row keeps its version and the cost is one
+# version per repaired row, once. It takes the same shared lock as every writer,
+# because a concurrent fold's CREATE TABLE IF NOT EXISTS would otherwise race the
+# update, and it never rotates the spool.
+if [ "$BACKFILL_HASH" = 1 ]; then
+	prepare_warehouse
+	# One count per table before and one after: the difference is what this run
+	# repaired, and `left` has to be zero.
+	sql="$schema_sql
+CREATE TEMP TABLE nulls_before AS SELECT
+  (SELECT count(*) FROM mdw.pi.session WHERE row_hash IS NULL) AS pi_session,
+  (SELECT count(*) FROM mdw.pi.entry WHERE row_hash IS NULL) AS pi_entry,
+  (SELECT count(*) FROM mdw.harness.session WHERE row_hash IS NULL) AS harness_session,
+  (SELECT count(*) FROM mdw.harness.entry WHERE row_hash IS NULL) AS harness_entry;
+"
+	if [ "$DRY" = 0 ]; then
+		sql="$sql
+UPDATE mdw.pi.session SET row_hash = md5(CAST(to_json({session_id: session_id, cwd: cwd, version: version, parent_session: parent_session, started_at: started_at}) AS VARCHAR)) WHERE row_hash IS NULL;
+UPDATE mdw.pi.entry SET row_hash = md5(CAST(to_json({session_id: session_id, id: id, parent_id: parent_id, type: type, ts: ts, payload: payload}) AS VARCHAR)) WHERE row_hash IS NULL;
+UPDATE mdw.harness.session SET row_hash = md5(CAST(to_json({source: source, session_id: session_id, parent_session: parent_session, cwd: cwd, started_at: started_at, rev: rev, payload: payload}) AS VARCHAR)) WHERE row_hash IS NULL;
+UPDATE mdw.harness.entry SET row_hash = md5(CAST(to_json({source: source, session_id: session_id, id: id, parent_id: parent_id, type: type, ts: ts, rev: rev, payload: payload}) AS VARCHAR)) WHERE row_hash IS NULL;
+"
+	fi
+	sql="$sql
+SELECT
+       (SELECT pi_session FROM nulls_before) AS pi_session_before,
+       (SELECT pi_entry FROM nulls_before) AS pi_entry_before,
+       (SELECT harness_session FROM nulls_before) AS harness_session_before,
+       (SELECT harness_entry FROM nulls_before) AS harness_entry_before,
+       (SELECT count(*) FROM mdw.pi.session WHERE row_hash IS NULL) AS pi_session_left,
+       (SELECT count(*) FROM mdw.pi.entry WHERE row_hash IS NULL) AS pi_entry_left,
+       (SELECT count(*) FROM mdw.harness.session WHERE row_hash IS NULL) AS harness_session_left,
+       (SELECT count(*) FROM mdw.harness.entry WHERE row_hash IS NULL) AS harness_entry_left;"
+	result=$(duckdb -json -c "$sql") || exit 1
+	printf '%s' "$result" | jq -r '.[0] as $r
+		| "pi_session","pi_entry","harness_session","harness_entry"
+		| "agent-warehouse-spool-send: backfill \(.) null=\($r[. + "_before"]) remaining=\($r[. + "_left"])"' >&2
+	if [ "$DRY" = 1 ]; then
+		printf 'agent-warehouse-spool-send: dry run, nothing written\n' >&2
+	fi
+	exit 0
+fi
+
 # The batch apply, over whichever of the four stagings this run filled.
 #
 # WHY every write is accounted for (the append audit): ON CONFLICT DO NOTHING is
@@ -353,33 +441,7 @@ send_batch() {
 	cp "$pi_e" "$tmp/send_pi_e.ndjson"
 	cp "$h_s" "$tmp/send_h_s.ndjson"
 	cp "$h_e" "$tmp/send_h_e.ndjson"
-	sql="INSTALL motherduck; LOAD motherduck;
-ATTACH 'md:$warehouse' AS mdw;
-CREATE SCHEMA IF NOT EXISTS mdw.pi;
-CREATE TABLE IF NOT EXISTS mdw.pi.session(
-  session_id VARCHAR PRIMARY KEY, session_file VARCHAR, cwd VARCHAR,
-  version INTEGER, parent_session VARCHAR, started_at TIMESTAMP, store VARCHAR);
-CREATE TABLE IF NOT EXISTS mdw.pi.entry(
-  session_id VARCHAR, session_file VARCHAR, id VARCHAR, parent_id VARCHAR,
-  type VARCHAR, ts TIMESTAMP, line_no BIGINT, store VARCHAR, payload JSON,
-  PRIMARY KEY (session_id, id));
-CREATE SCHEMA IF NOT EXISTS mdw.harness;
-CREATE TABLE IF NOT EXISTS mdw.harness.session(
-  source VARCHAR, session_id VARCHAR, parent_session VARCHAR, cwd VARCHAR,
-  started_at TIMESTAMP, payload JSON, PRIMARY KEY (source, session_id));
-CREATE TABLE IF NOT EXISTS mdw.harness.entry(
-  source VARCHAR, session_id VARCHAR, id VARCHAR, parent_id VARCHAR, seq BIGINT,
-  type VARCHAR, ts TIMESTAMP, store VARCHAR, payload JSON,
-  PRIMARY KEY (source, session_id, id));
--- Columns a later sender adds. ADD COLUMN IF NOT EXISTS spares an existing
--- archive a migration, and a row landed before the column existed carries a
--- NULL row_hash, which the change check reads as unknown, never as differing.
-ALTER TABLE mdw.pi.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
-ALTER TABLE mdw.pi.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
-ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS rev VARCHAR;
-ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
-ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS rev VARCHAR;
-ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;"
+	sql="$schema_sql"
 	stage=""
 	insert=""
 	counts=""
@@ -388,7 +450,7 @@ ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;"
 	sep=""
 	if [ -s "$tmp/send_pi_s.ndjson" ]; then
 		stage="$stage
-CREATE TEMP TABLE st_pi_s AS SELECT *, md5(CAST(to_json({session_id: session_id, cwd: cwd, version: version, parent_session: parent_session, started_at: started_at}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_pi_s.ndjson', format='newline_delimited', columns={session_file:'VARCHAR', store:'VARCHAR', session_id:'VARCHAR', cwd:'VARCHAR', version:'BIGINT', parent_session:'VARCHAR', started_at:'VARCHAR'}) AS src;"
+CREATE TEMP TABLE st_pi_s AS SELECT *, md5(CAST(to_json({session_id: session_id, cwd: cwd, version: try_cast(version AS INTEGER), parent_session: parent_session, started_at: try_cast(started_at AS TIMESTAMP)}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_pi_s.ndjson', format='newline_delimited', columns={session_file:'VARCHAR', store:'VARCHAR', session_id:'VARCHAR', cwd:'VARCHAR', version:'BIGINT', parent_session:'VARCHAR', started_at:'VARCHAR'}) AS src;"
 		insert="$insert
 -- First-write-wins (docs/d203): re-writing an unchanged session is a new
 -- MotherDuck version in failsafe, and the path is a location attribute, so a
@@ -416,7 +478,7 @@ CREATE TEMP TABLE chg_pi_s AS SELECT s AS row FROM st_pi_s s LEFT JOIN keep_pi_s
 	fi
 	if [ -s "$tmp/send_pi_e.ndjson" ]; then
 		stage="$stage
-CREATE TEMP TABLE st_pi_e AS SELECT *, md5(CAST(to_json({session_id: session_id, id: id, parent_id: parent_id, type: type, ts: ts, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_pi_e.ndjson', format='newline_delimited', columns={session_id:'VARCHAR', session_file:'VARCHAR', store:'VARCHAR', line_no:'BIGINT', id:'VARCHAR', parent_id:'VARCHAR', type:'VARCHAR', ts:'VARCHAR', payload:'JSON'}) AS src;"
+CREATE TEMP TABLE st_pi_e AS SELECT *, md5(CAST(to_json({session_id: session_id, id: id, parent_id: parent_id, type: type, ts: try_cast(ts AS TIMESTAMP), payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_pi_e.ndjson', format='newline_delimited', columns={session_id:'VARCHAR', session_file:'VARCHAR', store:'VARCHAR', line_no:'BIGINT', id:'VARCHAR', parent_id:'VARCHAR', type:'VARCHAR', ts:'VARCHAR', payload:'JSON'}) AS src;"
 		insert="$insert
 -- First-write-wins (docs/d203): an entry is immutable by (session_id, id) and
 -- the spool is re-read after an interruption. An update leaves a copy in
@@ -441,7 +503,7 @@ CREATE TEMP TABLE chg_pi_e AS SELECT s AS row FROM st_pi_e s LEFT JOIN keep_pi_e
 	fi
 	if [ -s "$tmp/send_h_s.ndjson" ]; then
 		stage="$stage
-CREATE TEMP TABLE st_h_s AS SELECT *, md5(CAST(to_json({source: source, session_id: session_id, parent_session: parent_session, cwd: cwd, started_at: started_at, rev: rev, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_h_s.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', parent_session:'VARCHAR', cwd:'VARCHAR', started_at:'VARCHAR', rev:'VARCHAR', payload:'JSON'}) AS src;"
+CREATE TEMP TABLE st_h_s AS SELECT *, md5(CAST(to_json({source: source, session_id: session_id, parent_session: parent_session, cwd: cwd, started_at: try_cast(started_at AS TIMESTAMP), rev: rev, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_h_s.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', parent_session:'VARCHAR', cwd:'VARCHAR', started_at:'VARCHAR', rev:'VARCHAR', payload:'JSON'}) AS src;"
 		insert="$insert
 -- The envelope (docs/d221): a source whose promoted shape has no reader yet still
 -- lands loss-free, keyed on its own identity, with the row verbatim in payload.
@@ -465,7 +527,7 @@ CREATE TEMP TABLE chg_h_s AS SELECT s AS row FROM st_h_s s LEFT JOIN keep_h_s w 
 	fi
 	if [ -s "$tmp/send_h_e.ndjson" ]; then
 		stage="$stage
-CREATE TEMP TABLE st_h_e AS SELECT *, md5(CAST(to_json({source: source, session_id: session_id, id: id, parent_id: parent_id, type: type, ts: ts, rev: rev, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_h_e.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', id:'VARCHAR', parent_id:'VARCHAR', seq:'BIGINT', type:'VARCHAR', ts:'VARCHAR', store:'VARCHAR', rev:'VARCHAR', payload:'JSON'}) AS src;"
+CREATE TEMP TABLE st_h_e AS SELECT *, md5(CAST(to_json({source: source, session_id: session_id, id: id, parent_id: parent_id, type: type, ts: try_cast(ts AS TIMESTAMP), rev: rev, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_h_e.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', id:'VARCHAR', parent_id:'VARCHAR', seq:'BIGINT', type:'VARCHAR', ts:'VARCHAR', store:'VARCHAR', rev:'VARCHAR', payload:'JSON'}) AS src;"
 		insert="$insert
 INSERT INTO mdw.harness.entry (source, session_id, id, parent_id, seq, type, ts, store, payload, rev, row_hash)
   SELECT source, session_id, id, parent_id, seq, type, try_cast(ts AS TIMESTAMP), store, payload, rev, row_hash FROM keep_h_e
