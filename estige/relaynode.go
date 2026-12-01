@@ -971,10 +971,15 @@ func (c *relayNode) resumeDial(dialCtx context.Context, id string, recv uint64) 
 	}
 	ok := false
 	defer func() {
-		if !ok {
+		if !ok && s != nil {
 			_ = s.Close()
 		}
 	}()
+
+	// Same nil-guard as openTunnel: innerChannel hands back a nil stream on
+	// handshake failure (already closed by the handshake), and this deferred
+	// close runs in resume.go's detached reconnect goroutine, where a
+	// panic is process-fatal.
 	s, err = c.innerChannel(dialCtx, s)
 	if err != nil {
 		return nil, 0, err
