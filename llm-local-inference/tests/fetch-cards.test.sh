@@ -5,6 +5,14 @@
 if [ -z "$BASH_VERSION" ]; then exec bash "$0" "$@"; fi
 set -eu
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
+# The tool under test needs nothing but the stdlib, so any python3 runs it — but
+# a host without one cannot be asked to, and dying `python3: command not found`
+# is a red sweep that says nothing about this test. Skip loudly, as
+# `serving-set.test.sh` does for the same reason.
+if ! command -v python3 >/dev/null 2>&1; then
+	echo "skip - no python3 (the card fetch is a stdlib-only module)" >&2
+	exit 0
+fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 UNIT="$UNIT" TMP="$TMP" python3 - <<'PY'
