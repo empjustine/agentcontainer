@@ -1,5 +1,5 @@
 #!/bin/bash
-# cold-export — a verifiable snapshot of the warehouse as zstd parquet (docs/d273).
+# cold-export — a verifiable snapshot of the warehouse as zstd parquet (docs/d275).
 #
 # WHY a snapshot and not a dump of the live tables: MotherDuck bills managed
 # storage, failsafe included (docs/d203), and a backup exists to survive the

@@ -1,15 +1,15 @@
 ---
-id: d273
+id: d275
 type: module-design
 status: active
-title: "d273 — a cold snapshot of the warehouse: one zstd parquet file per table, verified by its own manifest"
+title: "d275 — a cold snapshot of the warehouse: one zstd parquet file per table, verified by its own manifest"
 parent: datalakehouse
-depends-on: [d203, d272]
+depends-on: [d203, d274]
 references: [d173, d177, d217, d221]
 tags: ["datalakehouse", "motherduck", "parquet", "zstd", "backup", "storage", "cold-tier"]
 ---
 
-# d273 — the cold snapshot
+# d275 — the cold snapshot
 
 This record decides how the warehouse is copied out to a local file that can
 survive the account: one zstd parquet file per table, ordered for compression,
@@ -95,7 +95,7 @@ rows and an empty `EXCEPT` against the original.
 - **It can**: every row, column for column, including `payload` verbatim and
   `row_hash` — so a restored warehouse keeps its change detection, and a
   re-landed batch still answers "already there" rather than rewriting everything.
-- **It cannot**: the revision history the archive never stored. d272's
+- **It cannot**: the revision history the archive never stored. d274's
   `rev`-keyed tables do not exist, so the rows inside
   `<spool>.changed.ndjson` are not in any table and are not in the snapshot;
   nothing collapses them today, because those rows carry the content the archive

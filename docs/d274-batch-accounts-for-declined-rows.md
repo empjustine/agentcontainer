@@ -1,8 +1,8 @@
 ---
-id: d272
+id: d274
 type: module-design
 status: active
-title: "d272 — a batch accounts for every row it declines: the warehouse gain, the revision, and the queue beside the spool"
+title: "d274 — a batch accounts for every row it declines: the warehouse gain, the revision, and the queue beside the spool"
 parent: datalakehouse
 depends-on: [d203, d221]
 references: [d167, d179, d181, d184, d217]
@@ -10,7 +10,7 @@ tags:
   ["datalakehouse", "sessions", "ingest", "append-only", "failsafe", "observability", "quarantine"]
 ---
 
-# d272 — the batch accounts for what it declined
+# d274 — the batch accounts for what it declined
 
 This record closes the gap `ON CONFLICT DO NOTHING` leaves open: the clause
 cannot tell a duplicate from a lost update, so before it the archive's silence

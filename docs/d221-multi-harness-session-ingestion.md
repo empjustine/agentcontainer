@@ -27,7 +27,7 @@ a foreign row on its source. The mistral-vibe readers have landed too, as
 `--rm` policy, covered by `datalakehouse/tests/vibe-read.sh`. The OpenCode reader
 is unwritten. A producer's revision now reaches the warehouse as its own column
 and joins the daemon's dedupe key, which answers the question this section used to
-leave open; the archive still keeps one state per key, and d272 owns why the
+leave open; the archive still keeps one state per key, and d274 owns why the
 revision is quarantined beside the spool rather than stored as its own version.
 
 ## What is pi-shaped today
@@ -261,7 +261,7 @@ tombstone is ever written. The unified store is the first source that needs it.
   vibe's own history allows two entries to share an id.
 - **What stayed open.** The archive's keys carry no `rev`, so a rewritten entry
   is kept in the changed queue beside the spool instead of landing as its own
-  version (d272, which also records the re-land that repairs rows landed before
+  version (d274, which also records the re-land that repairs rows landed before
   the `row_hash` column existed); `seq` ordering is d167's TODO; and a store
   whose journal names a record type this reader does not apply is replayed
   without it rather than refused.
