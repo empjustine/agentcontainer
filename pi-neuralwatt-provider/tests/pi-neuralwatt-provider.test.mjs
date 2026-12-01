@@ -106,7 +106,7 @@ const row = (id, over = {}) => {
  * @returns {any}
  */
 const flexTwin = (id, over = {}) =>
-	row(id + "-flex", {
+	row(`${id}-flex`, {
 		...over,
 		display_name: over.display_name ?? id,
 		pricing: {
@@ -132,7 +132,7 @@ test("the fact-table row is pinned: one upstream, one key env, two provider ids"
 	assert.equal(NEURALWATT_BASE_URL, FACT_BASE_URL);
 	assert.equal(NEURALWATT_API_KEY_ENV, FACT_API_KEY_ENV);
 	assert.deepEqual({ ...PROVIDER_IDS }, FACT_PROVIDER_IDS);
-	assert.equal(listingUrl(), FACT_BASE_URL + "/models");
+	assert.equal(listingUrl(), `${FACT_BASE_URL}/models`);
 });
 
 test("a base-url override is absolute-http(s), trailing-slash-trimmed, loud when malformed", () => {
@@ -474,7 +474,7 @@ test("the extension registers two providers, one per tier, with no remembered li
 		assert.equal(typeof config.refreshModels, "function");
 		assert.equal(config.baseUrl, FACT_BASE_URL);
 		assert.equal(config.api, "openai-completions");
-		assert.equal(config.apiKey, "$" + FACT_API_KEY_ENV);
+		assert.equal(config.apiKey, `$${FACT_API_KEY_ENV}`);
 		assert.equal(config.authHeader, true);
 		assert.equal(
 			await config.refreshModels({

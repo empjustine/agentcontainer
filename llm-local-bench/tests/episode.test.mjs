@@ -201,7 +201,7 @@ test("the probe names a symptom and dates the span from the notes", () => {
 	assert.equal(probe.witness.step, probe.witness.step);
 	assert.ok(probe.task.includes("notes/facts.md"));
 	assert.ok(
-		!probe.task.includes("request " + probe.witness.step),
+		!probe.task.includes(`request ${probe.witness.step}`),
 		"the symptom must not date itself",
 	);
 	assert.ok(probe.task.includes("JOURNEY.md"));

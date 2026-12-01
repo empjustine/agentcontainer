@@ -468,10 +468,10 @@ async function runEpisode({ ep, opts, seed, arm, attempt }) {
 	// The transcript a restart would leave behind: the requests, not the answers.
 	writeFileSync(
 		join(dir, "JOURNEY.md"),
-		ep.steps
+		`${ep.steps
 			.filter((step) => step.index <= (records.at(-1)?.step ?? -1))
-			.map((step) => step.index + ". " + step.task)
-			.join("\n") + "\n",
+			.map((step) => `${step.index}. ${step.task}`)
+			.join("\n")}\n`,
 	);
 	records.push({
 		record: "episode",
@@ -541,7 +541,7 @@ async function runRecovery({
 	round,
 	tamperedAt,
 }) {
-	const dir = join(opts.out, "seed-" + seed, arm);
+	const dir = join(opts.out, `seed-${seed}`, arm);
 	/** @param {string} path @returns {string | null} */
 	const read = (path) => maybeRead(join(dir, path));
 	const before = defectsOf(ep, read, tamperedAt);
@@ -677,11 +677,11 @@ export async function run(opts) {
 			writeFileSync(join(opts.out, "report.md"), report(records));
 			writeFileSync(
 				join(opts.out, "report.json"),
-				JSON.stringify(
+				`${JSON.stringify(
 					records.filter((r) => r.record !== "header"),
 					null,
 					2,
-				) + "\n",
+				)}\n`,
 			);
 		}
 	}
@@ -916,7 +916,7 @@ export function report(records) {
 	const repairs = records.filter(
 		(r) =>
 			r.record === "recovery" &&
-			live.has(r.seed + ":" + r.arm + ":" + r.attempt),
+			live.has(`${r.seed}:${r.arm}:${r.attempt}`),
 	);
 	if (repairs.length > 0) {
 		lines.push("", "## Recovery", "");
@@ -950,12 +950,12 @@ export function report(records) {
 		);
 		/** @param {{from: number, to: number} | null} span @returns {string} */
 		const spanText = (span) =>
-			span === null ? "-" : span.from + "–" + span.to;
+			span === null ? "-" : `${span.from}–${span.to}`;
 		for (const r of repairs) {
 			const witness =
 				r.witness === null
 					? "none to repair"
-					: r.witness.key + " @" + (r.witness.step ?? "?");
+					: `${r.witness.key} @${r.witness.step ?? "?"}`;
 			lines.push(
 				row([
 					r.seed,
