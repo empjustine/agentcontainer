@@ -52,9 +52,13 @@ log_info "shellcheck"
 # own .sh files (tqdm's completion.sh) that are third-party, not ours. `stage`
 # is pruned because it is local scratch awaiting the cold-storage move
 # (docs/d246, .gitignore): a half-finished dump is not this gate's subject.
+# .thinkrail is pruned for that same reason — per-worktree, gitignored scratch —
+# and docs/d272 made extracting a document's fences into .thinkrail/context/_work/
+# an ordinary thing to do, so its block files are source material, not sources.
 dev_tool_run shellcheck find . -name node_modules -prune -o \
 	-path '*/stage' -prune -o \
 	-path ./.venv -prune -o \
+	-path ./.thinkrail -prune -o \
 	-type f -name '*.sh' -exec shellcheck -x {} +
 
 # jq compile gate for the workload description filters. The last shell copy
@@ -98,6 +102,7 @@ log_info "shfmt (advisory)"
 dev_tool_run shfmt find . -path ./node_modules -prune -o \
 	-path '*/stage' -prune -o \
 	-path ./.venv -prune -o \
+	-path ./.thinkrail -prune -o \
 	-type f -name '*.sh' -exec shfmt -l {} + || true
 
 # oxfmt (gating, markdown only): the ox toolchain's prose formatter — the one
