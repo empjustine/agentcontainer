@@ -237,12 +237,16 @@ test("the compat mirror is the vendor transcription, with the enum deciding effo
 	assert.ok(tiered && quiet);
 	assert.deepEqual(compatFor(tiered), {
 		supportsStore: false,
+		sendSessionAffinityHeaders: true,
+		sessionAffinityFormat: "openai-nosession",
 		supportsReasoningEffort: true,
 		thinkingFormat: "deepseek",
 		maxTokensField: "max_tokens",
 	});
 	assert.deepEqual(compatFor(quiet), {
 		supportsStore: false,
+		sendSessionAffinityHeaders: true,
+		sessionAffinityFormat: "openai-nosession",
 		supportsReasoningEffort: false,
 		thinkingFormat: "deepseek",
 		maxTokensField: "max_tokens",
