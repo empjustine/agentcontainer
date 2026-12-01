@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
-	"description": "pi extension: a sh tool that rewrites a closed subset of read-only bash idioms into the harness's own tools",
+	"description": "A sh tool that rewrites read-only bash idioms into the harness's own tools",
 	"keywords": ["pi-package", "pi-extension", "pi"],
 	"pi": {
 		"extensions": ["./index.mjs"]
