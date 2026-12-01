@@ -135,6 +135,13 @@ func (c *relayNode) serveForward(runCtx context.Context, ln net.Listener, spec f
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
+			// Shutdown closes the listener under us; anything else ended this
+			// forward while the process still believes it serves it, and no
+			// other line would say so.
+			if runCtx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				return
+			}
+			logLine(sevWarn, "[vpn-relay] forward %s: accept: %v", spec.listenAddr(), err)
 			return
 		}
 		go c.runForwardConn(runCtx, conn, spec)
@@ -154,4 +161,8 @@ func (c *relayNode) runForwardConn(runCtx context.Context, conn net.Conn, spec f
 	live, finish := c.beginRelaySession(s, target, viaForward, "")
 	stats, _ := relay(s, conn, live)
 	finish(stats.outcome)
+	// stats.abort is the peer's abort REASON, and logSessionAbort is its only
+	// reader: the close record above carries the outcome, not why the peer
+	// aborted.
+	logSessionAbort("vpn-relay", s.sessionID(), stats)
 }

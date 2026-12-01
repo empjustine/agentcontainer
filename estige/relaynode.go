@@ -1187,7 +1187,14 @@ func (c *relayNode) serveSOCKS(runCtx context.Context, ln net.Listener) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
-			return // listener closed on shutdown
+			// Shutdown closes the listener under us; anything else (a file
+			// descriptor limit is the realistic one) takes the whole SOCKS
+			// surface away, which the operator has to hear about.
+			if runCtx.Err() != nil || errors.Is(err, net.ErrClosed) {
+				return
+			}
+			logLine(sevWarn, "[vpn-relay] socks5 accept: %v", err)
+			return
 		}
 		go c.handleSOCKS(runCtx, conn)
 	}

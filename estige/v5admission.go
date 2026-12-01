@@ -137,7 +137,11 @@ func (c *relayConfig) verifyExitResponse(hdr http.Header, relayNonce []byte) err
 	)
 	if err != nil {
 		if untrusted, ok := errors.AsType[*untrustedPeerError](err); ok {
-			_ = logSeenHost(roleRelay, c.tunnelURL.Host, untrusted.Name, untrusted.Public)
+			// Same aid-not-verdict rule as the exit's hint (tunnelserver.go):
+			// a failed write costs the operator the hint, never the refusal.
+			if hintErr := logSeenHost(roleRelay, c.tunnelURL.Host, untrusted.Name, untrusted.Public); hintErr != nil {
+				logLine(sevWarn, "[estige] seen_hosts: %v", hintErr)
+			}
 		}
 		return err
 	}

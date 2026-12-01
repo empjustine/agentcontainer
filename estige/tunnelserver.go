@@ -157,7 +157,9 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 	// byte, so an early refusal must not let net/http's h1.1 server drain the
 	// still-open body first — the two sides would wait on each other. Full
 	// duplex makes every response path (auth refusal, camouflage 404,
-	// carrier switch) safe to write immediately.
+	// carrier switch) safe to write immediately. A failure is not answered here:
+	// both POST carriers check it again where the session opens and refuse with
+	// a 500 and a log line, which is the verdict this call must not pre-empt.
 	if r.Method == http.MethodPost {
 		_ = http.NewResponseController(w).EnableFullDuplex()
 	}
@@ -166,7 +168,14 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 	result, err := validateRelayAdmission(r.Header.Values(eRelayAuthHeader), r.Header.Values(ePubHeader), t.admission, t.principal, t.replay)
 	if err != nil {
 		if untrusted, ok := errors.AsType[*untrustedPeerError](err); ok {
-			_ = logSeenHost(roleExit, "", untrusted.Name, untrusted.Public)
+			// The hint is an operator aid, never part of the refusal: its
+			// inputs come from an already-parsed certificate, so a write
+			// failure here says the hint is missing, not that the peer was
+			// admitted. It still has to reach the log, or the peer the
+			// operator is chasing leaves no trace at all.
+			if hintErr := logSeenHost(roleExit, "", untrusted.Name, untrusted.Public); hintErr != nil {
+				logLine(sevWarn, "[estige] seen_hosts: %v", hintErr)
+			}
 		}
 		writeFunnel404(w, r)
 		return
@@ -379,7 +388,10 @@ func (p *h2UnboundedServerStream) writeTunnelMsg(msg []byte) error {
 	_ = rc.SetWriteDeadline(time.Now().Add(tunnelKeepaliveInterval))
 	_, err := p.w.Write(msg)
 	if err == nil {
-		_ = rc.Flush()
+		// A failed flush means the frame never left the buffer, so it is the
+		// write's error, not a detail to drop — the windowed carrier's
+		// writeWindowFrame returns it the same way.
+		err = rc.Flush()
 	}
 	_ = rc.SetWriteDeadline(time.Time{})
 	return err

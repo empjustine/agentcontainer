@@ -603,9 +603,20 @@ func main() {
 		// waits for the handlers net/http knows about. Hijacked sessions are
 		// invisible to it, so the live registry is the real wait: every
 		// carrier must reach zero, or the deadline.
-		go func() { _ = srv.Shutdown(deadline) }()
+		// A deadline here means some handler did not finish draining, which
+		// the operator's next "why was my stream cut" question needs answered
+		// in the log rather than inferred from exit timing.
+		go func() {
+			if err := srv.Shutdown(deadline); err != nil {
+				logLine(sevWarn, "[estige] drain: %v", err)
+			}
+		}()
 		if cfSrv != nil {
-			go func() { _ = cfSrv.Shutdown(deadline) }()
+			go func() {
+				if err := cfSrv.Shutdown(deadline); err != nil {
+					logLine(sevWarn, "[estige] drain (capped edge): %v", err)
+				}
+			}()
 		}
 		s.drainTunnelSessions(drainGrace)
 		<-time.After(300 * time.Millisecond)
