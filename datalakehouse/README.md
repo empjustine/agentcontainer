@@ -4,7 +4,7 @@ type: module-design
 status: active
 title: "datalakehouse — local history and session stores → MotherDuck via the duckdb CLI"
 parent: architecture
-references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d272]
+references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d274]
 tags: [atuin, motherduck, duckdb, sync]
 ---
 
@@ -112,7 +112,7 @@ unchanged row would leave a new MotherDuck version in failsafe on every run
 insert, reads the row count again afterwards, and reports per target what it
 staged, added, found already there, and declined — a row declined because the
 key holds different content is kept in `<spool>.changed.ndjson` instead of being
-dropped, with a content hash as its identity (d272). A producer's `rev` is kept
+dropped, with a content hash as its identity (d274). A producer's `rev` is kept
 as its own spelling and joins the daemon's dedupe key for a source that rewrites
 rows, so a newer state is spooled rather than answered as a duplicate.
 No ThinkRail field is stored (d183). A direct run self-heals a missing `md:agent` by connecting to it once (DuckDB has
@@ -223,7 +223,7 @@ line, so re-reading a rotated tail does not duplicate it. A line that cannot be
 quarantined keeps its tail instead. A row the warehouse **declined** — its key is
 taken by different content — goes to `<spool>.changed.ndjson`
 (`AGENT_WAREHOUSE_CHANGEDLOG`) under the same rules, carrying the row, its target
-and a content hash, because that copy is then the only one (d272). Each batch
+and a content hash, because that copy is then the only one (d274). Each batch
 reports what it staged, added, found already there and declined; the gain is
 measured from the target's own row count, never assumed from what was staged. The rotation is
 unilateral: the daemon appends by path on every request, so the next append creates
