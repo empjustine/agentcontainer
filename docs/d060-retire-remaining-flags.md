@@ -164,13 +164,38 @@ below still move the constants.
   `--transport`.
 - **Host/peer configuration**: `IMAGE_TAG`, `HOST_PORT`, `CONTAINER_TOOL`,
   `HF_HUB_CACHE`, `LOG_FORMAT`, `INFISICAL_*`, `PEER_*`, `REFERENCES_*`,
-  `ZOEKT_*`, `WORK_MIRRORS`.
+  `ZOEKT_*`, `WORK_MIRRORS`. Rule 2 reached most of this list; the entries it
+  has not reached are named in _Run inputs still read from the environment_,
+  and belong to that debt rather than to this keep-list.
 - **Output shapes**: `--json`, `--list`, `--format`.
 - **External-CLI passthroughs** and **`--help`**.
 - **The archived `local-llm/` Python tools** (`generate_vram_fit_tables.py`,
   `gguf_context_length.py`, `scan_cache_coverage.py`,
   `scan_cache_for_manifest.py`) — deliberately untouched; they are a
   separate retirement question.
+
+## Run inputs still read from the environment
+
+Rule 2 has not reached every survivor, and the keep-list is where the remainder
+hides: a family name outlives the values inside it. A survey on 2026-11-29 read
+both remaining files.
+
+- **`git/search-references.mjs` reads five ambient values.** `REFERENCES_INDEX`
+  (the shard path) and `CONTAINER_TOOL` (the engine this host runs) are host
+  state, which rule 2 keeps in the environment. `ZOEKT_IMAGE`, `ZOEKT_SERVER`
+  and `ZOEKT_PORT` choose what a run queries, which makes them run inputs —
+  kept only because the keep-list grouped every `ZOEKT_*` name together.
+- **`vm-bench.sh` reads twelve, not the nine its header listed.** Nine select a
+  run and rule 2 forbids all nine: `VM_NAME`, `CPUS`, `MEMORY_MIB`, `DISK_GIB`,
+  `FEDORA_RELEASE`, `SSH_PORT`, `GUEST_USER`, `CLOUD_IMAGE_URL` and
+  `CLOUD_IMAGE_VER`. `SSH_KEY` and `SYSPAD` are host paths and `QEMU_CONNECT`
+  names this host's libvirt connection, so those three stay in the environment.
+
+The fix is the one this record applied everywhere else: one flag per run input,
+parsed by the flag table `git/*.mjs` shares, with host paths and the engine
+connection left to the environment. It is deferred, not dropped — both files
+carry a pointer to this section, and neither takes a new ambient read until it
+is paid.
 
 ## Mechanical changes
 

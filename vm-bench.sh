@@ -29,7 +29,14 @@
 #   status|snapshot|rollback|destroy
 #
 # Env overrides: VM_NAME · CPUS · MEMORY_MIB · DISK_GIB · FEDORA_RELEASE ·
-#   SSH_PORT · GUEST_USER · SSH_KEY · SYSPAD
+#   SSH_PORT · GUEST_USER · SSH_KEY · SYSPAD · CLOUD_IMAGE_URL ·
+#   CLOUD_IMAGE_VER · QEMU_CONNECT
+#
+# Nine of those twelve are run inputs, which docs/d060 forbids under "Run inputs
+# still read from the environment" — that section owns the debt and its fix
+# shape; this line says which side of it each read is on. $SSH_KEY and $SYSPAD
+# are host paths and $QEMU_CONNECT names this host's libvirt connection, so
+# those three are host state and stay in the environment.
 #
 # Logging: ./log.sh (docs/d045) — jsonlines, no level filtering.
 
