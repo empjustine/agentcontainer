@@ -325,11 +325,88 @@ remove_vibe_folders() {
 	printf 'agent-warehouse-sync: --rm removed %s vibe folder(s), kept %s\n' "$removed" "$kept" >&2
 }
 
-# shellcheck disable=SC2094  # the read loop's source and the two append targets
-# are three distinct paths; shellcheck sees one file per redirect.
+# One jq pass and one awk split for a single-header transcript, with the exact
+# row shapes the loop emits. Tagged lines say which target a row belongs to, and
+# `X` marks a line with no id — counted instead of written, so the "without an
+# id" report survives. A jq failure (a malformed line) returns 1 and the caller
+# falls back to the loop, which reports that line and keeps the rest: the fast
+# path may not change what a damaged file produces.
+parse_file_fast() { # $1 = file, $2 = store, $3 = session id
+	local file=$1 store=$2 sid=$3 parsed dropped
+	parsed=$(mktemp) || return 1
+	if ! jq -r -c --arg sid "$sid" --arg f "$file" --arg s "$store" '
+		if .type == "session" then
+			if .id == null then "X\t1"
+			else "S\t" + ({session_file:$f, store:$s, session_id:.id, cwd:(.cwd // null),
+			       version:(.version // null), parent_session:(.parentSession // null),
+			       started_at:(.timestamp // null)} | tojson) end
+		else
+			if .id == null then "X\t" + (input_line_number | tostring)
+			else "E\t" + ({session_id:$sid, session_file:$f, store:$s,
+			       line_no:input_line_number, id:.id, parent_id:(.parentId // null),
+			       type:(.type // null), ts:(.timestamp // null), payload:.} | tojson) end
+		end' "$file" >"$parsed"; then
+		rm -f "$parsed"
+		return 1
+	fi
+	# A second session header means the file is a concatenation, and there the
+	# session a line belongs to is decided line by line: hand it back to the loop
+	# before anything is written, so the fast path cannot mislabel an entry.
+	if [ "$(grep -c '^S' "$parsed" 2>/dev/null || printf '0')" != 1 ]; then
+		rm -f "$parsed"
+		return 1
+	fi
+	# One awk splits the tagged stream into the two row files and counts the
+	# id-less lines, which is what the loop reports one by one.
+	dropped=$(awk -v sessions="$sessions_rows" -v entries="$entries_rows" -F '\t' '
+		# >> and not >: this awk runs once per file, and a single > would truncate
+		# what the previous file already wrote (the script emptied both files once,
+		# before the walk).
+		$1 == "S" { sub(/^S\t/, ""); print >>sessions; next }
+		$1 == "E" { sub(/^E\t/, ""); print >>entries; next }
+		$1 == "X" { n++ }
+		END { print n + 0 }' "$parsed")
+	rm -f "$parsed"
+	if [ "${dropped:-0}" -gt 0 ]; then
+		printf 'agent-warehouse-sync: %s line(s) without an id in %s\n' "$dropped" "$file" >&2
+		file_skipped=$((file_skipped + dropped))
+	fi
+	return 0
+}
+
 parse_file() { # $1 = file, $2 = base store (session|delegation)
-	local file=$1 base=$2 line sid="" store="$2" cwd n=0 row
+	local file=$1 base=$2 line sid="" store="$2" cwd n=0 row head probe
 	file_skipped=0
+	# WHY the fast path (the append audit's measurement): the loop below forked jq
+	# two to four times per transcript line — 12.5 s for 2 020 rows on the
+	# reference corpus — where one jq process over the same file costs 0.06 s. It
+	# is taken only for the shape that needs no per-line decision: a file whose
+	# FIRST line is the session header and that carries no second one, which is
+	# every file pi writes. Anything else (two sessions concatenated, a fragment)
+	# keeps the loop, because there the session a line belongs to is decided line
+	# by line.
+	if head=$(head -n 1 "$file"); then
+		# One probe for both fields: two more jq forks per file would be two more
+		# processes than this whole path exists to avoid.
+		probe=$(printf '%s' "$head" | jq -r 'if .type == "session" and .id != null
+			then [(.id | tostring), ((.cwd // "") | tostring)] | @tsv else empty end' 2>/dev/null) || probe=""
+		sid=""
+		cwd=""
+		if [ -n "$probe" ]; then
+			sid=${probe%%$'\t'*}
+			cwd=${probe#*$'\t'}
+		fi
+	fi
+	if [ -n "$sid" ]; then
+		# A delegation transcript stays delegation even when its cwd is a
+		# worktree: the root decides the store, the marker only refines it.
+		if [ "$base" = session ] && [ -n "$cwd" ] && [ -f "$cwd/.git" ]; then store=worktree; fi
+		parse_file_fast "$file" "$store" "$sid" && return 0
+	fi
+	sid=""
+	store="$base"
+	# shellcheck disable=SC2094  # the read loop's source and the two append targets
+	# are three distinct paths; shellcheck sees one file per redirect.
 	while IFS= read -r line || [ -n "$line" ]; do
 		[ -n "$line" ] || continue
 		n=$((n + 1))
@@ -556,7 +633,11 @@ for sp in "$spool_base".rm.*; do
 	cat "$sp" >>"$direct"
 	printf '%s\n' "$sp" >>"$rotated"
 done
-if ! bash "$SENDER" --spool "$direct" --deadlog "$spool_base.dead.ndjson"; then
+# Both side files are named against the REAL spool, not the temp fold this run
+# hands over: the dead letter and the declined-but-changed queue outlive the run
+# that produced them (the direct fold's temp path is deleted by the cleanup trap).
+if ! bash "$SENDER" --spool "$direct" --deadlog "$spool_base.dead.ndjson" \
+	--changedlog "$spool_base.changed.ndjson"; then
 	printf 'agent-warehouse-sync: the sender refused the direct fold\n' >&2
 	exit 1
 fi

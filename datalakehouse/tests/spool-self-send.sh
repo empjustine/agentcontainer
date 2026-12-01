@@ -281,12 +281,36 @@ else
 fi
 stop_daemon
 
-# 8 - a failed append must not record the key. The spool path is a directory,
+# 8 - a row's revision is part of its identity. A store that edits an entry in
+# place keeps its id and moves its revision; keyed on the id alone the newer state
+# is answered as a duplicate, which is a lost update the sender's DO NOTHING could
+# not have restored (the append audit).
+port=$((port + 1))
+rm -rf "$tmp/spool.ndjson" "$tmp/seen.sqlite" "$tmp/seen.sqlite-wal" "$tmp/seen.sqlite-shm"
+if start_daemon "$tmp/d8.log" AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
+	first=$(curl -s -X POST -H 'content-type: application/json' \
+		--data '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":100,"payload":{"t":"a"}}' \
+		"http://127.0.0.1:$port/ingest/session" | jq -r '.accepted')
+	check 'an entry is accepted once' 1 "$first"
+	second=$(curl -s -X POST -H 'content-type: application/json' \
+		--data '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":200,"payload":{"t":"b"}}' \
+		"http://127.0.0.1:$port/ingest/session" | jq -r '.accepted')
+	check 'a newer revision of the same entry is accepted' 1 "$second"
+	replay=$(curl -s -X POST -H 'content-type: application/json' \
+		--data '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":100,"payload":{"t":"a"}}' \
+		"http://127.0.0.1:$port/ingest/session" | jq -r '.accepted')
+	check 'an already-archived revision is a duplicate' 0 "$replay"
+else
+	bad 'revision daemon did not start'
+fi
+stop_daemon
+
+# 9 - a failed append must not record the key. The spool path is a directory,
 # so appendFileSync fails; the row is not seen and the next POST is accepted.
 port=$((port + 1))
 mkdir -p "$tmp/bad"
 rm -rf "$tmp/bad"/*
-if start_daemon "$tmp/d8.log" AGENT_WAREHOUSE_SPOOL="$tmp/bad/spool.ndjson" \
+if start_daemon "$tmp/d9.log" AGENT_WAREHOUSE_SPOOL="$tmp/bad/spool.ndjson" \
 	AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
 	rm -f "$tmp/bad/spool.ndjson"
 	mkdir "$tmp/bad/spool.ndjson"
@@ -305,10 +329,10 @@ else
 fi
 stop_daemon
 
-# 9 - an oversized body is refused before it is buffered in full.
+# 10 - an oversized body is refused before it is buffered in full.
 port=$((port + 1))
 rm -rf "$tmp/spool.ndjson"* "$tmp/seen.sqlite"*
-if start_daemon "$tmp/d9.log" AGENT_INGEST_MAX_BODY=100 AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
+if start_daemon "$tmp/d10.log" AGENT_INGEST_MAX_BODY=100 AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
 	big=$(head -c 200 /dev/zero | tr '\0' 'a')
 	code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' \
 		--data-binary "$big" "http://127.0.0.1:$port/ingest/session")
@@ -330,10 +354,10 @@ else
 fi
 stop_daemon
 
-# 10 - permissions are private, and a wide bind without a token is refused.
+# 11 - permissions are private, and a wide bind without a token is refused.
 port=$((port + 1))
 rm -rf "$tmp/private"
-if start_daemon "$tmp/d10.log" AGENT_WAREHOUSE_SPOOL="$tmp/private/spool.ndjson" \
+if start_daemon "$tmp/d11.log" AGENT_WAREHOUSE_SPOOL="$tmp/private/spool.ndjson" \
 	AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
 	curl -s -X POST -H 'content-type: application/json' \
 		--data '{"session_id":"s10","id":"e10","payload":{"x":10}}' \
@@ -352,7 +376,7 @@ timeout 5 env -i PATH="$PATH" HOME="$tmp/home" \
 	"$NODE_BIN" "$DAEMON_MJS" >/dev/null 2>&1 || rc=$?
 check 'a wide bind without a token is refused' 78 "$rc"
 
-# 11 - a sender that finds the shared lock held exits 75; the daemon treats that
+# 12 - a sender that finds the shared lock held exits 75; the daemon treats that
 # as busy, keeps the spool and retries, not as a failed fold.
 port=$((port + 1))
 rm -rf "$tmp/spool.ndjson"* "$tmp/seen.sqlite"*
@@ -362,12 +386,12 @@ cat >"$busy_stub" <<'STUB'
 echo 'another sender holds the lock' >&2
 exit 75
 STUB
-if start_daemon "$tmp/d11.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1 \
+if start_daemon "$tmp/d12.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1 \
 	AGENT_WAREHOUSE_SENDER="$busy_stub" AGENT_WAREHOUSE_SPOOL_SEND_RETRY=200; then
 	curl -s -X POST -H 'content-type: application/json' \
 		--data '{"session_id":"s11","id":"e11","payload":{"x":11}}' \
 		"http://127.0.0.1:$port/ingest/session" >/dev/null
-	if wait_for_text "$tmp/d11.log" 'another sender holds'; then
+	if wait_for_text "$tmp/d12.log" 'another sender holds'; then
 		ok 'a busy sender is reported as busy'
 	else
 		bad 'a busy sender was not reported'

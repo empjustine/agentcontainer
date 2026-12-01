@@ -170,13 +170,20 @@ function rowHash(row) {
  * The producer's revision of a row, when it has one: the unified vibe store
  * keeps an entry's id across an edit and moves `updated_at`, so the revision is
  * the only thing that tells two states of one entry apart.
+ *
+ * Any spelling is kept verbatim — a store that numbers revisions `v3`/`v4` is
+ * exactly as legitimate as one that sends epoch milliseconds, and a revision
+ * this function guessed at would answer the newer state as a duplicate (the
+ * silent loss the sender half answers with a quarantine file). A number is
+ * rendered with its own spelling, so `100` and `"100"` are one revision; an
+ * empty or non-scalar value is no revision at all.
  * @param {any} row
- * @returns {number | null}
+ * @returns {string | null}
  */
 function revisionOf(row) {
   const raw = row.rev ?? row.revision;
-  if (typeof raw === "number" && Number.isFinite(raw)) { return raw; }
-  if (typeof raw === "string" && /^[0-9]+$/.test(raw)) { return Number(raw); }
+  if (typeof raw === "number" && Number.isFinite(raw)) { return String(raw); }
+  if (typeof raw === "string" && raw !== "") { return raw; }
   return null;
 }
 
@@ -196,10 +203,13 @@ function rowKey(row) {
       // edits a row in place keeps its id, so a key without the revision
       // answers the newer state as a duplicate: the row is dropped here, and
       // the sender's ON CONFLICT DO NOTHING could not have restored it (d221,
-      // the silent loss the append audit found). A row that carries no
-      // revision keeps the old spelling, so an upgrading daemon still answers
-      // exactly the rows seen.sqlite already holds.
+      // the silent loss the append audit found). A row that carries no revision
+      // keeps the old spelling, so the ledger's existing keys still answer it.
+      // A revision-carrying row already spooled by the previous spelling is
+      // re-accepted once after an upgrade: its content is identical, so the
+      // warehouse's first-write-wins absorbs the row, and only the spool doubles.
       const rev = revisionOf(row);
+      /** @param {string[]} parts */
       const withRev = (parts) => (rev === null ? parts : parts.concat(rev));
       if (row.id) { return JSON.stringify(withRev(["entry", row.source, sid, row.id])); }
       if (row.message_id) {
