@@ -30,7 +30,7 @@
 #
 # Env overrides: VM_NAME · CPUS · MEMORY_MIB · DISK_GIB · FEDORA_RELEASE ·
 #   SSH_PORT · GUEST_USER · SSH_KEY · SYSPAD · CLOUD_IMAGE_URL ·
-#   CLOUD_IMAGE_VER · QEMU_CONNECT
+#   CLOUD_IMAGE_VER · CLOUD_IMAGE_SHA256 · QEMU_CONNECT
 #
 # Nine of those twelve are run inputs, which docs/d060 forbids under "Run inputs
 # still read from the environment" — that section owns the debt and its fix
@@ -69,11 +69,16 @@ SYSPAD="${SYSPAD:-$HOME/.local/share/libvirt/vm-bench}"
 IMAGE_FILE="${SYSPAD}/disk0.qcow2"
 
 # cloud image coordinates: Fedora's mirrored URL layout; if the artifact name
-# drifts again (it has before: Fedora-Cloud-Base → -Generic), CLOUD_IMAGE_URL
-# is the override knob and mirror.repo URLs are the manual fallback (d020 §3
-# points at download.fedoraproject.org's index).
-CLOUD_IMAGE_URL="${CLOUD_IMAGE_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_RELEASE}/Cloud/x86_64/images/Fedora-Cloud-Base-Generic.x86_64-${FEDORA_RELEASE}-${CLOUD_IMAGE_VER:-1.2}.qcow2}"
-
+# drifts again (it has before: Fedora-Cloud-Base → -Generic, and the released
+# shape moved the arch suffix behind the build), CLOUD_IMAGE_URL is the
+# override knob and mirror.repo URLs are the manual fallback (d020 §3 points
+# at download.fedoraproject.org's index). The sha256 is Fedora's own CHECKSUM
+# file beside the image: a booted guest receives the operator's SSH key, so a
+# mismatched download stops before qemu ever sees it (fail closed — override
+# CLOUD_IMAGE_SHA256 together with CLOUD_IMAGE_URL, or set it empty to skip
+# only if you already trust the local copy).
+CLOUD_IMAGE_URL="${CLOUD_IMAGE_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/${FEDORA_RELEASE}/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-${FEDORA_RELEASE}-${CLOUD_IMAGE_VER:-1.6}.x86_64.qcow2}"
+CLOUD_IMAGE_SHA256="${CLOUD_IMAGE_SHA256:-846574c8a97cd2d8dc1f231062d73107cc85cbbbda56335e264a46e3a6c8ab2f}"
 QEMU_CONNECT="${QEMU_CONNECT:-qemu:///session}"
 
 guest() {
@@ -178,6 +183,15 @@ cmd_provision() {
 	if [ ! -s "${IMAGE_FILE}" ]; then
 		log_info "fetching cloud image" release="${FEDORA_RELEASE}"
 		curl -fSL -o "${IMAGE_FILE}" "${CLOUD_IMAGE_URL}"
+		# A booted guest ends up with the operator's SSH key inside it, so
+		# the image is verified before qemu grows the disk — Fedora publishes
+		# the sha256 in the CHECKSUM file beside the image, and a mirror that
+		# hands back something else stops here (fail closed).
+		if [ -n "${CLOUD_IMAGE_SHA256}" ]; then
+			echo "${CLOUD_IMAGE_SHA256}  ${IMAGE_FILE}" | sha256sum -c - ||
+				log_die 65 "cloud image checksum mismatch — remove ${IMAGE_FILE} and re-run" \
+					url="${CLOUD_IMAGE_URL}"
+		fi
 		qemu-img resize "${IMAGE_FILE}" "${DISK_GIB}G"
 	fi
 	if libvirt dominfo "${VM_NAME}" >/dev/null 2>&1; then
