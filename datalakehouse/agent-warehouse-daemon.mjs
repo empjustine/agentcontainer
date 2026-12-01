@@ -167,6 +167,20 @@ function rowHash(row) {
 }
 
 /**
+ * The producer's revision of a row, when it has one: the unified vibe store
+ * keeps an entry's id across an edit and moves `updated_at`, so the revision is
+ * the only thing that tells two states of one entry apart.
+ * @param {any} row
+ * @returns {number | null}
+ */
+function revisionOf(row) {
+  const raw = row.rev ?? row.revision;
+  if (typeof raw === "number" && Number.isFinite(raw)) { return raw; }
+  if (typeof raw === "string" && /^[0-9]+$/.test(raw)) { return Number(raw); }
+  return null;
+}
+
+/**
  * @param {any} row
  * @returns {string}
  */
@@ -178,8 +192,19 @@ function rowKey(row) {
     // a daemon upgrading in place must not re-accept a row seen.sqlite holds.
     if (row.source && row.source !== "pi") {
       const sid = row.session_id ?? "";
-      if (row.id) { return JSON.stringify(["entry", row.source, sid, row.id]); }
-      if (row.message_id) { return JSON.stringify(["message", row.source, sid, row.message_id]); }
+      // The revision joins the key for a rewriting source only. A store that
+      // edits a row in place keeps its id, so a key without the revision
+      // answers the newer state as a duplicate: the row is dropped here, and
+      // the sender's ON CONFLICT DO NOTHING could not have restored it (d221,
+      // the silent loss the append audit found). A row that carries no
+      // revision keeps the old spelling, so an upgrading daemon still answers
+      // exactly the rows seen.sqlite already holds.
+      const rev = revisionOf(row);
+      const withRev = (parts) => (rev === null ? parts : parts.concat(rev));
+      if (row.id) { return JSON.stringify(withRev(["entry", row.source, sid, row.id])); }
+      if (row.message_id) {
+        return JSON.stringify(withRev(["message", row.source, sid, row.message_id]));
+      }
       return JSON.stringify(["row", row.source, rowHash(row)]);
     }
     if (row.session_id && row.id) { return JSON.stringify(["entry", row.session_id, row.id]); }
