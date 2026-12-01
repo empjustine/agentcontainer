@@ -467,6 +467,16 @@ func (s *budgetedStream) Close() error {
 	return s.tunnelStream.Close()
 }
 
+// sendAbortNow forwards the terminal frame to the session layer: relaying it by
+// writeTunnelMsg would join the replay ring, and an abort has to leave now.
+func (s *budgetedStream) sendAbortNow(msg []byte) {
+	if a, ok := s.tunnelStream.(abortSender); ok {
+		a.sendAbortNow(msg)
+		return
+	}
+	_ = s.writeTunnelMsg(msg)
+}
+
 // tunnelDial is the one TCP leg every carrier's dial rides (docs/d094):
 // direct in the ordinary deployment, through the chain proxy when one is
 // configured — one route, one spelling, no per-transport discretion. Every
@@ -668,6 +678,17 @@ const carrierOffer = "h2-post-unbounded, websocket, h2-post-windowed"
 // could not authenticate itself, so the dial stops there — demoting would
 // hand the session to whatever refused it.
 func (c *relayNode) dialTransport(dialCtx context.Context, id string) (tunnelStream, error) {
+	return c.walkLadder(dialCtx, id, false)
+}
+
+// resumeTransport opens a carrier for a session that already exists (d271).
+// It walks the same ladder without the windowed rung: a window's life ends with
+// its own proof (d236), so that carrier has nothing to re-attach to.
+func (c *relayNode) resumeTransport(dialCtx context.Context, id string) (tunnelStream, error) {
+	return c.walkLadder(dialCtx, id, true)
+}
+
+func (c *relayNode) walkLadder(dialCtx context.Context, id string, resume bool) (tunnelStream, error) {
 	var attempts []string
 	record := func(carrier string, err error) {
 		attempts = append(attempts, fmt.Sprintf("%s: %v", carrier, err))
@@ -675,7 +696,7 @@ func (c *relayNode) dialTransport(dialCtx context.Context, id string) (tunnelStr
 	credentialRefused := func(err error) bool { return errors.Is(err, errAdmission) }
 	posture := c.h2Posture.Load()
 	if posture != h2PostureWindowed {
-		s, err := c.openH2Carrier(dialCtx, id, false)
+		s, err := c.openH2Carrier(dialCtx, id, false, resume)
 		if err == nil {
 			c.h2Posture.Store(h2PostureUnbounded)
 			logLine(sevInfo, "[vpn-relay] tunnel carrier=%s", s.transport())
@@ -692,7 +713,7 @@ func (c *relayNode) dialTransport(dialCtx context.Context, id string) (tunnelStr
 			logLine(sevWarn, "[vpn-relay] h2-post-unbounded failed (%v); trying websocket", err)
 		}
 	}
-	ws, err := c.openWebSocket(dialCtx, id)
+	ws, err := c.openWebSocket(dialCtx, id, resume)
 	if err == nil {
 		logLine(sevInfo, "[vpn-relay] tunnel carrier=%s", ws.transport())
 		return ws, nil
@@ -701,9 +722,12 @@ func (c *relayNode) dialTransport(dialCtx context.Context, id string) (tunnelStr
 		return nil, err
 	}
 	record(carrierWebSocket, err)
+	if resume {
+		return nil, fmt.Errorf("no resumable carrier survived: %s", strings.Join(attempts, "; "))
+	}
 	logLine(sevWarn, "[vpn-relay] websocket failed (%v); trying h2-post-windowed", err)
 
-	s, err := c.openH2Carrier(dialCtx, id, true)
+	s, err := c.openH2Carrier(dialCtx, id, true, false)
 	if err == nil {
 		logLine(sevInfo, "[vpn-relay] tunnel carrier=%s", s.transport())
 		return s, nil
@@ -724,7 +748,7 @@ func (c *relayNode) dialTransport(dialCtx context.Context, id string) (tunnelStr
 // openH2Carrier asks what ALPN the edge offers and opens one of the h2 POST
 // carriers. The answer is remembered (negotiatedALPN), so the probe's whole
 // throwaway handshake is paid once per alpnMemory rather than once per tunnel.
-func (c *relayNode) openH2Carrier(dialCtx context.Context, id string, windowed bool) (tunnelStream, error) {
+func (c *relayNode) openH2Carrier(dialCtx context.Context, id string, windowed, resume bool) (tunnelStream, error) {
 	proto, err := c.negotiatedALPN(dialCtx)
 	if err != nil {
 		return nil, fmt.Errorf("ALPN probe: %w", err)
@@ -735,7 +759,7 @@ func (c *relayNode) openH2Carrier(dialCtx context.Context, id string, windowed b
 	if windowed {
 		return c.openH2Windowed(dialCtx, id, c.cfg.insecureExit)
 	}
-	return c.openH2Unbounded(dialCtx, id, c.cfg.insecureExit)
+	return c.openH2Unbounded(dialCtx, id, c.cfg.insecureExit, resume)
 }
 
 // negotiatedALPN is the edge's ALPN answer, probed at most once per
@@ -767,12 +791,15 @@ func (c *relayNode) negotiatedALPN(dialCtx context.Context) (string, error) {
 
 // openWebSocket is the WebSocket rung, extracted so every ladder shares one
 // handshake spelling.
-func (c *relayNode) openWebSocket(dialCtx context.Context, id string) (tunnelStream, error) {
+func (c *relayNode) openWebSocket(dialCtx context.Context, id string, resume bool) (tunnelStream, error) {
 	hdr, nonce, err := c.cfg.channelHeaders()
 	if err != nil {
 		return nil, err
 	}
 	hdr.Set(sessionIDHeader, id)
+	if resume {
+		hdr.Set(resumeHeader, id)
+	}
 	ws, err := wsDial(dialCtx, c.cfg.tunnelURL, hdr, c.tunnelDial(), c.cfg.insecureExit)
 	if err != nil {
 		return nil, err
@@ -823,35 +850,13 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 		}
 	}()
 
-	if s.transport() == carrierH2Unbounded || s.transport() == carrierWebSocket {
-		local := tls.Certificate{Certificate: [][]byte{c.cfg.selfDER}, PrivateKey: c.cfg.store.Private}
-		conn, err := clientChannelHandshake(dialCtx, s, local, c.cfg.peerCerts)
-		if err != nil {
-			logLine(sevWarn, "[vpn-relay] inner handshake failed on %s: %v", s.transport(), err)
-			c.noteError(err)
-			return nil, err
-		}
-		s = newTLSTunnelStream(conn, s)
-	}
-
-	_ = s.setReadDeadline(time.Now().Add(tunnelHandshakeTimeout))
-	hello, err := encodeHello(c.cfg.label)
+	s, err = c.innerChannel(dialCtx, s)
 	if err != nil {
+		logLine(sevWarn, "[vpn-relay] inner handshake failed on %s: %v", s.transport(), err)
 		c.noteError(err)
 		return nil, err
 	}
-	if err := sendFrame(s, frameHello, hello); err != nil {
-		c.noteError(err)
-		return nil, err
-	}
-	msg, err := readTunnelFrame(s)
-	if err != nil {
-		c.noteError(err)
-		return nil, fmt.Errorf("tunnel HELLO: %w", err)
-	}
-	typ, _, payload, err := decodeFrame(msg)
-	if err != nil || typ != frameHelloOK || len(payload) != 1 || payload[0] != tunnelVersion {
-		err = fmt.Errorf("%w: unexpected HELLO_OK", ErrProtocol)
+	if err := c.helloExit(s); err != nil {
 		c.noteError(err)
 		return nil, err
 	}
@@ -860,12 +865,12 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 		c.noteError(err)
 		return nil, err
 	}
-	msg, err = readTunnelFrame(s)
+	msg, err := readTunnelFrame(s)
 	if err != nil {
 		c.noteError(err)
 		return nil, fmt.Errorf("tunnel CONNECT: %w", err)
 	}
-	typ, _, payload, err = decodeFrame(msg)
+	typ, _, payload, err := decodeFrame(msg)
 	if err != nil {
 		c.noteError(err)
 		return nil, err
@@ -882,11 +887,107 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 		return nil, err
 	}
 
+	// The session outlives its carrier from here (d271): relay() pumps the
+	// wrapper, so a lost carrier costs a pause instead of the application's
+	// connection. The re-dial rides the same budget the first dial paid — the
+	// session never released its slot, so a retry takes no second one.
+	sessionCtx, cancelSession := context.WithCancel(context.WithoutCancel(dialCtx))
+	session := newResumeStreamRelay(id, s, cancelSession, func(recv uint64) (tunnelStream, uint64, error) {
+		return c.resumeDial(sessionCtx, id, recv)
+	})
+
 	// The relay owns the deadlines from here (VPN-R14).
 	_ = s.setReadDeadline(time.Time{})
 	ok = true
 	taken = false
-	return &budgetedStream{tunnelStream: s, release: c.budget.release}, nil
+	return &budgetedStream{tunnelStream: session, release: c.budget.release}, nil
+}
+
+// innerChannel puts the session's own TLS above a carrier that carries a raw
+// stream (d188). The two windowed POST carriers have their own per-window
+// TLS, so they arrive already wrapped and pass through.
+func (c *relayNode) innerChannel(dialCtx context.Context, s tunnelStream) (tunnelStream, error) {
+	if s.transport() != carrierH2Unbounded && s.transport() != carrierWebSocket {
+		return s, nil
+	}
+	local := tls.Certificate{Certificate: [][]byte{c.cfg.selfDER}, PrivateKey: c.cfg.store.Private}
+	conn, err := clientChannelHandshake(dialCtx, s, local, c.cfg.peerCerts)
+	if err != nil {
+		return nil, err
+	}
+	return newTLSTunnelStream(conn, s), nil
+}
+
+// helloExit speaks the opening exchange both preambles start with: HELLO, then
+// the version the exit answers with. The version check is the whole reason a
+// v1 peer is refused rather than handed a frame it cannot name.
+func (c *relayNode) helloExit(s tunnelStream) error {
+	_ = s.setReadDeadline(time.Now().Add(tunnelHandshakeTimeout))
+	hello, err := encodeHello(c.cfg.label)
+	if err != nil {
+		return err
+	}
+	if err := sendFrame(s, frameHello, hello); err != nil {
+		return err
+	}
+	msg, err := readTunnelFrame(s)
+	if err != nil {
+		return fmt.Errorf("tunnel HELLO: %w", err)
+	}
+	typ, _, payload, err := decodeFrame(msg)
+	if err != nil || typ != frameHelloOK || len(payload) != 1 || payload[0] != tunnelVersion {
+		return fmt.Errorf("%w: unexpected HELLO_OK", ErrProtocol)
+	}
+	return nil
+}
+
+// resumeDial re-binds an existing session to a new carrier (d271): the same
+// ladder, the same admission proof, a fresh inner handshake, then RESUME
+// instead of CONNECT. recv is how much of the exit's direction this side holds,
+// so the exit knows where to resume its own replay.
+func (c *relayNode) resumeDial(dialCtx context.Context, id string, recv uint64) (tunnelStream, uint64, error) {
+	s, err := c.resumeTransport(dialCtx, id)
+	if err != nil {
+		return nil, 0, fmt.Errorf("resume carrier: %w", err)
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			_ = s.Close()
+		}
+	}()
+	s, err = c.innerChannel(dialCtx, s)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := c.helloExit(s); err != nil {
+		return nil, 0, err
+	}
+	if err := sendFrame(s, frameResume, encodeOffset(recv)); err != nil {
+		return nil, 0, err
+	}
+	msg, err := readTunnelFrame(s)
+	if err != nil {
+		return nil, 0, fmt.Errorf("tunnel RESUME: %w", err)
+	}
+	typ, _, payload, err := decodeFrame(msg)
+	if err != nil {
+		return nil, 0, err
+	}
+	switch typ {
+	case frameResumeOK:
+		peerOff, err := decodeOffset(payload)
+		if err != nil {
+			return nil, 0, err
+		}
+		_ = s.setReadDeadline(time.Time{})
+		ok = true
+		return s, peerOff, nil
+	case frameResumeErr:
+		return nil, 0, fmt.Errorf("%w: %s", errResumeRefused, resumeErrName(payload))
+	default:
+		return nil, 0, fmt.Errorf("%w: unexpected frame %d after RESUME", ErrProtocol, typ)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1034,6 +1135,7 @@ func (c *relayNode) handleConnect(w http.ResponseWriter, r *http.Request) {
 	live, finish := c.beginRelaySession(ws, target, viaConnect, "connect://"+target)
 	stats, _ := relay(ws, conn, live)
 	finish(stats.outcome)
+	logSessionAbort("vpn-relay", ws.sessionID(), stats)
 }
 
 // connectTarget extracts the CONNECT authority (r.Host for HTTP/1.1
@@ -1191,6 +1293,7 @@ func (c *relayNode) handleSOCKS(connCtx context.Context, conn net.Conn) {
 	live, finish := c.beginRelaySession(ws, target, viaSOCKS, "")
 	stats, _ := relay(ws, appConn, live)
 	finish(stats.outcome)
+	logSessionAbort("vpn-relay", ws.sessionID(), stats)
 }
 
 func socksReply(conn net.Conn, rep byte) {

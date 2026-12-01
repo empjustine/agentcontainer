@@ -27,15 +27,24 @@ import (
 
 // Tunnel protocol version and HELLO magic (VPN-R15: "a fixed magic/version
 // in the opening HELLO"). The magic never changes; the version does.
+//
+// Version 2 is d271's carrier-lifetime vocabulary: a session survives the loss
+// of its carrier, so the protocol needs a resume preamble, a checkpoint, and a
+// terminal abort. Both nodes ship from one package (d120), so the bump costs no
+// deployment: a v1 peer is refused at HELLO exactly as a wrong version always
+// was.
 const (
-	tunnelVersion  = 1
+	tunnelVersion  = 2
 	tunnelMagic    = "lrpx"
 	tunnelLabelMax = 64
 )
 
 // Frame types (VPN-R16's required control set, plus the data frame).
-// v1 uses stream id 0 for every frame; the field exists (and is validated)
-// so the v3 stream mux needs no version bump (VPN-R17).
+// Every version uses stream id 0 for every frame; the field exists (and is
+// validated) so the v3 stream mux needs no version bump (VPN-R17).
+//
+// ACK and RESUME are session-layer frames (resume.go): they are consumed there
+// and never reach relay(), which is why relay()'s phase rules reject them.
 const (
 	frameHello      byte = 1
 	frameHelloOK    byte = 2
@@ -46,8 +55,54 @@ const (
 	framePing       byte = 7
 	framePong       byte = 8
 	frameData       byte = 9
-	tunnelStreamV1       = 0
+	// frameAbort is terminal and carries its reason: the session ended
+	// abnormally, and the peer must end its application socket the same way
+	// rather than let a truncated stream read as a clean one (d271).
+	frameAbort byte = 10
+	// frameAck is one checkpoint: u64 bytes of the sender's direction the
+	// sending side has received. It never reaches the application's byte
+	// stream, so it is not part of the replay numbering.
+	frameAck byte = 11
+	// frameResume re-binds an existing session to a new carrier, carrying the
+	// sender's received offset so the peer knows where to resume replay.
+	frameResume byte = 12
+	// frameResumeOK answers RESUME with the answering side's received offset.
+	frameResumeOK byte = 13
+	// frameResumeErr refuses a resume; the session is gone and the peer must
+	// stop retrying.
+	frameResumeErr byte   = 14
+	tunnelStreamV1 uint16 = 0
 )
+
+// ABORT reasons: the terminal vocabulary d271 splits a clean end from a
+// failure with. One byte on the wire (the log carries the name), so a reason
+// never needs a text channel of its own.
+//
+// There is no "carrier lost" reason, and its absence is the design: the one
+// case that would send it — a resume that never arrives — is exactly the case
+// with no carrier to speak on (d271).
+const (
+	abortLocalError byte = 1 // a local application or target socket broke
+	abortIdle       byte = 2 // the idle reap ended the session
+)
+
+// RESUME_ERR reasons: why a resume carrier re-bound nothing. The relay turns
+// every one of them into "stop retrying": none is worth a second attempt, and
+// the exit has already decided the session's fate.
+//
+// There is no "this carrier cannot resume" token because the relay is the side
+// that knows it: the ladder it walks (relaynode.go) offers only carriers with a
+// resume form, so an exit is never asked the question (d271).
+const (
+	resumeErrUnknown byte = 1 // no such session: closed, expired, or never ours
+	resumeErrBusy    byte = 2 // the session is live on another carrier already
+)
+
+// resumeHeader marks a carrier as a resume for the session it names (d271).
+// The session id is its value, which is also the correlation id the carrier
+// request already carries: the discriminator keeps the exit from having to
+// sniff a resume preamble out of the first bytes under its inner TLS.
+const resumeHeader = "X-Estige-Resume"
 
 // Frame payload cap: bounds per-frame allocation (VPN-R39) while staying far
 // above a TLS record (16 KiB) so the relay never fragments ordinary traffic.
@@ -140,10 +195,10 @@ func encodeFrame(typ byte, stream uint16, payload []byte) ([]byte, error) {
 	return buf, nil
 }
 
-// decodeFrame parses a complete frame and validates the v1 contract:
-// declared length matches the bytes, payload is within the cap, flags are
-// zero, the type is one version 1 defined, and the stream id is the
-// unmuxed 0 (VPN-R17 — anything else is a v3 frame arriving early).
+// decodeFrame parses a complete frame and validates the contract every
+// version shares: declared length matches the bytes, payload is within the
+// cap, flags are zero, the type is one this version defines, and the stream id
+// is the unmuxed 0 (VPN-R17 — anything else is a v3 frame arriving early).
 func decodeFrame(msg []byte) (typ byte, stream uint16, payload []byte, err error) {
 	if len(msg) < frameHeaderLen {
 		return 0, 0, nil, fmt.Errorf("%w: short frame (%d bytes)", ErrProtocol, len(msg))
@@ -170,7 +225,7 @@ func decodeFrame(msg []byte) (typ byte, stream uint16, payload []byte, err error
 }
 
 func definedFrameType(typ byte) bool {
-	return typ >= frameHello && typ <= frameData
+	return typ >= frameHello && typ <= frameResumeErr
 }
 
 // readTunnelFrame reads one complete protocol frame from any carrier; the
