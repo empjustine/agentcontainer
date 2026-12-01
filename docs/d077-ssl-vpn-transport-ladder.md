@@ -237,7 +237,10 @@ Transports are byte-pipes; everything above the pipe is identical:
   h1.1-POST tunnels) or in the WS message stream (the WebSocket tunnel). Frame
   vocabulary, `CLOSE` half-close,
   keepalive and idle reap semantics carry across transports unchanged
-  (VPN-R17–R19).
+  (VPN-R17–R19). The vocabulary is wire v2 and includes the session-level
+  `ACK`/`RESUME` pair and a terminal `ABORT` (docs/d271); every carrier but
+  h2-post-windowed can be resumed, because only that one rotates on a bound
+  and re-handshakes inner TLS per window (docs/d222/d236).
 - **Egress:** resolve-once-pin-dial, IP-literal refusal, port/deny tables —
   `dialValidated` and friends are transport-independent (VPN-R20/21/22/35–R38).
 - **Client surface:** HTTP CONNECT + SOCKS5 listeners, `/healthz`, fail-closed

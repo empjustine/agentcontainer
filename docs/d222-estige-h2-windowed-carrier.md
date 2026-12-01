@@ -99,7 +99,9 @@ and no per-edge env var carries it.
 - **No retry.** A lost or rejected window may already have written uplink
   bytes to the target, so replay would duplicate them. The session fails
   closed; a retry needs a per-window acknowledgement first, which this
-  record does not add.
+  record does not add. d271 keeps the rule: a window gains the close and
+  abort vocabulary and no resume form, because d236's per-window inner TLS
+  handshake means a window boundary is not a stream offset.
 
 ## Deployment
 

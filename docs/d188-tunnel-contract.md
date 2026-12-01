@@ -63,12 +63,15 @@ MITMs.
 - **VPN-R15** — The framing is a small, versioned, documented protocol,
   implementable in Go and Node with no third-party dependency.
 - **VPN-R16** — Control frames cover `HELLO`/`HELLO_OK`, `CONNECT`,
-  `CONNECTED`, `CONNECT_ERR`, `CLOSE` (half-close aware) and `PING`/`PONG`;
-  data frames carry opaque bytes. The client label is non-secret identity only.
-- **VPN-R17** — One tunnel stream per `CONNECT` in the v1 shape; the framing
+  `CONNECTED`, `CONNECT_ERR`, `CLOSE` (half-close aware), `PING`/`PONG`,
+  `ABORT` (terminal, one reason byte) and the session-level `ACK`/`RESUME`/
+  `RESUME_OK`/`RESUME_ERR` set of d271; data frames carry opaque bytes. The
+  client label is non-secret identity only.
+- **VPN-R17** — One tunnel stream per `CONNECT`; the framing
   reserves a stream id so a muxed tunnel is additive.
 - **VPN-R18** — End-to-end backpressure, a bounded frame size, and half-close
-  semantics.
+  semantics. A session's replay ring is bounded the same way: when it fills,
+  the writer blocks rather than dropping frames (d271).
 - **VPN-R19** — The relay must not inspect, decrypt, buffer or log payload
   bytes; its logs carry only payload-free metadata — who (the authenticated
   principal and the client label, never the credential) and where (target
@@ -180,21 +183,25 @@ MITMs.
 - Policy that used to belong to the process can belong to a principal
   (d078); d104's store is still where it moves next.
 
-## Deferred carrier work
+## Carrier lifetime
 
-Three carrier-lifetime changes are registered but not in force, and d271 owns
-their detail. This register adds no `VPN-R` id for them until they land, and
-all three reuse the frame layer: the tunnel adds no second reliable stream and
-no per-stream TCP.
+A carrier's lifetime is not a session's lifetime, and d271 owns the detail.
+Two carrier-lifetime properties are in force and reuse the frame layer: the
+tunnel adds no second reliable stream and no per-stream TCP, only one
+reliability state per session above the carrier.
 
-- **Close vocabulary.** `CLOSE` is a half-close today, and a carrier break
-  reaches the far side as the same event as a clean peer close. A terminal
-  close with a reason, and a warning before an h2-post-windowed rotation, keep
-  the four ends distinguishable.
-- **Resumption.** A carrier break ends a session (`relay()` stops on any
-  error; d222 refuses a window retry). A resumable session pauses, re-dials and
-  replays from a sequence acknowledgement, reusing the carrier's own
-  reliability.
-- **Same-host pipelining.** Several CONNECTs to one target host on one carrier,
-  serialized, is the bounded step toward VPN-R17's mux. Different hosts keep
-  separate carriers, so no scheduler and no per-stream flow control enter.
+- **Close vocabulary.** `CLOSE` is a half-close, `ABORT` is terminal with one
+  reason byte (`local-error`, `idle`), and an abort resets the peer's app socket
+  instead of closing it — a reset the client fails on, where a truncated stream
+  that reads as a clean EOF hides the failure. A refused resume answers with its
+  own reason so the relay stops retrying.
+- **Resumption.** A resumable session pauses, re-dials and replays whole frames
+  from an acknowledged offset, reusing the carrier's own reliability. The wire is
+  v2, both nodes carry it, and a v1 peer is refused at `HELLO`. d222's carrier
+  gains the vocabulary only: a window is not a resume point (d236).
+
+The bounded same-host pipelining d271 also registered is not in force and adds
+no `VPN-R` id: several CONNECTs to one target host on one carrier, serialized,
+is the step toward VPN-R17's mux, and it was dropped for buying setup latency
+with a queue and a scheduler decision. Different hosts keep separate carriers,
+so no scheduler and no per-stream flow control enter.
