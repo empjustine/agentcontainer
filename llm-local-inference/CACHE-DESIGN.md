@@ -87,7 +87,7 @@ tooling left in this unit (docs/d212).
   write the retired `generate_vram_fit_tables.py` used to make is gone, d170).
 - The folder boundary that used to separate this pipeline from its consumer is
   gone (docs/d113): it is a sub-spec of the unit, so the "consumed read-only
-  here / owned there" split is now an intra-folder rule about which script may
+  here / owned there" split is an intra-folder rule about which script may
   write the model manifest, not a cross-unit contract.
 - Everything is flat here — no `local-llm/` subfolder, and no import from a
   sibling unit; the only lib reads are this folder's own `lib/`

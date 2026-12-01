@@ -11,7 +11,7 @@ tags: ["ci", "github-actions", "build"]
 
 ## Status
 
-Until the d082 standalone-repo split; findings recorded now, no workflow exists.
+Until the d082 standalone-repo split; findings recorded, no workflow exists.
 
 Findings from a dry-run assessment of building and testing this unit on
 GitHub Actions. **No workflow exists yet, deliberately**: d082 moves the
@@ -54,14 +54,14 @@ for that step, recorded before context is lost.
 
 ## Node.js is a monorepo convenience, not a business requirement
 
-Node@24 is load-bearing once in this unit's pipeline today: this
+Node@24 is load-bearing once in this unit's pipeline: this
 folder's own builder (`estige/build.mjs`, docs/d083/d113). That is
 monorepo structure, not a unit requirement — and the list already
 shrank: the generator moved to Go in d102 and the canonical-json guard
 moved to `coding-agent/tests/`, taking both node legs out of the unit's
 critical path. The same node is implicitly required for `./coding-agent/`
 generation anyway and is present on every host in use — but the unit's
-product is now one Go binary and no config file at all (docs/d108's
+product is one Go binary and no config file at all (docs/d108's
 tree-shake), which only strengthened the case. Cross-language
 dependencies should be minimized where possible.
 
@@ -100,7 +100,7 @@ both cases, no NDK, no extra toolchain:
   target NAME, never its flags (one-build law, d041/d083/d087).
 - **arm32v5 (EN7562CT, MikroTik e50ug)** — `GOOS=linux GOARCH=arm
   GOARM=5 CGO_ENABLED=0` compiles the same trivial way. No preset or
-  target exists today (the arm5 runner retired with its whole folder —
+  target exists (the arm5 runner retired with its whole folder —
   archive only), so this is a new builder target as well. A static
   no-libc binary is the friendliest possible artifact for a 128 MB
   flash router. Device-side execution is a SEPARATE question from
@@ -109,7 +109,7 @@ both cases, no NDK, no extra toolchain:
   deploy story, not a CI story.
 - **CI-side verification**: the x86_64 rpm runs directly; the android
   PIE needs Android's `/system/bin/linker64` even under qemu, so its
-  `-version` smoke stays a device-side check today. The full tunnel
+  `-version` smoke stays a device-side check. The full tunnel
   suite (`go test ./...`) stays a same-arch affair.
 - Artifacts land via `actions/upload-artifact`; the OCI image build
   stays amd64 (the Go builder has no cross TARGETPLATFORM wiring).

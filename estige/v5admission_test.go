@@ -284,6 +284,104 @@ func TestWrongExitPinStopsTheLadder(t *testing.T) {
 	}
 }
 
+// An inner handshake failure must cost one warn line and one refused session
+// (docs/d188) — never a process-killing panic on the nil stream innerChannel
+// hands back. The fixture is an exit built from the production admission
+// machinery that takes the websocket upgrade and then drops the stream: the
+// relay's carrier opens, its admission answer verifies, and the inner TLS
+// dies on EOF — the exact shape a wrong-pinned or expired exit certificate or
+// a TLS-breaking middlebox produces on a live host.
+func TestInnerHandshakeFailureRefusesAndSurvives(t *testing.T) {
+	// A real server is booted only for its admission identity: the fake (srv)
+	// handler below borrows the store's trust map, replay ring and signing
+	// key, so the relay's carrier admission passes exactly as in production.
+	srv := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{1}})
+	brokenExit := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		result, err := validateRelayAdmission(r.Header.Values(eRelayAuthHeader), r.Header.Values(ePubHeader), srv.vpn.admission, srv.vpn.principal, srv.vpn.replay)
+		if err != nil {
+			writeFunnel404(w, r)
+			return
+		}
+		if key := srv.vpn.keyByName(result.Name); key == nil {
+			writeFunnel404(w, r)
+			return
+		}
+		response, err := admissionResponse(srv.vpn.private, srv.vpn.principal, srv.vpn.selfDER, &result)
+		if err != nil {
+			http.Error(w, "admission-response-failed", http.StatusInternalServerError)
+			return
+		}
+		conn, brw, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			return
+		}
+		var hdr strings.Builder
+		hdr.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n")
+		hdr.WriteString("Sec-WebSocket-Accept: " + wsAcceptKey(r.Header.Get("Sec-WebSocket-Key")) + "\r\n")
+		for name, values := range response {
+			for _, v := range values {
+				hdr.WriteString(name + ": " + v + "\r\n")
+			}
+		}
+		hdr.WriteString("\r\n")
+		if _, err := brw.WriteString(hdr.String()); err != nil {
+			conn.Close()
+			return
+		}
+		if err := brw.Flush(); err != nil {
+			conn.Close()
+			return
+		}
+		// The break: admission answered, the carrier is open, and the inner
+		// TLS now reads EOF instead of a ServerHello.
+		conn.Close()
+	})
+	// wss at the edge (a cleartext ws:// endpoint needs -insecure-exit, d171);
+	// ALPN http/1.1, so the ladder settles on the websocket carrier.
+	front := newTLSFront(t, newHTTPServer(t, brokenExit), false)
+	writeTestRelayJSON(t, front.URL+tunnelPath)
+	logBuf := captureLog(t)
+	resetSeenHosts()
+	t.Setenv(envClientLabel, "inner-handshake-refusal")
+	httpAddr := freeLoopbackAddr(t)
+	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runRelayNode(runCtx, cfg) }()
+	waitForHealth(t, "http://"+httpAddr+healthPath)
+
+	connect := func() string {
+		conn := rawDial(t, httpAddr)
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		mustWrite(t, conn, "CONNECT "+testTargetAlias+":443 HTTP/1.1\r\nHost: "+testTargetAlias+"\r\n\r\n")
+		status, err := bufio.NewReader(conn).ReadString('\n')
+		if err != nil {
+			t.Fatalf("CONNECT was never answered — the relay died on the failed handshake: %v", err)
+		}
+		return status
+	}
+
+	if status := connect(); strings.Contains(status, " 200 ") {
+		t.Fatalf("a failed inner handshake served the session: %q", strings.TrimSpace(status))
+	}
+	waitForLog(t, logBuf, "inner handshake failed on websocket")
+	// The process-fatal shape was a second panic inside the deferred close:
+	// the relay must still serve a second session and its health endpoint.
+	if status := connect(); strings.Contains(status, " 200 ") {
+		t.Fatalf("the second CONNECT was served after a failed handshake: %q", strings.TrimSpace(status))
+	}
+	waitForHealth(t, "http://"+httpAddr+healthPath)
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("runRelayNode: %v", err)
+	}
+}
+
 // d133's staged rotation: one exit name carrying two certificates. Admission
 // trusts either row and the inner channel must pin the same set — a relay
 // that pinned only row 0 would clear the proof and then die in the handshake

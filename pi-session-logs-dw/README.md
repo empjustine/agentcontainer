@@ -21,7 +21,7 @@ implementation lands beside this file as `index.mjs` per d192.
 A package extension pi loads in-process, subscribing to the session lifecycle and
 POSTing each persisted entry — with the session header — to
 `POST /ingest/session` on the host route (default `http://127.0.0.1:8787`).
-The daemon spools it (d181) and the daemon now folds the spool itself (d217);
+The daemon spools it (d181) and the daemon folds the spool itself (d217);
 the postmortem sweep (d184) stays the completeness guarantee.
 
 This is the "push" half of d179: near-real-time capture for a live session, not a
@@ -96,7 +96,7 @@ removed or replaced. The extension works, but its integrity is placement:
   path), or copy the folder into the host agent dir; both are agent-writable;
 - a non-writable emitter needs the launcher to `workload_ro` a dedicated
   extensions dir over the writable one (a launcher change) or the image to bake
-  the package in (a Containerfile change). Neither exists today.
+  the package in (a Containerfile change). Neither exists.
 
 ## What a ThinkRail extension could enforce
 

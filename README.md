@@ -46,7 +46,7 @@ for the pi extensions
 pinned node; the command line comes from the folder's own `package.json`).
 That holds because a folder has to survive being copied out of this tree on its own
 (docs/architecture.md), and a root sequencer would make every folder
-reference a parent that no longer exists in the copy. `./lint.sh`,
+reference a parent that is absent from the copy. `./lint.sh`,
 `./check-types.sh`, `./test.sh` and `./vm-bench.sh` are the repo-wide **QA
 sweep**: the maintainer's view across units, which no unit imports. The first
 three are offline by contract — they read the working tree and fetch no subject

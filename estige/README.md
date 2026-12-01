@@ -285,10 +285,10 @@ there is no root builder any more; each folder is a copy unit). Targets:
   needs only go. Artifacts land in `packaging/out/` (gitignored).
 - `estige-image` has moved to Go (d236): `go build .` then
   `go run build.go` (and `go run run.go` to launch). It packages the built
-  binary into Debian trixie-slim; the node builder no longer registers an
-  image target.
+  binary into Debian trixie-slim; the node builder registers no image
+  target.
 - No `termux-provisioning` target: the device provisioner is the `vault/`
-  unit's job now (`vault/build.mjs`, docs/d255), because the binary it fetches
+  unit's job (`vault/build.mjs`, docs/d255), because the binary it fetches
   is the env chain's own. estige needs neither `node` nor `jq`: the binary is
   self-contained Go and the packages carry no runtime dependency.
 
@@ -297,7 +297,7 @@ python3 on the host (docs/d102). Static analysis is `./lint.sh`'s
 golangci-lint leg against `.golangci.yml` (docs/d137): strict-from-standard,
 with the rejected linters recorded there rather than re-litigated.
 
-Each process is still its own entry point (docs/d095), but now the **service
+Each process is still its own entry point (docs/d095), but the **service
 unit** is the deployment identity, not a shell script: a Termux runit service
 or an `estige.service`/`estige-relay.service` pair. ROLE — per docs/d088 the
 two deployments are named by network position, not protocol role: the **exit

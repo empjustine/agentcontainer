@@ -181,6 +181,9 @@ func (c *channelConn) fail(err error) error {
 func clientChannelHandshake(handshakeCtx context.Context, s tunnelStream, local tls.Certificate, peers []*x509.Certificate) (*tls.Conn, error) {
 	cfg, err := clientChannelTLSConfig(local, peers)
 	if err != nil {
+		// Every failure below closes the stream it could not upgrade; the
+		// config half owns the same close, or a bad config leaks the carrier.
+		_ = s.Close()
 		return nil, err
 	}
 	return runChannelHandshake(handshakeCtx, s, cfg, false)

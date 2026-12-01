@@ -1,7 +1,7 @@
 ---
 id: d195
 type: module-design
-status: active
+status: deprecated
 title: "d195 — the GPU-projector mode ceiling, re-landed on parameters"
 parent: llm-local-inference
 depends-on: [llm-local-inference]
@@ -19,7 +19,7 @@ not a judgement about which quants exist.
 
 ## Status
 
-Superseded by [d220](d220-one-mode-per-model.md): the catalog keeps exactly
+Superseded by [d220](../d220-one-mode-per-model.md): the catalog keeps exactly
 one mode per model, so there is no ceiling left to gate — `2mmproj` is
 removed and the 75% share this record set no longer exists. Kept as history,
 including the measurement that motivated it.

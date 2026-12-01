@@ -75,7 +75,7 @@ Non-base folders must not reach into each other. Examples of what this rule
 prohibits (and what was removed):
 
 - `openai-completions-peer/` importing `modelArgs` from `local-llm/...` — the
-  helper is now inlined in its generator. The HF-cache tooling it came from now
+  helper was inlined in its generator. The HF-cache tooling it came from
   lives flat inside `llm-local-inference/` (docs/d113), its only consumer.
 - `openai-completions-arm5/build.sh` searching `openai-completions-peer/
   .env`and`openai-completions-gfx1030/.env`for keys (removed before the
@@ -99,7 +99,7 @@ prohibits (and what was removed):
 - `coding-agent/` is the **pi workload baseline generator**: it owns the
   `Containerfile`/`config.toml` image definition and the canonical
   `settings.json`. Archived runners (`-cloud`, `-peer`) used to
-  consume that image and copy those artifacts; their concerns are now handled
+  consume that image and copy those artifacts; their concerns are handled
   by layered generation inside `coding-agent/` itself.
 
 Retired variant runners and scrapped tooling are **not kept in the worktree**:
@@ -124,7 +124,7 @@ costs is stated where it belongs: a folder copied out of this tree ships its
 code, not its way of being started.
 
 - `workload-runtime.mjs` — the workload-api spec's implementation (contract
-  in `docs/container-tooling.md`), carried by `coding-agent/` alone now: a
+  in `docs/container-tooling.md`), carried by `coding-agent/` alone: a
   description in, a `container run` argv out, which is why that unit needs no
   `jq` on the host (docs/d119). The shell pair (`workload-runtime.sh` + its
   `workload-*.jq` filters) is gone: `estige/` retired its copy with the
@@ -190,7 +190,7 @@ execute rather than import. The rest is operator files and the QA sweep.
   path, which is how the `pi-*` family — whose folders ship no shell — is built
   and generated (docs/d118).
 
-The one file that used to sit here and no longer does is the secret chain: it
+The secret chain is the one file that moved off this root: it
 became the `vault/` unit (docs/d255), because it is the opposite of a root file
 — every consumer runs it, and it is where a second acquisition path must be
 able to appear. `vault/environment.sh` is THE environment loader: `infisical

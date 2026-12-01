@@ -121,7 +121,7 @@ goal                        goal-and-requirements — the graph root
 
 The `lib` and `local-llm` nodes are gone with their folders (docs/d113): the
 repo-level `lib/` dissolved into per-unit copies, so the workload API it
-anchored (`docs/container-tooling.md`, id `workload-api`) now describes a
+anchored (`docs/container-tooling.md`, id `workload-api`) describes a
 contract that **crosses** units and is an `architecture-design` document — the
 scope test below says so, since it still holds when any one unit is deleted.
 The cache pipeline kept its own spec but became a submodule of the unit it
@@ -164,7 +164,7 @@ Drift against these rules survives a green validation run: every misplaced edge
 still resolves, so only a subtree walk shows the loss. d111's pass left one such
 snapshot in this file as a to-do; d112 closed it — no record is a parent, every
 module-scoped spec hangs off its module node, and `git/` has a node — and the
-snapshot is gone with it, because the nesting checks below now say the same
+snapshot is gone with it, because the nesting checks below say the same
 thing without a hand-maintained table.
 
 ## Types
@@ -340,7 +340,7 @@ through a dozen green validation runs (d112).
 
 `./docs/spec-check.mjs` is the executable half of this contract (adopted by
 d140). Every rule above that a machine can decide is checked by `./lint.sh`'s
-`spec graph` leg, so "is the graph valid?" no longer depends on somebody
+`spec graph` leg, so "is the graph valid?" does not depend on somebody
 remembering a grep pipeline. It needs node and nothing else — no network, no
 ThinkRail tooling, no YAML package — and it walks the whole tree except `.git`,
 `node_modules`, `.venv` and `.thinkrail` (the blind spot the tooling table above
@@ -388,7 +388,7 @@ contracts — the first six are enforced by the gate.
 
 - **`status` is required.** The field table used to say "recommended" while the
   lifecycle section said "one of the five, nothing else ever"; nothing said what
-  absence meant. Absence now means drift, and the gate reports it. An empty
+  absence meant. Absence means drift, and the gate reports it. An empty
   lifecycle is not a default, it is a node nobody can classify.
 - **The legal-parent roster is derived, not listed.** The nesting check printed
   a hand-maintained `printf` of module ids, which had already gone stale: a

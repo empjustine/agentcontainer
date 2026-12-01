@@ -88,7 +88,7 @@ something this extension manages and becomes something it cannot express.
   no-op rather than a regeneration.
 - `hide_thinking_block` concerns retire with the rewrite — pi's
   `hideThinkingBlock` is a display setting for pi's own renderer, and this
-  extension no longer touches thinking blocks.
+  extension does not touch thinking blocks.
 
 ## Consequences
 

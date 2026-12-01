@@ -13,8 +13,8 @@ A **prior-art / what-others-do survey**, not a security or trust assessment:
 the mechanism each tool claims and how it is shaped in code, as a reference
 frame for the workload backend work. Our own statements live in
 [container-tooling.md](container-tooling.md) (the `lib/workload-runtime.mjs`
-module — one hand copy per unit while more than one unit ran a workload, now
-only `coding-agent/`, docs/d113: podman/docker backends, the
+module — one hand copy per unit while more than one unit ran a workload,
+carried by `coding-agent/` alone (docs/d113: podman/docker backends, the
 removed PRoot backend, and the bwrap backend assessment), [d020](d020-libvirt-qemu-sandbox.md) (VM backend,
 assessed) and [d043](d043-cross-repo-reference-search.md) (the farm itself).
 Paths below are bare mirrors under `~/Downloads/references/`.
@@ -604,7 +604,7 @@ Read this as a capability-intent map, not a benchmark: each tool claims the
 row, cost is the effort for **this repo's workload layer**
 (`lib/workload-runtime.mjs` + backend dialects) to make that row work — so
 "free" = already expressed by our description API and renderable for at least
-podman/docker today, "shim" = small new helper/filter, "branch" = a new
+podman/docker, "shim" = small new helper/filter, "branch" = a new
 backend dialect or per-backend feature branch, and "boundary" = no mechanism
 of that class can honestly provide it (a governor at best, kern's wording).
 
@@ -628,7 +628,7 @@ core's most explicit specification.
 That core IS the feature set a minimal backend must deliver; everything
 below diverges. Sanity check against our API: `workload_ro`/`workload_rw`,
 `workload_env_allowlist`, `workload_hardening`, and description-driven
-config cover the whole overlap core today for the container backends.
+config cover the whole overlap core for the container backends.
 
 ### The non-overlap (where each wants to sit)
 
@@ -640,7 +640,7 @@ config cover the whole overlap core today for the container backends.
 | deny-audit / learning mode                                   | mxc (`learningModeLogging` deny-and-record vs `permissiveLearningMode` allow-all audit)   | OS access-check logging capability (Windows AppContainer lineage)                                                                       | not exposed by the workload API — candidate shape if denial debugging ever hurts; the Landlock/seccomp stacks have no equivalent (their violation monitors are ad-hoc observers, not OS audit)                                                   |
 | per-port publish from isolated netns                         | fence, sandlock (`allow_bind`)                                                            | reverse unix-socket bridge / Landlock BIND_TCP                                                                                          | medium: a `bridge-the-port` path per backend; only worth it if serving ever leaves podman                                                                                                                                                        |
 | syscall filtering                                            | kern (moby default, 35 escapes), container runtimes, sandlock, fence, srt                 | seccomp-bpf                                                                                                                             | free-ish via containers (already attach runtime default) ; a new filter generator is one more artifact to freeze/verify                                                                                                                          |
-| argv-level exec policy                                       | fence, clampdown sidecar, deepseek (grants)                                               | `SECCOMP_USER_NOTIF` supervisor + shim                                                                                                  | boundary-ish: a supervisor process, a versioned bootstrap plan and a pidfd watcher — the most involved class on the map; the workload API currently has no surface for it (a `workload_exec_policy` would be its hook point)                     |
+| argv-level exec policy                                       | fence, clampdown sidecar, deepseek (grants)                                               | `SECCOMP_USER_NOTIF` supervisor + shim                                                                                                  | boundary-ish: a supervisor process, a versioned bootstrap plan and a pidfd watcher — the most involved class on the map; the workload API has no surface for it (a `workload_exec_policy` would be its hook point)                               |
 | resource ceilings (honest memory limit)                      | containers (cgroups v2), kern (profiles), hakoniwa (systemd)                              | cgroups                                                                                                                                 | free in containers; governor-at-best in the Landlock/seccomp-notif stacks (sandlock: notif + SIGSTOP accounting) — the tradeoff sandlock/fence both called out                                                                                   |
 | GPU passthrough                                              | containers (`--device`), bwrap (`--dev-bind`)                                             | device nodes                                                                                                                            | our `workload_gpu` already maps 1:1 for both; Sandlock-style Landlock/seccomp stacks have **no GPU story** (kern: no VRAM cap in userspace is a boundary)                                                                                        |
 | SELinux relabel of mounts                                    | containers (podman `z,U`)                                                                 | kernel labeling                                                                                                                         | boundary — no bwrap/Landlock equivalent (`--exec-label` sets a process label at most); the static-binary runtimes sidestep relabeling entirely. Corroborates, not challenges, the container-tooling.md verdict that podman stays for serving     |
@@ -768,7 +768,7 @@ systemic gotchas repeated across the field.
 - **`LD_*` / `DYLD_*` sanitization is universal in harness-grade tools**
   (blocks write-then-exec library injection); fence applies it twice, even
   inside its Landlock wrappers. Cheapest adoption candidate for us: the
-  `workload_env_allowlist` forwarders currently do NOT strip `LD_*`.
+  `workload_env_allowlist` forwarders do NOT strip `LD_*`.
 
 ### proot / ptrace era
 

@@ -61,8 +61,8 @@ beside the session, not into it.
 
 Entry `data` is a persisted schema read back by a later version of this extension.
 Render from the fields that are present, degrade to "summary unavailable", and
-never assume a field exists — a session written by today's build is loaded by
-next month's.
+never assume a field exists — a session written by an earlier build is loaded by
+a later one.
 
 ## `FINDINGS.md` is not `PENDING.md`
 

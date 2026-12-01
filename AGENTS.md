@@ -151,7 +151,7 @@ and run the checks it lists when a docs change touches more than one file. The
 tooling (and d111, the record that adopted the standard) is the faster path
 when it is available; it is not a prerequisite.
 
-The checks that file lists are **mechanical now**: `./node-run.sh
+The checks that file lists are **mechanical**: `./node-run.sh
 docs/spec-check.mjs` (also a `./lint.sh` leg) decides the closed vocabularies,
 the required fields, the id spelling, the nesting rules and the d117 file/edge
 agreement, and prints `path: [code] sentence` per finding — the codes are
@@ -186,7 +186,7 @@ arguing with the gate.
 - **Markdown is oxfmt-canonical.** `./lint.sh` gates it (pinned in the shim,
   d137's rule for a gate whose output is its meaning) and
   `oxfmt --write '**/*.md'` is the fix. One one-shot reformat took the whole
-  tree there, vendored text included, so a formatted diff now means somebody
+  tree there, vendored text included, so a formatted diff means somebody
   wrote markdown the formatter disagrees with — not that the sweep is noisy.
   Write the prose, then let the formatter place it.
 - **The code inside documents is gated** (docs/d272, rules in

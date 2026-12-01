@@ -34,8 +34,8 @@ fronts llama-server backends, so pi's own llama.cpp binding is the right table
 for the same OpenAI surface rather than a guessed one. Upstream can revise it
 and this mirror has no tripwire: re-read that file before changing a value on a
 hunch, and re-measure the live gateway when it matters (the README's
-verification status records what was actually sent). The tests pin today's
-values so a silent local edit is caught.
+verification status records what was actually sent). The tests pin the
+transcribed values so a silent local edit is caught.
 
 ## Nothing is committed
 

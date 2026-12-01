@@ -20,7 +20,7 @@ hyper-specific deltas are below.
   `src/models.ts` (the same transcription the fleet's modelCompat makes,
   docs/d033) — upstream can revise its table and this mirror has no
   tripwire. Re-derive against that repo before changing any value here on
-  a hunch; the tests pin today's values so a silent local edit is caught.
+  a hunch; the tests pin the transcribed values so a silent local edit is caught.
 - **Efforts and thinking levels** come only from the published
   `reasoning_levels` enum. The ONE exception is the ON_OFF map for
   reasoning models with no enum (the vendor extension's map, fleet

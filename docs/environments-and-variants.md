@@ -75,7 +75,7 @@ GPU host (local inference only) — two serving processes, one concern each:
 whole `<uuid>` route to estige on host port **8080** (normal
 https port on the wire); behind it sits the tunnel namespace `/vpn` and
 nothing else — the host-allowlist route map is deleted (docs/d108), so the
-funnel is no longer a cloud-provider front for external clients.
+funnel is not a cloud-provider front for external clients.
 llama-swap holds
 LAN **9292**. The legacy local-inference port **18080** is **deprecated**
 with the two-instance squash — nothing listens on it.
@@ -106,7 +106,7 @@ So there is no llama-swap here at all: the host serves the tunnel only, via a
   allowlist role are gone). Neither node injects keys; clients keep the
   provider keys themselves.
   See [termux-serving.md](termux-serving.md) for the map of where the
-  termux serving documentation now lives.
+  termux serving documentation lives.
 
 ### wsl2 (nonfree-world, funnel-only usage)
 
@@ -172,8 +172,8 @@ is no peers-only llama-swap mode anymore).
 
 ## Shared support file
 
-`<unit>/lib/workload-runtime.mjs` (one hand copy per unit, docs/d113 — today only
-`coding-agent/`, docs/d119) is a **description-driven workload runner**: run
+`<unit>/lib/workload-runtime.mjs` (one hand copy per unit, docs/d113 — carried by
+`coding-agent/` alone, docs/d119) is a **description-driven workload runner**: run
 scripts declare _what_ they need and the tool renders _how_ for the active
 backend — rootless podman or rootful docker — It is
 the single place that detects the backend and computes `SCRIPT_DIR`

@@ -202,8 +202,11 @@ def main() -> None:
 		"no-new-privileges",
 		"--cap-drop",
 		"ALL",
+		# Bare --env forwards the launcher's own environment (podman): the key
+		# rides the chain step's env, never argv — argv is readable in /proc, the
+		# rule every other secret consumer in this tree already follows.
 		"--env",
-		f"TLALOCAYOTL_API_KEY={api_key}",
+		"TLALOCAYOTL_API_KEY",
 		"--entrypoint",
 		"llama-swap",
 		image,

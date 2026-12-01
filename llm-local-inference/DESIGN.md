@@ -31,7 +31,7 @@ owns the shape and the non-obvious mechanics. Serving models _this_ host
 cannot run itself is OUT of scope — relaying moved to
 `../estige` (the raw passthrough proxy), taking the former relay
 layers and the route to a remote host's GPU with it; llama-swap's own
-relay/proxy machinery is no longer exercised from here.
+relay/proxy machinery is not exercised from here.
 
 ## Shape
 
@@ -150,10 +150,10 @@ Copy unit = this folder alone (`docs/architecture.md`, docs/d113): it carries
 its own `lib/` copy — `log.mjs`/`log.py`, `artifact.mjs` +
 `canonical-json.mjs`, `host-capabilities.mjs`, and the data tables it reads
 (`07-model-entries.json`, `hf-manifests/`). The HF-cache provisioning and
-audit tooling that used to be the sibling `local-llm/` folder now lives FLAT in
+audit tooling that used to be the sibling `local-llm/` folder lives FLAT in
 this folder too (`CACHE-DESIGN.md` is its sub-spec), so there is no separate
 cache unit to reach into. It does NOT carry `cloud-providers.mjs`,
-`models.dev.api.json` or `route-probe.mjs` — the modules this unit no longer
+`models.dev.api.json` or `route-probe.mjs` — the modules this unit does not
 uses; they live only in the folders that still consume them
 (`../coding-agent` took the probe/facts modules in d039, the JSON fact table in
 d113). Must not import from a sibling runner folder.

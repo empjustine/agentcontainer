@@ -125,7 +125,7 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
   committed hf-manifest (BF16 → F16 → F32 → Q8_0) and validates every written
   filename against that manifest; a repo with no `mmproj-*.gguf` stays
   text-only automatically.
-- **`cache-type-v`**: omit (the implicit default is `f16`); set it to `q8_0` only for the models measured to tolerate it — today the `Qwen3.8`-family rows and the `gemma-4` **QAT** variants, never the plain `gemma-4` rows — and expect the drafter's cache to follow in the same flag stream. Keys are not a knob: no entry can quantize them (KLD).
+- **`cache-type-v`**: omit (the implicit default is `f16`); set it to `q8_0` only for the models measured to tolerate it — the `Qwen3.8`-family rows and the `gemma-4` **QAT** variants, never the plain `gemma-4` rows — and expect the drafter's cache to follow in the same flag stream. Keys are not a knob: no entry can quantize them (KLD).
 - **`ctx-size`** = omit. The window is the model's native `context_length`
   read from the GGUF header into `lib/gguf-facts.json` (d197), capped at 262144. `--fit on` in the `LLAMA_SERVER` macro reconciles a host that cannot
   hold it. Write the key only to pin a LOWER window for a host-specific reason.

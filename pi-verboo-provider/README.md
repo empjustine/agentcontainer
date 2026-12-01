@@ -79,7 +79,7 @@ AGENTS.md — the fleet keeps no cache of the listing (docs/d191).
 
 Network-free (injected fetch) and rule-pinning: the source contract, the
 auth-gated bearer, the no-price/no-maxTokens rules, the reasoning-object
-presence rule, and the committed artifacts — never today's lineup.
+presence rule, and the committed artifacts — never the live lineup.
 
 ## Base URL override
 

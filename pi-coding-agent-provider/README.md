@@ -75,7 +75,7 @@ What that entry can and cannot say, read as a per-model override rather than a
 provider policy:
 
 - **One exact model id at a time.** There is no provider-level `samplingParams`
-  and no wildcard, so "every call" means one entry per id in the catalog today.
+  and no wildcard, so "every call" means one entry per id in the catalog.
   openrouter's list is refetched and personalized from `GET /models/user`, so a
   model the key gains later stays on the standard tier until its id is added,
   and an id that leaves the catalog is ignored.

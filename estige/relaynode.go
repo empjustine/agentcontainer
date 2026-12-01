@@ -93,6 +93,14 @@ type relayConfig struct {
 	// forwards is the -L listener set (docs/d144), parsed from argv by
 	// main before this config is built. Empty means no forwarding.
 	forwards []forwardSpec
+	// proxyListen is the one seam on the relay's listen path: nil in every
+	// production assembly (relayConfigFromEnv leaves it unset and the relay
+	// binds cfg.proxyAddr itself). A test that needs to drive Serve's own
+	// death — the serve-error arm of runRelayNode's select — hands in a
+	// listener it holds, because closing it is the only way Serve returns
+	// while the context is still live. The same test style already sets
+	// forwards directly.
+	proxyListen net.Listener
 }
 
 // channelHeaders mints one fresh blind proof and pins the paired exit's
@@ -503,9 +511,15 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		return err
 	}
 	var lc net.ListenConfig
-	proxyLn, err := lc.Listen(runCtx, "tcp", cfg.proxyAddr)
-	if err != nil {
-		return fmt.Errorf("http proxy listen: %w", err)
+	// An injected listener (cfg.proxyListen, the one test seam) skips the
+	// bind; production always takes the bind below.
+	proxyLn := cfg.proxyListen
+	if proxyLn == nil {
+		var bindErr error
+		proxyLn, bindErr = lc.Listen(runCtx, "tcp", cfg.proxyAddr)
+		if bindErr != nil {
+			return fmt.Errorf("http proxy listen: %w", bindErr)
+		}
 	}
 	socksLn, err := lc.Listen(runCtx, "tcp", cfg.socksAddr)
 	if err != nil {
@@ -547,6 +561,15 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 	for i, spec := range cfg.forwards {
 		go c.serveForward(runCtx, forwardLns[i], spec)
 	}
+	// Both stop arms must leave the auxiliary listeners unbound: a port that
+	// survives the relay reads as "address already in use" to the next start
+	// of an in-process caller, hiding whichever bind actually refused.
+	closeAuxListeners := func() {
+		_ = socksLn.Close()
+		for _, ln := range forwardLns {
+			_ = ln.Close()
+		}
+	}
 
 	select {
 	case <-runCtx.Done():
@@ -556,10 +579,7 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		logLine(sevInfo, "[vpn-relay] signal received; draining %d live tunnel(s) (grace %s)", c.live.count(), drainGrace)
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(runCtx), drainGrace)
 		defer cancel()
-		_ = socksLn.Close()
-		for _, ln := range forwardLns {
-			_ = ln.Close()
-		}
+		closeAuxListeners()
 		go func() {
 			if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 				logLine(sevWarn, "[vpn-relay] drain: %v", err)
@@ -572,13 +592,9 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		return nil
 	case err := <-serveErr:
 		// The HTTP listener died on its own, so nothing else will close the
-		// forward listeners bound above: leaving them would keep every -L port
-		// bound after this function has returned (an in-process caller meets
-		// it as "address already in use" on the next start).
-		_ = socksLn.Close()
-		for _, ln := range forwardLns {
-			_ = ln.Close()
-		}
+		// listeners bound above — the shared close is the one place that
+		// keeps every -L port and the socks port from outliving the relay.
+		closeAuxListeners()
 		if errors.Is(err, http.ErrServerClosed) || strings.Contains(err.Error(), "use of closed network connection") {
 			return nil
 		}
@@ -856,14 +872,20 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 	}
 	ok := false
 	defer func() {
-		if !ok {
+		if !ok && s != nil {
 			_ = s.Close()
 		}
 	}()
 
+	// The carrier's name is read before the reassignment: innerChannel
+	// returns a nil stream on failure (docs/d188), so that branch must not
+	// touch s — a nil-interface call panics here, a second one inside the
+	// deferred close is process-fatal, and the handshake has already closed
+	// the carrier the warn names.
+	transport := s.transport()
 	s, err = c.innerChannel(dialCtx, s)
 	if err != nil {
-		logLine(sevWarn, "[vpn-relay] inner handshake failed on %s: %v", s.transport(), err)
+		logLine(sevWarn, "[vpn-relay] inner handshake failed on %s: %v", transport, err)
 		c.noteError(err)
 		return nil, err
 	}
@@ -963,10 +985,15 @@ func (c *relayNode) resumeDial(dialCtx context.Context, id string, recv uint64) 
 	}
 	ok := false
 	defer func() {
-		if !ok {
+		if !ok && s != nil {
 			_ = s.Close()
 		}
 	}()
+
+	// Same nil-guard as openTunnel: innerChannel hands back a nil stream on
+	// handshake failure (already closed by the handshake), and this deferred
+	// close runs in resume.go's detached reconnect goroutine, where a
+	// panic is process-fatal.
 	s, err = c.innerChannel(dialCtx, s)
 	if err != nil {
 		return nil, 0, err

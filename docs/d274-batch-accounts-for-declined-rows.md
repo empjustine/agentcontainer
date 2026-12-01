@@ -23,9 +23,7 @@ that remain. It changes no source's write pattern and adds no retention rule.
 Active. `agent-warehouse-spool-send.sh` measures its gain per target, keeps the
 rows it declined but could not hold in `<spool>.changed.ndjson`, and reads a
 producer revision as text; `agent-warehouse-daemon.mjs` keys a rewritten entry by
-that revision and syncs its spool append before acking. The append audit that
-produced this record is `.thinkrail/context/datalakehouse-append-audit.md`, whose
-measurements this record cites.
+that revision and syncs its spool append before acking.
 
 ## Problem
 

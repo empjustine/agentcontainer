@@ -45,12 +45,12 @@ taste.
 
 ## The surface: four verbs
 
-| tool         | the calls it composes                                                                                     | what it narrows                                                                                                                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tmux_spawn` | `new-session -d`, `set-option remain-on-exit`, `set-option history-limit`, `set-hook pane-died`, geometry | five commands and tmux's own `;`-escaping, undone as a unit when one fails; refuses an existing name so a retry after a cancelled call attaches instead of double-starting |
-| `tmux_send`  | `send-keys -l`, `send-keys <key>`, `load-buffer`/`paste-buffer -p`                                        | arbitrary text as JSON, through `execFile` with no shell — no quoting step to get wrong, one Enter rather than one per line                                                |
-| `tmux_read`  | `capture-pane -p -J -S -N`, `display -p '#{pane_dead} …'`                                                 | three calls and their combination become `{lines, dead, exit_code, command, cwd, cursor}`; called without a session it lists the sessions that way                         |
-| `tmux_wait`  | `wait-for <channel>`, or a `pane_dead` poll                                                               | a deadline that returns `{state: "exited" \| "timeout" \| "gone"}` instead of exit codes 0/124/1 plus a second call to learn the verdict                                   |
+| tool         | the calls it composes                                                                                     | what it narrows                                                                                                                                                                                                                          |
+| ------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tmux_spawn` | `new-session -d`, `set-option remain-on-exit`, `set-option history-limit`, `set-hook pane-died`, geometry | five commands and tmux's own `;`-escaping, undone as a unit when one fails; refuses an existing name so a retry after a cancelled call attaches instead of double-starting                                                               |
+| `tmux_send`  | `send-keys -l`, `send-keys <key>`, `load-buffer`/`paste-buffer -p`                                        | arbitrary text as JSON, through `execFile` with no shell — no quoting step to get wrong, one Enter rather than one per line                                                                                                              |
+| `tmux_read`  | `capture-pane -p -J -S -N`, `display -p '#{pane_dead} …'`                                                 | three calls and their combination become `{lines, dead, exit_code, command, cwd, cursor}`; called without a session it lists the sessions that way                                                                                       |
+| `tmux_wait`  | `wait-for <channel>`, or a `pane_dead` poll                                                               | a deadline that returns `{state: "exited" \| "timeout" \| "gone"}`, or `{state: "running", handle}` when the deadline loses the race with the tool's abort signal, instead of exit codes 0/124/1 plus a second call to learn the verdict |
 
 `tmux_send` covers fixed key sequences (`C-c`, `Escape`) as well as text. A bare
 key has no quoting hazard, so `bash` handles it fine; the reason both live in
@@ -140,7 +140,10 @@ A codemode script cannot implement either form: the sandbox has no timers, and a
 call still pending when the script ends is cancelled. Auto-backgrounding is
 therefore not a convenience: `tmux_wait` races its deadline and the tool's abort
 signal and returns `state: "running"` with a handle, and the pane lives on
-because it is tmux's child, not the script's. Two further constraints shape the
+because it is tmux's child, not the script's. The handle is that pane's own
+identity: a later `tmux_wait` arms its deadline against the handle instead of
+re-deriving the target, so an auto-backgrounded call costs one follow-up wait,
+not a second spawn-and-search. Two further constraints shape the
 surface — at most two codemode workers exist per pi process and a cancelled
 worker holds its slot until it exits, so a blocking wait starves the pool; and
 `state` must lead the result, because silent backgrounding is how an agent

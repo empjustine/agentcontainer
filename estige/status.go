@@ -22,7 +22,12 @@ import (
 // them. It is generous because the work is a streaming LLM response: a
 // restart during a long completion should let that completion finish rather
 // than truncate it (the v3 credential rotates by restart).
-const drainGrace = 20 * time.Second
+//
+// A var, not a const, for the same reason as tunnelKeepaliveInterval in
+// relay.go: the Shutdown-timeout warn in runRelayNode's drain arm is only
+// observable inside one grace, so the test that pins it shrinks the grace
+// instead of parking on a 20s clock.
+var drainGrace = 20 * time.Second
 
 // liveRegistry is every admitted session on one node: the pull side of
 // docs/d106's observability (status surface) and the drain's work list. Both

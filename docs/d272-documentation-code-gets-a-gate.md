@@ -122,9 +122,9 @@ commit, because a leg that lands red is wallpaper — the argument that took
 
 ## Verification record
 
-- `./node-run.sh docs/code-check.mjs .` reports the 60 findings the sweep fixed
-  and `clean` afterwards; the count is reproducible against the pre-change tree
-  by checking out its parent commit.
+- `./node-run.sh docs/code-check.mjs .` reports the findings the sweep fixed
+  and `clean` afterwards; the finding list is reproducible against the
+  pre-change tree by checking out its parent commit.
 - `./node-run.sh --test docs/tests/code-check.test.mjs` passes 20 cases, one per
   code plus the exemptions, the masking traps and the CLI exit statuses.
 - `./check-types.sh` is green: the gate is a JSDoc-typed `.mjs` in the tsc

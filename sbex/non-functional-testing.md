@@ -14,7 +14,7 @@ This file owns the **test strategy** for sbex's non-functional properties: which
 
 ## What is implemented, and what is not
 
-| Property                                            | Mechanism today                                                                                   | Testable now?                   |
+| Property                                            | Mechanism                                                                                         | Testable?                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------- |
 | HTTP connection ceiling + virtual threads           | `server.tomcat.max-connections/accept-count/connection-timeout`, `spring.threads.virtual.enabled` | Yes (config-bound slice)        |
 | MVC async executor                                  | `WebConfig`: core 2, max 8, queue 64                                                              | Yes                             |
@@ -87,7 +87,7 @@ These use the existing test stack: JUnit 5, Spring Boot test slices, Testcontain
 - **Per-job queues and breakers**: split queues and containers, per-type DLX/DLQ, the delivery limit and queue length limit, retry advice, the park/pause policy, replay as an operator action. Then `PoisonJobTest`, `BreakerPauseTest`, `DlqReplayTest`.
 - **Queue operations**: the console is a separate service/UI; its AC-QO suite (fixture counts, confirmed replay, purge refusal, bulk bounds, concurrent operators) is an API/UI test suite, not an application test. It needs a broker fixture and a role model before any of it can run.
 
-The tests named in those documents are the acceptance criteria; this file adds only the harness rules and the "which row is testable now" split.
+The tests named in those documents are the acceptance criteria; this file adds only the harness rules and the "which row is testable" split.
 
 ## Structured logging: the contract and its proof
 
@@ -116,7 +116,7 @@ The child JVM is the mechanism, not an accident: Logback is JVM-global, so a tes
 Two checks stay deliberately out of the default suite:
 
 - **End-to-end shipment**: run the built jar with the `json` profile and pipe stdout through `jq -e .` per line (plus "no line starts with whitespace"). It is a five-line smoke script for a host that runs the jar; the slice tests already assert the same encoder contract without a boot.
-- **Trace correlation**: `traceId`/`spanId` appear only when the OpenTelemetry starter of `observability.md` lands. Today the tests set MDC explicitly to prove the field path; the design's step 10 ("prove it end to end once") is the test to add with that dependency.
+- **Trace correlation**: `traceId`/`spanId` appear only when the OpenTelemetry starter of `observability.md` lands. The tests set MDC explicitly to prove the field path; the design's step 10 ("prove it end to end once") is the test to add with that dependency.
 
 **If logfmt were chosen instead**, the same tests apply with a different parser: one `key=value` line per event, values quoted/escaped so a newline cannot split it, and the exception as an escaped field. `logstash-logback-encoder` emits JSON only, so logfmt would need a small custom `Encoder` (or a carefully escaped `PatternLayout`) plus a parser in the test. There is no reason to carry two shapes: the container contract is JSONL, and a second encoder would be a second contract.
 

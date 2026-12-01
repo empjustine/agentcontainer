@@ -699,14 +699,14 @@ const server = http.createServer((req, res) => {
         // One transaction for the request, not one per row: outside an explicit
         // transaction every insert is its own commit, and a 2 020-row post spent
         // most of its 223 ms there. The durability point is the COMMIT, which is
-        // the same guarantee with a fraction of the writes.
+        // the same guarantee with a fraction of the writes — and the COMMIT
+        // rides the success path only: a finally over the same batch would
+        // commit the partial ledger and then mask the failing insert's own
+        // error with the COMMIT's (docs/d045's cause chain).
         try {
           if (sqliteDb !== null) { sqliteDb.exec("BEGIN"); }
-          try {
-            for (const item of fresh) { rememberSeen(item.key); }
-          } finally {
-            if (sqliteDb !== null) { sqliteDb.exec("COMMIT"); }
-          }
+          for (const item of fresh) { rememberSeen(item.key); }
+          if (sqliteDb !== null) { sqliteDb.exec("COMMIT"); }
         } catch (error) {
           // A failed ledger write is loud but not fatal: the rows are in the
           // spool, so the worst case is a replay that the warehouse absorbs.

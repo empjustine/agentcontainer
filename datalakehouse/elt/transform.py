@@ -53,14 +53,27 @@ def log(event: str, **kw):
 def read_batch(batch_dir: Path) -> tuple[dict, list[dict]]:
     """Read and verify one batch. A batch whose hash or count disagrees is corrupt."""
     manifest = json.loads((batch_dir / "manifest.json").read_text(encoding="utf-8"))
-    raw = zstd.ZstdDecompressor().decompress((batch_dir / "data.ndjson.zst").read_bytes())
+    compressed = (batch_dir / "data.ndjson.zst").read_bytes()
+    limit = int(manifest["payload_bytes"])
+    # The manifest's payload_bytes bounds the decompression BEFORE the hash
+    # can vouch for the archive — rejection, not allocation, is the failure
+    # mode. The declared size is checked first because decompress ignores
+    # max_output_size when a frame announces its own (larger) content size;
+    # an undeclared frame is bounded by max_output_size itself, which raises
+    # the moment the output passes the manifest's ceiling.
+    declared = zstd.frame_content_size(compressed)
+    if declared > limit:
+        raise SystemExit(
+            f"transform: declared payload {declared} bytes exceeds the manifest "
+            f"({limit}) in {batch_dir}"
+        )
+    raw = zstd.ZstdDecompressor().decompress(compressed, max_output_size=limit)
     if hashlib.sha256(raw).hexdigest() != manifest["payload_sha256"]:
         raise SystemExit("transform: payload hash mismatch in " + str(batch_dir))
     rows = [json.loads(line) for line in raw.splitlines() if line]
     if len(rows) != manifest["rows"]:
         raise SystemExit("transform: row count mismatch in " + str(batch_dir))
     return manifest, rows
-
 
 def stage(zone: Path, ledger: Path) -> int:
     """Append unseen batches to the ledger; return how many were new."""

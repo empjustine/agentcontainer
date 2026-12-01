@@ -63,7 +63,7 @@ shape serves both nodes:
 ```
 
 The old `type: "urn:…:error:<code>"` URN and a separate `code` member said the
-same thing twice; the type IS the bare cause token now (RFC 9457 resolves
+same thing twice; the type IS the bare cause token (RFC 9457 resolves
 relative type URIs, so this is a valid problem type). Classification is
 best-effort but the verbatim error is always attached as `raw`, and families
 that have one add a canonical, non-secret dump as `details` (operator-known
@@ -107,7 +107,7 @@ feasibility verdict there is the load-bearing part: Tailscale Funnel does
 support the WebSocket upgrade, so the tunnel is `CONNECT`-inside-`wss`. The
 trust-model table in d073 explains why the tunnel transports can drop the
 client's trust in the middle where the allowlist and authenticated relays
-cannot — and that table is the reason the reverse proxy is now deleted
+cannot — and that table is the reason the reverse proxy is deleted
 (docs/d108).
 
 Roles are named by network position, not protocol role (docs/d088): the
@@ -145,7 +145,7 @@ putting a second copy of the workload API in this unit, making `node`/`jq`
 prerequisites for a Go service, and forcing the operator to read shell to
 learn which credential a role reads.
 
-The boundary is now: the binary starts, the service manager supervises, the
+The boundary is: the binary starts, the service manager supervises, the
 package owns host integration. `vpn-exit.sh`, `vpn-relay.sh`,
 `lib/workload-runtime.sh` and `lib/workload-*.jq` are deleted, not wrapped. No
 config file grew in their place: the Termux runit `run` script sources
@@ -166,4 +166,4 @@ The container image survives (it is still the artifact for a container host),
 packaged from the host-built binary by `go run build.go` and launched by
 `go run run.go` (d236). The in-process launch does not: the operator runs it
 with their own service manager, or systemd unit. That is why the workload API is
-no longer a dependency of this unit — the frontmatter edge is gone.
+not a dependency of this unit — the frontmatter edge is gone.

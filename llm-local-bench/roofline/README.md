@@ -197,7 +197,7 @@ is not the one a decode leaderboard gives. Best arm per context, seconds per
   from the losing side.
 - **MTP pays about 2x, and loses exactly where the drafter outgrows the card.**
   Across the 92 speculative arms the median gain is 2.16x; the 14 losing arms are
-  the ones whose head plus draft KV no longer fits beside the target —
+  the ones whose head plus draft KV does not fit beside the target —
   26B-A4B-qat at 64k (816 MiB head, 224 MiB draft KV, a full card) runs at 0.30x.
   The draft KV grows with the context, so a head resident at 32k is not
   necessarily resident at 128k; the grid carries drafter_kv_mib to show which.

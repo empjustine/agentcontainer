@@ -18,12 +18,12 @@ The same tree adapts to every host without forking per-host copies.
 Generation is capability-driven on ONE axis: **can the host run LLM
 inference itself?** — if not, it consumes inference served elsewhere in the
 fleet. The second axis this goal originally named — **can the host reach
-cloud LLM APIs directly?** — no longer changes generated config: the host's
+cloud LLM APIs directly?** — does not change generated config: the host's
 own proxy environment decides where a request goes (`NODE_USE_ENV_PROXY=1`
 plus `HTTP(S)_PROXY`, docs/d074), and on a restricted network that proxy is
 the estige tunnel's loopback endpoint (docs/d108, docs/d188). The alternative
 this paragraph once left under study — a TLS-level VPN — is the deployed
-answer. The consequence is visible in code: capability detection now serves
+answer. The consequence is visible in code: capability detection serves
 generation only for local inference (`llm-local-inference/80-generate-config.mjs`), and `cloudReachable()` is
 left answering nothing that generation asks (docs/d072).
 
@@ -145,7 +145,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   `settings.json`. The requirement that survives is the second half of FR-U3
   (generators emit overrides only); how an operator scopes their own model
   list, if they choose to, is operator state in their own settings file and
-  nobody's contract. `settings.json` as committed today carries no such key,
+  nobody's contract. `settings.json` as committed carries no such key,
   which is correct, not an omission.
 
 - **FR-U4** — Credentials: vault secrets are loaded ONCE on the host (the
@@ -236,7 +236,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 - **NFR-2** — Loud failures over silent fallbacks: missing artifacts, stale
   paths, a failing vault, and unreachable upstreams surface as errors at the
   step that owns them. (A successful-but-EMPTY vault is the one deliberate
-  exception — the chain no longer detects it, docs/d046; consumers'
+  exception — the chain does not detect it, docs/d046; consumers'
   tolerate-missing-keys contract covers it downstream.)
 - **NFR-3** — Offline where possible: generation that needs no network
   (local serving, the proxy routing table) must work without one.

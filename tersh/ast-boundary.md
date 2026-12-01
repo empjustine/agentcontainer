@@ -41,7 +41,7 @@ earns a parse branch.
 
 Three of the four ended up on a bash grammar, and the two that did not are where
 the bypass histories live: Claude Code's prefix rules were reported to allow
-`safe-cmd && other-cmd` under `Bash(safe-cmd:*)`, and its docs now claim
+`safe-cmd && other-cmd` under `Bash(safe-cmd:*)`, and its docs claim
 operator-awareness for `&&` — a claim a prefix match cannot generalise to `;`,
 `|`, `||` or a substitution. Codex keeps string-level rules but pays for it with
 a lowering step and a curated safe-command fast path beside the policy.
@@ -60,7 +60,7 @@ different things and a character-level filter cannot tell them apart.
 
 ## The answer: nine node families
 
-| node family                                             | why it is load-bearing                                               | tersh today                                   |
+| node family                                             | why it is load-bearing                                               | tersh as landed                               |
 | ------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------- |
 | quote context (`raw_string`, `string`, unquoted `word`) | only an unquoted `$`, glob or backslash is live                      | refused by character spelling, not by context |
 | `command_substitution`, `process_substitution`          | runs a second program before the first sees an argument              | refused                                       |
@@ -68,7 +68,7 @@ different things and a character-level filter cannot tell them apart.
 | unquoted glob                                           | bash expands one word into N words; a tool call takes one            | refused                                       |
 | brace expansion in a `concatenation` (`{a,b}`)          | one token becomes several before argv exists                         | **not covered**                               |
 | `variable_assignment` prefix                            | the environment changes behaviour, including matching (`LC_ALL=C`)   | **not covered**                               |
-| control operators (`;`, `&&`, `                         |                                                                      | `, `                                          | `, `&`) | which commands run, in what order, or after the caller returns | `;`/`&&` accepted, the rest refused |
+| control operators (`;`, `&&`, `\|`, `\|\|`, `&`)        | which commands run, in what order, or after the caller returns       | `;`/`&&` accepted, the rest refused           |
 | redirection (`file_redirect`, heredoc)                  | a write that is not in argv; a heredoc body is the program itself    | only `2>/dev/null` accepted                   |
 | line continuation (`\` + newline)                       | stripped before tokenizing, so the parse can disagree with what runs | **not covered**                               |
 
