@@ -52,6 +52,35 @@ trained on bash and pwsh keeps a familiar, composable surface
 [d156](../docs/d156-shmode-a-closed-shell.md)) instead of a read/write/edit/grep/find
 vocabulary, and the surface is closed at the same time.
 
+## What earns a tool
+
+A tool earns its place by being **narrower** than the shell verb it replaces, and
+the test has three parts: a shell line loses nothing while its argv is fixed and
+its result is text to eyeball, and it loses something when the argument is
+arbitrary text, when the result is data a script branches on, or when the step is
+compound and must undo itself on failure. `tmux_send` narrows — one JSON string
+instead of an argv through a shell — so it passes; `bash` does not narrow and is
+not asked to.
+
+The corollary is what keeps a surface closed over time: **an interpreter wrapper
+is excluded by construction**, because its contract is exactly as broad as the
+shell's and broader in practice (fs, net, `child_process` reimplement the shell it
+claims to replace). The roster already rules this way — `surface.json` lists
+`python`, `node`, `deno`, `bun`, `perl`, `ruby`, `awk` as one family whose reason
+is "a language runtime is exec by construction: the corpus lists shell and
+file-write for nearly every interpreter, and no filter over its syntax is
+verifiable". A tool named `node_eval` would be that family wearing a tool name.
+
+The legitimate neighbour is the opposite motion: a **code mode** whose runtime is
+_smaller_ than the language it borrows — no fs, no net, no timers, tool calls over
+the host bridge — which is [d152](../docs/d152-pymode-a-python-code-mode-extension.md)'s
+pymode, a sibling of `codemode` rather than a bash alternative. `bash` stays the
+one deliberately broad verb, because its intent reads as itself in the transcript
+where an opaque source blob does not.
+
+[pi-tmux](../pi-tmux/README.md) is the worked example of the split: four verbs
+that narrow, a bash half that does not need to.
+
 ## Status
 
 Draft — research only. No runtime exists. What exists is the decided surface
