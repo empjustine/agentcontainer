@@ -1,7 +1,12 @@
 {
 	"repo": "poolside/Laguna-XS-2.1-GGUF",
 	"commit": "1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6",
-	"fetched_at": "2026-11-28T01:50:15+00:00",
+	"gguf": {
+		"total": 33442617088,
+		"totalFileSize": 66930226304,
+		"architecture": "laguna"
+	},
+	"fetched_at": "2026-12-01T17:19:11+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

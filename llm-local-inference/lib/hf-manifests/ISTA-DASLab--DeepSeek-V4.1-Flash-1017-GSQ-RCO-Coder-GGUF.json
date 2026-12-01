@@ -1,7 +1,11 @@
 {
 	"repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF",
 	"commit": "54229d38d588a66d1c6cff08af7b281b9326c656",
-	"fetched_at": "2026-11-28T01:50:10+00:00",
+	"gguf": {
+		"total": 196613849600,
+		"totalFileSize": 110595290816
+	},
+	"fetched_at": "2026-12-01T17:19:03+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

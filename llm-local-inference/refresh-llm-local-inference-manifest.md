@@ -77,12 +77,17 @@ fragment; stderr carries one `candidate` record per row and a `recommended`
 line, with the same rules curation applies — so a row says whether it will be
 visible, the share of the 16 GiB card it claims, its parameter count, the
 projector the repo ships, the drafter and span macro it would imply, whether the
-bytes are already cached, and the Hub card:
+bytes are already cached, and the Hub card. One `params estimate` record per repo
+says where that count came from (docs/d276): `source` is `measured`, `ladder` or
+`mixed`, `spread` is the widest disagreement among the witnesses, and `excluded`
+names the files the outlier gate refused — so a repo whose shard group carries an
+n-gram table beside the weights reports a wide band instead of a quiet wrong
+number:
 
 ```sh
 ./node-run.sh llm-local-inference/20-propose-entries.mjs 2>&1 >/dev/null |
   jq -r 'select(.msg == "candidate")
-         | "\(.entry)	\(.verdict)	\(.gib)GiB	\(.paramsB // "?")B	\(.projector)	\(.drafter // "-")"'
+         | "\(.entry)	\(.verdict)	\(.gib)GiB	\(.paramsB // "?")B \(.paramsSource)	\(.projector)	\(.drafter // "-")"'
 ```
 
 The repo's card under `model-cards/<org>/<repo>.md` (mirrored by

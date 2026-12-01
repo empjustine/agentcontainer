@@ -34,10 +34,12 @@ quants) costs one blob. A fit check must use the deduped number, which is why
 the oids come from the repo manifests rather than a sum of file sizes.
 
 After the download pass the same run records lib/gguf-facts.json from the
-provisioned bytes — every served file's architecture and header context_length,
-pruned to the served set and normalized (sorted keys, ints, no timestamp) so a
-rerun rewrites the same bytes and the diff shows only facts that MOVED
-(docs/d197). WHY here and not in its own step (docs/d254): the fact writer's only
+provisioned bytes — every served file's architecture, header context_length and
+parameter count (summed over a split model's shards), pruned to the served set
+and normalized (sorted keys, ints, no timestamp) so a rerun rewrites the same
+bytes and the diff shows only facts that MOVED (docs/d197). The count is the
+measurement behind the size estimate (docs/d276): it is read here because here
+is where the bytes are. WHY here and not in its own step (docs/d254): the fact writer's only
 failure mode is "served file not cached", which is this step's postcondition
 re-checked by a second tool — an ordering no code could enforce.
 
@@ -182,12 +184,25 @@ def build_facts():
     for repo, filenames in sorted(served_files().items()):
         per_file = {}
         for filename in sorted(filenames):
-            path = gguf_header.cached_file(repo, filename)
-            got = gguf_header.header_facts(path) if path else None
-            if got is None:
-                missing.append((repo, filename))
+            # A split model's count is the sum over its shards: llama.cpp splits by
+            # tensor, so shard 1 alone holds a slice of the weights (lib/gguf_header.py
+            # shard_group). A missing shard leaves the count out rather than short.
+            group = gguf_header.shard_group(filename)
+            headers = {}
+            for shard in group:
+                path = gguf_header.cached_file(repo, shard)
+                got = gguf_header.header_facts(path) if path else None
+                if got is None:
+                    missing.append((repo, shard))
+                    continue
+                headers[shard] = got
+            if not headers:
                 continue
-            per_file[filename] = got
+            head = headers[group[0]] if group[0] in headers else next(iter(headers.values()))
+            fact = {"arch": head["arch"], "ctx-native": head["ctx-native"]}
+            if len(headers) == len(group) and all("params" in h for h in headers.values()):
+                fact["params"] = sum(h["params"] for h in headers.values())
+            per_file[filename] = fact
         if not per_file:
             continue
         uniform = len({(v["arch"], v["ctx-native"]) for v in per_file.values()}) == 1

@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/GLM-4.7-Flash-GGUF",
 	"commit": "0d32489ecb9db6d2a4fc93bd27ef01519f95474d",
-	"fetched_at": "2026-11-28T01:50:17+00:00",
+	"gguf": {
+		"total": 29943393920,
+		"totalFileSize": 17165033824,
+		"architecture": "deepseek2"
+	},
+	"fetched_at": "2026-12-01T17:19:14+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

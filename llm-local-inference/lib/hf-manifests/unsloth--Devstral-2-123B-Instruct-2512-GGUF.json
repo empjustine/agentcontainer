@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/Devstral-2-123B-Instruct-2512-GGUF",
 	"commit": "1f2bfbe35f7f9071d9b318374bf5eeffefab4459",
-	"fetched_at": "2026-11-28T01:50:16+00:00",
+	"gguf": {
+		"total": 125025988608,
+		"totalFileSize": 46968709344,
+		"architecture": "llama"
+	},
+	"fetched_at": "2026-12-01T17:19:13+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

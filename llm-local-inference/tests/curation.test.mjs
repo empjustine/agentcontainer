@@ -325,7 +325,11 @@ test("the proposal carries the verdicts the flow would apply", () => {
 		assert.equal(byQuant.get("Q4_K_M")?.verdict, "visible");
 		const visible = byQuant.get("Q4_K_M");
 		assert.equal(visible?.projector, "mmproj-BF16.gguf");
-		assert.equal(visible?.paramsB, 10);
+		// The count is the weighted pool, not one file's reading: the 20 GB BF16 build
+		// says 10B exactly and the 6 GB Q4_K_M says 9.7B at its tabulated rate, so the
+		// offer carries their blend (docs/d276).
+		assert.ok(Math.abs((visible?.paramsB ?? 0) - 10) < 0.2, `${visible?.paramsB}`);
+		assert.equal(visible?.paramsSource, "ladder", "no facts and no Hub block here");
 		assert.equal(visible?.macro, null, "no family macro matches a fixture name");
 		assert.equal(visible?.cached, false, "the fixture hub is empty");
 		assert.equal(visible?.ctxNative, null, "no facts yet — 40-provision-models.py records them");

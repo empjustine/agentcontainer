@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF",
 	"commit": "87ce15810931a270f165e5e50439cd446f6b4ba5",
-	"fetched_at": "2026-11-28T01:50:16+00:00",
+	"gguf": {
+		"total": 284334578519,
+		"totalFileSize": 86867807104,
+		"architecture": "deepseek4"
+	},
+	"fetched_at": "2026-12-01T17:19:12+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
