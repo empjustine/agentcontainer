@@ -667,7 +667,19 @@ const server = http.createServer((req, res) => {
           // every append, the next write creates a fresh spool and the daemon follows the
           // rotation with no signal. A persistent fs.createWriteStream would keep writing
           // the renamed inode and silently break the sender's delete-after-consume.
-          fs.appendFileSync(spool, lines, { mode: 0o600 });
+          //
+          // WHY fdatasync before the ack: appendFileSync only reaches the page
+          // cache, so a power loss could leave the key durable in the ledger and
+          // the row gone from the spool — a permanent loss the replay would then
+          // be answered as a duplicate. One sync per request covers the whole
+          // batch, which is the cost of a durable ack and not one per row.
+          const fd = fs.openSync(spool, "a", 0o600);
+          try {
+            fs.writeSync(fd, lines);
+            fs.fdatasyncSync(fd);
+          } finally {
+            fs.closeSync(fd);
+          }
         } catch (error) {
           process.stderr.write(
             "agent-warehouse-daemon: cannot append to " + spool + ": " +
@@ -683,9 +695,22 @@ const server = http.createServer((req, res) => {
         // answered as a duplicate. A ledger write that fails after a successful
         // append is the safe direction (a replay may duplicate the spool line,
         // and the warehouse's first-write-wins absorbs it).
+        //
+        // One transaction for the request, not one per row: outside an explicit
+        // transaction every insert is its own commit, and a 2 020-row post spent
+        // most of its 223 ms there. The durability point is the COMMIT, which is
+        // the same guarantee with a fraction of the writes.
         try {
-          for (const item of fresh) { rememberSeen(item.key); }
+          if (sqliteDb !== null) { sqliteDb.exec("BEGIN"); }
+          try {
+            for (const item of fresh) { rememberSeen(item.key); }
+          } finally {
+            if (sqliteDb !== null) { sqliteDb.exec("COMMIT"); }
+          }
         } catch (error) {
+          // A failed ledger write is loud but not fatal: the rows are in the
+          // spool, so the worst case is a replay that the warehouse absorbs.
+          try { if (sqliteDb !== null) { sqliteDb.exec("ROLLBACK"); } } catch { /* no transaction */ }
           process.stderr.write(
             "agent-warehouse-daemon: cannot record dedupe keys: " +
               messageOf(error) + "\n",
