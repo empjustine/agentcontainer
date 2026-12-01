@@ -1,7 +1,12 @@
 {
 	"repo": "LiquidAI/LFM2.5-2.6B-GGUF",
 	"commit": "e7caca5d835a3901a8e0d63e94009429bafafdfc",
-	"fetched_at": "2026-11-28T01:50:12+00:00",
+	"gguf": {
+		"total": 2697198592,
+		"totalFileSize": 5403158528,
+		"architecture": "lfm2"
+	},
+	"fetched_at": "2026-12-01T17:19:06+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

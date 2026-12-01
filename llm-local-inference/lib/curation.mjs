@@ -18,9 +18,11 @@ import {
 	FULL_PRECISION_BYTES_PER_PARAM,
 	FULL_PRECISION_NAME_RE,
 	GGUF_SHARD_RE,
+	QUANT_TOKEN_RE,
 	allShards,
 	fullPrecisionTag,
 	mainGgufSizes,
+	quantBitsPerWeight,
 } from "./model-entries.mjs";
 
 /**
@@ -136,7 +138,7 @@ export function mmprojRank(path) {
  * This is the ONE home of vision capability: a per-entry `mmproj` key drifted
  * (2 of gemma-4-12b's 21 entries carried it) because the capability is a repo
  * fact, not a quant fact (docs/d197).
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
@@ -194,7 +196,7 @@ export function indexImageTokens(entries) {
  * a comma list of these paths (docs/d210), so no per-entry alias encoding or
  * cache symlink is involved (docs/d197).
  * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @returns {string[]} repo-relative shard paths in serving order
@@ -237,7 +239,7 @@ export function entryShards(m, manifests, libDir) {
  * repo's Engram GGUF: the manifest is committed truth, so any other miss is a
  * typo or a stale entry, never a host state (docs/d197).
  * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache (main owns it)
  * @param {string} libDir this folder's own lib/
  * @param {Map<string, {min: number, max: number}>} imageTokens repo -> budget
@@ -372,8 +374,19 @@ export const CTX_FALLBACK = 65_536;
  * header fact, which is how "marketing" 256K claims leaked into the manifest
  * (docs/d197).
  * @type {Record<string, Fact|{files: Record<string, Fact>}>}
- * @typedef {{arch?: string, "ctx-native"?: number}} Fact
+ * @typedef {{arch?: string, "ctx-native"?: number, params?: number}} Fact
  */
+/**
+ * lib/gguf-facts.json — the header facts read once from the provisioned bytes.
+ * One loader, because two tools read it in the same run: 30-curate.mjs's display
+ * rules and 20-propose-entries.mjs's offer (docs/d197). `params` is the measured
+ * parameter count, summed over a split model's shards (docs/d276).
+ * @param {string} libDir this folder's own lib/
+ * @returns {Record<string, Fact|{files: Record<string, Fact>}>}
+ */
+export function loadGgufFacts(libDir) {
+	return JSON.parse(readFileSync(join(libDir, "gguf-facts.json"), "utf-8"));
+}
 /**
  * @param {Record<string, Fact|{files: Record<string, Fact>}>} ggufFacts the
  *   committed GGUF header facts (read by main)
@@ -395,11 +408,11 @@ export function factsCtxNative(ggufFacts, m) {
  * Throws when the manifest is absent: a repo with no manifest is a model entry
  * whose files nothing can vouch for. The cache is the RUN's (main creates it),
  * so a second run never answers from a previous one.
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
- * @returns {{commit: string|null, files: Array<{path: string, size: number}>}}
+ * @returns {Manifest}
  */
 export function repoManifest(manifests, libDir, repo) {
 	const cached = manifests.get(repo);
@@ -409,10 +422,17 @@ export function repoManifest(manifests, libDir, repo) {
 	const manifestPath = join(libDir, "hf-manifests", `${repo.replace("/", "--")}.json`);
 	try {
 		const parsed = JSON.parse(readFileSync(manifestPath, "utf-8"));
+		/** @type {Manifest} */
 		const manifest = {
 			commit: typeof parsed.commit === "string" ? parsed.commit : null,
 			files: parsed.files,
 		};
+		// The Hub's parse travels with the files it describes: it is one input to
+		// the parameter count, and a manifest republished without it must not keep
+		// answering from the previous one (docs/d276).
+		if (parsed.gguf !== undefined) {
+			manifest.gguf = parsed.gguf;
+		}
 		manifests.set(repo, manifest);
 		return manifest;
 	} catch (err) {
@@ -424,7 +444,7 @@ export function repoManifest(manifests, libDir, repo) {
 }
 
 /**
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
@@ -435,35 +455,98 @@ export function repoGgufSizes(manifests, libDir, repo) {
 }
 
 /**
- * Total parameter count, in billions, derived from a repo's main full-precision
- * GGUF bytes: FULL_PRECISION_BYTES_PER_PARAM turns the file size into the count,
- * so per-tag metadata needs no second source. Every tag yields the same count by
- * construction, so the first full-precision file a repo lists wins. Returns null
- * when the repo ships no such file. One fallback exists: repos that ship a bare
- * F16 build with no quant tag in the name (Spark's root upload) instead of an
- * F16-suffixed file — without it the small-model rules could not see them at
- * all. That proxy is the repo's LARGEST main GGUF and nothing else: full
- * precision is the biggest file a repo publishes, so a smaller untagged file is
- * an auxiliary, and the largest tagged file is a quant.
- * @param {Map<string, number>} sizes from mainGgufSizes
- * @returns {number|null}
+ * One repo's committed manifest (lib/hf-manifests/<org>--<repo>.json) — the ONE
+ * shape every consumer of a manifest reads. `gguf` is the Hub's own parse of one
+ * file in the repo, recorded by 10-fetch-hf-manifests.py: `total` is that file's
+ * exact parameter count, `totalFileSize` names WHICH file it came from, and the
+ * pair is only usable when the size lands on a weights group (docs/d276).
+ * @typedef {{commit: string|null, files: Array<{path: string, size: number}>, gguf?: {total?: number, totalFileSize?: number, architecture?: string}}} Manifest
  */
-export function totalParamsB(sizes) {
-	// The heuristic every branch reads: a repo's full-precision upload is its
-	// LARGEST main GGUF. 2 bytes per parameter is the lightest full precision
-	// there is, so a smaller file is a quant, a side build, or an auxiliary — and
-	// the three readings that need no name at all (totals, not guesses):
-	//  - a `dflash`/`dspark`/MTP side build carries a full-precision tag but is
-	//    never the biggest file, which is the guard the name filters cannot be;
-	//  - an untagged auxiliary (a projector named "<model>-mmproj-bf16.gguf",
-	//    which the `mmproj-` prefix exclusion misses) is never read as weights —
-	//    one sized a 27B repo as 0B and cut its ladder (docs/d202). The named
-	//    sidecars (`imatrix`, the n-gram/Engram table) never reach this loop at
-	//    all: mainGgufSizes drops them, so their size cannot even be a candidate
-	//    for "largest" (docs/d238);
-	//  - the negated quant vocabulary below cannot be complete (it never named
-	//    Q1_0), and it does not have to be: a 1-bit build is never the biggest
-	//    file in its repo.
+
+/**
+ * @typedef {Map<string, Manifest>} ManifestCache
+ */
+
+/**
+ * A repo's parameter count with the evidence behind it, so a reader can tell a
+ * measurement from an estimate without opening a manifest (docs/d276).
+ * @typedef {{paramsB: number|null, source: "measured"|"ladder"|"mixed"|null, spread: number|null, excluded: string[]}} ParamsEstimate
+ */
+
+/**
+ * How far a witness may sit from the pooled answer, beyond its OWN measured
+ * noise, before it is an outlier. 20% is the widest agreement the fleet's own
+ * ladders show where the recipes are standard (docs/d276). A witness is
+ * therefore gated at `PARAMS_OUTLIER_TOLERANCE + its own spread`: a `UD-*` rate
+ * that moves 54% across repos is not an outlier for being 40% off, and a `Q8_0`
+ * that moves 2% is.
+ * @type {number}
+ */
+export const PARAMS_OUTLIER_TOLERANCE = 0.2;
+
+/**
+ * One file's, or the Hub's, reading of the parameter count, with the two numbers
+ * that decide its vote: `weight` (how much it counts) and `noise` (how far off it
+ * is expected to be, which widens its outlier gate).
+ * @typedef {{label: string, paramsB: number, weight: number, noise: number}} Witness
+ */
+
+/**
+ * @param {number} spread a tag's measured cross-repo spread
+ * @returns {number} the vote a tabulated bpw casts: a tag whose files land within
+ *   2% of each other is nearly a measurement (0.83), one that varies by half its
+ *   own value is a weak witness (0.17)
+ */
+function tabulatedWeight(spread) {
+	return 1 / (1 + 10 * spread);
+}
+
+/**
+ * Every quant's own estimate of the parameter count: `bytes × 8 ÷ bpw`.
+ * @param {Map<string, number>} sizes from mainGgufSizes
+ * @returns {Witness[]}
+ */
+function quantWitnesses(sizes) {
+	/** @type {Witness[]} */
+	const witnesses = [];
+	for (const [key, bytes] of sizes) {
+		const rate = quantBitsPerWeight(key);
+		if (rate === null) {
+			continue;
+		}
+		witnesses.push({
+			label: key,
+			paramsB: (bytes * 8) / rate.bpw / 1e9,
+			// A spelled bpw is that repo's own measurement of this file.
+			weight: rate.spelled ? 1 : tabulatedWeight(rate.spread),
+			noise: rate.spread,
+		});
+	}
+	return witnesses;
+}
+
+/**
+ * The full-precision reading, kept as a witness rather than the answer.
+ *
+ * The rule every branch reads: a repo's full-precision upload is its LARGEST
+ * main GGUF. 2 bytes per parameter is the lightest full precision there is, so a
+ * smaller file is a quant, a side build, or an auxiliary — and the three
+ * readings that need no name at all (totals, not guesses):
+ *  - a `dflash`/`dspark`/MTP side build carries a full-precision tag but is
+ *    never the biggest file, which is the guard the name filters cannot be;
+ *  - an untagged auxiliary (a projector named "<model>-mmproj-bf16.gguf",
+ *    which the `mmproj-` prefix exclusion misses) is never read as weights —
+ *    one sized a 27B repo as 0B and cut its ladder (docs/d202). The named
+ *    sidecars (`imatrix`, the n-gram/Engram table) never reach this loop at
+ *    all: mainGgufSizes drops them, so their size cannot even be a candidate
+ *    for "largest" (docs/d238);
+ *  - the negated quant vocabulary below cannot be complete (it never named
+ *    Q1_0), and it does not have to be: a 1-bit build is never the biggest
+ *    file in its repo.
+ * @param {Map<string, number>} sizes from mainGgufSizes
+ * @returns {Witness|null}
+ */
+function fullPrecisionWitness(sizes) {
 	const largest = Math.max(0, ...sizes.values());
 	for (const [key, bytes] of sizes) {
 		if (bytes !== largest) {
@@ -473,17 +556,167 @@ export function totalParamsB(sizes) {
 		const bytesPerParam =
 			tag === null ? undefined : FULL_PRECISION_BYTES_PER_PARAM[tag];
 		if (bytesPerParam !== undefined) {
-			return bytes / bytesPerParam / 1e9;
+			return { label: key, paramsB: bytes / bytesPerParam / 1e9, weight: 1, noise: 0 };
 		}
 		// A bare F16 build with no quant tag in the name (Spark's root upload,
-		// reported label-only by 10-fetch-hf-manifests.py): without it the small-model
-		// rules could not see that repo at all. The name must still carry no tag,
-		// or a full-precision spelling the endsWith test misses would be read as
-		// 2-byte weights whatever it is.
-		const base = (key.split("/").pop() ?? "").replace(/\.gguf$/i, "");
+		// reported label-only by 10-fetch-hf-manifests.py): without it a repo whose
+		// weights carry no tag at all could not be seen. This is a NAME-LESS reading,
+		// so it votes last and its gate is the widest (Spark's 3.42 GB upload is not
+		// 2-byte weights: it reads 1.71 B where the tensor table says 1.976 B).
+		const name = key.split("/").pop() ?? "";
+		const base = name.replace(/\.gguf$/i, "");
 		if (FULL_PRECISION_NAME_RE.test(base)) { continue; }
 		if (/[.-](UD-|IQ[1-4]_|Q[2-8]_|TQ[1-2]_|NVFP4|MXFP4|FP8)/i.test(base)) { continue; }
-		return bytes / 2 / 1e9;
+		// A name that carries a QUANT token is a quant, whatever the negated list
+		// above missed (Q1_0, IQ9_XXS): only a name with no token at all is the bare
+		// upload this fallback exists for.
+		if ([...name.matchAll(QUANT_TOKEN_RE)].length > 0) { continue; }
+		return { label: key, paramsB: bytes / 2 / 1e9, weight: 0.15, noise: 0.2 };
+	}
+	return null;
+}
+
+/**
+ * The Hub's own tensor count — ONE witness, never the authority (docs/d276).
+ *
+ * It is exact when `totalFileSize` resolves to a weights group. It is the wrong
+ * quantity entirely when it resolves to a sidecar: ISTA-DASLab's Coder publish
+ * their Engram table as shard 6, so the Hub parsed 110.6 GB holding 196.6 B
+ * parameters of lookup table, not the 551.9 B transformer. The Hub, like a repo
+ * owner, can pick the wrong GGUF — hence the size match, and hence one vote.
+ * @param {Manifest["gguf"]} gguf the manifest's recorded Hub block
+ * @param {Map<string, number>} sizes from mainGgufSizes
+ * @returns {Witness|null}
+ */
+function hubWitness(gguf, sizes) {
+	const total = gguf?.total;
+	const fileSize = gguf?.totalFileSize;
+	if (typeof total !== "number" || typeof fileSize !== "number") {
+		return null;
+	}
+	if (![...sizes.values()].some((bytes) => bytes === fileSize)) {
+		return null;
+	}
+	return { label: "hub.gguf.total", paramsB: total / 1e9, weight: 0.6, noise: 0.05 };
+}
+
+/**
+ * The plain median, not a weighted one: a UD ladder re-tunes its mix per model,
+ * and weighting the centre would let one confident rate outvote the repository
+ * it belongs to. The weights decide how much a survivor contributes to the
+ * answer, never where the gate is drawn.
+ * @param {Witness[]} witnesses
+ * @returns {number}
+ */
+function medianOf(witnesses) {
+	const sorted = witnesses.map((w) => w.paramsB).sort((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+	return sorted.length % 2 === 0
+		? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
+		: (sorted[middle] ?? 0);
+}
+
+/**
+ * @param {Witness[]} witnesses
+ * @returns {number} the count the surviving votes average to, weighted
+ */
+function weightedMean(witnesses) {
+	const weight = witnesses.reduce((sum, w) => sum + w.weight, 0);
+	const total = witnesses.reduce((sum, w) => sum + w.paramsB * w.weight, 0);
+	return weight === 0 ? 0 : total / weight;
+}
+
+/**
+ * @param {{paramsB: number}[]} witnesses
+ * @param {number} around the count to measure the spread against
+ * @returns {number|null} the widest relative deviation, or null with no witness
+ */
+function spreadAround(witnesses, around) {	if (witnesses.length === 0) {
+		return null;
+	}
+	return Math.max(...witnesses.map((w) => Math.abs(w.paramsB / around - 1)));
+}
+
+/**
+ * A repo's parameter count, from the best evidence it leaves behind (docs/d276).
+ *
+ * Three sources, ranked: the count MEASURED from a provisioned GGUF header
+ * (lib/gguf_header.py sums a split model's shard shapes — exact, and about the
+ * bytes that serve); else the weighted pool of per-file estimates, the
+ * full-precision reading and the Hub's count among them, with the outliers named
+ * rather than averaged in; else nothing, and the repo stays unsized (docs/d170).
+ *
+ * WHY a pool and not one file: a repo's full-precision upload exists in 29 of the
+ * 50 listed repos, so the old single-file rule could not size the 21 releases
+ * that ship quants only — where a ladder of quants is the whole evidence there
+ * is. And WHY not simply the biggest quant: a UD recipe re-tunes its mix per
+ * model, so one quant's rate is a witness, not a measurement (docs/d276).
+ * @param {ManifestCache} manifests the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @param {string} repo "org/repo"
+ * @param {Record<string, any>} facts lib/gguf-facts.json
+ * @returns {ParamsEstimate}
+ */
+export function repoParamsEstimate(manifests, libDir, repo, facts) {
+	const manifest = repoManifest(manifests, libDir, repo);
+	const sizes = mainGgufSizes(manifest.files);
+	const witnesses = [
+		...quantWitnesses(sizes),
+		fullPrecisionWitness(sizes),
+		hubWitness(manifest.gguf, sizes),
+	].filter((witness) => witness !== null);
+	const measured = factsParams(facts, repo);
+	if (measured !== null) {
+		// Exact, so it needs no pool: the witnesses only say whether the served bytes
+		// still look like the model the count was read from.
+		return {
+			paramsB: measured,
+			source: "measured",
+			spread: spreadAround(witnesses, measured),
+			excluded: [],
+		};
+	}
+	if (witnesses.length === 0) {
+		return { paramsB: null, source: null, spread: null, excluded: [] };
+	}
+	const pooled = medianOf(witnesses);
+	// The gate is per-witness: its own measured noise widens it, so a UD rate that
+	// moves 54% across repos is not an outlier for being 40% off, while a Q8_0 that
+	// moves 2% is.
+	const survivors = witnesses.filter(
+		(witness) =>
+			Math.abs(witness.paramsB / pooled - 1) <=
+			PARAMS_OUTLIER_TOLERANCE + witness.noise,
+	);
+	const survivorsKeepHub = survivors.some((w) => w.label.startsWith("hub."));
+	const survivorsKeepQuant = survivors.some((w) => !w.label.startsWith("hub."));
+	const paramsB = weightedMean(survivors);
+	return {
+		paramsB,
+		source: survivorsKeepHub && survivorsKeepQuant ? "mixed" : "ladder",
+		spread: spreadAround(survivors, paramsB),
+		excluded: witnesses
+			.filter((witness) => !survivors.includes(witness))
+			.map((witness) => witness.label),
+	};
+}
+
+/**
+ * The parameter count measured from the served files' headers, or null when the
+ * facts file has none for this repo. A repo whose served files disagree drops to
+ * a per-file map, and the count is the same for every quant — so the first entry
+ * that carries one answers for the repo (docs/d197, d276).
+ * @param {Record<string, any>} ggufFacts lib/gguf-facts.json
+ * @param {string} repo "org/repo"
+ * @returns {number|null}
+ */
+export function factsParams(ggufFacts, repo) {
+	const fact = ggufFacts[repo];
+	const candidates = [fact, ...Object.values(fact?.files ?? {})];
+	for (const candidate of candidates) {
+		if (typeof candidate?.params === "number" && candidate.params > 0) {
+			return candidate.params / 1e9;
+		}
 	}
 	return null;
 }
@@ -502,21 +735,25 @@ export function totalParamsB(sizes) {
  * full-precision copy has to hold somewhere. For a MoE it overstates the VRAM
  * penalty — a 35B-A3B streams from RAM with a 3B active slice, so it serves
  * fine on a card the estimate calls full — which is why the second rule keeps a
- * ladder rather than demanding every entry fit (docs/d202). Repos the manifests
- * cannot size keep every entry they publish: unsized keeps, never guesses.
+ * ladder rather than demanding every entry fit (docs/d202). A repo nothing can
+ * size keeps every entry it publishes: unsized keeps, never guesses (docs/d170).
+ * Where the count comes from — a measured header, the weighted ladder of the
+ * repo's own quants, the Hub's parse — is `repoParamsEstimate`'s business, and
+ * each decision's log line carries which (docs/d276).
  * Each decision is logged at INFO, not WARN: a healthy run makes a dozen of them,
  * and a warning band that is never empty is not a signal — the operator filters
  * `severityNumber >= 13` to find the states that need them (docs/d208).
  * @param {Record<string, any>[]} entries the flat models array (its objects are
  *   the model entries; nothing in this file is a tabular structure)
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
- *   the run's manifest cache
- * @param {string} libDir this folder's own lib/
+ * @param {{manifests: ManifestCache, libDir: string, facts: Record<string, any>}} context
+ *   the run's inputs: the manifest cache, this folder's lib/, and the measured
+ *   header facts (lib/gguf-facts.json), which outrank every estimate (docs/d276)
  * @param {{quiet?: boolean}} [options] quiet silences the INFO band for
  *   simulated candidates, whose decisions are not this run's decisions
  * @returns {Record<string, any>[]} entries to generate, same order
  */
-export function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
+export function pruneQuantDisplay(entries, context, options = {}) {
+	const { manifests, libDir, facts } = context;
 	// Candidates are simulated entries, not this run's catalog: their decisions are
 	// not decisions, so the caller silences the INFO band (docs/d208).
 	const note = options.quiet ? () => undefined : logInfo;
@@ -577,11 +814,14 @@ export function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
 			});
 		}
 
-		const paramsB = totalParamsB(sizes);
-		if (paramsB === null) {
-			note("cheap-quant pruning skipped — no full-precision file sizes this repo", { repo });
+		const estimate = repoParamsEstimate(manifests, libDir, repo, facts);
+		if (estimate.paramsB === null) {
+			note("cheap-quant pruning skipped — no measurement and no quant rate for this repo", {
+				repo,
+			});
 			continue;
 		}
+		const paramsB = estimate.paramsB;
 		const roundB = Math.round(paramsB * 10) / 10;
 		if (weightsVramShare(paramsB) < SMALL_MODEL_VRAM_SHARE) {
 			const bySize = group
@@ -594,7 +834,11 @@ export function pruneQuantDisplay(entries, manifests, libDir, options = {}) {
 			for (const { e } of bySize.slice(0, dropCount)) {
 				keep.delete(e);
 				note("quant-display: cheap quant dropped (small model)", {
-					repo, quant: e["hf-repo"].split(":")[1], paramsB: roundB,
+					repo,
+					quant: e["hf-repo"].split(":")[1],
+					paramsB: roundB,
+					paramsSource: estimate.source,
+					paramsSpread: estimate.spread === null ? null : Math.round(estimate.spread * 100) / 100,
 				});
 			}
 		}

@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/LFM2.5-8B-A1B-GGUF",
 	"commit": "37563684c4a625e9958906fd924e15095cf9c896",
-	"fetched_at": "2026-11-28T01:50:18+00:00",
+	"gguf": {
+		"total": 8467856832,
+		"totalFileSize": 16947260768,
+		"architecture": "lfm2moe"
+	},
+	"fetched_at": "2026-12-01T17:19:16+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

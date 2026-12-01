@@ -1,7 +1,12 @@
 {
 	"repo": "JetBrains/Qwen3.8-3.6-27B-blend-GGUF",
 	"commit": "e5d856b7430523bc465cbd07c78ac4bc0913a8c3",
-	"fetched_at": "2026-11-28T01:50:11+00:00",
+	"gguf": {
+		"total": 27320697856,
+		"totalFileSize": 12602607584,
+		"architecture": "qwen35"
+	},
+	"fetched_at": "2026-12-01T17:19:05+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

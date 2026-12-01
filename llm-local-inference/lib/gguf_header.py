@@ -13,9 +13,13 @@ Two rules live here:
     both sides observe ONE revision.
   - ScalarsOnlyReader walks the field table without materializing tensors or array
     payloads (its docstring says why), so an artifact carrying a quant newer than
-    the PyPI enum cannot fail a read that wants no weight.
+    the PyPI enum cannot fail a read that wants no weight. It does sum the
+    tensor-info table's dims, the one measurement of a parameter count this tree
+    has: shapes need no dtype enum, and the count settles what a file size can
+    only estimate (docs/d276).
 """
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -37,10 +41,23 @@ class ScalarsOnlyReader(GGUFReader):
     the span walked and no parts, so its contents() is None -- the values are
     not read, only the header scalars are
     (llm-local-inference/gguf-model-tooling.md).
+
+    The tensor table is walked for its SHAPES, never its dtypes: the parameter
+    count is the sum of the dims' products, which is the one header fact that is
+    a measurement rather than an estimate (docs/d276).
     """
 
     def _build_tensors(self, start_offs, fields):
+        # The parameter count is the one thing this reader wants from the table:
+        # a tensor's element count is the product of its dims, and dims are read
+        # before any dtype is mapped. Skipping GGMLQuantizationType is what keeps
+        # a quant newer than the PyPI enum readable here (docs/d197's constraint
+        # is the header scalars, and the count is the same kind of fact).
         self.tensors = []
+        self.parameter_count = 0
+        for field in fields:
+            _name_len, _name_data, _n_dims, dims, _raw_dtype, _offset = field.parts
+            self.parameter_count += int(np.prod(dims))
 
     def _get_field_parts(self, orig_offs, raw_type):
         if GGUFValueType(raw_type) != GGUFValueType.ARRAY:
@@ -61,8 +78,9 @@ class ScalarsOnlyReader(GGUFReader):
         return super()._get_field_parts(orig_offs, raw_type)
 
 
-def read_header(path):
-    """The three header scalars both modes report."""
+def header(path):
+    """Every fact one open of a header yields: the scalars the two modes report,
+    and the parameter count the size estimate reads."""
     reader = ScalarsOnlyReader(path)
 
     def scalar(key):
@@ -71,7 +89,48 @@ def read_header(path):
 
     arch = scalar("general.architecture")
     ctx_key = f"{arch}.context_length"
-    return arch, scalar("general.name"), scalar(ctx_key) if arch else None
+    return {
+        "arch": arch,
+        "name": scalar("general.name"),
+        "ctx-native": scalar(ctx_key) if arch else None,
+        "params": reader.parameter_count,
+    }
+
+
+def read_header(path):
+    """The three header scalars gguf_context_length.py prints."""
+    facts = header(path)
+    return facts["arch"], facts["name"], facts["ctx-native"]
+
+
+# The split-GGUF tail ("...-00002-of-00003.gguf"). The same rule lives in
+# lib/model-entries.mjs (GGUF_SHARD_RE/allShards) and 10-fetch-hf-manifests.py
+# (SPLIT_RE); three homes because three languages.
+SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$")
+
+
+def shard_group(filename):
+    """Every shard of one split model, in serving order, at the SAME path.
+
+    A model's parameter count is the sum over its group: llama.cpp splits by
+    tensor, so shard 1 alone holds a slice of the weights and a count read from
+    it would size the whole model at that slice.
+
+    The directory travels with the names: an entry's `model` is repo-relative and
+    several releases file their splits under the quant's own dir
+    ("IQ2_XXS/<model>-00001-of-00006.gguf"), so a basename-shaped group would
+    probe the cache at a path nothing occupies and report every shard missing.
+    """
+    directory, base = os.path.split(filename)
+    m = SHARD_RE.search(base)
+    if m is None:
+        return [filename]
+    head = base[: m.start()]
+    width = len(m.group(1))
+    return [
+        os.path.join(directory, f"{head}-{str(i + 1).zfill(width)}-of-{m.group(2)}.gguf")
+        for i in range(int(m.group(2)))
+    ]
 
 
 def cache_root():
@@ -108,5 +167,13 @@ def cached_file(repo, filename):
 
 
 def header_facts(path):
-    arch, _name, ctx = read_header(path)
-    return {'arch': str(arch), 'ctx-native': int(ctx)} if ctx else None
+    facts = header(path)
+    ctx = facts["ctx-native"]
+    if not ctx:
+        return None
+    out = {"arch": str(facts["arch"]), "ctx-native": int(ctx)}
+    # A header with no tensors is not weights; a missing key reads as "no count"
+    # and sends the caller to its estimate rather than to a zero (docs/d170).
+    if facts["params"] > 0:
+        out["params"] = int(facts["params"])
+    return out

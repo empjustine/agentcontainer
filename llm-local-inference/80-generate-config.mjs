@@ -60,6 +60,8 @@ import {
 	hasPodman,
 	totalMemGiB,
 } from "./lib/host-capabilities.mjs";
+/** @typedef {import("./lib/curation.mjs").ManifestCache} ManifestCache */
+
 import { logError, logInfo, logWarn, setLogTool } from "./lib/log.mjs";
 import { shardOne } from "./lib/model-entries.mjs";
 
@@ -225,7 +227,7 @@ function requireVisibleHub(hubHost) {
  * condition 40-provision-models.py owns).
  * @param {string} hubHost the host HF hub cache root
  * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @returns {{ modelPath: string, shardPaths: string[], mmprojPath: string|null, draftPath: string|null }}
@@ -340,7 +342,7 @@ function readCurated(curatedDir) {
  * equality check.
  * @param {Record<string, any>} m one entry (with DEFAULTS applied and its
  *   projector resolved by resolveEntryFiles)
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @returns {string[]}
@@ -366,7 +368,7 @@ function resolvedFiles(m, manifests, libDir) {
  * @param {string} scriptDir this renderer's own folder
  * @param {string} hubHost the host HF hub cache root
  * @param {Parameters<typeof factsCtxNative>[0]} ggufFacts the committed GGUF header facts
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache (created by main, shared across this run)
  * @returns {void}
  */
@@ -575,7 +577,7 @@ export function main(deps = hostDeps()) {
 	const ggufFacts = JSON.parse(
 		readFileSync(join(libDir, "gguf-facts.json"), "utf-8"),
 	);
-	/** @type {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} */
+	/** @type {ManifestCache} */
 	const manifests = new Map();
 
 	// 1. general layer: always.

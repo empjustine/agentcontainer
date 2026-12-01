@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/Qwen3.6-35B-A3B-GGUF",
 	"commit": "a483e9e6cbd595906af30beda3187c2663a1118c",
-	"fetched_at": "2026-11-28T01:50:20+00:00",
+	"gguf": {
+		"total": 34660610688,
+		"totalFileSize": 21706144736,
+		"architecture": "qwen35moe"
+	},
+	"fetched_at": "2026-12-01T17:19:19+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

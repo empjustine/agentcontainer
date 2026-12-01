@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/DeepSeek-V4-Flash-0731-GGUF",
 	"commit": "fbbb5b93fb787c21338159b0af3318bb3f4d9768",
-	"fetched_at": "2026-11-28T01:50:15+00:00",
+	"gguf": {
+		"total": 284334567511,
+		"totalFileSize": 86901313952,
+		"architecture": "deepseek4"
+	},
+	"fetched_at": "2026-12-01T17:19:12+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

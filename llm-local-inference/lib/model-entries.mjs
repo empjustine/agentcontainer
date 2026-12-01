@@ -82,6 +82,144 @@ export const FULL_PRECISION_NAME_RE = new RegExp(
 );
 
 /**
+ * The quant token a filename ends with, at a token boundary — the shapes the
+ * entries file's labels and the publishers' own names use (Q4_K_M, UD-Q2_K_XL,
+ * IQ1_M, MXFP4_MOE, IQ2_S-2.56bpw). Last match wins:
+ * gemma-4-31B-it-UD-Q2_K_XL.gguf must not label itself "Q2_K_XL" or "31B".
+ *
+ * One home, because two readers ask the same question with different ends in
+ * view: 20-propose-entries.mjs takes the label to offer, this file takes the
+ * bits per weight behind it.
+ * @type {RegExp}
+ */
+export const QUANT_TOKEN_RE =
+	/(?:^|[-.])((?:UD-)?(?:IQ\d[A-Z0-9_]*|Q\d[A-Z0-9_]*|TQ\d[A-Z0-9_]*|MXFP4[A-Z0-9_]*|NVFP4[A-Z0-9_]*|BF16|F16|F32|FP8)(?:-\d+(?:\.\d+)?bpw)?)\.[Gg][Gg][Uu][Ff]$/g;
+
+/**
+ * The bits per weight every quant tag's files actually came out at, with the
+ * spread the fleet's own repos showed for it — `tag: [bits, spread]`.
+ *
+ * Measured, not copied from llama.cpp: each value is the median of
+ * `file bytes ÷ full-precision bytes × 16` over every repo here that publishes
+ * both a quant and a full-precision build of the same model, and the spread is
+ * that sample's (max/min − 1). It is a committed table rather than a runtime
+ * derivation, because the estimate must read the same on a prep box with half
+ * the manifests and the derivation is a doc'd procedure (docs/d276).
+ *
+ * WHY the spread is part of the value: `Q8_0` lands within 2% across 25 repos,
+ * so it is nearly a measurement, while `UD-Q2_K_XL` spans 2.68 … 4.13 bpw (54%)
+ * because a dynamic recipe is re-tuned per model — a witness worth a fraction of
+ * the vote, not a wrong one. A tag the table does not know contributes nothing.
+ * @type {Readonly<Record<string, readonly [number, number]>>}
+ */
+export const QUANT_BITS_PER_WEIGHT = {
+	Q1_0: [1.32, 0],
+	IQ1_S: [1.78, 0],
+	IQ1_M: [1.95, 0],
+	IQ2_XXS: [2.24, 0],
+	IQ2_XS: [2.46, 0],
+	IQ2_S: [2.51, 0],
+	IQ2_M: [2.86, 0.2],
+	IQ3_XXS: [3.49, 0.11],
+	IQ3_XS: [3.82, 0.02],
+	IQ3_S: [3.56, 0],
+	IQ3_M: [3.98, 0],
+	IQ4_XS: [4.44, 0.2],
+	IQ4_NL: [4.67, 0.16],
+	Q2_K: [3.03, 0.14],
+	Q2_K_L: [3.07, 0.36],
+	Q3_K_S: [3.67, 0.22],
+	Q3_K_M: [3.9, 0.14],
+	Q3_K_L: [4.39, 0.11],
+	Q3_K_XL: [5.02, 0.2],
+	Q4_0: [4.7, 0.16],
+	Q4_1: [5.13, 0.09],
+	Q4_K_S: [4.71, 0.15],
+	Q4_K_M: [4.96, 0.12],
+	Q4_K_L: [5.62, 0.09],
+	Q4_K_XL: [5.41, 0],
+	Q5_0: [5.55, 0],
+	Q5_K_S: [5.62, 0.04],
+	Q5_K_M: [5.74, 0.04],
+	Q5_K_L: [6.29, 0.06],
+	Q6_K: [6.59, 0.18],
+	Q6_K_L: [7.16, 0.02],
+	Q6_K_XL: [7.37, 0],
+	Q8_0: [8.51, 0.02],
+	Q8_K_XL: [11.33, 0],
+	MXFP4_MOE: [4.89, 0.16],
+	NVFP4: [5.91, 0],
+	"UD-IQ1_S": [2.3, 0.66],
+	"UD-IQ1_M": [2.43, 0.57],
+	"UD-IQ2_S": [2.47, 0],
+	"UD-IQ2_XS": [3.31, 0.54],
+	"UD-IQ2_XXS": [2.54, 0.49],
+	"UD-IQ2_M": [2.83, 0.57],
+	"UD-IQ3_XXS": [3.2, 0.36],
+	"UD-IQ3_S": [3.37, 0.14],
+	"UD-IQ3_M": [4.05, 0],
+	"UD-IQ4_XS": [4.09, 0.1],
+	"UD-IQ4_NL": [4.12, 0.08],
+	"UD-IQ4_NL_XL": [4.5, 0],
+	"UD-Q2_0": [3.19, 0],
+	"UD-Q2_K_XL": [3.15, 0.54],
+	"UD-Q3_K_S": [3.54, 0],
+	"UD-Q3_K_M": [3.73, 0.1],
+	"UD-Q3_K_XL": [4.01, 0.38],
+	"UD-Q4_K_S": [4.73, 0.16],
+	"UD-Q4_K_M": [5.04, 0.11],
+	"UD-Q4_K_XL": [5.05, 0.2],
+	"UD-Q5_K_S": [5.67, 0.09],
+	"UD-Q5_K_M": [6.01, 0.22],
+	"UD-Q5_K_L": [5.68, 0],
+	"UD-Q5_K_XL": [6.03, 0.31],
+	"UD-Q6_K": [6.69, 0.14],
+	"UD-Q6_K_L": [7.08, 0],
+	"UD-Q6_K_M": [6.76, 0],
+	"UD-Q6_K_XL": [7.31, 0.16],
+	"UD-Q8_K_L": [8.21, 0],
+	"UD-Q8_K_XL": [9.16, 0.21],
+	"UD-TQ1_0": [2.22, 0],
+};
+
+/**
+ * The quant tag a name ends with and the bits per weight behind it.
+ *
+ * A bpw the FILE spells (`byteshape` publishes `…-IQ4_XS-4.14bpw.gguf`) wins
+ * over the table: it is that repo's own measurement, and one tag can carry two
+ * different rates there (IQ4_XS appears at 4.14 and 5.64 bpw in a single repo),
+ * which no table can know.
+ * @param {string} name GGUF path, basename, or a model entry's `:quant` label
+ * @returns {{tag: string, bpw: number, spread: number, spelled: boolean}|null}
+ *   null for a full-precision or untagged file, and for a tag the table does not
+ *   know — an unknown rate is no witness, never a guessed one
+ */
+export function quantBitsPerWeight(name) {
+	// The shard tail is stripped first: both a manifest key and an entry name reach
+	// here, and "…-Q4_K_M-00002-of-00003.gguf" still carries the tag Q4_K_M.
+	const base = (name.split("/").pop() ?? name).replace(GGUF_SHARD_RE, ".gguf");
+	/** @type {RegExpExecArray|null} */
+	let last = null;
+	for (const m of base.matchAll(QUANT_TOKEN_RE)) {
+		last = m;
+	}
+	const label = last?.[1];
+	if (label === undefined) {
+		return null;
+	}
+	const spelled = /-(\d+(?:\.\d+)?)bpw$/i.exec(label)?.[1];
+	const tag = label.replace(/-\d+(?:\.\d+)?bpw$/i, "");
+	if (spelled !== undefined) {
+		return { tag, bpw: Number(spelled), spread: 0, spelled: true };
+	}
+	const measured = QUANT_BITS_PER_WEIGHT[tag];
+	if (measured === undefined) {
+		return null;
+	}
+	return { tag, bpw: measured[0], spread: measured[1], spelled: false };
+}
+
+/**
  * @param {string} name a GGUF path or basename, with or without the extension,
  *   sharded or whole, or a model entry's bare ":quant" label
  * @returns {string|null} the full-precision tag the name ENDS with (a key of

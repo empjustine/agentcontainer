@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF",
 	"commit": "b738967d6da3441a7d1c71fcec15e49e32e16ecd",
-	"fetched_at": "2026-11-28T01:50:19+00:00",
+	"gguf": {
+		"total": 7518069290,
+		"totalFileSize": 15053099936,
+		"architecture": "gemma4"
+	},
+	"fetched_at": "2026-12-01T17:19:18+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

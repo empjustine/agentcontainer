@@ -131,9 +131,10 @@ endpoint.
   excludes the sidecars some repos ship beside the main quants (mmproj, MTP,
   dflash/dspark, the `imatrix` matrix, and the n-gram/`engram` lookup table —
   one dflash bf16 once read a 27B blend as 1.9B, and the DeepSeek Coder's Engram
-  table would read as an `IQ4_NL` alt quant) and reads a repo's full-precision
-  upload as its LARGEST main GGUF, so an untagged auxiliary (a projector name
-  the prefix filter misses) can never size the repo (d202, d238).
+  table would read as an `IQ4_NL` alt quant) and comes from ranked evidence
+  (`repoParamsEstimate`, d276): the count measured from a provisioned GGUF header
+  first, else a weighted ladder of the repo's own quants with outliers named,
+  with the Hub's parse and a repo's full-precision upload as one witness each.
 - **Inbound bearer auth stays**: `apiKeys: ${env.TLALOCAYOTL_API_KEY}` in
   `00-general.yaml` demands the tlalocayotl provider row's own key — the
   fact table's local-farm row, id `llama-swap` (its former name; earlier still
