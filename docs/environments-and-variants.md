@@ -93,7 +93,7 @@ podman/docker for this — and local llama.cpp inference is impossible anyway.
 So there is no llama-swap here at all: the host serves the tunnel only, via a
 **native termux build of estige** (compiled for the device).
 
-- `./estige/build.sh estige-packages` (its own `build.mjs`) writes the Termux
+- `./estige/build.mjs estige-packages` (the folder's own build entry) writes the Termux
   `.deb`, whose payload cross-compiles with the android preset from the
   folder's own `lib/go-build.mjs` (`CGO_ENABLED=0 GOOS=android GOARCH=arm64` —
   so the Android resolver is used instead of the missing `/etc/resolv.conf`;
@@ -126,7 +126,7 @@ env at request time).
   names (`PEER_BASE_URL(S)`, `REVERSE_PROXY_BASE_URLS`) are dead env
   (docs/d071/d108).
 - **Serving** (`estige/`): the tunnel node
-  (`./estige/build.sh` — each folder builds itself, docs/d113 — then its
+  (`./estige/build.mjs` — each folder builds itself, docs/d113 — then its
   installed service; docs/d120), as on the other non-GPU hosts.
 
 `coding-agent/`'s node workload runtime (the shell copy left with
@@ -143,7 +143,7 @@ relays cloud providers. The relay is estige — one Go binary, ~13 MB
 RSS, no model routing and no secrets, installed as a service from the `.rpm`
 (docs/d120), so the 1 GB budget is not a constraint.
 
-- **Serving** (`estige/`): just `./estige/build.sh` and the installed
+- **Serving** (`estige/`): just `./estige/build.mjs` and the installed
   `estige.service` (no generate step — estige has no generator since
   docs/d108) — the exit
   node serves the tunnel namespace on LAN

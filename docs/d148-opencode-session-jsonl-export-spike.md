@@ -30,7 +30,7 @@ This record is not an implementation plan for changing OpenCode upstream, not a 
 
 pi-coding-agent persists sessions as JSONL files. In this repository's runtime contract, the session directory is staged per run and exposed through `PI_CODING_AGENT_SESSION_DIR` (`coding-harness-persistence`, d054). A representative session file contains one JSON object per line, with a session header followed by append-only entries linked by `id` and `parentId`, for example:
 
-```json
+```text
 {"type":"session","version":3,"id":"…","timestamp":"…","cwd":"…"}
 {"type":"model_change","id":"…","parentId":null,"timestamp":"…","provider":"…","modelId":"…"}
 {"type":"thinking_level_change","id":"…","parentId":"…","timestamp":"…","thinkingLevel":"…"}
@@ -91,7 +91,7 @@ Native JSONL session logging is feasible only by modifying OpenCode upstream (or
 
 Use OpenCode's own export path:
 
-```bash
+```text
 opencode session list
 opencode session export <sessionID> > /tmp/session.json
 opencode session export <sessionID> --sanitize > /tmp/session.sanitized.json

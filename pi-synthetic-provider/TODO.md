@@ -15,7 +15,7 @@ corrected.
 
 ### Still open — needs a running pi
 
-1. **Load it and run a real turn.** `pi -e ./pi-synthetic-provider/index.ts`,
+1. **Load it and run a real turn.** `pi -e ./pi-synthetic-provider/index.mjs`,
    `/model synthetic …`, then a turn with a tool call and an image input, plus
    one `syn:*` tier — confirm the display name renders, and that the TIER id
    (not the target id) is what gets sent.
@@ -46,7 +46,7 @@ corrected.
 
 **BOTH ANSWERED.** The farm is at `~/Downloads/references/github.com/` (bare
 mirrors, read with `git -C <path> …` — note the path has `.com`: the
-`references/github/` directory the older `../docs/d043`/`d044` wording
+`references/github/` directory the older `../docs/d043-cross-repo-reference-search.md`/`d044` wording
 points at holds only `webrecorder`).
 
 1. **The catwalk cache-field pairing — NEITHER SIDE IS WRONG.** catwalk's own

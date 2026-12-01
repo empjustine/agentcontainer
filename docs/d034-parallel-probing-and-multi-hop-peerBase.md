@@ -69,7 +69,7 @@ export function peerBaseUrls() {
 
 ### 2. `CLOUD_PEER_CANDIDATES` in all generators
 
-```javascript
+```text
 // Before:
 const CLOUD_PEER_CANDIDATES = [peerBaseUrl()];
 

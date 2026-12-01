@@ -78,7 +78,7 @@ The requirements are then exactly the home farm's, with two additions:
 `github.com` host. The work farm is therefore the same commands with the work
 roots:
 
-```sh
+```text
 export REFERENCES_ROOT=<work clone root>          # the existing full clones
 export REFERENCES_MIRRORS=/mnt/c/Users/<you>/references-bare
 

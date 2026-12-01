@@ -32,7 +32,7 @@ Apply a **virtual cost** heuristic when the API returns zero or missing pricing.
 
 ### Virtual cost formula
 
-```js
+```text
 output = max(minOutput, perBillionOutput × sizeB) × variantMultiplier
 input  = output × inputRatio
 cacheRead  = input × cacheReadRatio

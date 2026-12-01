@@ -30,7 +30,7 @@ Go catalogue. These are more accurate than any heuristic.
 
 A separate JSON file maps each OpenCode Go model to its documented cost:
 
-```json
+```text
 {
   "grok-4.5":    { "input": 2.00,  "output": 6.00, ... },
   "kimi-k3":     { "input": 3.00,  "output": 15.00, ... },

@@ -146,7 +146,7 @@ fetched through the same `HfApi` at the manifest's commit, so gated repos
 use `HF_TOKEN` from the vault chain.
 
 The mirrors are the upstream `README.md` byte-for-byte, so their
-repo-relative image links (`./img/…`) dangle locally: images are not
+repo-relative image links (`img/…`) dangle locally: images are not
 mirrored on purpose (the cards are read for content, and a picture copy would
 bloat the repo to serve nothing). A broken image in a card is that, not a
 missing fetch — read the diagrams on the Hub.

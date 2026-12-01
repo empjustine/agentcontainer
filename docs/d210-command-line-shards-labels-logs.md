@@ -95,7 +95,7 @@ llama-swap loses nothing to `--log-jsonl`: its readiness probe reads the health
 body's `{"progress": …}` and its per-request metrics parse the response
 `timings`, not the server's log text. The server's own log lines become
 machine-readable for the measurement plan in
-[llm-local-inference-offload](offload-and-moe-tuning.md), which is where
+[llm-local-inference-offload](../llm-local-inference/offload-and-moe-tuning.md), which is where
 `--n-gpu-layers-draft`, `--moe-cache-mib` and `--moe-cache-cpu-share` wait for
 numbers.
 

@@ -126,8 +126,8 @@ job with two steps or two `after`-chained jobs:
   "name": "workload-promnesia",
   "phase": "maintenance",
   "steps": [
-    ["./bin/workload-apply", "apply", "--phase", "system", "config/workloads/promnesia.json"],
-    ["./bin/workload-apply", "apply", "--phase", "user", "config/workloads/promnesia.json"]
+    ["bin/workload-apply", "apply", "--phase", "system", "config/workloads/promnesia.json"],
+    ["bin/workload-apply", "apply", "--phase", "user", "config/workloads/promnesia.json"]
   ]
 }
 ```

@@ -115,7 +115,7 @@ atomic-write contract, so the canonicalizer lives beside it in a sibling
 `artifact.mjs`); `artifact.mjs` adds `writeJsonArtifact` and re-exports the
 pure helpers:
 
-```js
+```text
 // Sort only the DYNAMIC maps and the set-shaped collection arrays.
 // Record field order and inner modality/effort arrays are left as
 // constructed — they are already deterministic and semantically ordered.

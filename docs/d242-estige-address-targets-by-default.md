@@ -77,7 +77,7 @@ because link-local is also where real peers live and the record refuses to
 guess which link-local address an operator's network uses. The mitigation is
 the reservation table, one entry per endpoint:
 
-```json
+```text
 "egress": {"denyCidrs": ["169.254.169.254/32", "fd00:ec2::254/128"]}
 ```
 

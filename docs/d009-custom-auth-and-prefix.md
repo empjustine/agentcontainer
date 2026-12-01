@@ -35,7 +35,7 @@ parameter:
 
 Set per-provider in `BUILDIN_PROVIDERS`:
 
-```js
+```text
 { id: "google-free", fetchAuth: "x-goog-api-key", ... }
 ```
 
@@ -44,7 +44,7 @@ Set per-provider in `BUILDIN_PROVIDERS`:
 When set, the prefix is stripped from every model ID returned by the `/models`
 endpoint before any further processing:
 
-```js
+```text
 { id: "google-free", modelIdPrefix: "models/", ... }
 ```
 

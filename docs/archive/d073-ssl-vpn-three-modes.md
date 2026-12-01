@@ -13,7 +13,7 @@ tags: ["serving", "proxy", "vpn", "ssl-vpn", "websocket", "tailscale", "requirem
 
 ## Status
 
-Superseded by [d188](d188-tunnel-contract.md) as the live requirements
+Superseded by [d188](../d188-tunnel-contract.md) as the live requirements
 register. This record remains the requirements-and-feasibility study: the
 feasibility verdict, the rejected alternatives, the retired
 allowlist/authenticated-relay designs, and the deferred UDP and rate-limit
@@ -95,7 +95,7 @@ column cannot be their story: d103 owns the rule for those bytes — the
 party-visibility invariant (visible only to VPN or localhost parties) — while
 VPN-R25's certificate and no-MITM properties stay exactly as written.
 
-**Transport names (d077, d105).** [d077](d077-ssl-vpn-transport-ladder.md)
+**Transport names (d077, d105).** [d077](../d077-ssl-vpn-transport-ladder.md)
 splits the tunnel into a protocol-negotiated family on this one path: the
 **h2-POST tunnel** (HTTP/2 streaming POST, preferred), the **WebSocket
 tunnel** (the `wss://` shape specified here, deployed as v2), and the
@@ -192,7 +192,7 @@ Requirements:
   NOT appear in any transport: in the allowlist and authenticated relays the
   client already trusts this front with plaintext — the one party who _can_
   verify the upstream MUST NOT skip it.
-  _Amended by [d171](d171-insecure-exit-degraded-transport.md): both
+  _Amended by [d171](../d171-insecure-exit-degraded-transport.md): both
   degraded postures — skipped verification on an `https`/`wss` leg and a
   cleartext `ws://`/`http://` tunnel URL — now sit behind the relay's
   `-insecure-exit` argv switch, and without it a cleartext tunnel URL is
@@ -251,7 +251,7 @@ authenticated relay ships (v3). Until then the BRD stands.
 - **VPN-R11** — The tunnel transport MUST be `wss://<proxy>/<prefix>/vpn`
   through the existing Funnel front. It MUST NOT depend on the HTTP `CONNECT`
   method (VPN verdict above).
-  _Transport revision (proposed): [d077](d077-ssl-vpn-transport-ladder.md)
+  _Transport revision (proposed): [d077](../d077-ssl-vpn-transport-ladder.md)
   refines this requirement — v2's tunnel transport remains this `wss://`
   shape (its WebSocket tunnel), with the h2-POST tunnel preferred when ALPN offers it
   and the h1.1-POST tunnel as the stop-and-wait floor for upgrade-stripping
@@ -422,7 +422,7 @@ VPN-R29. The table below is per-leg for that reason.
   and, in the authenticated relay, the `${prefix}` path capability;
   never the upstream. Credentials are the proxy's own, distinct from provider
   keys (which stay client-owned and are never injected).
-  _Auth revision (proposed): [d078](d078-ssl-vpn-operator-keys.md) replaces
+  _Auth revision (proposed): [d078](../d078-ssl-vpn-operator-keys.md) replaces
   "one credential" with a bounded static set of operator principals — one
   independent key per security principal (revocation + log attribution only,
   identical rights, same bearer on the wire), carried in one JSON env value;

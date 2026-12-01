@@ -21,7 +21,7 @@ The gate at `generate.mjs`'s Termux pre-stage was written to fail fast when
 the system node was missing or below pi-coding-agent's `engines` floor
 (≥ 22.19). Its presence probe was inverted:
 
-```js
+```text
 if (!spawnSync("node", ["--version"], { stdio: "ignore" }).status) { … }
 ```
 

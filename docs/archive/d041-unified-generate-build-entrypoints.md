@@ -42,7 +42,7 @@ and in what language.
 
 ### (a) `lib/node-run.sh` — the visible runner
 
-> Superseded in part by [d138](d138-sh-interpreter-trampolines.md): the pin
+> Superseded in part by [d138](../d138-sh-interpreter-trampolines.md): the pin
 > kept this split (it is still its own file, still the one interpreter
 > decision) but that file is now `./node-run.sh` at the repo root — a trampoline
 > a shim `exec`s, not a per-unit function a shim sources. Everything below

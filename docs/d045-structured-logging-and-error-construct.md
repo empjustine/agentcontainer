@@ -226,7 +226,7 @@ the probe's HttpError (status/statusText/url), and which carries the probe
 classification as an attached `result` property. The log message stays a
 generic label; the useful error value lives in the field:
 
-```json
+```text
 "error": {
   "name": "SuppressedError",
   "message": "expected a usable /models listing from the default endpoint",
