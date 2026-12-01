@@ -171,8 +171,8 @@ logging dependency means adding its root logger to that one list.
 ## Related
 
 The containerized "huggingface environment" + `models-local/` flat layout +
-`--model` fallback design were **retired** (scrapped; the d015–d017 notes
-and their tooling live only in the archive). `llama-server` now resolves GGUFs from
+`--model` fallback design is **retired** (scrapped; no record in this tree
+describes it, and its tooling is gone). `llama-server` resolves GGUFs from
 Hugging Face at runtime via `--hf-repo`/`--hf-file`; see
 `llm-local-inference/80-generate-config.mjs` and
 `docs/container-tooling.md`.
