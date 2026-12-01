@@ -74,6 +74,30 @@ has 'delegation store' "$out" '"store":"delegation"'
 has 'session store' "$out" '"store":"session"'
 has 'payload lands verbatim' "$out" '"payload":'
 has 'entries carry the session id' "$out" '"session_id":"sess-1"'
+# The sweep reads a single-header transcript in one jq pass (the fast path); the
+# line number it stamps must still be the file's own, because (session_id, id) is
+# the warehouse key and line_no is what a reader uses to place an entry.
+has 'an entry carries its file line' "$out" '"line_no":2'
+has 'the last entry carries its own line' "$out" '"line_no":3'
+
+# 5b - the fast path declines a row with no id instead of inventing one, and says
+# so: a line the loop would report one at a time is reported once for the file.
+idsess="$tmp/no-id-sessions"
+mkdir -p "$idsess"
+cat >"$idsess/no-id.jsonl" <<JSON
+{"type":"session","id":"sess-noid","timestamp":"2026-11-15T00:00:00Z","cwd":"/w"}
+{"type":"message","id":"n1","message":{"c":1}}
+{"type":"message","noId":true}
+JSON
+out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
+	--session-dir "$idsess" --agent-dir "$tmp/no-agent" --print-rows 2>&1)
+has 'an id-less line is reported once for the file' "$out" '1 line(s) without an id in'
+has 'the id-less line yields no row' "$out" '"id":"n1"'
+if printf '%s' "$out" | grep -q 'noId'; then
+	bad 'an id-less line must not become a row'
+else
+	ok 'an id-less line becomes no row'
+fi
 
 # 6 - orphan report needs no token
 out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \

@@ -170,13 +170,20 @@ function rowHash(row) {
  * The producer's revision of a row, when it has one: the unified vibe store
  * keeps an entry's id across an edit and moves `updated_at`, so the revision is
  * the only thing that tells two states of one entry apart.
+ *
+ * Any spelling is kept verbatim — a store that numbers revisions `v3`/`v4` is
+ * exactly as legitimate as one that sends epoch milliseconds, and a revision
+ * this function guessed at would answer the newer state as a duplicate (the
+ * silent loss the sender half answers with a quarantine file). A number is
+ * rendered with its own spelling, so `100` and `"100"` are one revision; an
+ * empty or non-scalar value is no revision at all.
  * @param {any} row
- * @returns {number | null}
+ * @returns {string | null}
  */
 function revisionOf(row) {
   const raw = row.rev ?? row.revision;
-  if (typeof raw === "number" && Number.isFinite(raw)) { return raw; }
-  if (typeof raw === "string" && /^[0-9]+$/.test(raw)) { return Number(raw); }
+  if (typeof raw === "number" && Number.isFinite(raw)) { return String(raw); }
+  if (typeof raw === "string" && raw !== "") { return raw; }
   return null;
 }
 
@@ -196,10 +203,13 @@ function rowKey(row) {
       // edits a row in place keeps its id, so a key without the revision
       // answers the newer state as a duplicate: the row is dropped here, and
       // the sender's ON CONFLICT DO NOTHING could not have restored it (d221,
-      // the silent loss the append audit found). A row that carries no
-      // revision keeps the old spelling, so an upgrading daemon still answers
-      // exactly the rows seen.sqlite already holds.
+      // the silent loss the append audit found). A row that carries no revision
+      // keeps the old spelling, so the ledger's existing keys still answer it.
+      // A revision-carrying row already spooled by the previous spelling is
+      // re-accepted once after an upgrade: its content is identical, so the
+      // warehouse's first-write-wins absorbs the row, and only the spool doubles.
       const rev = revisionOf(row);
+      /** @param {string[]} parts */
       const withRev = (parts) => (rev === null ? parts : parts.concat(rev));
       if (row.id) { return JSON.stringify(withRev(["entry", row.source, sid, row.id])); }
       if (row.message_id) {
@@ -657,7 +667,19 @@ const server = http.createServer((req, res) => {
           // every append, the next write creates a fresh spool and the daemon follows the
           // rotation with no signal. A persistent fs.createWriteStream would keep writing
           // the renamed inode and silently break the sender's delete-after-consume.
-          fs.appendFileSync(spool, lines, { mode: 0o600 });
+          //
+          // WHY fdatasync before the ack: appendFileSync only reaches the page
+          // cache, so a power loss could leave the key durable in the ledger and
+          // the row gone from the spool — a permanent loss the replay would then
+          // be answered as a duplicate. One sync per request covers the whole
+          // batch, which is the cost of a durable ack and not one per row.
+          const fd = fs.openSync(spool, "a", 0o600);
+          try {
+            fs.writeSync(fd, lines);
+            fs.fdatasyncSync(fd);
+          } finally {
+            fs.closeSync(fd);
+          }
         } catch (error) {
           process.stderr.write(
             "agent-warehouse-daemon: cannot append to " + spool + ": " +
@@ -673,9 +695,22 @@ const server = http.createServer((req, res) => {
         // answered as a duplicate. A ledger write that fails after a successful
         // append is the safe direction (a replay may duplicate the spool line,
         // and the warehouse's first-write-wins absorbs it).
+        //
+        // One transaction for the request, not one per row: outside an explicit
+        // transaction every insert is its own commit, and a 2 020-row post spent
+        // most of its 223 ms there. The durability point is the COMMIT, which is
+        // the same guarantee with a fraction of the writes.
         try {
-          for (const item of fresh) { rememberSeen(item.key); }
+          if (sqliteDb !== null) { sqliteDb.exec("BEGIN"); }
+          try {
+            for (const item of fresh) { rememberSeen(item.key); }
+          } finally {
+            if (sqliteDb !== null) { sqliteDb.exec("COMMIT"); }
+          }
         } catch (error) {
+          // A failed ledger write is loud but not fatal: the rows are in the
+          // spool, so the worst case is a replay that the warehouse absorbs.
+          try { if (sqliteDb !== null) { sqliteDb.exec("ROLLBACK"); } } catch { /* no transaction */ }
           process.stderr.write(
             "agent-warehouse-daemon: cannot record dedupe keys: " +
               messageOf(error) + "\n",

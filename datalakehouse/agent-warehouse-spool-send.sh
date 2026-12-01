@@ -91,6 +91,8 @@ usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
   --batch-rows N     rows per apply batch (default 5000)
   --deadlog FILE     dead-letter queue for an unfixable line (default
                      <spool>.dead.ndjson)
+  --changedlog FILE  rows the warehouse declined because the key was taken by
+                     different content (default <spool>.changed.ndjson)
   --keep             do not delete a spool file after folding it
   --dry              normalise and count, write and delete nothing (no token)
   --print-rows       print the normalised rows, write and delete nothing (no token)
@@ -99,6 +101,7 @@ usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
 env: motherduck_token · AGENT_WAREHOUSE_DB · AGENT_WAREHOUSE_SPOOL
      AGENT_WAREHOUSE_BATCH_ROWS · AGENT_WAREHOUSE_BATCH_BYTES
      AGENT_WAREHOUSE_DEADLOG · AGENT_WAREHOUSE_DLQ_CONTEXT
+     AGENT_WAREHOUSE_CHANGEDLOG
 EOF
 }
 
@@ -128,18 +131,20 @@ SPOOL=""
 DB=""
 BATCH_ROWS=""
 DEADLOG=""
+CHANGEDLOG=""
 KEEP=0
 DRY=0
 PRINT_ROWS=0
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--spool | --db | --batch-rows | --deadlog)
+	--spool | --db | --batch-rows | --deadlog | --changedlog)
 		[ $# -ge 2 ] || { echo "flag needs a value: $1" >&2; exit 64; }
 		case "$1" in
 		--spool) SPOOL="$2" ;;
 		--db) DB="$2" ;;
 		--batch-rows) BATCH_ROWS="$2" ;;
 		--deadlog) DEADLOG="$2" ;;
+		--changedlog) CHANGEDLOG="$2" ;;
 		esac
 		shift 2
 		;;
@@ -163,6 +168,11 @@ dlq_context=$(env_int AGENT_WAREHOUSE_DLQ_CONTEXT 3)
 deadlog="$DEADLOG"
 [ -n "$deadlog" ] || deadlog=$(env_or AGENT_WAREHOUSE_DEADLOG "")
 [ -n "$deadlog" ] || deadlog="$spool.dead.ndjson"
+# A row the archive declined for a reason worth keeping keeps it here. The same
+# rule as the dead-letter queue: beside the spool, never consumed automatically.
+changedlog="$CHANGEDLOG"
+[ -n "$changedlog" ] || changedlog=$(env_or AGENT_WAREHOUSE_CHANGEDLOG "")
+[ -n "$changedlog" ] || changedlog="$spool.changed.ndjson"
 
 case "$warehouse" in
 "" | *[!A-Za-z0-9_]*)
@@ -259,9 +269,9 @@ normalise() { # $1 = line, $2 = line number, $3 = content hash
           ["pi", "entry", {session_id:(.session_id // ""), session_file:(.session_file // "spool"), store:(.store // "spool"), line_no:(.line_no // $n), id:(.id // ("spool-" + $hash)), parent_id:(.parent_id // null), type:(.type // null), ts:(.ts // .timestamp // null), payload:.}]
         end
       elif said_session then
-        ["harness", "session", {source:$src, session_id:(.session_id // .id // ("spool-" + $hash)), parent_session:(.parent_session // null), cwd:(.cwd // null), started_at:(.started_at // .ts // .timestamp // null), payload:body}]
+        ["harness", "session", {source:$src, session_id:(.session_id // .id // ("spool-" + $hash)), parent_session:(.parent_session // null), cwd:(.cwd // null), started_at:(.started_at // .ts // .timestamp // null), rev:(.rev // .revision // null), payload:body}]
       else
-        ["harness", "entry", {source:$src, session_id:(.session_id // ""), id:(.id // .message_id // ("spool-" + $hash)), parent_id:(.parent_id // null), seq:(.seq // .line_no // $n), type:(.type // .kind // null), ts:(.ts // .timestamp // null), store:(.store // "spool"), payload:body}]
+        ["harness", "entry", {source:$src, session_id:(.session_id // ""), id:(.id // .message_id // ("spool-" + $hash)), parent_id:(.parent_id // null), seq:(.seq // .line_no // $n), type:(.type // .kind // null), ts:(.ts // .timestamp // null), store:(.store // "spool"), rev:(.rev // .revision // null), payload:body}]
       end
     | .[0], .[1], (.[2] | tojson)'
 }
@@ -307,8 +317,38 @@ prepare_warehouse() {
 }
 
 # The batch apply, over whichever of the four stagings this run filled.
+#
+# WHY every write is accounted for (the append audit): ON CONFLICT DO NOTHING is
+# silent by construction — it cannot tell "this exact row is already here" from
+# "this key is taken by different content", and the second case is a lost
+# update. So the batch measures what the archive GAINED from the target's own
+# row count instead of trusting the staged count, and the difference between the
+# two is how many rows the batch declined. A row it declined while the stored
+# content differs is written beside the spool (quarantine_changed) rather than
+# dropped, because that copy is then the only one.
+#
+# WHY the snapshot comes before the inserts: `same`, `changed` and the changed
+# rows all describe the state a row collided WITH. Measured after the insert,
+# every staged row's key exists by definition, so this batch's own writes would
+# read as pre-existing and blind the check.
+#
+# WHY row_hash covers only the semantic columns: session_file, store, line_no and
+# seq are locations (seq falls back to the line number when a producer sends
+# none), and the same entry re-read from a sandbox path or at another
+# line would otherwise look like changed content on every run — the shape d203
+# already names as the reason a value-comparing update cannot work.
+#
+# WHY keep_* decides which row of a batch lands: two rows can share a key (two
+# revisions, or a duplicated spool line) and this insert's scan order is not a
+# promise. The newest revision by number wins; a non-numeric revision has no
+# defined order, so its longer, then lexically greater spelling wins — a heuristic
+# matching version-suffixed tokens (v10 over v9), used only to pick which of two
+# states lands, because the other is quarantined rather than dropped.
+#
+# WHY the engine computes it: to_json() is one pass the insert already does,
+# where a per-row jq would add the fork this sender exists to avoid.
 send_batch() {
-	local sql result
+	local sql result stage insert counts chg summary sep
 	cp "$pi_s" "$tmp/send_pi_s.ndjson"
 	cp "$pi_e" "$tmp/send_pi_e.ndjson"
 	cp "$h_s" "$tmp/send_h_s.ndjson"
@@ -330,53 +370,221 @@ CREATE TABLE IF NOT EXISTS mdw.harness.session(
 CREATE TABLE IF NOT EXISTS mdw.harness.entry(
   source VARCHAR, session_id VARCHAR, id VARCHAR, parent_id VARCHAR, seq BIGINT,
   type VARCHAR, ts TIMESTAMP, store VARCHAR, payload JSON,
-  PRIMARY KEY (source, session_id, id));"
+  PRIMARY KEY (source, session_id, id));
+-- Columns a later sender adds. ADD COLUMN IF NOT EXISTS spares an existing
+-- archive a migration, and a row landed before the column existed carries a
+-- NULL row_hash, which the change check reads as unknown, never as differing.
+ALTER TABLE mdw.pi.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.pi.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS rev VARCHAR;
+ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS rev VARCHAR;
+ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;"
+	stage=""
+	insert=""
+	counts=""
+	chg=""
+	summary=""
+	sep=""
 	if [ -s "$tmp/send_pi_s.ndjson" ]; then
-		sql="$sql
-CREATE TEMP TABLE st_pi_s AS SELECT * FROM read_json('$tmp/send_pi_s.ndjson', format='newline_delimited', columns={session_file:'VARCHAR', store:'VARCHAR', session_id:'VARCHAR', cwd:'VARCHAR', version:'BIGINT', parent_session:'VARCHAR', started_at:'VARCHAR'});
+		stage="$stage
+CREATE TEMP TABLE st_pi_s AS SELECT *, md5(CAST(to_json({session_id: session_id, cwd: cwd, version: version, parent_session: parent_session, started_at: started_at}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_pi_s.ndjson', format='newline_delimited', columns={session_file:'VARCHAR', store:'VARCHAR', session_id:'VARCHAR', cwd:'VARCHAR', version:'BIGINT', parent_session:'VARCHAR', started_at:'VARCHAR'}) AS src;"
+		insert="$insert
 -- First-write-wins (docs/d203): re-writing an unchanged session is a new
--- MotherDuck version in failsafe; the path is a location attribute, so the
--- first spelling seen wins.
-INSERT INTO mdw.pi.session (session_id, session_file, cwd, version, parent_session, started_at, store)
-  SELECT session_id, session_file, cwd, try_cast(version AS INTEGER), parent_session, try_cast(started_at AS TIMESTAMP), store FROM st_pi_s
+-- MotherDuck version in failsafe, and the path is a location attribute, so a
+-- row that is already there is never rewritten. Within one batch the row that
+-- lands is chosen by keep_pi_s rather than by arrival order, because this
+-- insert's scan order is not a promise: identical content is one row, and two
+-- different contents under one key are reported instead of silently raced.
+INSERT INTO mdw.pi.session (session_id, session_file, cwd, version, parent_session, started_at, store, row_hash)
+  SELECT session_id, session_file, cwd, try_cast(version AS INTEGER), parent_session, try_cast(started_at AS TIMESTAMP), store, row_hash FROM keep_pi_s
   ON CONFLICT (session_id) DO NOTHING;"
+		counts="$counts$sep
+  SELECT 'pi.session' AS target, (SELECT count(*) FROM st_pi_s) AS staged,
+    (SELECT count(*) FROM (SELECT DISTINCT session_id FROM st_pi_s)) AS keys,
+    (SELECT count(*) FROM mdw.pi.session) AS before,
+    (SELECT count(*) FROM st_pi_s k WHERE EXISTS (SELECT 1 FROM mdw.pi.session t WHERE t.session_id = k.session_id)) AS same"
+		chg="$chg
+CREATE TEMP TABLE keep_pi_s AS SELECT * EXCLUDE (rn) FROM (SELECT *, row_number() OVER (PARTITION BY session_id ORDER BY row_hash) AS rn FROM st_pi_s) WHERE rn = 1;
+CREATE TEMP TABLE chg_pi_s AS SELECT s AS row FROM st_pi_s s LEFT JOIN keep_pi_s w ON w.session_id = s.session_id LEFT JOIN mdw.pi.session t ON t.session_id = s.session_id WHERE coalesce(t.row_hash, '') <> s.row_hash AND NOT (t.session_id IS NOT NULL AND t.row_hash IS NULL) AND NOT (t.session_id IS NULL AND w.row_hash = s.row_hash);"
+		summary="$summary$sep
+  SELECT target, staged, before, same, (SELECT count(*) FROM chg_pi_s) AS changed, keys,
+    (SELECT count(*) FROM mdw.pi.session) AS after,
+    (SELECT to_json(list(row)) FROM chg_pi_s) AS changed_rows
+  FROM counts WHERE target = 'pi.session'"
+		sep=" UNION ALL"
 	fi
 	if [ -s "$tmp/send_pi_e.ndjson" ]; then
-		sql="$sql
-CREATE TEMP TABLE st_pi_e AS SELECT * FROM read_json('$tmp/send_pi_e.ndjson', format='newline_delimited', columns={session_id:'VARCHAR', session_file:'VARCHAR', store:'VARCHAR', line_no:'BIGINT', id:'VARCHAR', parent_id:'VARCHAR', type:'VARCHAR', ts:'VARCHAR', payload:'JSON'});
+		stage="$stage
+CREATE TEMP TABLE st_pi_e AS SELECT *, md5(CAST(to_json({session_id: session_id, id: id, parent_id: parent_id, type: type, ts: ts, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_pi_e.ndjson', format='newline_delimited', columns={session_id:'VARCHAR', session_file:'VARCHAR', store:'VARCHAR', line_no:'BIGINT', id:'VARCHAR', parent_id:'VARCHAR', type:'VARCHAR', ts:'VARCHAR', payload:'JSON'}) AS src;"
+		insert="$insert
 -- First-write-wins (docs/d203): an entry is immutable by (session_id, id) and
 -- the spool is re-read after an interruption. An update leaves a copy in
 -- failsafe; DO NOTHING keeps the archive and the bill flat.
-INSERT INTO mdw.pi.entry (session_id, session_file, id, parent_id, type, ts, line_no, store, payload)
-  SELECT session_id, session_file, id, parent_id, type, try_cast(ts AS TIMESTAMP), line_no, store, payload FROM st_pi_e
+INSERT INTO mdw.pi.entry (session_id, session_file, id, parent_id, type, ts, line_no, store, payload, row_hash)
+  SELECT session_id, session_file, id, parent_id, type, try_cast(ts AS TIMESTAMP), line_no, store, payload, row_hash FROM keep_pi_e
   ON CONFLICT (session_id, id) DO NOTHING;"
+		counts="$counts$sep
+  SELECT 'pi.entry' AS target, (SELECT count(*) FROM st_pi_e) AS staged,
+    (SELECT count(*) FROM (SELECT DISTINCT session_id, id FROM st_pi_e)) AS keys,
+    (SELECT count(*) FROM mdw.pi.entry) AS before,
+    (SELECT count(*) FROM st_pi_e k WHERE EXISTS (SELECT 1 FROM mdw.pi.entry t WHERE t.session_id = k.session_id AND t.id = k.id)) AS same"
+		chg="$chg
+CREATE TEMP TABLE keep_pi_e AS SELECT * EXCLUDE (rn) FROM (SELECT *, row_number() OVER (PARTITION BY session_id, id ORDER BY row_hash) AS rn FROM st_pi_e) WHERE rn = 1;
+CREATE TEMP TABLE chg_pi_e AS SELECT s AS row FROM st_pi_e s LEFT JOIN keep_pi_e w ON w.session_id = s.session_id AND w.id = s.id LEFT JOIN mdw.pi.entry t ON t.session_id = s.session_id AND t.id = s.id WHERE coalesce(t.row_hash, '') <> s.row_hash AND NOT (t.session_id IS NOT NULL AND t.row_hash IS NULL) AND NOT (t.session_id IS NULL AND w.row_hash = s.row_hash);"
+		summary="$summary$sep
+  SELECT target, staged, before, same, (SELECT count(*) FROM chg_pi_e) AS changed, keys,
+    (SELECT count(*) FROM mdw.pi.entry) AS after,
+    (SELECT to_json(list(row)) FROM chg_pi_e) AS changed_rows
+  FROM counts WHERE target = 'pi.entry'"
+		sep=" UNION ALL"
 	fi
 	if [ -s "$tmp/send_h_s.ndjson" ]; then
-		sql="$sql
-CREATE TEMP TABLE st_h_s AS SELECT * FROM read_json('$tmp/send_h_s.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', parent_session:'VARCHAR', cwd:'VARCHAR', started_at:'VARCHAR', payload:'JSON'});
+		stage="$stage
+CREATE TEMP TABLE st_h_s AS SELECT *, md5(CAST(to_json({source: source, session_id: session_id, parent_session: parent_session, cwd: cwd, started_at: started_at, rev: rev, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_h_s.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', parent_session:'VARCHAR', cwd:'VARCHAR', started_at:'VARCHAR', rev:'VARCHAR', payload:'JSON'}) AS src;"
+		insert="$insert
 -- The envelope (docs/d221): a source whose promoted shape has no reader yet still
 -- lands loss-free, keyed on its own identity, with the row verbatim in payload.
-INSERT INTO mdw.harness.session (source, session_id, parent_session, cwd, started_at, payload)
-  SELECT source, session_id, parent_session, cwd, try_cast(started_at AS TIMESTAMP), payload FROM st_h_s
+INSERT INTO mdw.harness.session (source, session_id, parent_session, cwd, started_at, payload, rev, row_hash)
+  SELECT source, session_id, parent_session, cwd, try_cast(started_at AS TIMESTAMP), payload, rev, row_hash FROM keep_h_s
   ON CONFLICT (source, session_id) DO NOTHING;"
+		counts="$counts$sep
+  SELECT 'harness.session' AS target, (SELECT count(*) FROM st_h_s) AS staged,
+    (SELECT count(*) FROM (SELECT DISTINCT source, session_id FROM st_h_s)) AS keys,
+    (SELECT count(*) FROM mdw.harness.session) AS before,
+    (SELECT count(*) FROM st_h_s k WHERE EXISTS (SELECT 1 FROM mdw.harness.session t WHERE t.source = k.source AND t.session_id = k.session_id)) AS same"
+		chg="$chg
+CREATE TEMP TABLE keep_h_s AS SELECT * EXCLUDE (rn) FROM (SELECT *, row_number() OVER (PARTITION BY source, session_id ORDER BY try_cast(rev AS BIGINT) DESC NULLS LAST, length(rev) DESC, rev DESC NULLS LAST, row_hash) AS rn FROM st_h_s) WHERE rn = 1;
+CREATE TEMP TABLE chg_h_s AS SELECT s AS row FROM st_h_s s LEFT JOIN keep_h_s w ON w.source = s.source AND w.session_id = s.session_id LEFT JOIN mdw.harness.session t ON t.source = s.source AND t.session_id = s.session_id WHERE coalesce(t.row_hash, '') <> s.row_hash AND NOT (t.source IS NOT NULL AND t.row_hash IS NULL) AND NOT (t.source IS NULL AND w.row_hash = s.row_hash);"
+		summary="$summary$sep
+  SELECT target, staged, before, same, (SELECT count(*) FROM chg_h_s) AS changed, keys,
+    (SELECT count(*) FROM mdw.harness.session) AS after,
+    (SELECT to_json(list(row)) FROM chg_h_s) AS changed_rows
+  FROM counts WHERE target = 'harness.session'"
+		sep=" UNION ALL"
 	fi
 	if [ -s "$tmp/send_h_e.ndjson" ]; then
-		sql="$sql
-CREATE TEMP TABLE st_h_e AS SELECT * FROM read_json('$tmp/send_h_e.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', id:'VARCHAR', parent_id:'VARCHAR', seq:'BIGINT', type:'VARCHAR', ts:'VARCHAR', store:'VARCHAR', payload:'JSON'});
-INSERT INTO mdw.harness.entry (source, session_id, id, parent_id, seq, type, ts, store, payload)
-  SELECT source, session_id, id, parent_id, seq, type, try_cast(ts AS TIMESTAMP), store, payload FROM st_h_e
+		stage="$stage
+CREATE TEMP TABLE st_h_e AS SELECT *, md5(CAST(to_json({source: source, session_id: session_id, id: id, parent_id: parent_id, type: type, ts: ts, rev: rev, payload: payload}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_h_e.ndjson', format='newline_delimited', columns={source:'VARCHAR', session_id:'VARCHAR', id:'VARCHAR', parent_id:'VARCHAR', seq:'BIGINT', type:'VARCHAR', ts:'VARCHAR', store:'VARCHAR', rev:'VARCHAR', payload:'JSON'}) AS src;"
+		insert="$insert
+INSERT INTO mdw.harness.entry (source, session_id, id, parent_id, seq, type, ts, store, payload, rev, row_hash)
+  SELECT source, session_id, id, parent_id, seq, type, try_cast(ts AS TIMESTAMP), store, payload, rev, row_hash FROM keep_h_e
   ON CONFLICT (source, session_id, id) DO NOTHING;"
+		counts="$counts$sep
+  SELECT 'harness.entry' AS target, (SELECT count(*) FROM st_h_e) AS staged,
+    (SELECT count(*) FROM (SELECT DISTINCT source, session_id, id FROM st_h_e)) AS keys,
+    (SELECT count(*) FROM mdw.harness.entry) AS before,
+    (SELECT count(*) FROM st_h_e k WHERE EXISTS (SELECT 1 FROM mdw.harness.entry t WHERE t.source = k.source AND t.session_id = k.session_id AND t.id = k.id)) AS same"
+		chg="$chg
+CREATE TEMP TABLE keep_h_e AS SELECT * EXCLUDE (rn) FROM (SELECT *, row_number() OVER (PARTITION BY source, session_id, id ORDER BY try_cast(rev AS BIGINT) DESC NULLS LAST, length(rev) DESC, rev DESC NULLS LAST, row_hash) AS rn FROM st_h_e) WHERE rn = 1;
+CREATE TEMP TABLE chg_h_e AS SELECT s AS row FROM st_h_e s LEFT JOIN keep_h_e w ON w.source = s.source AND w.session_id = s.session_id AND w.id = s.id LEFT JOIN mdw.harness.entry t ON t.source = s.source AND t.session_id = s.session_id AND t.id = s.id WHERE coalesce(t.row_hash, '') <> s.row_hash AND NOT (t.source IS NOT NULL AND t.row_hash IS NULL) AND NOT (t.source IS NULL AND w.row_hash = s.row_hash);"
+		summary="$summary$sep
+  SELECT target, staged, before, same, (SELECT count(*) FROM chg_h_e) AS changed, keys,
+    (SELECT count(*) FROM mdw.harness.entry) AS after,
+    (SELECT to_json(list(row)) FROM chg_h_e) AS changed_rows
+  FROM counts WHERE target = 'harness.entry'"
+		sep=" UNION ALL"
 	fi
-	sql="$sql
-SELECT (SELECT count(*) FROM mdw.pi.session) AS sessions,
-       (SELECT count(*) FROM mdw.pi.entry) AS entries,
-       (SELECT count(*) FROM mdw.harness.entry) AS harness_entries;"
+	if [ -n "$counts" ]; then
+		sql="$sql$stage
+CREATE TEMP TABLE counts AS$counts;$chg$insert
+$summary;"
+	fi
 	result=$(duckdb -json -c "$sql") || return 1
-	printf 'agent-warehouse-spool-send: batch ok %s\n' "$(printf '%s' "$result" | jq -c . 2>/dev/null || printf '%s' "$result")" >&2
+	# Counts only: the summary also carries changed_rows, i.e. whole payloads, and
+	# a batch of rewritten entries would paste multi-mebibytes into the log the
+	# operator reads. Those rows are written to the changed log, which is their
+	# home (quarantine_changed).
+	printf 'agent-warehouse-spool-send: batch ok %s\n' \
+		"$(printf '%s' "$result" | jq -c 'if type == "array" then map(del(.changed_rows)) else . end' 2>/dev/null ||
+			printf '%s' "$result")" >&2
+	account_gain "$result" || return 1
 	: >"$pi_s"
 	: >"$pi_e"
 	: >"$h_s"
 	: >"$h_e"
+	return 0
+}
+# What the batch gained, per target, and what it declined.
+# A summary object that is not the array this sender builds (a stub engine, an
+# older one) is reported as before and not guessed at: an accounting invented
+# from a shape nobody produced would hide the very loss it exists to name.
+account_gain() { # $1 = the -json result of the batch
+	local target staged before after same changed keys added dropped accounted intra=0 unexplained=0
+	if ! printf '%s' "$1" | jq -e 'type == "array" and (length > 0) and (.[0].target != null)' >/dev/null 2>&1; then
+		return 0
+	fi
+	while IFS=$'\t' read -r target staged before after same changed keys; do
+		[ -n "$target" ] || continue
+		added=$((after - before))
+		dropped=$((staged - added))
+		# Two legitimate reasons a staged row adds nothing: its key was
+		# already there (`same`), or an earlier row of this same batch took
+		# the key (`staged - keys`, identical content by construction).
+		intra=$((staged - keys))
+		accounted=$((same + intra))
+		printf 'agent-warehouse-spool-send: %s staged=%s added=%s same=%s changed=%s dropped=%s\n' \
+			"$target" "$staged" "$added" "$same" "$changed" "$dropped" >&2
+		# Anything beyond those two was declined for a reason this batch
+		# cannot name, which is the one outcome the archive must never
+		# report as clean.
+		if [ "$dropped" -gt "$accounted" ]; then
+			unexplained=$((unexplained + dropped - accounted))
+		fi
+	done <<<"$(printf '%s' "$1" | jq -r '.[] | [.target, .staged, .before, .after, .same, .changed, .keys] | @tsv')"
+	if [ "$unexplained" -gt 0 ]; then
+		# The rows cannot be identified, so nothing can be quarantined: keeping
+		# the tails is the only way not to delete what the warehouse did not
+		# take. This should never fire — the duplicate cases above are
+		# accounted — so it is reported as the anomaly it is.
+		printf 'agent-warehouse-spool-send: %s row(s) were declined with no key to explain it; keeping the tails\n' "$unexplained" >&2
+		return 1
+	fi
+	if [ "$side_effects" = 1 ] && printf '%s' "$1" | jq -e 'any(.[]; ((.changed_rows // []) | length) > 0)' >/dev/null 2>&1; then
+		quarantine_changed "$1" || return 1
+	fi
+	return 0
+}
+
+# A row whose key is taken by different content is kept beside the spool, in the
+# dead-letter style: the record carries the row as this sender normalised it, the
+# target it was offered to, and the content hash that identifies it, so a re-read
+# of the same batch cannot append a second copy. One jq per batch, not per row —
+# a changed row is rare, and the record is the only remaining copy of that state.
+quarantine_changed() { # $1 = the batch summary
+	local at known
+	at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	mkdir -p "$(dirname -- "$changedlog")" || return 1
+	# The record is content-idempotent like the dead letter: a re-folded tail (a
+	# failed batch keeps the spool) must not append the same state twice. Reading
+	# the ids back is one jq for the batch, not one per record.
+	known='[]'
+	if [ -s "$changedlog" ]; then
+		# A tolerant read: a truncated line (a full disk, a killed append) must
+		# not disable the dedupe, because the next re-fold would then re-append
+		# every record. fromjson? drops the line it cannot parse and keeps the
+		# rest (raw input, so a broken line is not a parse error for the reader either),
+		# where a slurp of the whole file would fail and lose every id.
+		known=$(jq -R -c -n '[inputs | fromjson? | select(. != null) | .target + "|" + .id]' \
+			"$changedlog" 2>/dev/null || printf '[]')
+		[ -n "$known" ] || known='[]'
+	fi
+	if ! printf '%s' "$1" | jq -c --arg at "$at" --argjson known "$known" '
+		[
+			.[] | select((.changed_rows // []) | length > 0) | .target as $target
+			| (.changed_rows // [])[]
+			| ($target + "|" + .row_hash) as $k
+			| select(($known | index($k)) == null)
+			| {id: .row_hash, quarantined_at: $at, reason: "changed-row-declined",
+			   target: $target, row: .}
+		]
+		# One record per target and content: a batch can carry the same row twice
+		# (a duplicated spool line), and the queue is keyed by content, not by line.
+		| unique_by(.target + "|" + .id)[]' >>"$changedlog"; then
+		return 1
+	fi
+	chmod 600 "$changedlog" 2>/dev/null || true
+	printf 'agent-warehouse-spool-send: a declined-but-changed row is kept in %s\n' "$changedlog" >&2
 	return 0
 }
 

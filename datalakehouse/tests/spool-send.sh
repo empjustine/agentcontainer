@@ -89,7 +89,9 @@ fi
 
 # A stub duckdb exercises the write path without a network or the real binary.
 # It also records its argv, which is how the token-in-argv regression stays
-# caught: the credential belongs in the environment, not in /proc.
+# caught: the credential belongs in the environment, not in /proc. An answer
+# under DUCKDB_SUMMARY stands in for the batch accounting, so the gain check and
+# the changed-row quarantine are exercisable without an engine.
 stubdir="$tmp/bin"
 mkdir -p "$stubdir"
 cat >"$stubdir/duckdb" <<'STUB'
@@ -99,6 +101,10 @@ case "$1" in
 --version) echo 'v1.5.0 stub'; exit 0 ;;
 -json) if [ -n "$DUCKDB_SLEEP" ]; then sleep 2; fi ;;
 esac
+if [ -n "$DUCKDB_SUMMARY" ]; then
+	printf '%s\n' "$DUCKDB_SUMMARY"
+	exit 0
+fi
 echo '{"sessions":1,"entries":1,"harness_entries":1}'
 STUB
 chmod +x "$stubdir/duckdb"
@@ -161,6 +167,79 @@ env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb3.args" 
 check 'a repeated dead letter is a no-op' 0 "$rc"
 check 'the dead letter is not duplicated' 1 "$(jq -s 'length' "$deadlog")"
 
+# --- the batch accounting (the append audit) ------------------------------
+# ON CONFLICT DO NOTHING is silent, so a declined row is only visible by
+# comparing what the batch offered with what the target's row count gained.
+# Every answer below is a canned engine summary; the assertions are about what
+# the sender concludes from it.
+gain_spool="$tmp/gain.ndjson"
+printf '%s\n' '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":100,"payload":{"t":"a"}}' \
+	'{"source":"vibe_unified","session_id":"s1","id":"e2","rev":100,"payload":{"t":"b"}}' >"$gain_spool"
+out=$(env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-gain.args" \
+	DUCKDB_SUMMARY='[{"target":"harness.entry","staged":2,"before":0,"after":2,"same":0,"changed":0,"keys":2,"changed_rows":null}]' \
+	motherduck_token=supersecret bash "$SCRIPT" --spool "$gain_spool" --changedlog "$tmp/gain.changed" 2>&1)
+has 'a full gain is reported' "$out" 'harness.entry staged=2 added=2 same=0 changed=0 dropped=0'
+if [ -e "$tmp/gain.changed" ]; then bad 'a clean batch quarantines nothing'; else ok 'a clean batch quarantines nothing'; fi
+
+# An unchanged replay: a dropped row the key explains is not a loss.
+replay_spool="$tmp/replay.ndjson"
+printf '%s\n' '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":100,"payload":{"t":"a"}}' >"$replay_spool"
+out=$(env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-replay.args" \
+	DUCKDB_SUMMARY='[{"target":"harness.entry","staged":1,"before":1,"after":1,"same":1,"changed":0,"keys":1,"changed_rows":null}]' \
+	motherduck_token=supersecret bash "$SCRIPT" --spool "$replay_spool" --changedlog "$tmp/replay.changed" 2>&1)
+has 'an unchanged replay is accounted as same, not lost' "$out" 'added=0 same=1 changed=0 dropped=1'
+if printf '%s' "$out" | grep -q 'declined with no key'; then
+	bad 'an accounted duplicate must not be reported as lost'
+else
+	ok 'an accounted duplicate is not reported as lost'
+fi
+
+# A row declined because the key holds DIFFERENT content: the archive cannot
+# keep it (first-write-wins), so the row is written beside the spool instead.
+changed_spool="$tmp/changed.ndjson"
+changedlog="$tmp/changed.changed"
+printf '%s\n' '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":200,"payload":{"t":"CHANGED"}}' >"$changed_spool"
+summary='[{"target":"harness.entry","staged":1,"before":1,"after":1,"same":1,"changed":1,"keys":1,"changed_rows":[{"source":"vibe_unified","session_id":"s1","id":"e1","rev":200,"payload":{"t":"CHANGED"},"row_hash":"deadbeef"}]}]'
+run_changed() {
+	env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-changed.args" \
+		DUCKDB_SUMMARY="$summary" motherduck_token=supersecret \
+		bash "$SCRIPT" --spool "$changed_spool" --changedlog "$changedlog" 2>&1
+}
+out=$(run_changed)
+has 'a changed row is quarantined, not dropped' "$out" "$changedlog"
+if [ -s "$changedlog" ]; then ok 'the changed row is written beside the spool'; else bad 'no changed row record'; fi
+check 'one changed record' 1 "$(jq -s 'length' "$changedlog")"
+check 'the record names the reason' 'changed-row-declined' "$(jq -s -r '.[0].reason' "$changedlog")"
+check 'the record names the target' 'harness.entry' "$(jq -s -r '.[0].target' "$changedlog")"
+check 'the record keeps the row itself' 'CHANGED' "$(jq -s -r '.[0].row.payload.t' "$changedlog")"
+check 'the record keeps the revision' 200 "$(jq -s -r '.[0].row.rev' "$changedlog")"
+printf '%s\n' '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":200,"payload":{"t":"CHANGED"}}' >"$changed_spool"
+run_changed >/dev/null 2>&1
+check 'a re-folded changed row is not recorded twice' 1 "$(jq -s 'length' "$changedlog")"
+
+# A decline with no key to explain it cannot be quarantined, so the tail is kept:
+# deleting it would destroy the only copy of rows the warehouse did not take.
+unexplained_spool="$tmp/unexplained.ndjson"
+printf '%s\n' '{"source":"vibe_unified","session_id":"s1","id":"e9","payload":{}}' >"$unexplained_spool"
+rc=0
+out=$(env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-unexplained.args" \
+	DUCKDB_SUMMARY='[{"target":"harness.entry","staged":2,"before":0,"after":0,"same":0,"changed":0,"keys":2,"changed_rows":null}]' \
+	motherduck_token=supersecret bash "$SCRIPT" --spool "$unexplained_spool" --changedlog "$tmp/unexplained.changed" 2>&1) || rc=$?
+check 'an unexplainable decline fails the batch' 1 "$rc"
+has 'an unexplainable decline says so' "$out" 'declined with no key to explain it'
+# The sender freezes the tail by renaming it, so "kept" means a rotated tail is
+# still there — the folded path is gone either way.
+kept=0
+for tail in "$unexplained_spool".rm.*; do [ -e "$tail" ] && kept=$((kept + 1)); done
+check 'an unexplainable decline keeps the tail' 1 "$kept"
+
+# The revision reaches the warehouse row: a normaliser that dropped it would make
+# every revision of an entry indistinguishable to the insert.
+rev_spool="$tmp/rev.ndjson"
+printf '%s\n' '{"source":"vibe_unified","session_id":"s1","id":"e1","rev":200,"payload":{"t":"x"}}' >"$rev_spool"
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --spool "$rev_spool" --print-rows 2>/dev/null)
+has 'a harness row carries its revision' "$out" '"rev":200'
+
 # Report mode has no side effects: a bad line exits 1, writes no dead letter and
 # leaves the tail in place.
 report="$tmp/report.ndjson"
@@ -194,6 +273,75 @@ if wait "$lockpid"; then ok 'the first sender still finishes'; else bad 'the fir
 rc=0
 env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --db 'bad-name; DROP TABLE x' --dry >/dev/null 2>&1 || rc=$?
 check 'a non-identifier database name is refused' 64 "$rc"
+
+if [ "$fails" -gt 0 ]; then
+	printf '%s spool-send test(s) FAILED\n' "$fails" >&2
+	exit 1
+fi
+
+# --- the batch SQL, against a real engine when this host has one --------------
+# Everything above is about what the sender CONCLUDES from a summary. The
+# accounting itself (the pre-insert snapshot, keep_*/, chg_*, the row_hash rule)
+# is SQL, so it needs a real engine: the suite drives the sender with a stub that
+# rewrites its md: attach to a local file, and skips loudly when no duckdb is
+# installed. MotherDuck is never contacted, so no token and no network are used.
+duckdb_bin="${DUCKDB_BIN:-$(command -v duckdb 2>/dev/null || true)}"
+if [ -n "$duckdb_bin" ] && "$duckdb_bin" --version >/dev/null 2>&1; then
+	real="$tmp/real"
+	mkdir -p "$real/bin"
+	cat >"$real/bin/duckdb" <<'LOCAL'
+#!/bin/sh
+case "${1:-}" in --version) echo 'v1.5.6 (local attach)'; exit 0 ;; esac
+sql=${3:-}
+case "$sql" in "SELECT 1;"*) echo '[{"1":1}]'; exit 0 ;; esac
+# MotherDuck is replaced by the local file: the DDL, the snapshot, the audit and
+# the inserts are all exercised as written.
+sql=$(printf '%s' "$sql" | sed -e 's/INSTALL motherduck; LOAD motherduck;//g' \
+	-e "s|ATTACH 'md:[A-Za-z0-9_]*' AS mdw;|ATTACH '$LOCALDB' AS mdw;|g")
+exec "$DUCKDB_BIN" -json -c "$sql"
+LOCAL
+	chmod +x "$real/bin/duckdb"
+	send_local() { # $1 = spool content, $2 = changedlog
+		printf '%s\n' "$1" >"$real/in.ndjson"
+		env -i PATH="$real/bin:$PATH" HOME="$tmp/nohome" LOCALDB="$real/wh.db" \
+			DUCKDB_BIN="$duckdb_bin" motherduck_token=stub \
+			bash "$SCRIPT" --spool "$real/in.ndjson" --changedlog "$2" 2>&1
+	}
+	records() { if [ -s "$1" ]; then jq -s 'length' "$1"; else echo 0; fi; }
+	warehouse_revs() { "$duckdb_bin" -json -c "ATTACH '$real/wh.db' AS mdw (READ_ONLY); SELECT list(rev ORDER BY rev) AS r FROM mdw.harness.entry;" | jq -c '.[0].r'; }
+	row1='{"source":"vibe_unified","session_id":"s1","id":"e1","rev":100,"payload":{"t":"a"}}'
+	row2='{"source":"vibe_unified","session_id":"s1","id":"e1","rev":200,"payload":{"t":"b"}}'
+	out=$(send_local "$row1" "$real/c0.ndjson")
+	has 'a real engine reports the gain' "$out" 'harness.entry staged=1 added=1 same=0 changed=0 dropped=0'
+	# Two revisions of one key in ONE batch, on a fresh archive: the newest lands
+	# and the older state is kept beside the spool. Booked as an in-batch
+	# duplicate it would vanish, which is the case the accounting must not call
+	# "accounted".
+	rm -f "$real/wh.db" "$real/wh.db.wal"
+	out=$(send_local "$row1
+$row2" "$real/c1.ndjson")
+	has 'a second revision is offered in the same batch' "$out" 'harness.entry staged=2 added=1'
+	# rev is the producer's own token, so it comes back as text.
+	check 'the newest revision is the one archived' '["200"]' "$(warehouse_revs)"
+	check 'one declined revision is quarantined' 1 "$(records "$real/c1.ndjson")"
+	check 'the quarantined state is the older revision' 100 "$(jq -s -r '.[0].row.rev' "$real/c1.ndjson")"
+	# A revision this sender cannot number still folds: read as text and kept
+	# verbatim, where a strict BIGINT cast failed the whole batch at SQL level —
+	# a failure no dead letter can reach, i.e. a permanently wedged spool.
+	out=$(send_local '{"source":"vibe_unified","session_id":"s9","id":"e1","rev":"v3","payload":{"t":"x"}}' "$real/c3.ndjson")
+	has 'an unparsable revision does not fail the batch' "$out" 'staged=1 added=1'
+	check 'an unparsable revision is kept verbatim' 'v3' \
+		"$("$duckdb_bin" -json -c "ATTACH '$real/wh.db' AS mdw (READ_ONLY); SELECT rev FROM mdw.harness.entry WHERE session_id='s9';" | jq -r '.[0].rev')"
+	# A re-read at another line is the same row, not changed content: the fields
+	# that move with the file (line_no, session_file, store) are out of the hash.
+	row3='{"source":"vibe_unified","session_id":"s3","id":"e3","rev":1,"payload":{"t":"c"}}'
+	out=$(send_local "$row3
+$row3" "$real/c2.ndjson")
+	has 'an identical repeat inside one batch lands once' "$out" 'harness.entry staged=2 added=1 same=0'
+	check 'an identical repeat is not quarantined' 0 "$(records "$real/c2.ndjson")"
+else
+	printf 'skip the real-engine leg (no duckdb; ./dev-tools.sh duckdb to run it)\n'
+fi
 
 if [ "$fails" -gt 0 ]; then
 	printf '%s spool-send test(s) FAILED\n' "$fails" >&2
