@@ -43,18 +43,18 @@ func TestDecodeRejectsMalformedFrames(t *testing.T) {
 		"oversize decl":  withLength(valid, maxFramePayload+1),
 	}
 	for name, msg := range cases {
-		if _, _, _, err := decodeFrame(msg); !errors.Is(err, ErrProtocol) {
-			t.Errorf("%s: expected ErrProtocol, got %v", name, err)
+		if _, _, _, err := decodeFrame(msg); !errors.Is(err, errProtocol) {
+			t.Errorf("%s: expected errProtocol, got %v", name, err)
 		}
 	}
 
-	if _, _, _, err := decodeFrame(nil); !errors.Is(err, ErrProtocol) {
-		t.Errorf("empty message: expected ErrProtocol, got %v", err)
+	if _, _, _, err := decodeFrame(nil); !errors.Is(err, errProtocol) {
+		t.Errorf("empty message: expected errProtocol, got %v", err)
 	}
 }
 
 func TestEncodeBoundsPayload(t *testing.T) {
-	if _, err := encodeFrame(frameData, 0, make([]byte, maxFramePayload+1)); !errors.Is(err, ErrProtocol) {
+	if _, err := encodeFrame(frameData, 0, make([]byte, maxFramePayload+1)); !errors.Is(err, errProtocol) {
 		t.Fatalf("expected oversize payload rejected at encode, got %v", err)
 	}
 }
@@ -71,25 +71,25 @@ func TestHelloRoundTripAndRejections(t *testing.T) {
 		t.Fatalf("got (%d, %q, %v)", version, label, err)
 	}
 
-	if _, err := encodeHello(strings.Repeat("x", tunnelLabelMax+1)); !errors.Is(err, ErrProtocol) {
-		t.Errorf("oversize label: expected ErrProtocol, got %v", err)
+	if _, err := encodeHello(strings.Repeat("x", tunnelLabelMax+1)); !errors.Is(err, errProtocol) {
+		t.Errorf("oversize label: expected errProtocol, got %v", err)
 	}
 
 	good, _ := encodeHello("laptop-deck")
 	badMagic := append([]byte{}, good...)
 	badMagic[0] ^= 0xff
-	if _, _, err := decodeHello(badMagic); !errors.Is(err, ErrProtocol) {
-		t.Errorf("bad magic: expected ErrProtocol, got %v", err)
+	if _, _, err := decodeHello(badMagic); !errors.Is(err, errProtocol) {
+		t.Errorf("bad magic: expected errProtocol, got %v", err)
 	}
 
 	badVersion := append([]byte{}, good...)
 	badVersion[len(tunnelMagic)] = tunnelVersion + 1
-	if _, _, err := decodeHello(badVersion); !errors.Is(err, ErrProtocol) {
-		t.Errorf("bad version: expected ErrProtocol, got %v", err)
+	if _, _, err := decodeHello(badVersion); !errors.Is(err, errProtocol) {
+		t.Errorf("bad version: expected errProtocol, got %v", err)
 	}
 
-	if _, _, err := decodeHello(good[:len(good)-1]); !errors.Is(err, ErrProtocol) {
-		t.Errorf("truncated label: expected ErrProtocol, got %v", err)
+	if _, _, err := decodeHello(good[:len(good)-1]); !errors.Is(err, errProtocol) {
+		t.Errorf("truncated label: expected errProtocol, got %v", err)
 	}
 }
 
@@ -172,8 +172,8 @@ func TestOffsetCodecRoundTrips(t *testing.T) {
 		}
 	}
 	for _, bad := range [][]byte{nil, {0, 0, 0}, make([]byte, 9)} {
-		if _, err := decodeOffset(bad); !errors.Is(err, ErrProtocol) {
-			t.Errorf("offset payload of %d bytes: expected ErrProtocol, got %v", len(bad), err)
+		if _, err := decodeOffset(bad); !errors.Is(err, errProtocol) {
+			t.Errorf("offset payload of %d bytes: expected errProtocol, got %v", len(bad), err)
 		}
 	}
 }

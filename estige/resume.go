@@ -674,7 +674,7 @@ func encodeOffset(v uint64) []byte {
 
 func decodeOffset(payload []byte) (uint64, error) {
 	if len(payload) != 8 {
-		return 0, fmt.Errorf("%w: offset payload is %d bytes, want 8", ErrProtocol, len(payload))
+		return 0, fmt.Errorf("%w: offset payload is %d bytes, want 8", errProtocol, len(payload))
 	}
 	return binary.BigEndian.Uint64(payload), nil
 }

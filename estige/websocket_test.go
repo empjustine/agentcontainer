@@ -58,8 +58,8 @@ func TestWSAcceptValidatesUpgrade(t *testing.T) {
 	for name, mutate := range mutations {
 		r := valid()
 		mutate(r)
-		if _, err := wsAccept(r, nil); !errors.Is(err, ErrProtocol) {
-			t.Errorf("%s: expected ErrProtocol, got %v", name, err)
+		if _, err := wsAccept(r, nil); !errors.Is(err, errProtocol) {
+			t.Errorf("%s: expected errProtocol, got %v", name, err)
 		}
 	}
 }
@@ -208,8 +208,8 @@ func TestWSFragmentationRespectsMessageCap(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatalf("readMessage kept assembling past the cap after %d fragments (unbounded growth)", writes.Load())
 	}
-	if !errors.Is(err, ErrProtocol) {
-		t.Fatalf("expected ErrProtocol once the assembled total crosses the cap, got %v", err)
+	if !errors.Is(err, errProtocol) {
+		t.Fatalf("expected errProtocol once the assembled total crosses the cap, got %v", err)
 	}
 	// The refusal must be the CAP, not some unrelated framing complaint, and
 	// it must arrive at the third frame (2 halves + 1 > cap), not later.
@@ -352,8 +352,8 @@ func TestWSControlFrames(t *testing.T) {
 		go func() {
 			_ = craft.writeMessage(wsOpBinary, []byte("sneaky"))
 		}()
-		if _, _, _, err := server.readFrame(); !errors.Is(err, ErrProtocol) {
-			t.Fatalf("expected ErrProtocol for unmasked client frame, got %v", err)
+		if _, _, _, err := server.readFrame(); !errors.Is(err, errProtocol) {
+			t.Fatalf("expected errProtocol for unmasked client frame, got %v", err)
 		}
 	})
 }
@@ -475,8 +475,8 @@ func TestWSDialRejectsNon101(t *testing.T) {
 func TestReadLineRefusesUnboundedStatusLine(t *testing.T) {
 	t.Run("an oversized line is refused, not buffered", func(t *testing.T) {
 		br := bufio.NewReaderSize(strings.NewReader(strings.Repeat("x", maxStatusLine+1024)+"\r\n"), 256)
-		if _, err := readLine(br); !errors.Is(err, ErrProtocol) {
-			t.Fatalf("expected ErrProtocol for an oversized status line, got %v", err)
+		if _, err := readLine(br); !errors.Is(err, errProtocol) {
+			t.Fatalf("expected errProtocol for an oversized status line, got %v", err)
 		}
 	})
 

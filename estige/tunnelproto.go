@@ -125,9 +125,9 @@ const (
 	errReasonInvalid    = "invalid-target"
 )
 
-// ErrProtocol marks a peer that spoke the protocol wrong; callers tear the
+// errProtocol marks a peer that spoke the protocol wrong; callers tear the
 // tunnel down (there is no in-protocol recovery — one stream, one life).
-var ErrProtocol = errors.New("tunnel protocol error")
+var errProtocol = errors.New("tunnel protocol error")
 
 // tunnelStream is one session's transport carrier (docs/d077 §5): the
 // WebSocket message pipe of websocket today, the HTTP request/response bodies
@@ -166,7 +166,7 @@ func readFrameFromStream(r io.Reader) ([]byte, error) {
 	}
 	n := binary.BigEndian.Uint32(hdr[0:4])
 	if n > maxFramePayload {
-		return nil, fmt.Errorf("%w: declared payload %d exceeds %d", ErrProtocol, n, maxFramePayload)
+		return nil, fmt.Errorf("%w: declared payload %d exceeds %d", errProtocol, n, maxFramePayload)
 	}
 	msg := make([]byte, frameHeaderLen+int(n))
 	copy(msg, hdr[:])
@@ -183,7 +183,7 @@ func readFrameFromStream(r io.Reader) ([]byte, error) {
 //nolint:unparam // stream is the reserved v1 stream id (always 0); it stays a
 func encodeFrame(typ byte, stream uint16, payload []byte) ([]byte, error) {
 	if len(payload) > maxFramePayload {
-		return nil, fmt.Errorf("%w: frame payload %d exceeds %d", ErrProtocol, len(payload), maxFramePayload)
+		return nil, fmt.Errorf("%w: frame payload %d exceeds %d", errProtocol, len(payload), maxFramePayload)
 	}
 	buf := make([]byte, frameHeaderLen+len(payload))
 	binary.BigEndian.PutUint32(buf[0:4], uint32(len(payload)))
@@ -201,25 +201,25 @@ func encodeFrame(typ byte, stream uint16, payload []byte) ([]byte, error) {
 // is the unmuxed 0 (VPN-R17 — anything else is a v3 frame arriving early).
 func decodeFrame(msg []byte) (typ byte, stream uint16, payload []byte, err error) {
 	if len(msg) < frameHeaderLen {
-		return 0, 0, nil, fmt.Errorf("%w: short frame (%d bytes)", ErrProtocol, len(msg))
+		return 0, 0, nil, fmt.Errorf("%w: short frame (%d bytes)", errProtocol, len(msg))
 	}
 	n := binary.BigEndian.Uint32(msg[0:4])
 	if n > maxFramePayload {
-		return 0, 0, nil, fmt.Errorf("%w: declared payload %d exceeds %d", ErrProtocol, n, maxFramePayload)
+		return 0, 0, nil, fmt.Errorf("%w: declared payload %d exceeds %d", errProtocol, n, maxFramePayload)
 	}
 	if int(n) != len(msg)-frameHeaderLen {
-		return 0, 0, nil, fmt.Errorf("%w: length %d does not match %d payload bytes", ErrProtocol, n, len(msg)-frameHeaderLen)
+		return 0, 0, nil, fmt.Errorf("%w: length %d does not match %d payload bytes", errProtocol, n, len(msg)-frameHeaderLen)
 	}
 	stream = binary.BigEndian.Uint16(msg[4:6])
 	if stream != tunnelStreamV1 {
-		return 0, 0, nil, fmt.Errorf("%w: stream id %d in version 1 (unmuxed, VPN-R17)", ErrProtocol, stream)
+		return 0, 0, nil, fmt.Errorf("%w: stream id %d in version 1 (unmuxed, VPN-R17)", errProtocol, stream)
 	}
 	typ = msg[6]
 	if msg[7] != 0 {
-		return 0, 0, nil, fmt.Errorf("%w: reserved flags set", ErrProtocol)
+		return 0, 0, nil, fmt.Errorf("%w: reserved flags set", errProtocol)
 	}
 	if !definedFrameType(typ) {
-		return 0, 0, nil, fmt.Errorf("%w: unknown frame type %d", ErrProtocol, typ)
+		return 0, 0, nil, fmt.Errorf("%w: unknown frame type %d", errProtocol, typ)
 	}
 	return typ, stream, msg[frameHeaderLen:], nil
 }
@@ -257,7 +257,7 @@ func validTunnelLabel(label string) bool {
 // never shift the version bytes.
 func encodeHello(label string) ([]byte, error) {
 	if !validTunnelLabel(label) {
-		return nil, fmt.Errorf("%w: client label must be 0..%d printable ASCII characters", ErrProtocol, tunnelLabelMax)
+		return nil, fmt.Errorf("%w: client label must be 0..%d printable ASCII characters", errProtocol, tunnelLabelMax)
 	}
 	buf := make([]byte, 0, len(tunnelMagic)+2+len(label))
 	buf = append(buf, tunnelMagic...)
@@ -271,22 +271,22 @@ func encodeHello(label string) ([]byte, error) {
 // speaks a protocol version we do not — both are fatal to the session.
 func decodeHello(payload []byte) (version byte, label string, err error) {
 	if len(payload) < len(tunnelMagic)+2 {
-		return 0, "", fmt.Errorf("%w: truncated HELLO", ErrProtocol)
+		return 0, "", fmt.Errorf("%w: truncated HELLO", errProtocol)
 	}
 	if string(payload[:len(tunnelMagic)]) != tunnelMagic {
-		return 0, "", fmt.Errorf("%w: bad HELLO magic", ErrProtocol)
+		return 0, "", fmt.Errorf("%w: bad HELLO magic", errProtocol)
 	}
 	version = payload[len(tunnelMagic)]
 	if version != tunnelVersion {
-		return 0, "", fmt.Errorf("%w: peer speaks version %d, we speak %d", ErrProtocol, version, tunnelVersion)
+		return 0, "", fmt.Errorf("%w: peer speaks version %d, we speak %d", errProtocol, version, tunnelVersion)
 	}
 	ll := int(payload[len(tunnelMagic)+1])
 	if ll > tunnelLabelMax || len(payload) != len(tunnelMagic)+2+ll {
-		return 0, "", fmt.Errorf("%w: bad HELLO label length", ErrProtocol)
+		return 0, "", fmt.Errorf("%w: bad HELLO label length", errProtocol)
 	}
 	label = string(payload[len(tunnelMagic)+2:])
 	if !validTunnelLabel(label) {
-		return 0, "", fmt.Errorf("%w: client label must be printable ASCII", ErrProtocol)
+		return 0, "", fmt.Errorf("%w: client label must be printable ASCII", errProtocol)
 	}
 	return version, label, nil
 }

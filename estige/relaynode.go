@@ -882,7 +882,7 @@ func (c *relayNode) openTunnel(dialCtx context.Context, target string) (tunnelSt
 		c.noteError(rej)
 		return nil, rej
 	default:
-		err = fmt.Errorf("%w: unexpected frame %d after CONNECT", ErrProtocol, typ)
+		err = fmt.Errorf("%w: unexpected frame %d after CONNECT", errProtocol, typ)
 		c.noteError(err)
 		return nil, err
 	}
@@ -936,7 +936,7 @@ func (c *relayNode) helloExit(s tunnelStream) error {
 	}
 	typ, _, payload, err := decodeFrame(msg)
 	if err != nil || typ != frameHelloOK || len(payload) != 1 || payload[0] != tunnelVersion {
-		return fmt.Errorf("%w: unexpected HELLO_OK", ErrProtocol)
+		return fmt.Errorf("%w: unexpected HELLO_OK", errProtocol)
 	}
 	return nil
 }
@@ -986,7 +986,7 @@ func (c *relayNode) resumeDial(dialCtx context.Context, id string, recv uint64) 
 	case frameResumeErr:
 		return nil, 0, fmt.Errorf("%w: %s", errResumeRefused, resumeErrName(payload))
 	default:
-		return nil, 0, fmt.Errorf("%w: unexpected frame %d after RESUME", ErrProtocol, typ)
+		return nil, 0, fmt.Errorf("%w: unexpected frame %d after RESUME", errProtocol, typ)
 	}
 }
 

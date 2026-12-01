@@ -89,14 +89,14 @@ func (c *wsConn) sessionID() string { return c.id }
 // unauthenticated upgrade never reaches a 101).
 func wsAccept(r *http.Request, hdr http.Header) (response []byte, err error) {
 	if !headerHasToken(r.Header, "Upgrade", "websocket") || !headerHasToken(r.Header, "Connection", "Upgrade") {
-		return nil, fmt.Errorf("%w: missing Upgrade/Connection headers", ErrProtocol)
+		return nil, fmt.Errorf("%w: missing Upgrade/Connection headers", errProtocol)
 	}
 	if v := r.Header.Get("Sec-WebSocket-Version"); v != "13" {
-		return nil, fmt.Errorf("%w: unsupported websocket version %q", ErrProtocol, v)
+		return nil, fmt.Errorf("%w: unsupported websocket version %q", errProtocol, v)
 	}
 	key := r.Header.Get("Sec-WebSocket-Key")
 	if decoded, err := base64.StdEncoding.DecodeString(key); err != nil || len(decoded) != 16 {
-		return nil, fmt.Errorf("%w: malformed Sec-WebSocket-Key", ErrProtocol)
+		return nil, fmt.Errorf("%w: malformed Sec-WebSocket-Key", errProtocol)
 	}
 	// No Sec-WebSocket-Extensions ever reaches the response: nothing is
 	// negotiated, so nothing sits between the relay and the bytes (VPN-R19).
@@ -261,7 +261,7 @@ func readLine(br *bufio.Reader) (string, error) {
 		chunk, err := br.ReadSlice('\n')
 		line = append(line, chunk...)
 		if len(line) > maxStatusLine {
-			return "", fmt.Errorf("%w: status line exceeds %d bytes", ErrProtocol, maxStatusLine)
+			return "", fmt.Errorf("%w: status line exceeds %d bytes", errProtocol, maxStatusLine)
 		}
 		if err == nil {
 			return strings.TrimRight(string(line), "\r\n"), nil
@@ -289,7 +289,7 @@ func (c *wsConn) readFrame() (fin bool, opcode byte, payload []byte, err error) 
 	}
 	fin = head[0]&0x80 != 0
 	if head[0]&0x70 != 0 {
-		return false, 0, nil, fmt.Errorf("%w: RSV bits set without a negotiated extension", ErrProtocol)
+		return false, 0, nil, fmt.Errorf("%w: RSV bits set without a negotiated extension", errProtocol)
 	}
 	opcode = head[0] & 0x0f
 	masked := head[1]&0x80 != 0
@@ -298,7 +298,7 @@ func (c *wsConn) readFrame() (fin bool, opcode byte, payload []byte, err error) 
 	// middle (the Funnel edge) is byte-transparent, so a violated polarity
 	// means the PEER got the role wrong, not the network.
 	if masked == c.client {
-		return false, 0, nil, fmt.Errorf("%w: frame masking violates role polarity", ErrProtocol)
+		return false, 0, nil, fmt.Errorf("%w: frame masking violates role polarity", errProtocol)
 	}
 	n := int64(head[1] & 0x7f)
 	switch n {
@@ -315,14 +315,14 @@ func (c *wsConn) readFrame() (fin bool, opcode byte, payload []byte, err error) 
 		}
 		n = int64(binary.BigEndian.Uint64(ext[:]))
 		if n < 0 {
-			return false, 0, nil, fmt.Errorf("%w: negative frame length", ErrProtocol)
+			return false, 0, nil, fmt.Errorf("%w: negative frame length", errProtocol)
 		}
 	}
 	if opcode >= wsOpClose && (!fin || n > wsMaxControlPayload) {
-		return false, 0, nil, fmt.Errorf("%w: malformed control frame", ErrProtocol)
+		return false, 0, nil, fmt.Errorf("%w: malformed control frame", errProtocol)
 	}
 	if n > wsMaxMessage {
-		return false, 0, nil, fmt.Errorf("%w: frame of %d bytes exceeds the cap", ErrProtocol, n)
+		return false, 0, nil, fmt.Errorf("%w: frame of %d bytes exceeds the cap", errProtocol, n)
 	}
 	var maskKey [4]byte
 	if masked {
@@ -373,15 +373,15 @@ func (c *wsConn) readMessage() (opcode byte, payload []byte, err error) {
 			return 0, nil, errWSClosed
 		case wsOpText:
 			_ = c.writeClose(wsCloseUnsupported)
-			return 0, nil, fmt.Errorf("%w: text frames are not part of the tunnel protocol", ErrProtocol)
+			return 0, nil, fmt.Errorf("%w: text frames are not part of the tunnel protocol", errProtocol)
 		case wsOpBinary:
 			if inFragment {
-				return 0, nil, fmt.Errorf("%w: new data frame inside a fragmented message", ErrProtocol)
+				return 0, nil, fmt.Errorf("%w: new data frame inside a fragmented message", errProtocol)
 			}
 			msgOp, assembled, inFragment = wsOpBinary, frame, !fin
 		case wsOpContinuation:
 			if !inFragment {
-				return 0, nil, fmt.Errorf("%w: continuation without a start frame", ErrProtocol)
+				return 0, nil, fmt.Errorf("%w: continuation without a start frame", errProtocol)
 			}
 			// The cap must hold at every append, not just at FIN (VPN-R39):
 			// readFrame caps ONE frame, so without a running-total check an
@@ -389,16 +389,16 @@ func (c *wsConn) readMessage() (opcode byte, payload []byte, err error) {
 			// the idle window and the heap grows without bound. Checked
 			// before the append so a hostile total never materializes.
 			if int64(len(assembled))+int64(len(frame)) > wsMaxMessage {
-				return 0, nil, fmt.Errorf("%w: assembled message exceeds the cap", ErrProtocol)
+				return 0, nil, fmt.Errorf("%w: assembled message exceeds the cap", errProtocol)
 			}
 			assembled = append(assembled, frame...)
 			inFragment = !fin
 		default:
-			return 0, nil, fmt.Errorf("%w: unknown opcode %d", ErrProtocol, opcode)
+			return 0, nil, fmt.Errorf("%w: unknown opcode %d", errProtocol, opcode)
 		}
 		if !inFragment {
 			if int64(len(assembled)) > wsMaxMessage {
-				return 0, nil, fmt.Errorf("%w: assembled message exceeds the cap", ErrProtocol)
+				return 0, nil, fmt.Errorf("%w: assembled message exceeds the cap", errProtocol)
 			}
 			return msgOp, assembled, nil
 		}
@@ -424,7 +424,7 @@ func (c *wsConn) readTunnelMsg() ([]byte, error) {
 	// consumed control frames, so anything else is a peer speaking the
 	// wrong protocol.
 	if opcode != wsOpBinary {
-		return nil, fmt.Errorf("%w: non-binary message in the tunnel", ErrProtocol)
+		return nil, fmt.Errorf("%w: non-binary message in the tunnel", errProtocol)
 	}
 	return msg, nil
 }

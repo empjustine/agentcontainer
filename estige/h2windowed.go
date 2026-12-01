@@ -80,7 +80,7 @@ func (s *exchangeStream) drainBound(readFrame func() ([]byte, error), bound int6
 		}
 		window += int64(len(msg))
 		if window > bound {
-			return fmt.Errorf("%w: window body %d exceeds its declared bound %d", ErrProtocol, window, bound)
+			return fmt.Errorf("%w: window body %d exceeds its declared bound %d", errProtocol, window, bound)
 		}
 		// Backpressure, not a queue cap: a window may legitimately exceed the
 		// h1.1 carrier's 128 KiB queue bound, so the channel's blocking send is
