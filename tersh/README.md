@@ -183,6 +183,7 @@ on usage. `--workdir DIR` sets the warning boundary when it is not `--cwd`.
 | `tests/tersh.test.mjs` | the mapping table and the differential corpus                        | this file          |
 | `tests/index.test.mjs` | the entry's contracts, against a fake pi                             | this file          |
 | `tests/harness.mjs`    | the four tool contracts over a fixture tree, plus bash as the oracle | this file          |
+| `GOTCHAS.md`           | the traps that outlive a design change, and a rejected direction     | `GOTCHAS.md`       |
 
 ## Open items
 
