@@ -11,8 +11,8 @@ tags: ["[root]", "brd", "requirements"]
 Serve LLMs on the owner's own fleet of hosts through **one llama-swap
 instance per host**, and configure the pi coding-agent to consume that
 catalog — a single-user infrastructure setup, not a product. _(User-confirmed;
-the local-serving half is deprecated for now by docs/d108, and the goal text
-is kept as the original statement.)_
+local serving paused under docs/d108 and live again under docs/d238, so the goal
+this paragraph states is the one the tree is building.)_
 
 The same tree adapts to every host without forking per-host copies.
 Generation is capability-driven on ONE axis: **can the host run LLM
@@ -80,15 +80,17 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 
 ## Functional requirements
 
-> **Direction changed (docs/d108).** FR-S1–FR-S4 (the llama-swap serving path)
-> are paused _for now_: the code keeps working, but no new clients or
-> features. FR-S5's reverse-proxy mode (legacy allowlist relay) and FR-U2's route
-> substitution are **gone**: a TLS-terminating edge sees plaintext provider
-> keys, so the allowlist relay and the client-side route form were removed
-> outright — generators emit canonical upstream URLs only, and the SSL-VPN
-> tunnel transports replace the mode. FR-U4's env allowlist remains for the
-> coding-agent. The requirement text below is unchanged, so the record of what
-> was required stays readable; the implementation status is d108's.
+> **Direction changed, twice (docs/d108, amended by docs/d238).** FR-S1–FR-S4 (the
+> llama-swap serving path) were paused by d108 and are live work again under
+> d238: the operator's GPU host is the fleet's only inference host, served as the
+> `llama-swap` provider and bound by `pi-tlalocayotl-provider`. FR-S5's
+> reverse-proxy mode (legacy allowlist relay) and FR-U2's route substitution are
+> **gone**: a TLS-terminating edge sees plaintext provider keys, so the allowlist
+> relay and the client-side route form were removed outright — generators emit
+> canonical upstream URLs only, and the SSL-VPN tunnel transports replace the
+> mode. FR-U4's env allowlist remains for the coding-agent. The requirement text
+> below is unchanged, so the record of what was required stays readable; the
+> implementation status is d108's and d238's.
 
 ### Serving — `llm-local-inference/`
 
