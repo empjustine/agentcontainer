@@ -4,7 +4,7 @@ type: module-design
 status: active
 title: "datalakehouse — local history and session stores → MotherDuck via the duckdb CLI"
 parent: architecture
-references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d272]
+references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d272, d273]
 tags: [atuin, motherduck, duckdb, sync]
 ---
 
@@ -100,6 +100,7 @@ relies on those must pass the path explicitly.
 ./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
+./vault/environment.sh ./datalakehouse/cold-export.sh [--dry] [--out DIR]   # one zstd parquet per table + a manifest
 ```
 
 The sync is the postmortem sweep of d184: it walks the pi session root and the
@@ -472,6 +473,20 @@ in CI.
 - **Document versions.** The storage contract asks for diffs, the extension reads
   none, and `/api/versions` answers `501` until the retention rule that would
   purge them exists.
+
+## The cold snapshot
+
+`cold-export.sh` writes one zstd parquet file per warehouse table plus a
+manifest that carries each file's row count, byte size and sha256, published by
+one rename: a visible snapshot is a complete one, and a truncated export fails
+its own check instead of becoming the backup (d273). The rows are written in the
+order a reader sorts by, because that is the compression lever — 1.47× on
+interleaved rows — and the order is recorded, because a restore that re-sorts
+differently would make the hash incomparable. Nothing is dropped to save bytes:
+`session_file`, `store` and `line_no` are what a reader places a row by, and
+`row_hash` travels with the row so a restored warehouse keeps its change
+detection. `--dry` reports per-table row counts and writes nothing; an absent
+table is skipped with a line rather than failing the run.
 
 ## What gets synced
 
