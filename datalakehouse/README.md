@@ -4,7 +4,7 @@ type: module-design
 status: active
 title: "datalakehouse — local history and session stores → MotherDuck via the duckdb CLI"
 parent: architecture
-references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205]
+references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d272]
 tags: [atuin, motherduck, duckdb, sync]
 ---
 
@@ -108,7 +108,14 @@ the sender, which owns every schema and every insert (d221). Rows land in
 `md:agent` (`mdw.pi.session`, `mdw.pi.entry`) with first-write-wins on each
 natural key. An entry is immutable by `(session_id, id)`, and re-writing an
 unchanged row would leave a new MotherDuck version in failsafe on every run
-(d203). No ThinkRail field is stored (d183). A direct run self-heals a missing `md:agent` by connecting to it once (DuckDB has
+(d203). A batch does not trust that silence: it snapshots the target before the
+insert, reads the row count again afterwards, and reports per target what it
+staged, added, found already there, and declined — a row declined because the
+key holds different content is kept in `<spool>.changed.ndjson` instead of being
+dropped, with a content hash as its identity (d272). A producer's `rev` is kept
+as its own spelling and joins the daemon's dedupe key for a source that rewrites
+rows, so a newer state is spooled rather than answered as a duplicate.
+No ThinkRail field is stored (d183). A direct run self-heals a missing `md:agent` by connecting to it once (DuckDB has
 no `CREATE DATABASE` statement, so connecting is the create route) and retrying; a
 read-scaling token cannot create one, so create it once in the MotherDuck UI if the
 run refuses. The resolver, `--print-roots`, `--dry`, `--print-rows` and
@@ -139,8 +146,11 @@ The daemon runs in the foreground and does not fork itself; backgrounding is the
 orchestration layer's job. Its dedupe is a conditional insert (`INSERT OR IGNORE`
 against a SQLite primary key), so a re-posted row is skipped durably and the sync
 re-posting every run appends nothing new. The key is recorded only **after** the
-line is appended: recording it first would let a disk-full append lose the row
-forever, because the replay would then be answered as a duplicate. On startup the
+line is appended, and the append is synced (`fdatasync`) before the ack: a key
+that outlived its row on a power loss would answer the replay as a duplicate, so
+the one ordering rule this path has is only real once the bytes are on the disk.
+The ledger's inserts share one transaction per request instead of one commit per
+row. On startup the
 ledger is reseeded from every tail the sender still globs, streamed line by line,
 so a pre-upgrade or crash-damaged ledger repairs itself without reading a
 hundreds-of-MiB spool into memory. It is then vacuumed and WAL-checkpointed on
@@ -210,7 +220,12 @@ default 3), so it can be repaired
 without the live tail blocking forever. The dead-letter queue is append-only and
 never consumed automatically; a record is keyed by the content hash of the bad
 line, so re-reading a rotated tail does not duplicate it. A line that cannot be
-quarantined keeps its tail instead. The rotation is
+quarantined keeps its tail instead. A row the warehouse **declined** — its key is
+taken by different content — goes to `<spool>.changed.ndjson`
+(`AGENT_WAREHOUSE_CHANGEDLOG`) under the same rules, carrying the row, its target
+and a content hash, because that copy is then the only one (d272). Each batch
+reports what it staged, added, found already there and declined; the gain is
+measured from the target's own row count, never assumed from what was staged. The rotation is
 unilateral: the daemon appends by path on every request, so the next append creates
 a fresh spool, and a daemon holding a persistent file handle would keep writing the
 renamed inode. **A direct run of the sync clears the consumed spool**: it rotates
@@ -224,7 +239,10 @@ point at any tree: pi's `--<cwd>--/` shape is not assumed, and a historic pile w
 sessions at mixed depths (or several `agentcontainer-<ts>` revisions) is read as-is.
 A `.jsonl` whose first line is not a pi session header is **skipped** (another
 tool's stream, or a fragment), so it contributes no rows and is never a `--rm`
-candidate. A vibe session is read by its own path shape instead —
+candidate, and a file whose first line is a header is read in one `jq` pass
+unless a second header appears later — a concatenated transcript keeps the
+per-line pass, because there the session a line belongs to changes mid-file.
+A vibe session is read by its own path shape instead —
 `session_*/{meta.json,messages.jsonl}` under the save directory — so a
 `messages.jsonl` that merely sits in a pi tree stays skipped.
 The route post is batched under `AGENT_WAREHOUSE_BATCH_BYTES` (default 4 MiB) so a

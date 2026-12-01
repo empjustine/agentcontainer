@@ -25,8 +25,10 @@ the sender routes by it, `--direct` delegates to the sender, and the daemon keys
 a foreign row on its source. The mistral-vibe readers have landed too, as
 `datalakehouse/harness-read.mjs`: both generations, the per-source report and the
 `--rm` policy, covered by `datalakehouse/tests/vibe-read.sh`. The OpenCode reader
-is unwritten, and so is the sender's revision key — it still keeps the first state
-of a row it has seen, which is only right for a source that never mutates (d167).
+is unwritten. A producer's revision now reaches the warehouse as its own column
+and joins the daemon's dedupe key, which answers the question this section used to
+leave open; the archive still keeps one state per key, and d272 owns why the
+revision is quarantined beside the spool rather than stored as its own version.
 
 ## What is pi-shaped today
 
@@ -257,11 +259,12 @@ tombstone is ever written. The unified store is the first source that needs it.
   `projection_delta`, `session_relocated`), the `meta.json` read with the
   runtime-state fallback, and a repeated entry id kept as `id#<ordinal>` because
   vibe's own history allows two entries to share an id.
-- **What stayed open.** The sender's key has no `rev` column, so until that
-  migration a replace keeps the first state the warehouse saw (d167's revision
-  decision); `seq` ordering is d167's TODO; and a store whose journal names a
-  record type this reader does not apply is replayed without it rather than
-  refused.
+- **What stayed open.** The archive's keys carry no `rev`, so a rewritten entry
+  is kept in the changed queue beside the spool instead of landing as its own
+  version (d272, which also records the re-land that repairs rows landed before
+  the `row_hash` column existed); `seq` ordering is d167's TODO; and a store
+  whose journal names a record type this reader does not apply is replayed
+  without it rather than refused.
 
 ### What the sweep keeps in bash
 
