@@ -109,8 +109,12 @@ decide it (ThinkRail's pi-delegation spec, decision 25, and its server agent spe
 
 So one portable `pi-datalakehouse-session` extension covers parent sessions in
 both hosts, but it does **not** cover subagent transcripts live; child coverage
-needs a ThinkRail-side registration (a `thinkrail-extensions/` package, or the
-host's child-extension bindings). This is why the file sweep, not the emitter, is
+needs a ThinkRail package declaring `childExtensions`, which `pi-delegation` loads
+after every host-owned child factory (`packages/extension-sdk/src/server.ts` and
+`packages/server/src/agent/extensions.ts` at `0880a55`; the host refuses an
+installed descriptor's host-only hooks, so this is the surface a package can use).
+That package still gets no workspace-lifecycle hook, so it narrows the loss window
+and cannot close it. This is why the file sweep, not the emitter, is
 the completeness guarantee: [d184](d184-postmortem-session-sweep.md) reads parent
 and child JSONL from disk with the same parser, whatever loaded the extension.
 
