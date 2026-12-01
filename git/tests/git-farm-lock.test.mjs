@@ -56,9 +56,13 @@ test("a free lock probes free, and a held one probes held", async () => {
 	// Hold it the way the shell does (flock's fd mode) from ANOTHER process:
 	// the probe must see a foreign holder, not its own file descriptor, which
 	// is the whole reason the status file cannot answer this question.
+	// `; :` is load-bearing, not noise: a POSIX shell exec-replaces itself with
+	// the sole command of `-c`, so without it the pid below IS the `sleep` and
+	// SIGTERM drops the lock instead of leaving a child holding fd 9 (measured
+	// on dash, which every test host here runs as /bin/sh).
 	const holder = spawn(
 		"sh",
-		["-c", `exec 9>"${lock}" && flock 9 && echo held && sleep 30`],
+		["-c", `exec 9>"${lock}" && flock 9 && echo held && sleep 30; :`],
 		// Its own process group: the holder is `sh` PLUS the `sleep` that
 		// inherited fd 9, so killing sh alone would leave the lock held.
 		{ stdio: ["ignore", "pipe", "ignore"], detached: true },
