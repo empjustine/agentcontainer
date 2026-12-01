@@ -1,7 +1,12 @@
 {
 	"repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
 	"commit": "f0da1097633dd7c2f5733e4077cff861be122245",
-	"fetched_at": "2026-11-28T01:50:10+00:00",
+	"gguf": {
+		"total": 26070385152,
+		"totalFileSize": 8975863424,
+		"architecture": "inkling2_loop"
+	},
+	"fetched_at": "2026-12-01T17:19:03+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

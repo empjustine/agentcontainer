@@ -1,7 +1,12 @@
 {
 	"repo": "unsloth/Inkling-2-Mini-GGUF",
 	"commit": "8078d149286eec7193795413b9e0643da6d11fa1",
-	"fetched_at": "2026-11-28T01:50:18+00:00",
+	"gguf": {
+		"total": 26070390272,
+		"totalFileSize": 8024442304,
+		"architecture": "inkling2_loop"
+	},
+	"fetched_at": "2026-12-01T17:19:15+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

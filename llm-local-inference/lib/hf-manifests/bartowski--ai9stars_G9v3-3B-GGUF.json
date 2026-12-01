@@ -1,7 +1,12 @@
 {
 	"repo": "bartowski/ai9stars_G9v3-3B-GGUF",
 	"commit": "11fe5d21c70f1c6f5e66ca433d1a533738998225",
-	"fetched_at": "2026-11-28T01:50:13+00:00",
+	"gguf": {
+		"total": 2988656640,
+		"totalFileSize": 5982894368,
+		"architecture": "llama"
+	},
+	"fetched_at": "2026-12-01T17:19:08+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

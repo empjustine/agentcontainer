@@ -1,7 +1,12 @@
 {
 	"repo": "byteshape/Devstral-Small-2-24B-Instruct-2512-GGUF",
 	"commit": "12529130b813e35fd10ea92cab21e0ca4dcb7ecc",
-	"fetched_at": "2026-11-28T01:50:14+00:00",
+	"gguf": {
+		"total": 23572403200,
+		"totalFileSize": 6901508768,
+		"architecture": "mistral3"
+	},
+	"fetched_at": "2026-12-01T17:19:09+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

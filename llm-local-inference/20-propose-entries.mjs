@@ -36,23 +36,16 @@ import {
 	FULL_PRECISION_MAX_VRAM_SHARE,
 	bytesVramShare,
 	factsCtxNative,
+	loadGgufFacts,
 	pruneQuantDisplay,
-	repoGgufSizes,
 	repoMmproj,
-	totalParamsB,
+	repoParamsEstimate,
 } from "./lib/curation.mjs";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import { logError, logInfo, setLogStream, setLogTool } from "./lib/log.mjs";
-import { GGUF_SHARD_RE, mainGgufSizes } from "./lib/model-entries.mjs";
+import { GGUF_SHARD_RE, QUANT_TOKEN_RE, mainGgufSizes } from "./lib/model-entries.mjs";
 
-/**
- * The quant token a filename ends with, at a token boundary — the same shapes
- * the entries file's labels use (Q4_K_M, UD-Q2_K_XL, IQ1_M, BF16). Last match
- * wins: gemma-4-31B-it-UD-Q2_K_XL.gguf must not label itself "Q2_K_XL" or "31B".
- * @type {RegExp}
- */
-const QUANT_TOKEN_RE =
-	/(?:^|[-.])((?:UD-)?(?:IQ\d[A-Z0-9_]*|Q\d[A-Z0-9_]*|TQ\d[A-Z0-9_]*|MXFP4[A-Z0-9_]*|NVFP4[A-Z0-9_]*|BF16|F16|F32|FP8)(?:-\d+(?:\.\d+)?bpw)?)\.[Gg][Gg][Uu][Ff]$/g;
+/** @typedef {import("./lib/curation.mjs").ManifestCache} ManifestCache */
 
 /**
  * Drafter sidecars a repo may ship, and the spec macro each implies (docs/d206):
@@ -229,7 +222,7 @@ function cached(hubRoot, repo, file) {
  * Annotate one repo's candidate rows, and return the raw fragment rows.
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
- * @param {{manifests: Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>, macros: string[], ggufFacts: Parameters<typeof factsCtxNative>[0], hubRoot: string}} context
+ * @param {{manifests: ManifestCache, macros: string[], ggufFacts: Parameters<typeof factsCtxNative>[0], hubRoot: string}} context
  *   the run's shared inputs
  * @returns {Record<string, string>[]}
  */
@@ -262,11 +255,23 @@ function proposeFor(libDir, repo, context) {
 	const rows = candidates.map((c) => c.row);
 	// The rules run HERE, on the offer: their INFO lines are the reasons a row the
 	// operator can see would be hidden two steps later (docs/d208, d254).
-	const visible = new Set(pruneQuantDisplay(rows, context.manifests, libDir));
+	const visible = new Set(
+		pruneQuantDisplay(rows, context.manifests, libDir, context.ggufFacts),
+	);
 	const projector = repoMmproj(context.manifests, libDir, repo);
 	const drafter = drafterFor(manifest.files);
-	const paramsB = totalParamsB(repoGgufSizes(context.manifests, libDir, repo));
+	const estimate = repoParamsEstimate(context.manifests, libDir, repo, context.ggufFacts);
 	const card = `https://huggingface.co/${repo}`;
+	// The count and its evidence, once per repo: a row's log line carries the
+	// class, this line says whether the class was measured or inferred, on how
+	// many witnesses, and which files were left out as outliers (docs/d274).
+	logInfo("params estimate", {
+		repo,
+		paramsB: estimate.paramsB === null ? null : Math.round(estimate.paramsB * 10) / 10,
+		source: estimate.source,
+		spread: estimate.spread === null ? null : Math.round(estimate.spread * 100) / 100,
+		excluded: estimate.excluded.map((path) => path.split("/").pop() ?? path),
+	});
 
 	for (const candidate of candidates) {
 		const share = bytesVramShare(candidate.bytes);
@@ -277,7 +282,8 @@ function proposeFor(libDir, repo, context) {
 			verdict: visible.has(candidate.row) ? "visible" : "hidden",
 			gib: Math.round((candidate.bytes / 2 ** 30) * 10) / 10,
 			cardShare: Math.round(share * 100) / 100,
-			paramsB: paramsB === null ? null : Math.round(paramsB * 10) / 10,
+			paramsB: estimate.paramsB === null ? null : Math.round(estimate.paramsB * 10) / 10,
+			paramsSource: estimate.source,
 			projector: projector ?? "text-only",
 			drafter: drafter?.file ?? null,
 			specType: drafter?.specType ?? null,
@@ -331,10 +337,10 @@ function propose(scriptDir) {
 		served.add(String(row["hf-repo"]).split(":")[0]);
 	}
 	const context = {
-		/** @type {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} */
+		/** @type {ManifestCache} */
 		manifests: new Map(),
 		macros: familyMacros(scriptDir),
-		ggufFacts: JSON.parse(readFileSync(join(libDir, "gguf-facts.json"), "utf-8")),
+		ggufFacts: loadGgufFacts(libDir),
 		hubRoot:
 			process.env.HF_HUB_CACHE ??
 			join(

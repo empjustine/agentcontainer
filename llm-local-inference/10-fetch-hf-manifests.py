@@ -23,11 +23,12 @@ first match in tree order wins. Default tags without ':quant' are Q4_K_M then
 Q8_0.
 
 This tool caches that tree per repo as a local manifest
-(hf-manifests/<org>--<repo>.json, including the resolved commit) so the audit
-runs offline and drift against upstream's current main is caught early. The
-same refresh mirrors the repo's root README to model-cards/<org>/<repo>.md:
-it is the other Hub fact a promotion reads before choosing a quant. Both facts
-come from one repo-driven loop, so one tool owns model metadata (docs/d230).
+(hf-manifests/<org>--<repo>.json, including the resolved commit and the Hub's own
+GGUF parse of one file) so the audit runs offline and drift against upstream's
+current main is caught early. The same refresh mirrors the repo's root README to
+model-cards/<org>/<repo>.md: it is the other Hub fact a promotion reads before
+choosing a quant. Both facts come from one repo-driven loop, so one tool owns
+model metadata (docs/d230).
 Every run formats the mirrored cards with the repo's pinned oxfmt, so a fetch
 never leaves the tree's markdown gate red. --offline reads the committed
 copies and fetches nothing.
@@ -117,7 +118,16 @@ TAG_BOUNDARY = r"(^|[-./])"
 def fetch_manifest(api, repo):
     # HfApi handles pagination, retries and HF_TOKEN auth; revision="main"
     # mirrors llama.cpp's refs lookup (prefers `main`, common/download.cpp).
-    commit = api.repo_info(repo_id=repo, revision="main").sha
+    #
+    # expand=["gguf"] adds the Hub's own parse of ONE file in the repo: `total`
+    # is that file's exact tensor count and `totalFileSize` names which file it
+    # came from. That pairing is what makes it usable — the same call that costs
+    # nothing on this fetch is the one input to a parameter count that no file
+    # size can measure (docs/d274). "sha" is named explicitly because an expand
+    # list REPLACES the default field set, and a silent null commit is what the
+    # bake falls back to.
+    info = api.repo_info(repo_id=repo, revision="main", expand=["gguf", "sha"])
+    commit = info.sha
 
     def lfs_sha256(lfs):
         # huggingface_hub renamed BlobLfsInfo.oid -> sha256 around v1.0;
@@ -129,9 +139,27 @@ def fetch_manifest(api, repo):
               "size": t.size}
              for t in api.list_repo_tree(repo_id=repo, revision=commit, recursive=True)
              if isinstance(t, RepoFile)]
-    return {"repo": repo, "commit": commit,
-            "fetched_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "files": files}
+    manifest = {"repo": repo, "commit": commit}
+    gguf = hub_gguf(info)
+    if gguf:
+        manifest["gguf"] = gguf
+    manifest["fetched_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+    manifest["files"] = files
+    return manifest
+
+
+def hub_gguf(info):
+    """The three fields of the Hub's GGUF parse this tree reads, and nothing else.
+
+    The block also carries the chat template and tokenizer facts, which are the
+    Hub's render of a header this tree reads for itself where it needs them.
+    Committed manifests are read on every generate, so they carry the count and
+    the size that vouches for it, not a copy of the whole parse.
+    """
+    block = getattr(info, "gguf", None) or {}
+    kept = {k: block[k] for k in ("total", "totalFileSize", "architecture")
+            if isinstance(block.get(k), int | str)}
+    return kept if "total" in kept and "totalFileSize" in kept else {}
 
 
 def manifest_path(repo):

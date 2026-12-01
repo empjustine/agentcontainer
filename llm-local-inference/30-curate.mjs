@@ -27,6 +27,7 @@ import {
 	DEFAULTS,
 	entryShards,
 	indexImageTokens,
+	loadGgufFacts,
 	pruneQuantDisplay,
 	repoManifest,
 	resolveEntryFiles,
@@ -34,6 +35,8 @@ import {
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import { logError, logInfo, logWarn, setLogTool } from "./lib/log.mjs";
 import { shardOne } from "./lib/model-entries.mjs";
+
+/** @typedef {import("./lib/curation.mjs").ManifestCache} ManifestCache */
 
 /**
  * 05-repos.json — the repos this unit keeps: theirs are the Hub facts that get
@@ -149,7 +152,7 @@ function noteCurated(curated, shipped, m, resolved) {
  * provisioning loop, which a generated artifact must never do.
  * @param {string} curatedDir the curated-manifest directory
  * @param {Map<string, {entries: Set<string>, files: Set<string>, optional: Set<string>}>} curated
- * @param {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} manifests
+ * @param {ManifestCache} manifests
  *   the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @returns {void}
@@ -200,14 +203,19 @@ function main() {
 	const scriptDir = dirname(fileURLToPath(import.meta.url));
 	const libDir = join(scriptDir, "lib");
 	const curatedDir = join(libDir, "curated");
-	/** @type {Map<string, {commit: string|null, files: Array<{path: string, size: number}>}>} */
+	/** @type {ManifestCache} */
 	const manifests = new Map();
 	const modelData = JSON.parse(
 		readFileSync(join(scriptDir, "07-model-entries.json"), "utf-8"),
 	);
 	const imageTokens = indexImageTokens(modelData.models);
 	validateRepos(readRepos(scriptDir), modelData.models);
-	const entries = pruneQuantDisplay(modelData.models, manifests, libDir);
+	const entries = pruneQuantDisplay(
+		modelData.models,
+		manifests,
+		libDir,
+		loadGgufFacts(libDir),
+	);
 	const curated = new Map();
 
 	for (const raw of entries) {
