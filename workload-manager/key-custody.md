@@ -240,8 +240,8 @@ somehow absent. Two consequences:
   is true.
 - **DMA test** with the IOMMU on and off, and with Thunderbolt authorization
   on and off.
-- **Idle test**: after the pool is parked, the daemon no longer holds the KEK
-  and the page cache no longer contains plaintext.
+- **Idle test**: after the pool is parked, the daemon holds no KEK
+  and the page cache contains no plaintext.
 - **TPM-clear test**: the recovery passphrase still opens the disks.
 - **Rotation test**: revoke one workload's KEK and prove the others still
   mount, and that the revoked workload cannot.

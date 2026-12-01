@@ -139,7 +139,7 @@ and the wire facts above were checked directly instead.
 Not measured, and therefore not claimed: `supportsStrictMode` and `supportsStore`
 are carried as `false` because the transcribed table says so — no `store` field
 was ever sent, and pi's strict mode is opt-in per model. `supportsDeveloperRole`
-is no longer in that table at 1.6.1; pi derives it as `isOpenAI`, which is
+is not in that table at 1.6.1; pi derives it as `isOpenAI`, which is
 false for this gateway's base URL. A refresh never loads a backend: the window
 is read from the listing, not from `/props`.
 
@@ -185,4 +185,4 @@ a drift gate to compare, and the extension registers no lineup of its own
 Network-free (injected fetch) and rule-pinning: the source contract, the
 auth-gated bearer, the window/output-cap fallback chains, the modality chain,
 the decision-row drop, the unread `status`, the transcribed compat block and
-thinking map — never today's GGUF lineup.
+thinking map — never the live GGUF lineup.

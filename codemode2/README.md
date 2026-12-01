@@ -105,7 +105,7 @@ trusted.**
 ## Inherited research
 
 The runtime and tool-surface questions were surveyed before this unit existed.
-Those records now hang off this node and are this spike's evidence base, unchanged:
+Those records hang off this node and are this spike's evidence base, unchanged:
 
 - **d150** — the four harnesses' Code Mode implementations and their base
   inventories: what a catalog is, where the model learns it, and the eight

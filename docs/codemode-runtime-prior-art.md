@@ -159,7 +159,7 @@ holds are the tool surface, and the isolate is the containment.
 This is the only shape where "looks like the runtime the model was trained on" and "can reach
 only what was granted" are true at once — which is the property d153 asks about. It also moves
 the hard part: an API that reads a file, opens a socket or starts a process has to consult a
-grant, and the model's error text for a denied call is now a policy message rather than a
+grant, and the model's error text for a denied call is a policy message rather than a
 language error.
 
 ### Shape four: a real OS in a disposable sandbox

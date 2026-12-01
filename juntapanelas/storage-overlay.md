@@ -406,7 +406,7 @@ semantics are genuinely needed; Mayastor is a project, not a volume.
 
 ## Compose first, build second
 
-Most of R1–R5 is available today from mature parts, arranged along the ladder:
+Most of R1–R5 is available from mature parts, arranged along the ladder:
 
 | rung         | component                                                                                   | gives                                                                | does not                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |

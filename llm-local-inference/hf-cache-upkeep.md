@@ -85,12 +85,12 @@ Env:
 
 ### API note (huggingface_hub ≥ 0.23)
 
-The cache-scanning API was rewritten. `scan_cache_dir()` now returns a single
-`HFCacheInfo` whose `repos` are `CachedRepoInfo` objects (there is no longer a
-per-repo `.delete_revisions`, `.commits`, or `.warnings`). Revisions are
+The cache-scanning API was rewritten. `scan_cache_dir()` returns a single
+`HFCacheInfo` whose `repos` are `CachedRepoInfo` objects (there is no per-repo
+`.delete_revisions`, `.commits`, or `.warnings`). Revisions are
 pruned via `HFCacheInfo.delete_revisions(*hashes)`, which returns a
 `DeleteCacheStrategy` you `.execute()`. In this model refs always point at a
-present revision, so a ref whose commit is missing now makes the whole repo
+present revision, so a ref whose commit is missing makes the whole repo
 _corrupted_ (reported in `HFCacheInfo.warnings`) rather than being silently
 prunable. The closest safe GC to the old "prune dangling refs + orphan blobs"
 step is to drop revisions that no ref points at (detached), which also
@@ -108,7 +108,7 @@ tool's GC.
 
 ### Prune semantics
 
-Because the rewritten API no longer surfaces "dangling" refs, the safe,
+Because the rewritten API does not surface "dangling" refs, the safe,
 equivalent GC is to drop revisions that no ref points at (detached); shared
 blobs that other revisions still reference are kept.
 

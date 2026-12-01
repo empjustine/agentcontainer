@@ -44,12 +44,12 @@ Point **A dominates B** when A uses no more memory, delivers at least the throug
 
 The shape a sweep produces (the numbers are illustrative, not a measurement):
 
-| Heap limit | Throughput at SLO | Verdict                                |
-| ---------- | ----------------- | -------------------------------------- |
-| 128 MiB    | 400 rps           | dominated — GC churn caps it           |
-| 256 MiB    | 950 rps           | **frontier** — the knee                |
-| 512 MiB    | 980 rps           | dominated — 2× memory for 3%           |
-| 1 GiB      | 975 rps           | dominated — pauses now cost throughput |
+| Heap limit | Throughput at SLO | Verdict                            |
+| ---------- | ----------------- | ---------------------------------- |
+| 128 MiB    | 400 rps           | dominated — GC churn caps it       |
+| 256 MiB    | 950 rps           | **frontier** — the knee            |
+| 512 MiB    | 980 rps           | dominated — 2× memory for 3%       |
+| 1 GiB      | 975 rps           | dominated — pauses cost throughput |
 
 Automation follows the procedure literally: a CI job deploys a candidate, runs the load window, scrapes the metrics, computes the frontier from the result set, and promotes the knee as the new `resources.limits`. Vertical Pod Autoscaler recommendations are a good _starting band_ for the sweep — they read observed usage, not throughput at an SLO, so they locate the neighbourhood rather than the frontier.
 

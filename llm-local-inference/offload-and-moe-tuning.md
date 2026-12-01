@@ -32,7 +32,7 @@ carries. Flag text below is that build's own.
 Two consequences follow immediately. `--n-gpu-layers-draft` already defaults to
 `auto`, so `all` is a PIN, not an upgrade: it says "the drafter never spills",
 which is right only when the arithmetic below leaves headroom. And the MoE cache
-does nothing unless experts are on the CPU, which no entry does today — the
+does nothing unless experts are on the CPU, which no entry does — the
 config passes no `--n-cpu-moe`, so a cache size alone is inert.
 
 ## `--n-gpu-layers-draft all`: the arithmetic
@@ -108,7 +108,7 @@ and the cache wants to hold it with a margin. For the fleet's MoE rows
 (`gemma-4-26B-A4B` ≈ 4B active, `Qwen3.6-35B-A3B` ≈ 3B active,
 `LFM2.5-24B-A2B` ≈ 2B active) that is a few hundred MiB to ~2 GiB — but the
 inputs (`n_experts`, bytes per expert) are header facts the manifests do not
-carry today, which is why the plan is a sweep, not a formula.
+carry, which is why the plan is a sweep, not a formula.
 
 **Sweep** (only after `--n-cpu-moe N` is set for the row, with `N` large enough
 that experts actually sit on the CPU):
@@ -210,7 +210,7 @@ prompt pair, `temperature 0`, fixed `seed` and `max_tokens`, collect
 
 The probe starts with a fingerprint that goes into every result row: `python3
 --version`, `llama-server --version` (must name the build the macro was written
-against — `61dbf49` today), `ls /dev/dri`, `which llama-bench
+against — `61dbf49`), `ls /dev/dri`, `which llama-bench
 llama-perplexity` (if either exists, the quality leg below can use it), and one
 smoke completion. A sweep whose cells do not carry the build is a table of
 numbers nobody can attribute.

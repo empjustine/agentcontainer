@@ -257,13 +257,13 @@ order of preference:
 
 The VM boundary is orchestration-agnostic; the integration is not.
 
-| host model        | how a VM is declared                                                                                                               | maturity                     | cost                                                                                                                                                            |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| plain unit        | one `.service` per VM, `ExecStart` the VMM, `Type=notify`/`Type=exec`, an API socket, a vsock agent for lifecycle and key delivery | works today, no extra daemon | you own the boot, shutdown and health logic                                                                                                                     |
-| `systemd-vmspawn` | a systemd-native VM spawner                                                                                                        | experimental, QEMU only      | attractive shape, not a production base yet                                                                                                                     |
-| libvirt           | a domain XML, `virtqemud` (modular daemons), `virsh`                                                                               | mature                       | a daemon, polkit, XML, but solved shutdown, consoles and migration                                                                                              |
-| microvm.nix       | a NixOS microVM as a package and a systemd service, several hypervisors                                                            | NixOS-only                   | the cleanest declarative model if the host is NixOS                                                                                                             |
-| Quadlet           | no VM support                                                                                                                      | —                            | a `.container` cannot launch a VM; the pinned Podman's Quadlet has no runtime key, so a krun workload is a plain `.service` running `podman run --runtime=krun` |
+| host model        | how a VM is declared                                                                                                               | maturity                | cost                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| plain unit        | one `.service` per VM, `ExecStart` the VMM, `Type=notify`/`Type=exec`, an API socket, a vsock agent for lifecycle and key delivery | works, no extra daemon  | you own the boot, shutdown and health logic                                                                                                                     |
+| `systemd-vmspawn` | a systemd-native VM spawner                                                                                                        | experimental, QEMU only | attractive shape, not a production base yet                                                                                                                     |
+| libvirt           | a domain XML, `virtqemud` (modular daemons), `virsh`                                                                               | mature                  | a daemon, polkit, XML, but solved shutdown, consoles and migration                                                                                              |
+| microvm.nix       | a NixOS microVM as a package and a systemd service, several hypervisors                                                            | NixOS-only              | the cleanest declarative model if the host is NixOS                                                                                                             |
+| Quadlet           | no VM support                                                                                                                      | —                       | a `.container` cannot launch a VM; the pinned Podman's Quadlet has no runtime key, so a krun workload is a plain `.service` running `podman run --runtime=krun` |
 
 | cluster model          | how a VM is declared                                                                                 | needs                                                      | cost                                                       |
 | ---------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
@@ -441,7 +441,7 @@ clients, no metadata service on the network.
 
 ## Status
 
-Draft assessment, third revision. The host-trusted direction is now explicit and
+Draft assessment, third revision. The host-trusted direction is explicit and
 the confidential-guest goal is withdrawn. No VMM, unit, image or cluster was
 installed. The claims are from the vendored sources named above and the earlier
 notes in this tree; no host was queried.

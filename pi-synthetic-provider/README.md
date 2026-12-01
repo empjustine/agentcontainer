@@ -217,7 +217,7 @@ no pi process has ever loaded this extension. `TODO.md` §1 carries the rest.
 
 - `coding-agent/generate-pi-coding-agent.mjs` still derives the `synthetic` row
   from models.dev alone (its own `PROVIDER_SPECS` entry → layer
-  `model-019-cloud-synthetic.json`). Two sources now describe one provider.
+  `model-019-cloud-synthetic.json`). Two sources describe one provider.
   Joining them is a small mechanical change, and it is deliberately blocked —
   the existing generators stay untouched until the `estige`
   deployment issues land. See `TODO.md` §3.

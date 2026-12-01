@@ -42,7 +42,7 @@ frames like any other frame and offers no per-port VLAN, no port isolation and
 no IGMP snooping — so all VLAN segmentation has to be declared at the two
 managed ends: tagged sub-interfaces on the host, VLAN interfaces on the router.
 
-## The shape today
+## The shape as it stands
 
 All three workloads are (or would be) Quadlet units in **one** user manager
 under uid 1000:
@@ -137,8 +137,8 @@ steps 4–7 are what "correctly isolating" adds beyond it.
    `/dev` passthrough, and `SELinux` left enforcing. For the _untrusted_ case,
    a VM with a narrow virtiofs share replaces all of it.
 7. **Management plane off the data path** — Syncthing's GUI and Transmission's
-   RPC are administration interfaces. After step 5 they are no longer on the
-   host's loopback, so "bind it to `127.0.0.1`" has to be said in netns terms:
+   RPC are administration interfaces. After step 5 they are off the host's
+   loopback, so "bind it to `127.0.0.1`" has to be said in netns terms:
    publish the port on the host's loopback only
    (`PublishPort=127.0.0.1:8384:8384`, which netavark or rootlessport DNATs into
    the container) and reach it over an SSH tunnel, or bind the process to the
@@ -177,7 +177,7 @@ What still applies after an escape, and what does not:
 - **still applies**: DAC as the mapped uid, SELinux type plus MCS category
   (the domain does not change because the process is uid 0 inside its
   namespace), the cgroup slice's limits, `nodev`/`noexec`/`nosuid` on mounts;
-- **no longer applies**: seccomp (the escape means the filter was bypassed),
+- **does not apply**: seccomp (the escape means the filter was bypassed),
   capabilities (namespace-scoped), the container's mount namespace, and
   `no-new-privileges` only until the process re-execs a setuid helper it can
   reach.
@@ -445,7 +445,7 @@ What each network shape does:
 
 | shape                                    | SSDP discovery                                                                       | NAT-PMP                                          | inbound                                                          | notes                                                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `Network=host` (today)                   | reaches the LAN                                                                      | reaches the router                               | works                                                            | all workloads share one client and compete for the same mappings          |
+| `Network=host` (in use)                  | reaches the LAN                                                                      | reaches the router                               | works                                                            | all workloads share one client and compete for the same mappings          |
 | Podman bridge + `-p`/`PublishPort`       | no — the bridge does not forward `239.255.255.250`                                   | no — the bridge gateway is not a PMP server      | static forward to the host port works, because netavark DNATs it | the app cannot open its own port; the lease is the router's static config |
 | `pasta`/`slirp4netns` (rootless default) | no in slirp; pasta's multicast forwarding is limited and version-dependent — test it | no in slirp; pasta depends on `--map-gw`         | publish still works via the host                                 | slirp has no ICMP and no multicast, so UPnP is simply out                 |
 | macvlan on a VLAN (rootful)              | yes — the container is an L2 peer                                                    | yes                                              | works                                                            | container cannot reach the host's own IPs on that interface               |
@@ -555,10 +555,10 @@ gets no UPnP and needs the double static forward.
   netns networking (health checks, upkeep scraping); macvlan makes that
   one-way.
 - Whether RouterOS on the hEX E50UG has IGMP snooping enabled on the bridge,
-  and whether `/ip upnp internal` currently names the physical interface.
+  and whether `/ip upnp internal` names the physical interface.
 - Whether the 6in4 prefix is a /64 (one VLAN) or a /48 (prefix per VLAN).
 - Whether `hister-nogon` has a health endpoint and a defined stop budget; the
-  new unit currently has neither.
+  new unit has neither.
 
 ## Non-goals
 

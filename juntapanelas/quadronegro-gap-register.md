@@ -103,7 +103,7 @@ Five listed entries carry an owner's answer rather than a proposal, and the
 - **The gocryptfs-over-object-store placement is a hypothesis**, to be verified
   when both layers exist.
 
-Five entries now carry an owner's answer rather than a proposal:
+Five entries carry an owner's answer rather than a proposal:
 
 - **M1** — the pool is mounted continuously; maintenance is an explicit event that
   starts by stopping the writers. Recorded in
@@ -128,7 +128,7 @@ them read `partial` rather than settled: M1 because five code and declarative
 statements still print the boot reading it retires — the deploy's header, the
 deploy's printed next steps, two example units and a renderer comment — and M2
 because machinery for the path nobody is taking is still there to delete. A1 is
-the one that reads `resolved`: the record it named now agrees with itself.
+the one that reads `resolved`: the record it named agrees with itself.
 
 ## How to read an entry
 
@@ -307,7 +307,7 @@ directory the workload can write is itself a decision.
 **Where** [d262 › Decision](../docs/d262-every-workload-launcher-applies-a-landlock-domain.md#decision),
 [workload-isolation-and-egress.md › Minimum steps to start isolating](../androidfied-bazzite/workload-isolation-and-egress.md#minimum-steps-to-start-isolating).
 
-**What** DR-056 (now d262) records that the workload launcher applies a Landlock domain, and
+**What** DR-056 (d262 in the decision log) records that the workload launcher applies a Landlock domain, and
 the isolation note specifies per-workload uids, slices and netns. No launcher
 exists, no `pool.json` user has a `landlock` field, and the pool corpus never
 names the thing that starts a workload: the Quadlet units are installed by
@@ -433,7 +433,7 @@ the dotfiles tree's `docs/declarative-upkeep.md`, “Why `/var/mnt/quadronegro` 
 the dotfiles tree's `docs/declarative-upkeep.md`, “What is deliberately not done”,
 `config/upkeep/declarative-poc.json`, `tests/upkeep-poc/manifest.json`.
 
-**What** The inventory row now calls `declarative-poc.json` "the test fixture for
+**What** The inventory row calls `declarative-poc.json` "the test fixture for
 the allocator"; the note it describes calls the same file "proof-of-concept
 replacements for the build, local containers and verb-only Oracle scripts" —
 i.e. proposed real jobs. The harness, meanwhile, does not use it: it has its own
@@ -574,13 +574,13 @@ against their new paths.
 
 **Where** the dotfiles tree's `docs/system.md`, “2. Component inventory” — the
 inventory row for the gate, which should
-read `links/anchors/§ cites` and now reads ``links/anchors/` cites``; `:145`
+read `links/anchors/§ cites` and reads ``links/anchors/` cites``; `:145`
 — the execution-map section-8 cite, where the `§` became a backtick before the
 `8` and the link it followed kept its brackets; `:179` — the execution-map
 section-5.1 cite, same damage.
 
 **What** Section cites lost their `§` and became stray backticks. `:145` and
-`:179` also now have an unbalanced backtick, which changes how the following
+`:179` also have an unbalanced backtick, which changes how the following
 prose renders. `docs/spec-check.mjs` passes: it validates link targets, not the
 `§` convention, so this class of damage is invisible to the gate.
 
@@ -655,7 +655,7 @@ enough.
 This is the third layer of the framing above: the pool publishes no mountpoint,
 its surface is the S3 facade, and a POSIX payload layer is unbuilt, unproposed and
 unpromised. Everything below assumes that layer, so none of it is an
-implementation problem today. The entries stay because the arithmetic was expensive to get right (M5 took
+implementation problem. The entries stay because the arithmetic was expensive to get right (M5 took
 three wrong turns) and because a compat layer should not have to rediscover it —
 not because anything here blocks the pool from working. Nor does moving them change
 their status: `open` and `partial` mean what they say, and what each one leaves

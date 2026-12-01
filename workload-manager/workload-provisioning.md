@@ -34,11 +34,11 @@ before materialising a workload by hand: it assumes the uid and ACL model of
 [multi-uid access](../juntapanelas/multi-uid-data-access.md) and the provisioning vocabulary
 (`RequiresMountsFor=`, lingering, subid ranges) is already familiar.
 
-## What is manual today
+## What stays manual
 
-Three artefacts per workload are written by hand right now:
+Three artefacts per workload are written by hand:
 
-| artefact                         | written by                                   | where it lives now                                                 |
+| artefact                         | written by                                   | where it lives                                                     |
 | -------------------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
 | host identity, subids, linger    | nobody yet — every workload runs as uid 1000 | `quadronegro/multi-uid-data-access.md` proposes the sysusers shape |
 | data directory, ownership, label | implicitly, by `:U` on the container mount   | chowned to a subuid on every start                                 |
@@ -284,11 +284,11 @@ target at all, which is why the digest lockfile is the part that matters here.
 
 Two axes, and they answer different failures:
 
-| symptom                                          | action                                                                                            | declared as      |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ---------------- |
-| one package family regressed, diagnosis is clear | lock that family to a known-good EVR, rebuild on today's platform, verify, promote the new digest | `lock[]` entry   |
-| failure not attributed yet, or platform-wide     | redeploy the previous digest and bisect offline                                                   | `good[]` history |
-| lock survived to its review date                 | re-evaluate: unlock, rebuild, verify, promote                                                     | `review` date    |
+| symptom                                          | action                                                                                                | declared as      |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------- |
+| one package family regressed, diagnosis is clear | lock that family to a known-good EVR, rebuild on the current platform, verify, promote the new digest | `lock[]` entry   |
+| failure not attributed yet, or platform-wide     | redeploy the previous digest and bisect offline                                                       | `good[]` history |
+| lock survived to its review date                 | re-evaluate: unlock, rebuild, verify, promote                                                         | `review` date    |
 
 ```json
 {
@@ -368,7 +368,7 @@ Build:
 4. A fixture test in `tests/`: the three existing Quadlet pairs
    (`syncthing`, `transmission`, `hister`) become the _golden render output_.
    `plan` must reproduce them byte-for-byte from declarations, which turns
-   today's "uninstalled examples" into a regression test instead of prose.
+   the "uninstalled examples" into a regression test instead of prose.
 5. A generated-file header on everything written, so `plan` can detect drift
    and `apply` can refuse to overwrite a hand-edited file without `--force`.
 

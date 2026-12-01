@@ -25,7 +25,7 @@ layout of the candidate design and the subid window this host already allocates.
 
 ## Current state and target
 
-Today the mount is reachable only by uid 1000 - the host account `deck`, which is
+The mount is reachable only by uid 1000 - the host account `deck`, which is
 **not** the coding-agent container's user of the same name; that one is
 disposable and owns nothing here. Workloads run either as rootful Docker or as
 rootless Podman under that same host uid. Rootful Docker is
@@ -58,7 +58,7 @@ but it is the wrong home for persistent shared data:
   be declared without changing `/usr`; only packages such as `cryptsetup`,
   `nfs-utils` or `acl` need `rpm-ostree install` (or a container).
 
-The reference shapes now use `/var/mnt/quadronegro`. `/var/mnt` is the persistent
+The reference shapes use `/var/mnt/quadronegro`. `/var/mnt` is the persistent
 mount convention used by Fedora CoreOS and systemd tooling; `/srv` also works
 when it is on the writable `/var` volume. This is a path change only: the
 Btrfs filesystem and its contents are unchanged.
@@ -172,7 +172,7 @@ subuid plumbing**, not a rootless feature:
   adb/shell user maps that id pair to 2000 and no `podman unshare` is needed.
   1000 is the system identity, 10200 the workload's own uid, 2000 the
   adb/shell user; each has to exist in `/etc/passwd` or `/etc/group` before a
-  view naming it is useful, and on today's host only 1000 does.
+  view naming it is useful, and on the pool host only 1000 does.
 - ownership is not permission: the map changes who owns the bytes, not the
   mode they carry. A container writing with umask 022 leaves `0755`, so a
   _readable_ view is the default outcome and write access needs the workload's

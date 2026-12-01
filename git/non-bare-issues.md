@@ -190,7 +190,7 @@ flight — the concurrency shape the software-forge tenant rate-limits anyway
 
 Upstream fetches are **paced per host**. Unset, every fetch is followed by
 1 s of idle before the next fetch on that host; a software-forge host gets
-30 s instead — half the original 60 s, now that by-host scheduling also rules
+30 s instead — half the original 60 s, because by-host scheduling also rules
 out same-host overlap; the tenant still rate-limits even a fully serial sweep
 (docs/d044, docs/d076).
 `--min-interval S` overrides both the number and the scope (it paces every

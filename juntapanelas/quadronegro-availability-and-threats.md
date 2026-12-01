@@ -64,7 +64,7 @@ DMA rows.
 5. **Two defects in `config/upkeep/quadronegro.json` bit exactly in this
    scenario.** `quadronegro-lock-members` asserted that all three
    `/dev/mapper/luks-*` nodes exist, so when a member had vanished the job
-   failed at the assert and the surviving mappings stayed open. It now asserts
+   failed at the assert and the surviving mappings stayed open. It asserts
    only `command_exists cryptsetup` and marks each close `allow_failure`, so
    the job's contract is "close whatever is open"; the residual gap is that
    `allow_failure` also swallows a genuinely busy mapping, because the POC has
@@ -284,7 +284,7 @@ service's management port to loopback or a private network.
 The cheap wins, in order: TPM2-bound keyslots (the volume key becomes
 non-extractable and a stolen disk becomes useless even with the whole host
 filesystem), then firmware lockout plus Secure Boot plus a PCR policy (closes
-the two-minute attack, which is the cheapest one that wins today), then a USB
+the two-minute attack, which is the cheapest one that wins), then a USB
 authorization policy (closes the port-side attacks and also refuses a swapped
 lookalike drive), then mount hygiene (`nodev,nosuid,noexec,noatime`) and
 keyslot-count monitoring from the upkeep DAG.

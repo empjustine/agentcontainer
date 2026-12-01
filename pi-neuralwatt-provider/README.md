@@ -92,7 +92,7 @@ decides — read it as a tier request, not as the flex lineup:
   with `GET /v1/models`, so a model added later stays on the standard tier until
   its id is added, and an id that leaves the listing is ignored.
 - **No flex-capability rule.** A row is Flex-capable here only when its
-  `<id>-flex` twin is in the listing; `gemma-4-31b` has none today. A
+  `<id>-flex` twin is in the listing; `gemma-4-31b` has none. A
   `models.json` entry asks for the tier on any id, including one the gateway
   serves no flex endpoint for — the check that keeps this folder off such a row
   is not expressible in config.
@@ -162,7 +162,7 @@ is the provider's own statement.
 
 1. `metadata.capabilities.task` present — the docs: "Present only on models
    that do not generate text … Such a model rejects `/v1/chat/completions` with
-   a `400`". Covers `decision` today and any future value, because the field's
+   a `400`". Covers `decision` and any future value, because the field's
    presence is the statement.
 2. `metadata.deprecated`.
 3. `metadata.pricing.pricing_tbd` — placeholder prices, and pi's `cost` block
@@ -189,7 +189,7 @@ the listing carries `<id>-flex` with `pricing.service_tier: "flex"`. That twin's
 four prices are the ones the flex lineup publishes — already discounted, so
 `flex_discount_multiplier` is never applied again (it is `null` when no
 discount is in force, and the numbers are then the undiscounted ones). A model
-with no twin appears only in `neuralwatt-standard`; `gemma-4-31b` is one today.
+with no twin appears only in `neuralwatt-standard`; `gemma-4-31b` is one.
 
 ## Compat decisions
 
@@ -211,7 +211,7 @@ handling, not about a model.
 table does not reject, keyed by `metadata.huggingface_id` for the same
 alias-mobility reason the thinking-preservation kwargs are: an `nw-*`
 tracking alias that moves takes its budget capability with it. The table's
-other rejecter (`deepseek-v4-flash`) is not in today's catalog and no source
+other rejecter (`deepseek-v4-flash`) is not in the catalog and no source
 this folder reads publishes its huggingface id, so it is not keyed — if that
 family returns, re-read the docs table before trusting the
 accept-everything-else default. The field is user-settable only upstream and
@@ -245,7 +245,7 @@ to `xhigh` instead of disappearing. An alias whose target the provider does not
 publish falls back to the accepted literal, and a level neither accepted nor
 aliased is `null` so the request can never carry a value the gateway rejects.
 `off` is `"none"` only when the model both accepts it and can stop reasoning:
-`mandatory: true` models (GLM-5.3 today) publish no `none`, and their `off`
+`mandatory: true` models (GLM-5.3) publish no `none`, and their `off`
 is `null`.
 
 Both community plugins instead map identity over `supported_efforts` and hide
@@ -363,7 +363,7 @@ Network-free (injected `fetch`) and rule-pinning: the filter order, the tier
 suffixes, the twin-derived flex capability and prices, the null/0 output-limit
 fallback, cost fills, modalities, image limits, alias-expanded thinking levels,
 the `huggingface_id`-keyed kwargs, the two-registration shape, the
-throw-on-unreadable-source contract and the store TTL. Never today's lineup.
+throw-on-unreadable-source contract and the store TTL. Never the live lineup.
 
 ## Provenance
 

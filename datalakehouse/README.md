@@ -450,7 +450,7 @@ extension's Node suite runs its four streams against the fake WebExtension; and
 `tests/slurp-contract.mjs` posts through the extension's own `wire.mjs` to the
 daemon and reads the result back from both faces. The call set was compared
 against upstream `karlicoss/promnesia` `server.py`/`api.ts` and the current
-hister extension. The suite also asserts a wide bind without a key, an oversized body, a bookmark move, a history clear, a failed spool append, a quarantined malformed line with its context, the shared sender lock, an append-only visit under a late title and a bookmark title, a PDF parser crash in its worker and an RFC 9457 problem body. That repository now redirects to `asciimoo/nogon`; its
+hister extension. The suite also asserts a wide bind without a key, an oversized body, a bookmark move, a history clear, a failed spool append, a quarantined malformed line with its context, the shared sender lock, an append-only visit under a late title and a bookmark title, a PDF parser crash in its worker and an RFC 9457 problem body. That repository redirects to `asciimoo/nogon`; its
 extension still calls the same nine endpoints, so the capture surface stays
 pinned even though the server has grown many endpoints the extension does not
 call.

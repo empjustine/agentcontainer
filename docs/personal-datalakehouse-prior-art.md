@@ -199,7 +199,7 @@ realizes it with Parquet and DuckLake.
 - **Capture.** The PIM tools write Markdown, SQLite or their own service store;
   the web-archive tools write WACZ.
 
-The gap is narrower than it first looked, now that Quickwit is mirrored. Quickwit
+The gap is narrower than it first looked, because Quickwit is mirrored. Quickwit
 partitions an inverted index across **object storage** as immutable splits and
 searches it with **stateless indexers and searchers**, scaling horizontally and
 offloading leaf search to AWS Lambda when the local queue saturates. What it

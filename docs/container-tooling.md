@@ -109,7 +109,7 @@ imported by path from the unit's own `run.mjs`, so it has no sourcing seam
 shell vocabulary it was designed in (`workload_*` mutators, one jq filter per
 list) — `estige/` retired its pair with the packaging change (docs/d120) and
 `llm-local-inference/` with the runner move to python (d170), so
-`coding-agent/lib/workload-runtime.mjs` is now the implementation: same
+`coding-agent/lib/workload-runtime.mjs` is the implementation: same
 mutator names, same flag order out, one in-memory description instead of a JSON
 document filtered per mutator — which is why that unit needs no `jq` on the
 host (docs/d119).
@@ -169,8 +169,8 @@ The vocabulary keeps the two halves the description has:
   one — zsh does not do it — so that form was silently dialect-dependent.
 
 `coding-agent/lib/workload-runtime.mjs` holds both in one in-memory object
-(docs/d119): no filter layer, and `jq` is no longer a host prerequisite of any
-run path. It stays pinned in `./dev-tools.sh` for the compile leg below, which
+(docs/d119): no filter layer, and no run path requires `jq` on the
+host. It stays pinned in `./dev-tools.sh` for the compile leg below, which
 is kept for the day a shell copy lands.
 
 **Tests:** `coding-agent/tests/check-workload.test.mjs` renders full
@@ -179,7 +179,7 @@ output. The differential fixture is `tests/expect-run-dirs.txt`, captured from
 the retired shell renderer (docs/d119). It exists because the leading-dash bug
 found during this refactor was semantic and neither shellcheck nor the jq
 compile gate in `./lint.sh` could see it.
-The relay half of that surface is now Go-side: `estige/proxyenv_test.go` pins
+The relay half of that surface is Go-side: `estige/proxyenv_test.go` pins
 the `proxy-env` export shape, quoting and loopback-only `NO_PROXY` — including the two
 values docs/d130 exists for, the `socks5h` scheme and both cases of every
 variable — and `estige/relaynode_selfchain_test.go` pins the self-chain refusal
@@ -193,8 +193,8 @@ the launchers (docs/d095/d120).
 
 **container** (`podman`/`docker`): renders `container run` with the described
 mounts/ports/env/user/hardening, then launches it (optionally wrapped by a
-host-side command — historically `infisical run … --`; the coding-agent now
-loads vault secrets on the host via `./vault/environment.sh` and forwards them through
+host-side command — historically `infisical run … --`; the coding-agent loads
+vault secrets on the host via `./vault/environment.sh` and forwards them through
 `workload_env`, so the workload itself never runs infisical). Any other
 `_workload` value is a fatal error — there is no fallback "workload" that isn't
 one.
@@ -234,7 +234,7 @@ rootfs) and LAN publishing, or (b) keeping podman/docker for serving and
 adding bwrap only as a restricted no-net backend for non-serving workloads.
 The mirror set needed for that work is present
 (`github/containers/bubblewrap`, `github/containers/crun`); none of the
-runners currently needs it — the Termux leaf that would have benefited most
+runners needs it — the Termux leaf that would have benefited most
 was removed with the relay handoff (see the module DESIGN docs).
 
 ## Run scripts
@@ -286,7 +286,7 @@ layers, and only the layers that work on the current host land in `config.d/`
   (~1000 inodes over a 1.8 TB cache), not store size (docs/d056).
 - **HF cache**: mounted read-only — nothing in-container writes it
   (provisioning/pruning are the cache pipeline's host-side job, FR-S4). A
-  model path baked at generation time that no longer exists surfaces as a
+  model path baked at generation time that is gone from the cache surfaces as a
   llama-server 127 at swap time — the launch-time staleness preflight is
   retired (d170), and its offline re-verify is an open follow-up on
   `upkeep.py`.
@@ -308,7 +308,7 @@ layers, and only the layers that work on the current host land in `config.d/`
 
 - **Termux (archived serving variant)**: the native termux llama-swap serving
   variant is retired (see the [termux-serving.md](termux-serving.md) banner).
-  What runs on termux today: `coding-agent/` plus `estige/`'s installed
+  What runs on termux: `coding-agent/` plus `estige/`'s installed
   service, from the `.deb` (`dpkg -i … && sv-enable estige`, docs/d120);
   `./node-run.sh vault/build.mjs` provisions the device there (the Infisical CLI
   via `vault/provision-infisical.sh`, plus `node`/`jq` from `pkg`), and

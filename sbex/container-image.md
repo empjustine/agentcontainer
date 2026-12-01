@@ -16,7 +16,7 @@ This file owns `Containerfile`: why the runtime runs an extracted deployment ins
 Loading classes from nested jars costs startup time on every start, and it is the layout CDS and the AOT cache refuse to archive well. Spring Boot's own recommendation for production is the extracted form:
 
 1. Extract once: `java -Djarmode=tools -jar application.jar extract` — libraries land in `lib/`, the application jar keeps the classes and references them, and the result runs as `java -jar application/my-app.jar`.
-2. Split for the image instead: `extract --layers --destination extracted` produces `dependencies/`, `spring-boot-loader/`, `snapshot-dependencies/` and `application/` — the layers index the jar already carried, now as directories.
+2. Split for the image instead: `extract --layers --destination extracted` produces `dependencies/`, `spring-boot-loader/`, `snapshot-dependencies/` and `application/` — the layers index the jar already carried, as directories.
 
 Both commands and both layouts are the [Efficient Deployments](https://docs.spring.io/spring-boot/4.1/reference/packaging/efficient.html) page's; the [Maven plugin's packaging page](https://docs.spring.io/spring-boot/4.1/maven-plugin/packaging.html) documents the layer order (least-changing content first) and how to customise it.
 

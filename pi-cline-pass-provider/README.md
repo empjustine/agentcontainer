@@ -170,7 +170,7 @@ here so nobody debugs it as one.
 
 Network-free (injected fetch, `CLINE_PASS_MDX` for the docs file) and
 rule-pinning: they assert the parser, the prefix guard, the two projections and
-the artifact contracts — never today's lineup.
+the artifact contracts — never the live lineup.
 
 ## Base URL override
 

@@ -357,7 +357,7 @@ them, and a pack or image has to carry them itself.
 
 ### What gocryptfs can and cannot be
 
-The engine now shares gocryptfs's key model and format, so stock gocryptfs is a
+The engine shares gocryptfs's key model and format, so stock gocryptfs is a
 validation reader, not a rejected arrangement. Its `-extpass` hook is the
 injector path (run a command, take the password from stdout), `-idle` unmounts
 and drops the key, and one mount per volume is one master key. Separate trust
@@ -403,7 +403,7 @@ or XChaCha20-Poly1305 is chosen at `-init` and applies to the whole cipherdir.
 | mixed schemes (GCM, SIV, ChaCha) in one tree | separate volumes                                                                                                                                  |
 | rotation without re-encryption               | `-passwd` rewraps the master key; the data key is unchanged                                                                                       |
 
-This is now the accepted shape rather than an objection. A trust domain is a
+This is the accepted shape rather than an objection. A trust domain is a
 volume: one master key, one cipherdir, all-or-nothing revocation by design.
 A leaked key opens that volume only, and rotation is a rewrap of its key.
 If two workloads must read the same volume they share that one key; if they
@@ -633,7 +633,7 @@ Two wire modes must not be conflated:
 
 In opaque mode the front is ciphertext-only and the provider threat model is
 unchanged; a blob that arrives sealed is copied verbatim. That is the normal
-case now: every replica is byte-identical and counted by domain, and naive
+case: every replica is byte-identical and counted by domain, and naive
 cross-storage dedup is an operator error reported by the scrub. In sealing mode
 the front sees plaintext, so it is a volume-scoped service, not a
 provider-facing bucket; the master key lifetime is the same as a mount's and
@@ -697,7 +697,7 @@ are separate fields so a successful write can never be read as claiming that N
 copies exist. `effective_target` defaults to `copies` but may be declared lower
 as an explicit degraded tier: `1.5` is not `-c2` and must be reported as such.
 `version`, `root`, `signature`, `domain`, `endpoint`, `medium`, `tags`,
-`weight`, `digest`, `parity`, `surplus` and `epoch` are reserved now even where
+`weight`, `digest`, `parity`, `surplus` and `epoch` are reserved even where
 the crypto, signing or metadata layers are not built yet; bolting them on later
 must not require a manifest rewrite. `effective_copies` is the sum of locator
 weights from the tag-correlation rule. `ack` counts physical durable copies,
@@ -793,7 +793,7 @@ This is the CAP tradeoff made visible. If K−1 domains are also lost before the
 copier catches up, the accepted version is gone and no parity can help — that
 data loss is the price of the fast barrier, and only `K = N` removes the
 window. The operator chooses K per workload, bounded by `ack_lower`, and the
-report shows how much data is currently in that window. The marker is not a
+report shows how much data is in that window. The marker is not a
 silent fallback: if fewer than K domains are reachable, the write still fails
 `EIO` and the old version stays committed.
 
@@ -993,7 +993,7 @@ loss still takes correlated domains. A shortfall against `effective_target` is
 reported by the scrub; it cannot be repaired by pretending the copies are
 independent.
 
-Production today expects the **1.5 tier**, not 2.0: two same-host disks satisfy
+Production expects the **1.5 tier**, not 2.0: two same-host disks satisfy
 a declared `effective_target: 1.5` and no more. Reaching 2.0 needs the
 provisioned hosts or a remote provider. For tests, several fake `data_dir`s may
 be created on lesser devices; they carry the `test` tag and MUST NOT count
@@ -1050,7 +1050,7 @@ the correlation calculation.
 - A `verify` job walks markers and manifests and reports **drift**: objects
   accepted at K whose remaining copies are still missing after a threshold,
   objects whose actual copies or parity are below their recorded policy,
-  objects whose policy no longer matches the folder default, and objects whose
+  objects whose policy diverges from the folder default, and objects whose
   parity set is itself damaged. An accepted-at-K object older than the
   threshold is a reportable event, not a silent success.
 - `par2 verify` is the blind check: it needs the object and the parity set, not
