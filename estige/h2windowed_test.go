@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -195,6 +196,40 @@ func TestH2WindowedSlowTargetBackpressures(t *testing.T) {
 	}
 	if got := resp.Header.Get("X-Upstream-Bytes"); got != strconv.Itoa(len(payload)) {
 		t.Fatalf("upstream saw %s bytes, want %d", got, len(payload))
+	}
+}
+
+// The write bound (VPN-R39): a peer that stops draining must surface as an
+// error, not a parked write. The stream below is constructed directly over a
+// pipe whose far end never reads, so the TLS write inside writeTunnelMsg
+// parks on its first record — only the bound can end it, and it must end it
+// inside the interval, not at some later deadline. (The explicit Stop beside
+// the write is the 3d62607 fix; this pin keeps the bound's own contract
+// honest against future edits to that loop.)
+func TestH2WindowedWriteBoundSurfacesUndrainedWrite(t *testing.T) {
+	old := tunnelKeepaliveInterval
+	tunnelKeepaliveInterval = 200 * time.Millisecond
+	t.Cleanup(func() { tunnelKeepaliveInterval = old })
+
+	dead, silent := net.Pipe()
+	defer silent.Close()
+	sessionCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w := &h2WindowedStream{
+		closed:     make(chan struct{}),
+		bound:      1 << 20,
+		conn:       tls.Client(dead, &tls.Config{MinVersion: tls.VersionTLS13, InsecureSkipVerify: true}),
+		sessionCtx: sessionCtx,
+		cancel:     cancel,
+		tr:         &http.Transport{},
+	}
+
+	start := time.Now()
+	if err := w.writeTunnelMsg([]byte("a frame the peer will never drain")); err == nil {
+		t.Fatal("an undrained write came back clean — the bound never fired")
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("the write surfaced after %s — the bound did not bound it", elapsed)
 	}
 }
 

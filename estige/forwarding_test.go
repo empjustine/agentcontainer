@@ -142,3 +142,96 @@ func TestLocalForwardEndToEnd(t *testing.T) {
 		t.Fatal("relay did not stop")
 	}
 }
+
+// A failed bind must close the listeners opened before it (d144): a port
+// left bound makes the operator's retry fail against the *new* bind, hiding
+// the one that actually refused.
+func TestBindForwardsRollbackReleasesTheBoundPorts(t *testing.T) {
+	held, err := new(net.ListenConfig).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	badPort := portOf(t, held.Addr().String())
+
+	goodSpec := forwardSpec{bind: "127.0.0.1", port: freePort(t), host: testTargetAlias, dest: 443}
+	badSpec := forwardSpec{bind: "127.0.0.1", port: badPort, host: testTargetAlias, dest: 443}
+
+	c := &relayNode{}
+	_, err = c.bindForwards(context.Background(), []forwardSpec{goodSpec, badSpec})
+	if err == nil {
+		t.Fatal("bindForwards accepted a spec whose port is already held")
+	}
+	if !strings.Contains(err.Error(), fmt.Sprintf("forward 127.0.0.1:%d", badPort)) {
+		t.Fatalf("the error hides the bind that refused: %v", err)
+	}
+	// The first spec's listener must be gone with the call: re-binding it is
+	// the observable the rollback exists for.
+	ln, err := new(net.ListenConfig).Listen(context.Background(), "tcp", fmt.Sprintf("127.0.0.1:%d", goodSpec.port))
+	if err != nil {
+		t.Fatalf("the rolled-back port is still bound: %v", err)
+	}
+	ln.Close()
+}
+
+// Every listener the relay binds must be unbound when it stops — the drain
+// arm and the serve-error arm share one close for exactly this contract. The
+// serve-error arm itself cannot be driven from outside the process (Serve
+// only returns when its own listener closes, and no test holds that handle);
+// what this pins is the shared close both arms call.
+func TestRelayStopsWithEveryListenerUnbound(t *testing.T) {
+	upstream := newHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("release-ok"))
+	}))
+	upPort := portOf(t, upstream.Listener.Addr().String())
+	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
+	exit := newHTTPSServer(t, s)
+	writeTestRelayJSON(t, "wss://"+exit.Listener.Addr().String()+tunnelPath)
+	t.Setenv(envClientLabel, "release")
+	httpAddr := freeLoopbackAddr(t)
+	socksAddr := freeLoopbackAddr(t)
+	cfg, err := relayConfigFromEnv(httpAddr, socksAddr, "", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fwdPort := freePort(t)
+	cfg.forwards = []forwardSpec{{bind: "127.0.0.1", port: fwdPort, host: testTargetAlias, dest: upPort}}
+
+	runCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runRelayNode(runCtx, cfg) }()
+	waitForHealth(t, "http://"+httpAddr+healthPath)
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("relay shutdown: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("relay did not stop")
+	}
+	for name, addr := range map[string]string{
+		"forward": fmt.Sprintf("127.0.0.1:%d", fwdPort),
+		"socks":   socksAddr,
+	} {
+		ln, err := new(net.ListenConfig).Listen(context.Background(), "tcp", addr)
+		if err != nil {
+			t.Fatalf("the %s listener survived the relay: %v", name, err)
+		}
+		ln.Close()
+	}
+}
+
+// freePort picks an unused loopback port the same way the e2e fixtures do,
+// as a uint16 for forwardSpec.
+func freePort(t *testing.T) uint16 {
+	t.Helper()
+	ln, err := new(net.ListenConfig).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return portOf(t, ln.Addr().String())
+}

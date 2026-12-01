@@ -29,10 +29,13 @@ import (
 // Provisional until S1 (d073 §13) measures the real Funnel reap budget:
 // pings every 30s keep a quiet tunnel visibly alive; a tunnel silent for
 // 90s (no DATA, PING, or PONG either direction) is reaped as idle.
-const (
-	tunnelKeepaliveInterval = 30 * time.Second
-	tunnelIdleTimeout       = 90 * time.Second
-)
+//
+// tunnelKeepaliveInterval is a var, not a const: the write bound it arms is
+// only observable inside one interval, so the tests that pin that behavior
+// shrink it instead of parking a suite on a 30s wall clock.
+var tunnelKeepaliveInterval = 30 * time.Second
+
+const tunnelIdleTimeout = 90 * time.Second
 
 // tunnelTLSConfig is the one TLS shape for every relay→edge leg: TLS 1.3 only,
 // the URL's host verified by the library, and no silent downgrade. skipVerify
