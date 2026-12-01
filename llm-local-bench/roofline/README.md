@@ -258,9 +258,14 @@ and 40 sliding-window-1024 — is a passes array on the model entry:
 
 Weight residency follows the physical layer (24 of them), while every read, every
 KV row and every attention term follows the pass (48) — which is the distinction
-the roofline makes and a layer count cannot. No such GGUF is served yet, so the
-extractor emits the identity list and the entry needs its passes written by hand
-when one lands.
+the roofline makes and a layer count cannot.
+
+`passes` is a hand-written array on the model's facts entry: nothing derives it,
+and a looped row without one falls back to the identity list and estimates as a
+plain 24-block model with no error. Inkling 2 Mini (`inkling2_loop`) is the row
+that needs it and is served with no facts yet, so its passes are written when
+its header is first read — the fallback is why a looped row's first estimate is
+not to be trusted until that happens.
 
 ## Running it
 
@@ -274,6 +279,13 @@ writes model-facts.json. That artifact is committed, so the estimator reads only
 its own folder and a checkout without the model cache still reports — docs/d113's
 copy-unit rule is why the two programs are split. The facts are as current as
 their last extraction; re-running the extractor is the update.
+
+Two limits follow from reading the cache: a row that is not provisioned yet is
+skipped and printed by that run, and the artifact records nothing about it, so
+the row count in model-facts.json is the check that the grid covers every served
+row — three rows are missing, and docs/d277 names them; and the reader takes one
+file per row, so a sharded row's other shards — their tensor tables, with the
+metadata still coming from the first — are not read at all.
 
 Flags: --format table|ndjson|csv, --out, --model <substr>, --contexts
 32768,65536,..., --cache <MiB>, --cpu-share, --locality, --alpha, --depth,
@@ -303,13 +315,40 @@ each file's own byte count.
 - **Kernel efficiency by shape.** One bandwidth number stands for GEMV of any
   width: a 2048-wide layer and a 5120-wide one are assumed to reach the same
   fraction of peak, and prefill assumes one MFU for every prompt length.
+- **The activation workspace.** The placement budget holds the output head, the
+  MTP tail and --fit-target free and adds nothing for activations, while the
+  reference's --fit mirror adds a workspace on top: half a gigabyte for a
+  3B-active MoE at batch 512, 2.75 GiB for a dense 27B at the same batch. A row
+  can load here and spill there, which is the one placement disagreement with
+  the reference (docs/d277).
 
-## Calibration
+## Upstreams
 
-The two reference calculators are the source of the constants, cited rather than
-re-derived: ai-leaderboard's HW Roofline for the utilization factors, the
-arithmetic-intensity check, the prefill MFU and flash boost, and the MTP shape;
-[gabriel.devenyi.ca/huggingface-estimate](https://gabriel.devenyi.ca/huggingface-estimate/)
-for the KV sizing and the --fit placement. A constant is replaced by a measured
-coefficient when one exists; until then the grid says what the hardware permits,
-which is the question a serving decision asks first.
+The constants are cited rather than re-derived, and each citation names an
+identity that can be re-checked — docs/d277 carries the audit behind this table.
+
+| reference            | pinned to                                                                                                 | supplies                                                                                                                                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| huggingface-estimate | [gdevenyi/huggingface-estimate](https://github.com/gdevenyi/huggingface-estimate), `bcc7f68` (2026-07-19) | KV geometry (SWA pattern, recurrent layers, MTP tail exclusion), the quant byte table, mmproj exclusion, and the --fit placement autoSplit/expertSplit mirror                                         |
+| ai-leaderboard.dev   | app 19.2.8, bundle `assets/index-VUsnU1Pn.js` (built 2026-11-25…30)                                       | decode utilization factors (bandwidth 0.85, compute 0.50), prefill MFU 0.15 with its flash boost 1.08+log2(ctx)/14 capped at 2.45, FLOPS_PER_PARAM = 2, the arithmetic-intensity check, the MTP shape |
+
+Our commit (2026-11-22) postdates the last huggingface-estimate change, and its
+KV corrections — MTP tail blocks excluded, `attention.recurrent_layers` winning
+over the interval rule — are in extract.mjs. The app has moved on, which the
+citation predates: its calculator scores a run through per-engine efficiency
+presets (llama.cpp decode .75/.82/.88, prefill .70/.78/.85, mtpEff .85) and
+carries neither `flashAttention` nor an MFU, so the second row above is the app
+as it stood when this unit was written. Read the pair against each other:
+
+- **decode agrees**: our 0.85 sits inside llama.cpp's .75–.88 band, a hair above
+  its .82 nominal, and the two calculators land within 2–6 % on a served row;
+- **prefill does not**: our 0.15 x flashBoost is 0.15–0.37 of peak against its
+  .78 nominal, and the two land a factor of two apart. Ours is the conservative
+  side; one instrumented run per row settles it
+  (llm-local-inference/offload-and-moe-tuning.md);
+- `mtpEff .85` has no counterpart here: the MTP arm computes a prefix-acceptance
+  gain instead of derating one.
+
+A constant is replaced by a measured coefficient when one exists; until then the
+grid says what the hardware permits, which is the question a serving decision
+asks first.

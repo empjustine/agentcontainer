@@ -56,6 +56,23 @@ All consume the same canonical model list in
 `llm-local-inference/` (generator owner; file in `lib/`) that drives
 `config.d/10-local-llm-inference.yaml` (via `30-curate.mjs` + `80-generate-config.mjs`).
 
+### Header bytes and the hub cache
+
+The hub cache holds **whole artifacts**. `blobs/<etag>` is content-addressed and
+the snapshot symlink resolves to it by name, so a truncated file under that name
+is indistinguishable from a complete one to every reader — llama.cpp mmaps it,
+and `50-verify-cache.py` sees the revision it asked for. A partial download lives
+in the cache only as `<etag>.incomplete`, which means "resume from this offset"
+to the downloader and is reported as a defect by `upkeep.py`.
+
+So header bytes that come off the network — the `Range` read of a `resolve/` URL,
+see docs/d277 — go to scratch keyed by repo and revision, never into the cache.
+Seeding `.incomplete` with a header prefix would work mechanically (the next real
+download resumes from it) and is still wrong: the row stays unservable, and every
+cache sweep then reports a broken artifact. A file's byte count needs no body at
+all — the manifest listing carries `size` / `x-linked-size`
+(`10-fetch-hf-manifests.py`).
+
 ### Shared code policy
 
 There is deliberately **no shared Python library**. The remaining shared
