@@ -469,6 +469,11 @@ func TestLifecycleLogIsPayloadFreeAndRedacted(t *testing.T) {
 
 	// The lifecycle line is written once, at session end (outcome + totals
 	// are only knowable there) — so every assertion waits for the close.
+	// The raw carrier IS the session here, and a bare carrier loss is a pause
+	// since d271; the ABORT is what makes this test's ending an end.
+	if err := sendFrame(ws, frameAbort, []byte{abortLocalError}); err != nil {
+		t.Fatalf("ABORT: %v", err)
+	}
 	ws.Close()
 	waitForLog(t, logBuf, "event=close")
 	dumped := logBuf.String()

@@ -83,6 +83,14 @@ type tunnelServer struct {
 	// registry knows only its own sessions, and net/http tracks no hijacked
 	// conn.
 	live liveRegistry
+
+	// resumable is what a resume carrier may re-bind, keyed by session id
+	// (d271). Every admitted session registers, a windowed carrier's included:
+	// d222's no-retry rule binds the window, not the session, so a broken
+	// windowed session resumes onto a rung that has a resume form —
+	// walkLadder's resume path never offers h2-post-windowed.
+	resumeMu  sync.Mutex
+	resumable map[string]*resumeStream
 }
 
 // liveSession is one admitted session's pull-side state. Byte counters are
@@ -186,6 +194,15 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 			id = minted
 		}
 	}
+	// A resume carrier re-attaches a session that already exists (d271). The
+	// header is the discriminator, so no carrier has to sniff a preamble out
+	// of the first bytes under its inner TLS; the value is the session id the
+	// relay is resuming, and it is only believed after the admission proof
+	// above, like every other carrier field.
+	resumeID := r.Header.Get(resumeHeader)
+	if !validSessionID(resumeID) {
+		resumeID = ""
+	}
 	// Body-carrier arrival (docs/d077 §4, docs/d222): an authenticated POST
 	// with no upgrade is a body session — no 101, no hijack. The window
 	// header is h2-post-windowed's discriminator and rides with traceparent;
@@ -205,7 +222,7 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 			writeFunnel404(w, r)
 			return
 		}
-		t.serveH2Unbounded(w, r, key, id, h2UnboundedRefused, &result, response)
+		t.serveH2Unbounded(w, r, key, id, h2UnboundedRefused, resumeID, &result, response)
 		return
 	}
 	// Factor 2: the request must actually be a v13 websocket upgrade with a
@@ -254,6 +271,10 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 		_ = ws.Close()
 		return
 	}
+	if resumeID != "" {
+		go t.runResume(context.WithoutCancel(r.Context()), channel, key, resumeID)
+		return
+	}
 	go t.runSession(context.WithoutCancel(r.Context()), channel, key)
 }
 
@@ -262,7 +283,7 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 // handler must stay alive for the whole session — returning would end the
 // response body that carries it. Attribution happens at the same point the
 // 101 path does it: after auth, before any session work (docs/d078 §5).
-func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, key *operatorKey, id string, refused bool, peer *admissionResult, response http.Header) {
+func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, key *operatorKey, id string, refused bool, resumeID string, peer *admissionResult, response http.Header) {
 	lw := &loggingResponseWriter{ResponseWriter: w, start: time.Now()}
 	// The port decides, not a per-request header (docs/d222): the exit
 	// serves an edge whose connector caps a single request body, and on that
@@ -307,6 +328,14 @@ func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, 
 	channel, err := t.wrapChannel(context.WithoutCancel(r.Context()), p, peer)
 	if err != nil {
 		logLine(sevWarn, "[estige] tunnel h2-post-unbounded: inner handshake failed: %v", err)
+		logAccess(r, http.StatusOK, lw.size, lw.start)
+		return
+	}
+	// A resume runs the same carrier with a different preamble and must keep
+	// this handler alive until the session it re-bound ends: returning would
+	// end the response body that carries it (d271).
+	if resumeID != "" {
+		t.runResume(context.WithoutCancel(r.Context()), channel, key, resumeID)
 		logAccess(r, http.StatusOK, lw.size, lw.start)
 		return
 	}
@@ -483,6 +512,15 @@ func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, ke
 		return
 	}
 
+	// The session outlives its carrier from here (d271): the pump runs on the
+	// session layer, and registering it is what lets a resume carrier attach.
+	// Registration precedes CONNECTED because the relay learns the session's
+	// existence only from that frame and may break right after reading it: a
+	// resume that beat the map insert would be a terminal refusal for a session
+	// that is in fact healthy.
+	session := newResumeStreamExit(s.sessionID(), key.id, s)
+	t.registerResumable(session)
+	defer t.unregisterResumable(session)
 	if err := sendFrame(s, frameConnected, nil); err != nil {
 		_ = upConn.Close()
 		return
@@ -493,15 +531,115 @@ func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, ke
 	// "where" as the target the operator asked for, not resolver internals.
 	live = &liveSession{
 		id: s.sessionID(), keyID: key.id, label: label, via: viaConnect,
-		target: target, transport: s.transport(), start: start, stream: s,
+		target: target, transport: s.transport(), start: start, stream: session,
 	}
 	t.live.register(live)
 	sessionRecord{
 		Role: roleExit, Event: eventOpen, ID: s.sessionID(), Key: key.id, Label: label,
 		Via: viaConnect, Transport: s.transport(), Target: target,
 	}.emit()
-	stats, _ = relay(s, upConn, swappedMeter{live})
+	stats, _ = relay(session, upConn, swappedMeter{live})
 	outcome = stats.outcome
+	logSessionAbort("estige", s.sessionID(), stats)
+}
+
+// registerResumable makes a session attachable, and unregisterResumable takes
+// it back before the session's sockets go away: a resume racing the end of its
+// session must be refused, never attached to a dying wrapper.
+func (t *tunnelServer) registerResumable(s *resumeStream) {
+	t.resumeMu.Lock()
+	t.resumable[s.id] = s
+	t.resumeMu.Unlock()
+}
+
+func (t *tunnelServer) unregisterResumable(s *resumeStream) {
+	t.resumeMu.Lock()
+	if t.resumable[s.id] == s {
+		delete(t.resumable, s.id)
+	}
+	t.resumeMu.Unlock()
+}
+
+// heldSession is the session a resume carrier names, if this exit still holds
+// it under the key that admitted the carrier. The key check is the point: a
+// session id is visible to whoever can read a carrier request, and only the
+// relay that opened the session may re-bind it (d271).
+func (t *tunnelServer) heldSession(id, keyID string) *resumeStream {
+	t.resumeMu.Lock()
+	defer t.resumeMu.Unlock()
+	s := t.resumable[id]
+	if s == nil || s.keyID != keyID {
+		return nil
+	}
+	return s
+}
+
+// runResume re-binds an existing session to a new carrier (d271). The
+// handshake is the session's own, not a second protocol: HELLO (so the version
+// is checked before any other frame), then RESUME carrying how much of this
+// side's direction the relay holds. The session layer answers with the offset
+// the relay must replay from and takes the carrier over — this function's only
+// remaining job is to keep the carrier's response open until the session ends.
+func (t *tunnelServer) runResume(sessionCtx context.Context, s tunnelStream, key *operatorKey, id string) {
+	defer func() { _ = s.Close() }()
+	held := t.heldSession(id, key.id)
+	refuse := func(reason byte) {
+		_ = sendFrame(s, frameResumeErr, []byte{reason})
+		// One line, no session name: a refused resume must not become a probe
+		// that tells a stranger which session ids exist (d271).
+		logLine(sevInfo, "[estige] tunnel: refused a resume carrier (%s)", resumeErrName([]byte{reason}))
+	}
+	_ = s.setReadDeadline(time.Now().Add(tunnelHandshakeTimeout))
+	helloMsg, err := readTunnelFrame(s)
+	if err != nil {
+		return
+	}
+	typ, _, payload, err := decodeFrame(helloMsg)
+	if err != nil || typ != frameHello {
+		return
+	}
+	version, _, err := decodeHello(payload)
+	if err != nil || version != tunnelVersion {
+		return
+	}
+	if err := sendFrame(s, frameHelloOK, []byte{tunnelVersion}); err != nil {
+		return
+	}
+	_ = s.setReadDeadline(time.Now().Add(tunnelHandshakeTimeout))
+	msg, err := readTunnelFrame(s)
+	if err != nil {
+		return
+	}
+	typ, _, payload, err = decodeFrame(msg)
+	if err != nil || typ != frameResume {
+		return
+	}
+	recv, err := decodeOffset(payload)
+	if err != nil {
+		return
+	}
+	if held == nil {
+		refuse(resumeErrUnknown)
+		return
+	}
+	if err := held.attachResume(s, recv); err != nil {
+		// Nothing has been promised to the peer at this point: the answer and
+		// the takeover are one critical section (resume.go), so a refusal here
+		// is the session's only answer on this carrier.
+		if errors.Is(err, errSessionBusy) {
+			refuse(resumeErrBusy)
+			return
+		}
+		// Closed, expired or its carrier already dropped: the id names no live
+		// session any more, which is what unknown-session says.
+		refuse(resumeErrUnknown)
+		return
+	}
+	logLine(sevInfo, "[estige] tunnel session %s resumed on %s", id, s.transport())
+	select {
+	case <-held.doneCh():
+	case <-sessionCtx.Done():
+	}
 }
 
 // enableTunnel wires the tunnel surface from the exit store and fails loudly
@@ -552,6 +690,7 @@ func (s *server) enableTunnel() error {
 		egress:    policy,
 		sessions:  newExchangeSessions(),
 		live:      newLiveRegistry(),
+		resumable: make(map[string]*resumeStream),
 	}
 	logLine(sevInfo, "[estige] tunnel carriers: %s, %s, %s (at %s)",
 		carrierH2Unbounded, carrierWebSocket, carrierH2Windowed, tunnelPath)
