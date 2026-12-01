@@ -26,10 +26,13 @@ answer.
 ## Status
 
 Verification complete. Twelve records move to `deprecated` and into
-`docs/archive/`, one record's stale "implementing change is pending" line is
-corrected in place, and the two living documents that still stated the retired
-shape (`docs/requirements.md`, `docs/architecture.md`) are corrected in the same
-pass.
+`docs/archive/`, and eighteen more that were already `deprecated` but still sat
+on the `docs/` root finally move there too — d232 decided that deprecation moves
+the file, and the archive index had been promising it since. One record's stale
+"implementing change is pending" line is corrected in place, and the living
+documents that still stated the retired shape (`docs/requirements.md`,
+`docs/architecture.md`, `docs/environments-and-variants.md`, `README.md`'s `pi-*`
+layout block) are corrected in the same pass.
 
 The signal was the same as d232's and it found the same genre of rot: a record
 whose every named file is gone, still marked `active` because nobody re-read it
