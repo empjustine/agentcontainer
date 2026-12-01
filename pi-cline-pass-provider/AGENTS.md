@@ -57,7 +57,7 @@ billing selector.
   synthesize for a model whose enum was not published.
 - **compat is ONE fact with ONE spelling** (`CLINE_PASS_COMPAT`):
   `supportsDeveloperRole: false` — ClinePass rejects the `developer` role
-  pi-ai emits (docs/d022, docs/d033). It rides PER MODEL in the registration,
+  pi-ai emits (docs/d033). It rides PER MODEL in the registration,
   because pi 1.4.0's `ProviderConfig` has NO provider-level `compat` field
   and registration overwrites the models layer; nothing here writes a manifest
   that could carry it instead. Do not move it, duplicate its literal, or add a

@@ -41,7 +41,7 @@ the llama-swap serving container and the pi coding-agent container.
 ### local-inference-host (full, default)
 
 The reference environment. Runs **one** multipurpose llama-swap instance,
-`llm-local-inference/` — rendering (docs/d041, d254: `80-generate-config.mjs`, via
+`llm-local-inference/` — rendering (docs/d254: `80-generate-config.mjs`, via
 `./node-run.sh llm-local-inference/80-generate-config.mjs`) detects podman + GPU
 devices and emits the layers it can into
 `config.d/`; `run.py` launches the `unified-vulkan` image with GPU passthrough
@@ -118,7 +118,7 @@ It detects the backend and exposes the facts every run script uses (instead of
 recomputing them per script) — `_workload` (`container` › `none`) and, for the
 container backend, `_container_tool` (`podman`/`docker`). Run scripts should
 not read these directly; they describe intent via the API below. (Capability
-probing lives in `llm-local-inference/80-generate-config.mjs` itself — docs/d041.)
+probing lives in `llm-local-inference/80-generate-config.mjs` itself — docs/d254.)
 
 ### Declarative API
 
@@ -246,7 +246,7 @@ Every local-inference-host runs ONE llama-swap serving container, launched by
 llm-local-inference/run.py` — d170 folded the shell runner + the jq filters it
 sourced into this one file; d226 retired the root `py-run.sh` wrapper). `run.py` is serve-only: it mounts the
 already-generated `config.d/` (read-only) loaded via `-config-dir` and adapts
-to it. Rendering lives in `llm-local-inference/80-generate-config.mjs`, over the plan `30-curate.mjs` writes (docs/d041, d254).
+to it. Rendering lives in `llm-local-inference/80-generate-config.mjs`, over the plan `30-curate.mjs` writes (docs/d254).
 
 #### `llm-local-inference/80-generate-config.mjs` (capability-gated layers)
 
@@ -261,13 +261,14 @@ layers, and only the layers that work on the current host land in `config.d/`
   when podman is installed (d249) AND GPU devices (`/dev/kfd`,
   `/dev/dri/renderD*`) are present (the sibling `.paths` staleness manifest
   retired with its preflight, d170). The GGUF layer is built from
-  its own `07-model-entries.json` (docs/d041 fold, d254), which resolves each model to an HF snapshot dir and bakes the
+  its own `07-model-entries.json` (docs/d254), which resolves each model to an HF snapshot dir and bakes the
   absolute paths into each `cmd` (docs/d029 option B; a cache miss is a
   generation error pointing at `llm-local-inference/40-provision-models.py`).
   Exactly these two layers: the config.d-era cloud layers (`peer-cloud.yaml`,
   `22-peer-gfx1030.yaml`) left with the relay handoff — cloud providers are
-  not a config layer (docs/d027); see architecture.md for the layer table and
-  docs/d018 for the merge contract this supersedes.
+  not a config layer, and nothing relays them: egress is the host's proxy env
+  (docs/d074); see architecture.md for the layer table and d232 for the merge
+  contract.
 
 #### `llm-local-inference/run.py` (serve-only, adapts to config.d)
 
@@ -332,7 +333,7 @@ header; this page carries only what a runbook needs:
 - **Mounts**: the ARGV directories (rw; a directory resolving to `$HOME` is
   refused), the host agent + opencode config dirs (rw, generator-installed
   contents only — runners never generate and regeneration is host-side,
-  docs/d041/d056), the per-run stages (rw), the generated launch chain
+  docs/d113/d056), the per-run stages (rw), the generated launch chain
   (ro), `--network=host`. No repo file (docs/d067), no host HF cache
   (docs/d066).
 - **`auth.json`**: must not carry credentials — `"$VAR"` refs resolve from

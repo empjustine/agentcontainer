@@ -10,7 +10,7 @@ references: [d047, d070, d080]
 
 ## Status
 
-Superseded by [d187](d187-tunnel-family-complete-arms-by-default.md): every
+Superseded by [d187](../d187-tunnel-family-complete-arms-by-default.md): every
 transport is built and the family arms by default. The gate history this record
 kept — L1-L4 as build gates, mode C's default flip — is recorded there under
 Alternatives rejected.

@@ -1,13 +1,17 @@
 ---
 id: d025
 type: architecture-design
-status: active
+status: deprecated
 title: "shared model-data tables live in `lib/`"
 parent: architecture
 tags: ["lib", "data-sharing"]
 ---
 
 # d025 — shared model-data tables live in `lib/`
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): a repo-root `lib/` does not exist (d113) and the tables are per-unit copies — the GGUF one folded into `llm-local-inference/07-model-entries.json` (d254).
 
 ## Problem
 

@@ -4,10 +4,14 @@ type: module-design
 title: Dynamic default model selection for pi-coding-agent
 parent: coding-agent
 tags: [default-model, pi-agent, provider-selection]
-status: active
+status: deprecated
 references: [d024, d114]
 depends-on: [coding-agent]
 ---
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): no `generate-default-model.mjs` exists; d036 owns the selection mechanism and supersedes this record's.
 
 ## Problem
 

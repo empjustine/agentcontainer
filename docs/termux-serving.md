@@ -90,6 +90,6 @@ management.
   (merge contract, per-layer stale-output rules).
 - [d001-proxy-env-and-namespace.md](archive/d001-proxy-env-and-namespace.md) — plain,
   un-prefixed and unified provider key names.
-- [d021-unreadable-models-dev-catalog.md](d021-unreadable-models-dev-catalog.md)
+- [d021-unreadable-models-dev-catalog.md](archive/d021-unreadable-models-dev-catalog.md)
   — proposed (not applied): an unreadable models.dev catalog should skip only
   the OpenCode providers instead of aborting the whole cloud layer.

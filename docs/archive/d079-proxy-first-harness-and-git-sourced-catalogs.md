@@ -1,7 +1,7 @@
 ---
 id: d079
 type: module-design
-status: draft
+status: deprecated
 title: "d079 — generator inputs: proxy-first harness transport, git-sourced catalogs"
 parent: coding-agent
 depends-on: [d063, d070, d073, d077]
@@ -10,6 +10,10 @@ tags: ["generators", "routing", "proxy", "tunnel", "catalogs", "git", "draft"]
 ---
 
 # d079 — proxy-first harness transport, git-sourced catalogs
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the transport is the environment proxy (d074) and the catalog is fetched per run (d191).
 
 **Status: draft.** Nothing in this record is implemented. It proposes two
 independent deltas that compound: **(1)** harnesses reach providers through

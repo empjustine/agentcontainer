@@ -268,7 +268,7 @@ the table (R5's motivating data).
   `model-sizes.sh`).
 - `llm-local-inference/gguf-vram-fit-estimates.md` — the estimator's KV/activation/active
   numbers (what this footprint deliberately is _not_).
-- `docs/d025-shared-model-data-to-lib.md` — table ownership and the
+- `docs/archive/d025-shared-model-data-to-lib.md` — table ownership and the
   shared-vs-runner boundary (the manifest move follows it).
 - `docs/d050-deterministic-generated-artifacts.md` — the repo's stable-output
   contract this script follows.

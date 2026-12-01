@@ -122,7 +122,7 @@ shell has no arrays; that constraint ends when the runner changes language.
   the table, `estimate_active_params.py`, no longer exists.
 - `size-gb` and `size-parts` are written only by `model-sizes.mjs`, which also
   reorders the manifest cheapest-first under
-  [d053](d053-model-size-ordering.md). Nothing reads either field.
+  [d053](archive/d053-model-size-ordering.md). Nothing reads either field.
 - The VRAM estimator is `generate_vram_fit_tables.py` plus the committed
   `gguf-vram-fit-estimates.md` and `.data.json`. Interpretation note for the
   order: the manifest carries no RAM or VRAM fields, so "the ram estimator
@@ -135,8 +135,8 @@ shell has no arrays; that constraint ends when the runner changes language.
   [d108](d108-serving-edge-tunnel-only.md) but their text still binds the
   generator. Removing the gate and the cache probe needs a requirements edit
   and its own record; this pass leaves both.
-- [d053](d053-model-size-ordering.md) and
-  [d055](d055-mmproj-offload-size-gate.md) die with the removals and move to
+- [d053](archive/d053-model-size-ordering.md) and
+  [d055](archive/d055-mmproj-offload-size-gate.md) die with the removals and move to
   `deprecated` when the code lands.
 - [d018](archive/d018-split-config-d.md)'s layer table lists `active-b.json` as a
   layer, and [d003](d003-llamacpp-context-windows.md) describes the active-b
@@ -164,13 +164,13 @@ durable form.
    test-guarded.
 2. **Delete `size-gb` and `size-parts` from every manifest entry, and delete
    `model-sizes.mjs`.** The manifest's order freezes where it stands, and
-   [d053](d053-model-size-ordering.md)'s cheapest-first rule is superseded.
+   [d053](archive/d053-model-size-ordering.md)'s cheapest-first rule is superseded.
 3. **Delete the VRAM estimator:** `generate_vram_fit_tables.py`,
    `gguf-vram-fit-estimates.md` and `gguf-vram-fit-estimates.data.json`. The
    mmproj offload gate (`MMPROJ_OFFLOAD_MAX_SIZE_GB = 14`) goes with them, so
    all three mmproj modes emit for every image entry — swap time pays for the
    restored downloads on entries above 14 GB, and
-   [d055](d055-mmproj-offload-size-gate.md) is superseded.
+   [d055](archive/d055-mmproj-offload-size-gate.md) is superseded.
 4. **Delete the `.paths` preflight** from the runner and **stop `generate.mjs`
    writing `.paths`**; the committed copy goes too. The generation-time bake of
    `HUB_HOST` stays as it is.
@@ -209,7 +209,7 @@ removes or narrows, never adds a mechanism.
 - **The committed hf-manifests stay.** An earlier direction imagined the
   `hf-repo`/`hf-file` keys inferable from a cache scan (`find` over the HF
   hub cache) and the manifest pull dropped. That inference is rejected for the
-  same partiality [d053](d053-model-size-ordering.md)'s R5 already named: the
+  same partiality [d053](archive/d053-model-size-ordering.md)'s R5 already named: the
   cache holds only the quants this host has pulled, so a scan cannot answer
   "does the repo have a BF16 at all" for an entry whose quant is not cached,
   and it cannot be host-independent. `fetch_hf_manifests.py` stays in
@@ -265,8 +265,8 @@ stale `.hb` — stays; it checks generated inputs, not the host.
 - The cross-unit edit is mandatory, not optional: `model-010-local-default.json`
   is reseeded, `models.json` and `opencode.jsonc` regenerate through
   coding-agent's own `generate.mjs`, and its test suite runs.
-- On landing: [d053](d053-model-size-ordering.md) and
-  [d055](d055-mmproj-offload-size-gate.md) move to `deprecated`, this record
+- On landing: [d053](archive/d053-model-size-ordering.md) and
+  [d055](archive/d055-mmproj-offload-size-gate.md) move to `deprecated`, this record
   moves to `active`, and `gguf-model-tooling.md`, `CACHE-DESIGN.md`, the
   refresh runbook, `DESIGN.md`, `architecture.md`, `container-tooling.md` and
   `environments-and-variants.md` update to match the new shape.

@@ -21,7 +21,7 @@ the transport requirements are [d188](../docs/d188-tunnel-contract.md)'s.
 > `allowHosts` — is deleted, not deprecated in place: a TLS-terminating edge
 > sees plaintext provider keys, and d073's trust table shows no credential
 > scheme fixes that. The mode's history (and why the shape forced
-> route-rewriting generator machinery) is [d047](../docs/d047-llm-reverse-proxy-host-allowlist.md)
+> route-rewriting generator machinery) is [d047](../docs/archive/d047-llm-reverse-proxy-host-allowlist.md)
 > and [d108](../docs/d108-serving-edge-tunnel-only.md); nothing below depends
 > on it.
 

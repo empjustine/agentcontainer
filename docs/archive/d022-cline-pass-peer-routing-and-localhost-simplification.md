@@ -1,13 +1,17 @@
 ---
 id: d022
 type: module-design
-status: active
+status: deprecated
 title: "ClinePass peer-routing fix & localhost peer simplification"
 parent: coding-agent
 tags: ["peer-routing", "generators", "simplification"]
 ---
 
 # ClinePass peer-routing fix & localhost peer simplification
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the cline-pass generator is gone and the lineup is the vendor's published table (d189).
 
 ## Findings
 

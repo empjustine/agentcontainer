@@ -287,12 +287,10 @@ there is no root builder any more; each folder is a copy unit). Targets:
   `go run build.go` (and `go run run.go` to launch). It packages the built
   binary into Debian trixie-slim; the node builder no longer registers an
   image target.
-- `termux-provisioning` — the repo-root device provisioner, run first on
-  Termux. It installs the infisical CLI (the operator's env chain) plus the
-  `node`/`jq` the _other_ Termux units still need (`llm-local-inference`'s
-  generators and its shell workload runtime). estige needs neither: the binary
-  is self-contained Go and the packages carry no runtime dependency. Not
-  selectable: it is environment provisioning, not an artifact.
+- No `termux-provisioning` target: the device provisioner is the `vault/`
+  unit's job now (`vault/build.mjs`, docs/d255), because the binary it fetches
+  is the env chain's own. estige needs neither `node` nor `jq`: the binary is
+  self-contained Go and the packages carry no runtime dependency.
 
 The behavioural suite is `go test ./...` in this folder — no node, curl, or
 python3 on the host (docs/d102). Static analysis is `./lint.sh`'s

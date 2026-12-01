@@ -10,7 +10,7 @@ parent: coding-agent
 
 ## Status
 
-Superseded by [d186](d186-retire-legacy-full-catalog-notes.md): d006 — the generated-catalog pipeline this note describes left the tree; the scoped-models approach replaced it. Kept as history.
+Superseded by [d186](../d186-retire-legacy-full-catalog-notes.md): d006 — the generated-catalog pipeline this note describes left the tree; the scoped-models approach replaced it. Kept as history.
 
 ## Context
 

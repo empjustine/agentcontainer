@@ -1,7 +1,7 @@
 ---
 id: d034
 type: architecture-design
-status: active
+status: deprecated
 title: "d034 — parallel probing and multi-hop peerBase chains"
 parent: architecture
 depends-on:
@@ -13,6 +13,10 @@ references:
 ---
 
 # d034 — Parallel probing and multi-hop peerBase chains
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): no code reads `PEER_BASE_URLS`, and a probe asks the canonical upstream once (d191); d033's reachability rule is what survives.
 
 **Status:** implemented
 **Date:** 2026-09-13

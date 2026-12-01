@@ -1,7 +1,7 @@
 ---
 id: d203
 type: module-design
-status: draft
+status: active
 title: "d203 — session payload storage: failsafe churn, not JSON shape, owns the 5.6 GB, and zstd Parquet is the compression lever"
 parent: datalakehouse
 depends-on: [d167, d184]

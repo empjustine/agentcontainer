@@ -1,7 +1,7 @@
 ---
 id: d027
 type: architecture-design
-status: active
+status: deprecated
 title: "Path-prefix peer routing — llm-reverse-proxy replaces llama-swap's model-id magic"
 parent: architecture
 references: ["d022", "d024", "d015", "environments"]
@@ -9,6 +9,10 @@ tags: ["peer-routing", "llm-reverse-proxy", "generators"]
 ---
 
 # d027 — Path-prefix peer routing
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the path-prefix router left with the reverse proxy (d108), so no emitted URL carries a prefix any more.
 
 ## Problem
 

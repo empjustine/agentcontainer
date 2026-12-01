@@ -45,7 +45,7 @@ tier lists would be the duplicated decision the repo forbids.
 | **best-effort** | `google` (ai studio), `mistral`, `inferx`, `openrouter`, `opencode` (zen) | same cascade, still route-probed wherever a probe can mean something; fixed when convenient, never a priority                                                                                             |
 | **superficial** | `nvidia`                                                                  | supported at the REVERSE-PROXY level (d047 allowlist row) and present as metadata; NOT smoke-tested; lineup = catalog slice only; metadata may be stale or wrong and that is accepted; not a fix priority |
 
-"Superficial" is deliberately honest about [d063](d063-proxy-only-routing.md)'s
+"Superficial" is deliberately honest about [d063](archive/d063-proxy-only-routing.md)'s
 machinery: the row still emits a proxy-routed entry (never omitted — d063 §3
 applies to every tier), but nothing validates that the route answers or that
 the computed provider/model metadata is valid end-to-end.
@@ -97,7 +97,7 @@ lineup ships when this run's source does not answer.
   lineup, never the route.
 - **llm-reverse-proxy**: serves every tier identically. Tiers are a
   GENERATION-time expectation contract; the serving side keeps
-  [d047](d047-llm-reverse-proxy-host-allowlist.md)'s deny-by-absence host
+  [d047](archive/d047-llm-reverse-proxy-host-allowlist.md)'s deny-by-absence host
   allowlist with no knowledge of them.
 - **Emission is tier-independent**: no tier may cause a provider to be
   omitted (that would restore built-in direct routing — d063 §3).

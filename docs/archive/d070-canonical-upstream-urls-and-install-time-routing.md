@@ -19,7 +19,7 @@ URL. The reverse-proxy route is derived and substituted only at the moment
 generate copies an artifact into a host's canonical config dir (`~/.pi/agent`,
 `~/.config/opencode`, …). `SKIP_GEN=1` is retired with the design that made it
 necessary. Terminology for the substituted base is owned by
-[d071](d071-retire-peer-terminology.md); this record uses its vocabulary.
+[d071](../d071-retire-peer-terminology.md); this record uses its vocabulary.
 **The install-time route substitution it specifies is deprecated by d108** and
 is to be deleted with the allowlist relay.
 

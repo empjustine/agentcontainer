@@ -15,16 +15,18 @@ the split and the one rule that lets some folders reuse others.
 
 ## Functional split
 
-| Side        | Responsibility                                                                                                                                                                                 | Instance                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| **serving** | run llama-swap (`llm-local-inference*`, LOCAL GGUF only; **deprecated for now**, d108) and estige (`estige/`, SSL-VPN tunnel family only — the reverse proxy is deleted, d108; docs/d188/d077) | `llm-local-inference/` (local layer, capability-gated) + `estige/` (exit node + relay node) |
-| **usage**   | run the pi coding-agent (`coding-agent*`)                                                                                                                                                      | `coding-agent/`                                                                             |
+| Side        | Responsibility                                                                                                                                                                        | Instance                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **serving** | run llama-swap (`llm-local-inference*`, LOCAL GGUF only; live again per d238) and estige (`estige/`, SSL-VPN tunnel family only — the reverse proxy is deleted, d108; docs/d188/d077) | `llm-local-inference/` (local layer, capability-gated) + `estige/` (exit node + relay node) |
+| **usage**   | run the pi coding-agent (`coding-agent*`)                                                                                                                                             | `coding-agent/`                                                                             |
 
-The serving side is split by concern (docs/d027): llama-swap
+The serving side is split by concern: llama-swap
 (`llm-local-inference/`) is a **single local-GGUF instance** on GPU-capable
-container hosts — there is no peers-only llama-swap mode — while cloud
-provider relay is `estige/` (the path-prefix cloud router),
-deployable wherever the cloud is reachable.
+container hosts — there is no peers-only llama-swap mode — while estige is the
+tunnel node in both roles (exit and relay), deployable wherever its endpoint is
+reachable (docs/d108, docs/d188). A provider request does not pass through it:
+the host's own proxy environment decides egress (docs/d074), and that proxy is
+the tunnel's loopback endpoint on a restricted network.
 
 The old fixed-purpose split (`openai-completions-gfx1030/` +
 `openai-completions-peer/`) and the `coding-agent-peer/` usage variant were
@@ -131,31 +133,33 @@ code, not its way of being started.
   explicit `./vault/environment.sh` chain (below). It was the one kernel with more
   than one consumer, so its copies were the ones most likely to diverge —
   deliberately (d113); one consumer is left.
-- `log.sh` / `log.mjs` / `log.py` — the structured loggers (per language). In
-  the `pi-*` folders the logger sits at the folder root (`<unit>/log.mjs`,
-  docs/d118), pruned to the level functions that folder calls; there is no
-  `lib/` around it.
+- `log.sh` / `log.mjs` / `log.py` — the structured loggers (per language), one
+  copy beside the files that call it. A `pi-*` folder carries no logger at all
+  (docs/d118): the pi host owns the report surface, and the extension's only
+  output is the error it returns or notifies, so the copy was the one thing in
+  the folder with no caller.
 - `node-run.sh` — the pinned-node runner, at the repo root, invoked as a
-  command (docs/d041, d138): `./node-run.sh ./coding-agent/run.mjs <args>`,
+  command (docs/d138): `./node-run.sh ./coding-agent/run.mjs <args>`,
   system node on Termux and `mise exec node@24` elsewhere. It is a program
   rather than a sourced function, so `exec`, `flock` and non-shell callers all
   reach the same pin — and nothing has to stay resident to carry a status back.
   The two entries that keep a `.sh` of their own do so for `flock`
   (`git/maintain.sh`, `git/-forge-mirror.sh`), never for the interpreter.
 - `go-build.mjs` — the go toolchain probe + android/host build-env presets
-  (docs/d041): one probe (`go version` must actually EXECUTE — mise shims
+  (docs/d120): one probe (`go version` must actually EXECUTE — mise shims
   answer PATH lookups even with no version set) so a builder never guesses.
 - `artifact.mjs` / `canonical-json.mjs` — the write choke point and the
   canonical serialization it applies (docs/d050). They travel together: an
   `artifact.mjs` copy without its `canonical-json.mjs` sibling cannot write.
-  The four generating `pi-*` folders fold both into `generate.mjs` instead
-  (docs/d118) — one writer, one file, no module whose only job is to re-export
-  another.
+  No `pi-*` folder carries either (docs/d118): an extension hands pi a model
+  list at request time and commits nothing, so there is no artifact to write
+  (docs/d190).
 - `cloud-providers.mjs` — the cloud-provider fact table (id / label / key env /
   real base URL), pruned per unit as above (docs/d024, amended by d113). No
-  `pi-*` folder carries the loader or its JSON any more: the row is a frozen
-  literal at its single consumer — `sources.mjs` in the four generating
-  folders, the new extension's own test in `pi-coding-agent-provider` (docs/d118, d235).
+  `pi-*` folder carries the table any more: `coding-agent/lib/cloud-providers.mjs`
+  is the reference copy, `pi-coding-agent-provider` bakes the six pi-native rows
+  as literals (docs/d235), and a reading extension keeps only its own upstream's
+  canonical URL in `sources.mjs` (docs/d118).
 - `07-model-entries.json`, `hf-manifests/` — the vendored data tables,
   each in the unit that reads it: the GGUF footprint data and HF listings live
   in `llm-local-inference/lib/`, their only consumer since docs/d113 folded the
@@ -266,9 +270,10 @@ are working on, through the root runner (docs/d138).
   (network-heavy: catalogs + model layers), and `./node-run.sh estige/build.mjs` — estige
   has **no generator** since docs/d108 deleted `estige generate` with the
   allowlist.
-- The `pi-*` family generates one provider each through its own
-  `package.json` script (`./npm-run.sh <unit> generate`, docs/d118)
-  rather than a shell entry; a unit with nothing to generate has no script.
+- The `pi-*` family carries a `package.json` `generate` script that is a
+  **stub** stating there is nothing to generate (`./npm-run.sh <unit> generate`,
+  docs/d118): the model list reaches pi through `refreshModels` at request time,
+  so the folder owns no artifact and commits none (docs/d190, d273).
 - `./node-run.sh estige/build.mjs`, `./npm-run.sh coding-agent build` and
   `./node-run.sh llm-local-inference/build.mjs` build for THIS host: container images in
   parallel on podman/docker hosts, Termux provisioning + the android binary
@@ -302,7 +307,7 @@ implicit regeneration.
 
 **Local llama.cpp (GGUF) model support lives only in `llm-local-inference/`** —
 `config.d/10-local-llm-inference.yaml`, generated by the folded
-`llm-local-inference/80-generate-config.mjs` (docs/d041, d254) from `07-model-entries.json`,
+`llm-local-inference/80-generate-config.mjs` (docs/d254) from `07-model-entries.json`,
 and only on hosts where generation detects podman + GPU devices (d249).
 `config.d/` carries exactly two layers:
 
@@ -311,8 +316,10 @@ and only on hosts where generation detects podman + GPU devices (d249).
 | `00-general.yaml`             | globals + macros    | `llm-local-inference/80-generate-config.mjs`                                                                                           | always                |
 | `10-local-llm-inference.yaml` | local GGUF `models` | `llm-local-inference/80-generate-config.mjs` (from its own `07-model-entries.json`; snapshot paths baked at generation, `docs/d029` B) | podman + GPU detected |
 
-Cloud providers are NOT a config layer anymore: `estige/` (raw
-passthrough proxy) serves them. The former `peer-cloud.yaml` and
+Cloud providers are NOT a config layer, and nothing in the tree relays them:
+the harness talks to the provider's canonical upstream through the host's own
+proxy env (docs/d074), which is the tunnel's loopback endpoint where egress is
+restricted (docs/d108, docs/d188). The former `peer-cloud.yaml` and
 `22-peer-gfx1030.yaml` layers — and the layer snapshot/rollback machinery
 they required — were removed with that handoff.
 

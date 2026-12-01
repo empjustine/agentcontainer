@@ -1,7 +1,7 @@
 ---
 id: d181
 type: module-design
-status: draft
+status: active
 title: "d181 — the session ingest route: a write-only local HTTP sink, so the sandbox never holds write access to the archive"
 parent: datalakehouse
 depends-on: [d180]

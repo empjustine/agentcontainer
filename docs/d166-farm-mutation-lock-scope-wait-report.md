@@ -1,7 +1,7 @@
 ---
 id: d166
 type: module-design
-status: draft
+status: active
 title: "d166 — the farm mutation lock guards the align and the sweep, waits ten seconds by default, and reports every wait"
 parent: git
 depends-on: [d099, d121, d164]
@@ -19,7 +19,7 @@ tags: ["git", "mirror", "lock", "flock", "maintenance", "cli"]
 > `farm-lock.sh`'s variable is now a shell-internal value that both entries
 > assign from argv — a constant default, never an inherited one.
 
-**Status:** draft · the mechanism is implemented and probed against the
+**Status:** active — the mechanism is implemented and probed against the
 shipped entries (see the Verification section); a full-farm run of
 `maintain.sh --lock-timeout` is the check still owed.
 
