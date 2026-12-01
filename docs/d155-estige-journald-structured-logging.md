@@ -1,7 +1,7 @@
 ---
 id: d155
 type: module-design
-status: draft
+status: active
 title: "d155 — estige writes structured journald entries: detection by JOURNAL_STREAM, transport by the journal protocol"
 parent: estige
 depends-on: [d106, d151]

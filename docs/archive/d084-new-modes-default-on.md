@@ -12,7 +12,7 @@ references: [d078, d080]
 
 ## Status
 
-Superseded by [d187](d187-tunnel-family-complete-arms-by-default.md): the
+Superseded by [d187](../d187-tunnel-family-complete-arms-by-default.md): the
 family arms by default. The `-modes` default this record decided was retired
 wholesale by d093, and the arm signal moved from `VPN_TUNNEL_PREFIX` to the
 operator keyset (d085).

@@ -1,7 +1,7 @@
 ---
 id: d030
 type: module-design
-status: draft
+status: deprecated
 title: "d030 — coding-agent flow: complexity audit and simplification options"
 parent: coding-agent
 references: [d023, d024, d027, d029]
@@ -10,6 +10,8 @@ references: [d023, d024, d027, d029]
 # d030 — coding-agent flow: complexity audit and simplification options
 
 ## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): its audit targets — `run.sh`, `generate.sh`, `lib/workload-runtime.sh` — are retired (d113, d227); d113's per-unit entry is the surviving boundary.
 
 Proposed; options 4 and 5 shipped and option 3 was reverted — see below.
 
@@ -142,4 +144,4 @@ staging contract is stable.
   the remaining branch points are honest environment differences.
 - SKIP_GEN vs. the writer's replace-by-default contract: orthogonal (it
   picks the artifact SOURCE, the writer picks replace), keep — DRY_RUN itself
-  is retired as a simulation mode ([d058](d058-retire-simulation-modes.md)).
+  is retired as a simulation mode ([d058](../d058-retire-simulation-modes.md)).

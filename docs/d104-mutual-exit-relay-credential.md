@@ -13,7 +13,7 @@ tags: ["serving", "proxy", "vpn", "auth", "ed25519", "secrets", "tunnel", "tunne
 
 ## Status
 
-Accepted — decision record only; the implementing change is pending.
+Accepted, and shipped as v5's admission layer ([d169](d169-estige-v5-mtls-over-tls.md), [d236](d236-estige-v5-settled-decisions.md)). The wire shape, the exchange and the replay discipline below are what runs; the channel layer v5 adds sits inside this admission and changes none of its crypto. d236's settled corrections apply to the store, not to the proofs: one merged host key per store, the certificate's material as the `public` row, and mixed-generation handling removed rather than carried.
 
 **This record is deployment generation v4** in d108's tree-wide numbering,
 and d108 owns that numbering; this record's own earlier credential counter

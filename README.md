@@ -155,42 +155,38 @@ agentcontainer/
 │   ├── lib/                             #   → THIS FOLDER's own copy (d113), the largest: workload-runtime.mjs (the workload_* API in node, no jq on the host), log.mjs, artifact.mjs, canonical-json.mjs, host-capabilities.mjs, cloud-providers.mjs/.json (the full table); the interpreter runners are repo-root (d138)
 │   └── tests/                           #   → this folder's own tests (canonicalization, committed-manifest guard (d050), catalog ordering, URL forms, modality gate, cost map, launcher argv + workload rendering, the jq-free guard)
 │
-├── pi-synthetic-provider/               # Synthetic as a pi package (d096): ONE generator + ONE loadable extension, in this folder
+├── pi-synthetic-provider/               # Synthetic as a pi package (d096): ONE source pair + ONE loadable extension, in this folder
 │   ├── sources.mjs                      #   → the ONE data source: the provider's /models listing, at the fact table's canonical upstream (d070)
 │   ├── merge.mjs                        #   → the ONE shaping step + both projections (pi models.json entry, pi-ai extension entry)
-│   ├── generate.mjs / package.json       #   → one fetch in, one artifact out; --check verifies it without writing. The script table replaces generate.sh (d118): `./npm-run.sh <unit> generate`
+│   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── models.json                      #   → GENERATED pi models.json-shaped block (canonical upstream, d070) — the drift gate's subject · no runtime reader, no seed (d190)
 │   ├── tests/                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md / TODO.md / PENDING.md #   → folder rules · install + open items · the review that collapsed the design
 │
-├── pi-coding-agent-provider/            # the ONE pi-native provider extension (d235): mistral + opencode + opencode-go + openrouter, baseUrl overrides only
-│   ├── index.mjs / package.json         # → four registrations, no models, fetch or watchdog; the folder IS the package
-│   ├── tests/                           # → pins the four key envs and the override shape
+├── pi-coding-agent-provider/            # the ONE pi-native provider extension (d235/d239): google + mistral + nvidia + opencode + opencode-go + openrouter, baseUrl overrides only
+│   ├── index.mjs / package.json         # → one registration per row, no models, fetch or watchdog; the folder IS the package
+│   ├── tests/                           # → pins the six key envs and the override shape
 │   ├── AGENTS.md / README.md            # → folder rules + install + the vendor MCP references
 
-├── pi-cline-pass-provider/              # ClinePass as a pi package (d040/d189): the published docs table as the lineup (models.dev only prices it) as ONE generator + ONE loadable extension
+├── pi-cline-pass-provider/              # ClinePass as a pi package (d040/d189): the published docs table as the lineup (models.dev only prices it) as ONE source pair + ONE loadable extension
 │   ├── sources.mjs                      #   → the two published sources: the docs table (which ids) + models.dev (what they cost), both throw-on-failure, the cline-pass/ billing-prefix guard
 │   ├── merge.mjs                        #   → the ONE shaping step + both projections (pi models.json entry, pi-ai extension entry)
-│   ├── generate.mjs / package.json       #   → two sources in, one artifact out; --check verifies it without writing. The script table replaces generate.sh (d118): `./npm-run.sh <unit> generate`
+│   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── models.json                      #   → GENERATED pi models.json-shaped block (canonical upstream, d070) — the drift gate's subject · no runtime reader, no seed (d190)
 │   ├── tests/                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the lineup contract + the docs MCP reference
 │
-├── pi-hyper-provider/                   # Charm Hyper as a pi package (d100): ONE generator + ONE loadable extension — the provider's /provider catalog is PUBLIC
+├── pi-hyper-provider/                   # Charm Hyper as a pi package (d100): ONE source pair + ONE loadable extension — the provider's /provider catalog is PUBLIC
 │   ├── sources.mjs / merge.mjs          #   → the ONE source read (the provider's /provider document) · the ONE shaping step + both projections (incl. the transcribed compat mirror, d033)
-│   ├── generate.mjs / package.json       #   → one fetch in, one artifact out; --check verifies it without writing. The script table replaces generate.sh (d118): `./npm-run.sh <unit> generate`
+│   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── models.json                      #   → GENERATED pi models.json-shaped block (canonical upstream, d070) — the drift gate's subject · no runtime reader, no seed (d190)
 │   ├── tests/                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the behavioral-copy provenance flag
 │
 ├── pi-verboo-provider/                  # Verboo as a pi package (d100): same shape against the AUTH-GATED /models listing — no prices ever asserted (d057)
 │   ├── sources.mjs / merge.mjs          #   → the ONE source read (the provider's own listing — models.dev carries no verboo row at all, d057) · the ONE shaping step + both projections
-│   ├── generate.mjs / package.json       #   → one keyed fetch in, one artifact out; --check verifies it without writing. The script table replaces generate.sh (d118): `./npm-run.sh <unit> generate`
+│   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── models.json                      #   → GENERATED pi models.json-shaped block (canonical upstream, d070) — the drift gate's subject · no runtime reader, no seed (d190)
 │   ├── tests/                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the seeding provenance + the fleet seam
 │
@@ -294,7 +290,7 @@ A short reading path rather than a catalog — pick the one that matches what yo
 - **What the system is for** → [docs/requirements.md](docs/requirements.md), then [docs/architecture.md](docs/architecture.md) (the copy unit, per-unit `lib/`, the root QA sweep).
 - **Running it** → [estige/README.md](estige/README.md) for the tunnel nodes, [coding-agent/DESIGN.md](coding-agent/DESIGN.md) for the agent sandbox, [docs/container-tooling.md](docs/container-tooling.md) for the workload API every unit's own copy implements.
 - **Why the tunnel looks like this** → [docs/d073](docs/archive/d073-ssl-vpn-three-modes.md) (transports + `VPN-R*` requirements), [docs/d077](docs/d077-ssl-vpn-transport-ladder.md) (the ladder), [docs/d108](docs/d108-serving-edge-tunnel-only.md) (generations v1–v4, the one vocabulary), [docs/d104](docs/d104-mutual-exit-relay-credential.md) (v4's credential).
-- **Why the generators look like this** → [docs/d033](docs/d033-generator-cascade.md), [docs/d070](docs/d070-canonical-upstream-urls-and-install-time-routing.md), [docs/d100](docs/d100-pi-provider-extension-family.md).
+- **Why the generators look like this** → [docs/d033](docs/d033-generator-cascade.md), [docs/d070](docs/archive/d070-canonical-upstream-urls-and-install-time-routing.md), [docs/d100](docs/d100-pi-provider-extension-family.md).
 - **How docs and specs are written here** → [AGENTS.md](AGENTS.md), [docs/spec-graph-standard.md](docs/spec-graph-standard.md) (then run `./node-run.sh docs/spec-check.mjs`), [docs/writing-style.md](docs/writing-style.md) (the prose contract, sourced from the guides vendored in [docs/docs/](docs/docs/README.md)), [docs/d042](docs/d042-documentation-taxonomy.md), [docs/d117](docs/d117-living-docs-beside-their-unit.md).
 - **Before adding to a unit** → [docs/d113](docs/d113-retire-shared-lib-and-root-orchestration.md): a folder is a copy unit, and `lib/` code should be inlined until the unit has genuinely earned a library.
 

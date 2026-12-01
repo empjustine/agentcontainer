@@ -54,15 +54,15 @@ that is not Atomic gets no profiles, because the design leans on immutable
 
 ### local-inference-host (full, default)
 
-GPU host (local inference only) — two serving processes, one concern each (docs/d027):
+GPU host (local inference only) — two serving processes, one concern each:
 
-- `llm-local-inference/` — generation (`generate.mjs`, docs/d041) detects the
-  podman + GPU devices and emits the local GGUF layer (`10-local-llm-inference.yaml` + its
-  `.paths` staleness manifest; snapshot paths baked at generation, docs/d029);
-  `run.sh` launches the `unified-vulkan` image with GPU
+- `llm-local-inference/` — generation (`80-generate-config.mjs`, docs/d254) detects the
+  podman + GPU devices and emits the local GGUF layer
+  (`10-local-llm-inference.yaml`; snapshot paths baked at generation, docs/d029);
+  `run.py` launches the `unified-vulkan` image with GPU
   passthrough + the HF cache on LAN port **9292** (container 8080).
   llama-swap serves the LOCAL catalog and nothing else.
-- `estige/` — the SSL-VPN tunnel node (this folder's own `build.sh`, installed
+- `estige/` — the SSL-VPN tunnel node (this folder's own `build.mjs`, installed
   as a service or run directly; docs/d120, LAN **8080**, host networking): the tunnel transports (h2-post-unbounded, WebSocket,
   h2-post-windowed; docs/d073/d077/d105, and d241 for the h1.1 floor's
   retirement) under the single reserved path `/vpn`.
@@ -97,7 +97,7 @@ So there is no llama-swap here at all: the host serves the tunnel only, via a
   `.deb`, whose payload cross-compiles with the android preset from the
   folder's own `lib/go-build.mjs` (`CGO_ENABLED=0 GOOS=android GOARCH=arm64` —
   so the Android resolver is used instead of the missing `/etc/resolv.conf`;
-  docs/d041). `dpkg -i` + `sv-enable estige` is the whole install, and the
+  docs/d120). `dpkg -i` + `sv-enable estige` is the whole install, and the
   runit service execs the binary against `${PORT:-8080}` (the only bind
   spelling, docs/d110) — no podman/docker, no GPU detection, no image pull, no
   generation step, no shell launcher (docs/d120).
@@ -172,15 +172,15 @@ is no peers-only llama-swap mode anymore).
 
 ## Shared support file
 
-`<unit>/lib/workload-runtime.sh` (one hand copy per unit, docs/d113 — today only
-`llm-local-inference/`; `coding-agent/` carries the node implementation instead,
-`lib/workload-runtime.mjs`, docs/d119, and `estige/` retired its copy with
-docs/d120) is a **description-driven workload runner**: run
+`<unit>/lib/workload-runtime.mjs` (one hand copy per unit, docs/d113 — today only
+`coding-agent/`, docs/d119) is a **description-driven workload runner**: run
 scripts declare _what_ they need and the tool renders _how_ for the active
 backend — rootless podman or rootful docker — It is
 the single place that detects the backend and computes `SCRIPT_DIR`
 (the only "where do I live" logic), so run scripts never re-detect podman/docker
-or guess their own paths inline. PRoot was removed as a backend (see
+or guess their own paths inline. The shell implementation and its two remaining
+consumers retired with the runner moves (docs/d120, d170): the node copy is the
+whole API. PRoot was removed as a backend (see
 [container-tooling.md](container-tooling.md)); a qemu/libvirt VM backend is
 assessed in [d020-libvirt-qemu-sandbox.md](d020-libvirt-qemu-sandbox.md).
 
@@ -190,10 +190,11 @@ See [container-tooling.md](container-tooling.md) for the full `workload_*` API.
 
 There is ONE llama-swap serving folder (`llm-local-inference/`) with ONE
 mode: the local GGUF layer. A host without podman + GPU
-cannot serve llama-swap at all — `generate.sh` fails hard (`LOCAL_INFERENCE=1`
-forces generation for debug/parity only) — and its cloud relay, when any,
-runs estige's packaged service instead (docs/d027; the `run.sh`, `vpn-exit.sh`
-and `vpn-relay.sh` names retired with docs/d095 and docs/d120):
+cannot serve llama-swap at all — `80-generate-config.mjs` renders nothing there
+and the launcher exits rather than guessing (docs/d060, d249) — and egress, when
+the host needs a tunnel for it, runs estige's packaged service (docs/d108; the
+`run.sh`, `vpn-exit.sh` and `vpn-relay.sh` names retired with docs/d095 and
+`docs/d120`):
 
 - llama-swap: `ghcr.io/mostlygeek/llama-swap:unified-vulkan` (local
   llama.cpp needs the GPU/Vulkan runtime), GPU devices passed through, HF
@@ -205,4 +206,4 @@ and `vpn-relay.sh` names retired with docs/d095 and docs/d120):
 
 llama-swap is launched with `-config-dir <dir>/config.d`; the termux
 path has no container and no llama-swap at all — it runs estige's installed
-service (docs/d027/d120).
+service (docs/d120).

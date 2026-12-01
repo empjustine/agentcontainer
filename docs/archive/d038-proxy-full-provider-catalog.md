@@ -1,7 +1,7 @@
 ---
 id: d038
 type: architecture-design
-status: active
+status: deprecated
 title: "d038 — llm-reverse-proxy routes the full three-source provider catalog"
 parent: architecture
 references:
@@ -14,6 +14,10 @@ depends-on:
 ---
 
 # d038 — llm-reverse-proxy routes the full three-source provider catalog
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the routing table left with the reverse proxy (d108); estige serves the tunnel and answers the funnel's plain 404 on every other path.
 
 **Status:** implemented
 

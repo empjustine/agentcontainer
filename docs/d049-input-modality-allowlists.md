@@ -223,7 +223,7 @@ fields. — DONE 2026-09-23 with the implementation: see the Change section
   history; google's modality allowlist.
 - `docs/d115-live-listing-input-schema-poisoning.md` — the schema-projection
   guard and the two-`toInput` note.
-- `docs/d047-llm-reverse-proxy-host-allowlist.md` — deny-by-absence as the
+- `docs/archive/d047-llm-reverse-proxy-host-allowlist.md` — deny-by-absence as the
   repo's house philosophy.
 - `docs/d040-cline-pass-curated-lineup.md` — the curated id allowlist, the
   non-modality allowlist this change does not absorb.

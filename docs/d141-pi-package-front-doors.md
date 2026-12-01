@@ -1,7 +1,7 @@
 ---
 id: d141
 type: architecture-design
-status: draft
+status: active
 title: "d141 — every pi-* package is a module node: the extension family gets per-folder front doors"
 parent: architecture
 depends-on: [d100, d117, d118]

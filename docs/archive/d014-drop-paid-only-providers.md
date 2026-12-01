@@ -10,7 +10,7 @@ parent: coding-agent
 
 ## Status
 
-Superseded by [d186](d186-retire-legacy-full-catalog-notes.md): d014 — the generated-catalog pipeline this note describes left the tree; the scoped-models approach replaced it. Kept as history.
+Superseded by [d186](../d186-retire-legacy-full-catalog-notes.md): d014 — the generated-catalog pipeline this note describes left the tree; the scoped-models approach replaced it. Kept as history.
 
 ## Context
 
@@ -85,4 +85,4 @@ The affected providers:
 ## Related
 
 - [d013-removed-non-working-free-providers.md](d013-removed-non-working-free-providers.md) — prior cleanup of providers that never worked
-- [`cloud-providers.mjs`](../coding-agent/lib/cloud-providers.mjs) — the fact table where a provider is registered today (this folder's own copy since docs/d113; the full table lives in `coding-agent/`); `openai-completions-peer/generate-config.yaml.js` (the generator these rows originally lived in) is gone with the folder, folded into the by-agent generators by docs/d037/d041
+- [`cloud-providers.mjs`](../../coding-agent/lib/cloud-providers.mjs) — the fact table where a provider is registered today (this folder's own copy since docs/d113; the full table lives in `coding-agent/`); `openai-completions-peer/generate-config.yaml.js` (the generator these rows originally lived in) is gone with the folder, folded into the by-agent generators by docs/d037/d041

@@ -99,7 +99,7 @@ capability (see d070, which moves that capability out of sight entirely).
 
 ## Consequences
 
-- The rename is mechanical and reviewable on its own; [d070](d070-canonical-upstream-urls-and-install-time-routing.md)
+- The rename is mechanical and reviewable on its own; [d070](archive/d070-canonical-upstream-urls-and-install-time-routing.md)
   depends on this vocabulary and should land after it, so the behavioral
   change never ships under names already marked for retirement.
 - External state: the vault keeps the retired `PEER_BASE_URL(S)` keys set

@@ -1,13 +1,17 @@
 ---
 id: d028
 type: architecture-design
-status: draft
+status: deprecated
 title: d028 — provider extensions (pi/opencode plugins) vs generated-config machinery
 parent: architecture
 depends-on: [coding-agent, d114]
 references: [environments]
 tags: [coding-agent, llm-reverse-proxy]
 ---
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the question it leaves open is settled — the family is extension-first (d100, d235, d239).
 
 ## Context
 

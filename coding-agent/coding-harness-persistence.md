@@ -60,7 +60,7 @@ Notes:
   not bound. `~/.cache` is the image's home tree, ephemeral with the rootfs —
   the tmpfs it wore under the read-only-home shape lost its reason with that
   shape. A launch that wants the warm host cache names it as a DIRECTORY
-  (docs/d068). `llm-local-inference/run.sh` still ro-mounts the cache — that
+  (docs/d068). `llm-local-inference/run.py` still ro-mounts the cache — that
   workload serves models straight out of it.
 - **pi↔ThinkRail share `~/.pi/agent`**: ThinkRail runs pi in-process and
   resolves the same agent dir (`getAgentDir()` → `~/.pi/agent`), so the single
@@ -126,9 +126,9 @@ tier — missing `--die-with-parent`, no `--unshare-net`, no device binds):
 see [archive/bwrap-runtime-audit.md](../docs/archive/bwrap-runtime-audit.md).
 
 Relevance to persistence: a bwrap runtime, if added as a workload runtime
-alternative to podman in the workload runner (each unit's own workload
-runtime — `coding-agent/lib/workload-runtime.mjs` here; `estige/` and
-`llm-local-inference/` keep their `lib/workload-runtime.sh` copies, docs/d113), would replace
+alternative to podman in the workload runner (the one remaining copy —
+`coding-agent/lib/workload-runtime.mjs`; the shell copies retired with the
+runner moves, docs/d113, d170), would replace
 `workload_rw`/`workload_ro` bind mounts with equivalent `--bind`/`--ro-bind`
 flags — the harness persistence table above is the mount manifest that such
 a bwrap runtime must reproduce 1:1 (note bwrap has no named-volume or

@@ -53,7 +53,7 @@ Result at time of writing: 36 of 62 mmproj entries lose the `2mmproj` variant
 
 - `llm-local-inference/generate.mjs` — `MMPROJ_OFFLOAD_MAX_SIZE_GB` +
   `mmprojModesFor()`; `MMPROJ_MODES` stays the full set.
-- `docs/d055-mmproj-offload-size-gate.md` — this record.
+- `docs/archive/d055-mmproj-offload-size-gate.md` — this record.
 
 ## Verification
 

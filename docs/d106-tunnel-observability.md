@@ -1,7 +1,7 @@
 ---
 id: d106
 type: module-design
-status: draft
+status: active
 title: "d106 — tunnel observability: two session records, one correlation id, and a snapshot surface"
 parent: estige
 depends-on: [d073, d077, d103, d105]

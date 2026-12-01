@@ -15,7 +15,7 @@ tags: [git, references, work, windows, powershell, wsl2, mirrors]
 
 ## Problem
 
-[d044](d044-work-machine-bare-mirrors.md) put the work farm on the Windows
+[d044](../d044-work-machine-bare-mirrors.md) put the work farm on the Windows
 NTFS profile and reached it _through_ WSL2 (`/mnt/c/Users/<you>/…`). That
 works for exactly one storage class: a **local NTFS** volume. The work
 machine's mirror roots also live elsewhere — non-NTFS filesystems, and

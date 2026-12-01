@@ -1,12 +1,21 @@
 ---
 id: d021
 type: module-design
-status: draft
+status: deprecated
 title: "d021 — an unreadable models.dev catalog must skip providers, not abort the layer"
 parent: coding-agent
 ---
 
 # d021: an unreadable models.dev catalog must skip providers, not abort the layer
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the code now does the opposite on purpose: a run with no catalog aborts rather than publishing a layer with no prices (d191).
+
+**Proposed — not applied.** Raised during the Termux realignment: until this
+lands, anything driving these generators must treat a non-zero exit as
+"config.d/ may be stale" rather than reporting the previous peer count as
+current (see `llm-local-inference/generate.sh`).
 
 ## Context
 
@@ -22,7 +31,7 @@ Providers _without_ the `modelsDev` flag take their ids from their own live
 `/models` endpoint — today that is `openrouter`, filtered to `:free`. So a
 catalog problem should only ever cost the OpenCode peers.
 
-[`d018`](archive/d018-split-config-d.md) already states the intended behaviour:
+[`d018`](d018-split-config-d.md) already states the intended behaviour:
 
 > `peer-cloud.yaml` — **removed** when no provider answers **AND** the models.dev
 > catalog lacks the OpenCode entries; individual provider skips are granular, so
@@ -208,12 +217,5 @@ The same unguarded-read shape exists for other static inputs —
 absence means a genuinely broken checkout, so they are left alone here; wrap
 them only if uniform messaging is wanted.
 
-## Status
-
-**Proposed — not applied.** Raised during the Termux realignment: until this
-lands, anything driving these generators must treat a non-zero exit as
-"config.d/ may be stale" rather than reporting the previous peer count as
-current (see `llm-local-inference/generate.sh`).
-
-Related: [`d018-split-config-d.md`](archive/d018-split-config-d.md) (layer + stale-output
-rules), [`termux-serving.md`](termux-serving.md) (Termux serving environment).
+Related: [`d018-split-config-d.md`](d018-split-config-d.md) (layer + stale-output
+rules), [`termux-serving.md`](../termux-serving.md) (Termux serving environment).

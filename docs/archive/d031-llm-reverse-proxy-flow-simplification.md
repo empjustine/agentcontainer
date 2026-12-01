@@ -1,7 +1,7 @@
 ---
 id: d031
 type: module-design
-status: draft
+status: deprecated
 title: "d031 — llm-reverse-proxy flow: complexity audit and simplification options"
 parent: estige
 references: [d027, d028, termux-build-audit]
@@ -10,6 +10,8 @@ references: [d027, d028, termux-build-audit]
 # d031 — llm-reverse-proxy flow: complexity audit and simplification options
 
 ## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): the unit is estige, its build and run are Go subcommands (d236), and the router is gone (d108).
 
 Proposed; options 1 and 2 shipped — see below.
 

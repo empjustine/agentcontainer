@@ -1,7 +1,7 @@
 ---
 id: d268
 type: module-design
-status: draft
+status: active
 title: "d268 — relay.json carries the endpoint on each exit row"
 parent: estige
 depends-on: [d132, d133, d236]

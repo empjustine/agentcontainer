@@ -1,7 +1,7 @@
 ---
 id: d164
 type: module-design
-status: draft
+status: active
 title: "d164 — a signal stops a sweep at a step boundary, and the lock outlives the work"
 parent: git
 depends-on: [d089, d099, d121]
@@ -11,7 +11,7 @@ tags: ["git", "mirror", "signals", "sigint", "maintenance", "lock", "recovery"]
 
 # d164 — a signal stops a sweep at a step boundary
 
-**Status:** draft · the mechanism is implemented and measured (the probes below);
+**Status:** active — the mechanism is implemented and measured (the probes below);
 the treatment of a SIGKILLed parent is a documented corner, not a solved one.
 
 ## Problem

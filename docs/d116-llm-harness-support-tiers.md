@@ -19,10 +19,10 @@ Policy; enforced at each generator/client change that touches a tiered surface.
 
 The fleet's generated client surfaces serve four harness products, and no
 record says whose contract wins when they disagree or where effort goes when
-one breaks. [d047](d047-llm-reverse-proxy-host-allowlist.md) collapsed the
+one breaks. [d047](archive/d047-llm-reverse-proxy-host-allowlist.md) collapsed the
 pi/opencode/charm _route_ divergence, but that was a statement about the
 proxy's shape, not about support. Every client-side feature since — d079's
-harness transport, the gateway header this record's sibling [d091](d091-llm-reverse-proxy-gateway-auth-mode-b.md)
+harness transport, the gateway header this record's sibling [d091](archive/d091-llm-reverse-proxy-gateway-auth-mode-b.md)
 specs — has had to re-argue priority from scratch, and "supported" has never
 been defined for any of them.
 

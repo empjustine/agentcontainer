@@ -1,12 +1,16 @@
 ---
 id: d114
 type: architecture-design
-status: active
+status: deprecated
 title: d114 — models.dev catalog fetch chain (direct → relay → stale copy)
 parent: architecture
 depends-on: [workload-api, d023, d025]
 tags: [serving, llm-reverse-proxy, coding-agent]
 ---
+
+## Status
+
+Deprecated by [d273](../d273-retire-the-peer-routing-and-generator-era-records.md): d191 fetches the catalog into the run's own directory and aborts without one, so the relay leg and the stale vendored copy this record weighs are both gone.
 
 ## Context
 

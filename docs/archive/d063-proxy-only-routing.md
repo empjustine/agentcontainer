@@ -26,7 +26,7 @@ today still contains direct fallbacks that would break under it — so they are
 removed now, preemptively, while their behavior is still a choice rather than
 an incident.
 
-The generators were built by [d033](d033-generator-cascade.md) as a
+The generators were built by [d033](../d033-generator-cascade.md) as a
 _direct-first cascade_: probe the provider's real endpoint; reachable ⇒ keep
 (or omit in opencode's case) the built-in DIRECT routing; unreachable ⇒
 reroute through the peer. Every layer of that design re-introduces a direct
@@ -70,7 +70,7 @@ state this repo observed while applying this record), the FIRST candidate is
 still emitted: the URL is proxy-only either way, and availability must not
 be able to flip the artifact back to a direct endpoint.
 
-Superseded in part: [d033](d033-generator-cascade.md)'s probe-gated reroute
+Superseded in part: [d033](../d033-generator-cascade.md)'s probe-gated reroute
 decision ("reachable ⇒ built-in/direct stays"). Its cascade SHAPE (live
 listing → catalog slice) and its per-layer emission semantics remain.
 
@@ -105,7 +105,7 @@ cascade branch now EMITS:
     direct URL cannot survive a successful regeneration;
 - the opencode generator emits `opencode`, `opencode-go` and `openrouter`
   unconditionally; its lineup cascade is route listing → models.dev catalog
-  slice (filtered by the same access filters + the [d049](d049-input-modality-allowlists.md)
+  slice (filtered by the same access filters + the [d049](../d049-input-modality-allowlists.md)
   modality gate) → empty models map + warn. The catalog slice was the missing
   middle rung — the old code had no offline lineup source at all;
 - `generateCloudProviders` fails the whole cloud stage when any spec
@@ -190,7 +190,7 @@ next direct URL.
   (new: `generate.mjs` copies `model-*.json` in), so a layer a generator
   writes nothing for still merges the set the reviewed snapshot describes.
   The stage was introduced for model-010's probe-failure carry-forward, which
-  [d190](d190-no-remembered-lineup.md) retired: an unreachable source now
+  [d190](../d190-no-remembered-lineup.md) retired: an unreachable source now
   writes an empty block, cloud and local alike.
 - **d034's direct-probe parallelism** dies with `probeDirect`; route probes
   remain `Promise.allSettled`-parallel. **d045's `probeDirect`/
