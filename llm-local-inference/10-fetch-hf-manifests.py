@@ -123,7 +123,7 @@ def fetch_manifest(api, repo):
     # is that file's exact tensor count and `totalFileSize` names which file it
     # came from. That pairing is what makes it usable — the same call that costs
     # nothing on this fetch is the one input to a parameter count that no file
-    # size can measure (docs/d274). "sha" is named explicitly because an expand
+    # size can measure (docs/d276). "sha" is named explicitly because an expand
     # list REPLACES the default field set, and a silent null commit is what the
     # bake falls back to.
     info = api.repo_info(repo_id=repo, revision="main", expand=["gguf", "sha"])

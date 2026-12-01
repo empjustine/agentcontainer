@@ -256,7 +256,11 @@ function proposeFor(libDir, repo, context) {
 	// The rules run HERE, on the offer: their INFO lines are the reasons a row the
 	// operator can see would be hidden two steps later (docs/d208, d254).
 	const visible = new Set(
-		pruneQuantDisplay(rows, context.manifests, libDir, context.ggufFacts),
+		pruneQuantDisplay(rows, {
+			manifests: context.manifests,
+			libDir,
+			facts: context.ggufFacts,
+		}),
 	);
 	const projector = repoMmproj(context.manifests, libDir, repo);
 	const drafter = drafterFor(manifest.files);
@@ -264,7 +268,7 @@ function proposeFor(libDir, repo, context) {
 	const card = `https://huggingface.co/${repo}`;
 	// The count and its evidence, once per repo: a row's log line carries the
 	// class, this line says whether the class was measured or inferred, on how
-	// many witnesses, and which files were left out as outliers (docs/d274).
+	// many witnesses, and which files were left out as outliers (docs/d276).
 	logInfo("params estimate", {
 		repo,
 		paramsB: estimate.paramsB === null ? null : Math.round(estimate.paramsB * 10) / 10,

@@ -38,10 +38,12 @@ llama.cpp inference. They share two design constraints:
    header; a `gguf` bump can change quant-type coverage, so the archived
    tools' unknown-type warning (its drift canary) has no replacement yet —
    `gguf_context_length.py` reads only the header scalars it reports (its
-   `ScalarsOnlyReader` skips the tensor walk and the array payloads, walking
-   their byte spans instead), so neither a quant type nor a tokenizer size
-   newer than the pinned enum assumes can fail it; a metadata field type or a
-   GGUF version it cannot parse still does.
+   `ScalarsOnlyReader` skips tensor materialization and the array payloads,
+   walking their byte spans instead), so neither a quant type nor a tokenizer
+   size newer than the pinned enum assumes can fail it; a metadata field type or
+   a GGUF version it cannot parse still does. The one thing it does read from the
+   tensor table is each tensor's DIMS: their product is the parameter count the
+   size estimate needs, and a shape needs no dtype enum (d276).
 
 | Tool                        | Purpose                                                                                                                                                                                                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,10 +93,12 @@ and, until they retire, the Python tools
 | `__argv`                                | family macro reference (`${qwen36}` …) + literal extra flags; llama-swap expands `${…}` at load; omit when empty                                                                                                                | verbatim                                |
 
 `lib/gguf-facts.json` (not a table column) is the second committed input: the
-per-repo GGUF header facts — `arch` and `ctx-native` — pruned to the files the
-table serves, written only by `40-provision-models.py`, normalized
-(sorted, integers, no timestamp) so a refresh diffs only moved facts. A repo
-whose served files disagree drops to a per-file map under `files` (d197).
+per-repo GGUF header facts — `arch`, `ctx-native` and `params`, the last summed
+over a split model's shard group — pruned to the files the table serves, written
+only by `40-provision-models.py`, normalized (sorted, integers, no timestamp) so
+a refresh diffs only moved facts. A repo whose served files disagree drops to a
+per-file map under `files` (d197); a missing shard leaves `params` out and is
+reported, so a short count never reads as a smaller model (d276).
 
 The `size-gb`/`size-parts` footprint fields and the `active-b.json` slug
 companion are retired (docs/d053's fields were stripped by d170; model ids are

@@ -210,12 +210,11 @@ function main() {
 	);
 	const imageTokens = indexImageTokens(modelData.models);
 	validateRepos(readRepos(scriptDir), modelData.models);
-	const entries = pruneQuantDisplay(
-		modelData.models,
+	const entries = pruneQuantDisplay(modelData.models, {
 		manifests,
 		libDir,
-		loadGgufFacts(libDir),
-	);
+		facts: loadGgufFacts(libDir),
+	});
 	const curated = new Map();
 
 	for (const raw of entries) {

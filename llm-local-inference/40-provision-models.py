@@ -38,7 +38,7 @@ provisioned bytes — every served file's architecture, header context_length an
 parameter count (summed over a split model's shards), pruned to the served set
 and normalized (sorted keys, ints, no timestamp) so a rerun rewrites the same
 bytes and the diff shows only facts that MOVED (docs/d197). The count is the
-measurement behind the size estimate (docs/d274): it is read here because here
+measurement behind the size estimate (docs/d276): it is read here because here
 is where the bytes are. WHY here and not in its own step (docs/d254): the fact writer's only
 failure mode is "served file not cached", which is this step's postcondition
 re-checked by a second tool — an ordering no code could enforce.

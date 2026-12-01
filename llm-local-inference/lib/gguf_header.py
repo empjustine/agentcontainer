@@ -16,7 +16,7 @@ Two rules live here:
     the PyPI enum cannot fail a read that wants no weight. It does sum the
     tensor-info table's dims, the one measurement of a parameter count this tree
     has: shapes need no dtype enum, and the count settles what a file size can
-    only estimate (docs/d274).
+    only estimate (docs/d276).
 """
 import os
 import re
@@ -44,7 +44,7 @@ class ScalarsOnlyReader(GGUFReader):
 
     The tensor table is walked for its SHAPES, never its dtypes: the parameter
     count is the sum of the dims' products, which is the one header fact that is
-    a measurement rather than an estimate (docs/d274).
+    a measurement rather than an estimate (docs/d276).
     """
 
     def _build_tensors(self, start_offs, fields):

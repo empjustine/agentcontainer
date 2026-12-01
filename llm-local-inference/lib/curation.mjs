@@ -380,7 +380,7 @@ export const CTX_FALLBACK = 65_536;
  * lib/gguf-facts.json — the header facts read once from the provisioned bytes.
  * One loader, because two tools read it in the same run: 30-curate.mjs's display
  * rules and 20-propose-entries.mjs's offer (docs/d197). `params` is the measured
- * parameter count, summed over a split model's shards (docs/d274).
+ * parameter count, summed over a split model's shards (docs/d276).
  * @param {string} libDir this folder's own lib/
  * @returns {Record<string, Fact|{files: Record<string, Fact>}>}
  */
@@ -429,7 +429,7 @@ export function repoManifest(manifests, libDir, repo) {
 		};
 		// The Hub's parse travels with the files it describes: it is one input to
 		// the parameter count, and a manifest republished without it must not keep
-		// answering from the previous one (docs/d274).
+		// answering from the previous one (docs/d276).
 		if (parsed.gguf !== undefined) {
 			manifest.gguf = parsed.gguf;
 		}
@@ -459,7 +459,7 @@ export function repoGgufSizes(manifests, libDir, repo) {
  * shape every consumer of a manifest reads. `gguf` is the Hub's own parse of one
  * file in the repo, recorded by 10-fetch-hf-manifests.py: `total` is that file's
  * exact parameter count, `totalFileSize` names WHICH file it came from, and the
- * pair is only usable when the size lands on a weights group (docs/d274).
+ * pair is only usable when the size lands on a weights group (docs/d276).
  * @typedef {{commit: string|null, files: Array<{path: string, size: number}>, gguf?: {total?: number, totalFileSize?: number, architecture?: string}}} Manifest
  */
 
@@ -469,14 +469,14 @@ export function repoGgufSizes(manifests, libDir, repo) {
 
 /**
  * A repo's parameter count with the evidence behind it, so a reader can tell a
- * measurement from an estimate without opening a manifest (docs/d274).
+ * measurement from an estimate without opening a manifest (docs/d276).
  * @typedef {{paramsB: number|null, source: "measured"|"ladder"|"mixed"|null, spread: number|null, excluded: string[]}} ParamsEstimate
  */
 
 /**
  * How far a witness may sit from the pooled answer, beyond its OWN measured
  * noise, before it is an outlier. 20% is the widest agreement the fleet's own
- * ladders show where the recipes are standard (docs/d274). A witness is
+ * ladders show where the recipes are standard (docs/d276). A witness is
  * therefore gated at `PARAMS_OUTLIER_TOLERANCE + its own spread`: a `UD-*` rate
  * that moves 54% across repos is not an outlier for being 40% off, and a `Q8_0`
  * that moves 2% is.
@@ -577,7 +577,7 @@ function fullPrecisionWitness(sizes) {
 }
 
 /**
- * The Hub's own tensor count — ONE witness, never the authority (docs/d274).
+ * The Hub's own tensor count — ONE witness, never the authority (docs/d276).
  *
  * It is exact when `totalFileSize` resolves to a weights group. It is the wrong
  * quantity entirely when it resolves to a sidecar: ISTA-DASLab's Coder publish
@@ -638,7 +638,7 @@ function spreadAround(witnesses, around) {	if (witnesses.length === 0) {
 }
 
 /**
- * A repo's parameter count, from the best evidence it leaves behind (docs/d274).
+ * A repo's parameter count, from the best evidence it leaves behind (docs/d276).
  *
  * Three sources, ranked: the count MEASURED from a provisioned GGUF header
  * (lib/gguf_header.py sums a split model's shard shapes — exact, and about the
@@ -650,7 +650,7 @@ function spreadAround(witnesses, around) {	if (witnesses.length === 0) {
  * 50 listed repos, so the old single-file rule could not size the 21 releases
  * that ship quants only — where a ladder of quants is the whole evidence there
  * is. And WHY not simply the biggest quant: a UD recipe re-tunes its mix per
- * model, so one quant's rate is a witness, not a measurement (docs/d274).
+ * model, so one quant's rate is a witness, not a measurement (docs/d276).
  * @param {ManifestCache} manifests the run's manifest cache
  * @param {string} libDir this folder's own lib/
  * @param {string} repo "org/repo"
@@ -705,7 +705,7 @@ export function repoParamsEstimate(manifests, libDir, repo, facts) {
  * The parameter count measured from the served files' headers, or null when the
  * facts file has none for this repo. A repo whose served files disagree drops to
  * a per-file map, and the count is the same for every quant — so the first entry
- * that carries one answers for the repo (docs/d197, d274).
+ * that carries one answers for the repo (docs/d197, d276).
  * @param {Record<string, any>} ggufFacts lib/gguf-facts.json
  * @param {string} repo "org/repo"
  * @returns {number|null}
@@ -739,22 +739,21 @@ export function factsParams(ggufFacts, repo) {
  * size keeps every entry it publishes: unsized keeps, never guesses (docs/d170).
  * Where the count comes from — a measured header, the weighted ladder of the
  * repo's own quants, the Hub's parse — is `repoParamsEstimate`'s business, and
- * each decision's log line carries which (docs/d274).
+ * each decision's log line carries which (docs/d276).
  * Each decision is logged at INFO, not WARN: a healthy run makes a dozen of them,
  * and a warning band that is never empty is not a signal — the operator filters
  * `severityNumber >= 13` to find the states that need them (docs/d208).
  * @param {Record<string, any>[]} entries the flat models array (its objects are
  *   the model entries; nothing in this file is a tabular structure)
- * @param {ManifestCache} manifests
- *   the run's manifest cache
- * @param {string} libDir this folder's own lib/
- * @param {Record<string, any>} facts lib/gguf-facts.json — the measured counts,
- *   which outrank every estimate (docs/d274)
+ * @param {{manifests: ManifestCache, libDir: string, facts: Record<string, any>}} context
+ *   the run's inputs: the manifest cache, this folder's lib/, and the measured
+ *   header facts (lib/gguf-facts.json), which outrank every estimate (docs/d276)
  * @param {{quiet?: boolean}} [options] quiet silences the INFO band for
  *   simulated candidates, whose decisions are not this run's decisions
  * @returns {Record<string, any>[]} entries to generate, same order
  */
-export function pruneQuantDisplay(entries, manifests, libDir, facts, options = {}) {
+export function pruneQuantDisplay(entries, context, options = {}) {
+	const { manifests, libDir, facts } = context;
 	// Candidates are simulated entries, not this run's catalog: their decisions are
 	// not decisions, so the caller silences the INFO band (docs/d208).
 	const note = options.quiet ? () => undefined : logInfo;

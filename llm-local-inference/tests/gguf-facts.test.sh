@@ -1,6 +1,6 @@
 #!/bin/bash
 # gguf-facts.test.sh — the parameter count measured off a GGUF header, and the
-# facts artifact built from it (docs/d274).
+# facts artifact built from it (docs/d276).
 #
 # The measurement is the one input the size estimate cannot derive: a repo whose
 # quants are all it publishes has no full-precision file to double, while its

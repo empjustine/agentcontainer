@@ -1,6 +1,6 @@
 /**
  * @fileoverview params-estimate.test.mjs — pins the parameter count's evidence
- * ladder (docs/d274): a MEASURED header count first, else the repo's own quant
+ * ladder (docs/d276): a MEASURED header count first, else the repo's own quant
  * ladder weighted by how well each rate was measured, with the full-precision
  * reading and the Hub's parse as one witness each, and the outliers named
  * instead of averaged in.
@@ -17,11 +17,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
-const unitRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const G = 1e9;
 
 const { quantBitsPerWeight } = await import("../lib/model-entries.mjs");
@@ -168,7 +166,7 @@ test("a ladder that cannot agree is reported with its band, not fixed", () => {
 	// AND every quant's shard group carries the release's n-gram table, so a
 	// name-based rate is structurally low here. The count still comes out — with
 	// the band that says how much to trust it, and the one file whose rate is
-	// nowhere near the rest named (docs/d274).
+	// nowhere near the rest named (docs/d276).
 	const fixture = repoManifest({
 		files: files({
 			"m-UD-IQ1_M.gguf": 250.4,

@@ -104,7 +104,7 @@ export const QUANT_TOKEN_RE =
  * both a quant and a full-precision build of the same model, and the spread is
  * that sample's (max/min − 1). It is a committed table rather than a runtime
  * derivation, because the estimate must read the same on a prep box with half
- * the manifests and the derivation is a doc'd procedure (docs/d274).
+ * the manifests and the derivation is a doc'd procedure (docs/d276).
  *
  * WHY the spread is part of the value: `Q8_0` lands within 2% across 25 repos,
  * so it is nearly a measurement, while `UD-Q2_K_XL` spans 2.68 … 4.13 bpw (54%)
