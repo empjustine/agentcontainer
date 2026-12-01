@@ -98,7 +98,10 @@ over a split model's shard group — pruned to the files the table serves, writt
 only by `40-provision-models.py`, normalized (sorted, integers, no timestamp) so
 a refresh diffs only moved facts. A repo whose served files disagree drops to a
 per-file map under `files` (d197); a missing shard leaves `params` out and is
-reported, so a short count never reads as a smaller model (d276).
+reported, so a short count never reads as a smaller model. `params` appears for a
+repo once its bytes have been provisioned — the artifact is a measurement, never
+a hand estimate — and until then the size estimate answers from the quant ladder
+and the Hub's parse (d276).
 
 The `size-gb`/`size-parts` footprint fields and the `active-b.json` slug
 companion are retired (docs/d053's fields were stripped by d170; model ids are

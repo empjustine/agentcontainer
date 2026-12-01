@@ -109,6 +109,13 @@ either large or has too short a ladder to cut. What changes is the log: 32
 candidate repos carry a count where 21 of them had `null`, each with its source
 and band.
 
+**The measured counts land on the next provisioned run.** `lib/gguf-facts.json`
+carries `params` only for files that have been provisioned — it is written from
+the bytes by `40-provision-models.py`, and a hand value there would be a second
+home for a header fact (d197). Until that run, the ladder and the Hub's parse
+answer for every repo, and the offer's `source` says so; after it, the same
+repos report `measured` and the estimates only ever disagree in the log.
+
 Accuracy that may honestly be claimed:
 
 - a measured header count is exact;

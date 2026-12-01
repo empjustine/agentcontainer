@@ -110,20 +110,25 @@ SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$")
 
 
 def shard_group(filename):
-    """Every shard of one split model, by basename, in serving order.
+    """Every shard of one split model, in serving order, at the SAME path.
 
     A model's parameter count is the sum over its group: llama.cpp splits by
     tensor, so shard 1 alone holds a slice of the weights and a count read from
     it would size the whole model at that slice.
+
+    The directory travels with the names: an entry's `model` is repo-relative and
+    several releases file their splits under the quant's own dir
+    ("IQ2_XXS/<model>-00001-of-00006.gguf"), so a basename-shaped group would
+    probe the cache at a path nothing occupies and report every shard missing.
     """
-    base = os.path.basename(filename)
+    directory, base = os.path.split(filename)
     m = SHARD_RE.search(base)
     if m is None:
-        return [base]
+        return [filename]
     head = base[: m.start()]
     width = len(m.group(1))
     return [
-        f"{head}-{str(i + 1).zfill(width)}-of-{m.group(2)}.gguf"
+        os.path.join(directory, f"{head}-{str(i + 1).zfill(width)}-of-{m.group(2)}.gguf")
         for i in range(int(m.group(2)))
     ]
 

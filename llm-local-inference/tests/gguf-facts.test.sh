@@ -79,14 +79,25 @@ assert gguf_header.shard_group("tiny-BF16-00001-of-00003.gguf") == [
     "tiny-BF16-00003-of-00003.gguf",
 ]
 assert gguf_header.shard_group("tiny-BF16.gguf") == ["tiny-BF16.gguf"]
+# The DIRECTORY travels with the names: several releases file their split under
+# the quant's own dir, and a basename-shaped group would probe a path nothing
+# occupies, report every shard missing, and drop the repo from the facts.
+assert gguf_header.shard_group("IQ2_XXS/tiny-BF16-00002-of-00003.gguf") == [
+    "IQ2_XXS/tiny-BF16-00001-of-00003.gguf",
+    "IQ2_XXS/tiny-BF16-00002-of-00003.gguf",
+    "IQ2_XXS/tiny-BF16-00003-of-00003.gguf",
+]
 
 cache = tmp / "cache"
 snapshot = cache / "models--acme--tiny-GGUF" / "snapshots" / "deadbeef"
-write_gguf(snapshot / "tiny-BF16-00001-of-00002.gguf", [
+# Filed under the quant's own directory, which is how the two real split models
+# in 07-model-entries.json are laid out: the group must keep that prefix.
+split_dir = snapshot / "IQ2_XXS"
+write_gguf(split_dir / "tiny-BF16-00001-of-00002.gguf", [
     ("blk.0.attn_q.weight", (100, 10)),
     ("blk.0.attn_k.weight", (10, 50)),
 ])
-write_gguf(snapshot / "tiny-BF16-00002-of-00002.gguf", [
+write_gguf(split_dir / "tiny-BF16-00002-of-00002.gguf", [
     ("blk.0.norm.weight", (8, 8)),
     ("output_norm.weight", (1,)),
 ])
@@ -102,7 +113,7 @@ provision = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(provision)
 entries = tmp / "07-model-entries.json"
 entries.write_text(json.dumps({"models": [
-    {"hf-repo": "acme/tiny-GGUF:BF16", "model": "tiny-BF16-00001-of-00002.gguf"},
+    {"hf-repo": "acme/tiny-GGUF:BF16", "model": "IQ2_XXS/tiny-BF16-00001-of-00002.gguf"},
 ]}))
 provision.ENTRIES = entries
 
@@ -114,11 +125,11 @@ assert facts["acme/tiny-GGUF"]["arch"] == "llama"
 
 # A missing shard leaves the count out and is REPORTED: a short number would be
 # indistinguishable from a smaller model downstream.
-(snapshot / "tiny-BF16-00002-of-00002.gguf").unlink()
+(split_dir / "tiny-BF16-00002-of-00002.gguf").unlink()
 facts, missing = provision.build_facts()
 print("missing-shard", facts, "missing", missing)
 assert facts["acme/tiny-GGUF"] == {"arch": "llama", "ctx-native": 4096}, facts
-assert missing == [("acme/tiny-GGUF", "tiny-BF16-00002-of-00002.gguf")], missing
+assert missing == [("acme/tiny-GGUF", "IQ2_XXS/tiny-BF16-00002-of-00002.gguf")], missing
 
 # --- the Hub block kept in the manifest -------------------------------------
 
