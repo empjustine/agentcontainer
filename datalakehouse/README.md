@@ -322,7 +322,7 @@ The ingest verb is the custom slurper of d204: the extension in
 envelope that producer builds — every record carries its own `src` and `kind`,
 and a batch belongs to one stream.
 
-```json
+```text
 POST /ingest/slurp
 {"schema":1,"producer":"agentcontainer-slurp/0.1.0","stream":"visit",
  "stream_seq":{"low":1,"high":3,"acked":0},"checkpoint":{"cursor":"…"},

@@ -5,7 +5,7 @@ status: active
 title: "Writing style: the prose contract for documents and decision records"
 parent: architecture
 depends-on: [d042, d142, d143]
-references: [spec-graph-standard, d140, d072]
+references: [spec-graph-standard, d140, d072, d272]
 tags: ["docs", "writing", "style", "contract"]
 ---
 
@@ -15,7 +15,9 @@ Every node in this tree already carries a contract for its **shape** —
 frontmatter, type, parent edge, placement — and `docs/spec-graph-standard.md`
 states it. This document is the contract for its **prose**: one idea per
 sentence, the words that fix how binding a statement is, the opening block,
-headings, procedures, and the read a document gets before it lands.
+headings, procedures, and the read a document gets before it lands. It is also
+the contract for the **code** a document carries: the language a fence claims,
+the paths that code names, and the links between documents.
 
 **Scope.** It binds every Markdown file a change writes or touches: `docs/`, the
 decision log, the module docs (`README.md` / `DESIGN.md`), and the per-unit
@@ -41,7 +43,9 @@ asked to do it. No prerequisite reading: each rule stands alone, and the
 In force for every document a change writes or touches. There was no sweep —
 the tree migrates one document at a time, and the counts under [Why this
 contract exists](#why-this-contract-exists) are the baseline the migration is
-measured against.
+measured against. The code rules are the exception: `docs/code-check.mjs` gates
+them and `./lint.sh` runs it, because a fence tag, a path and a link are
+decidable without judgement (`docs/d272`).
 
 ## Why this contract exists
 
@@ -246,6 +250,54 @@ verb. Four consequences follow, and they are the rule:
 `Source:` `docs/docs/google-style/procedures.md:14`, `:79`–`96`, `:172`–`183`,
 and `docs/docs/google-style/highlights.md:34`.
 
+## Code in documents
+
+### Let the tag be true
+
+A fence's language tag is a claim about the block. `sh`, `bash`, `shell`, `py`,
+`python`, `js`, `javascript`, `mjs` and `json` are parsed, so a block claiming
+one of them must parse. A fragment — an elision, a placeholder, a transcript, a
+formula — is `text`. The vocabulary is the `LANGUAGE_FAMILY` table in
+`docs/code-check.mjs`, and learning a language is one row plus its parser there.
+A tag the gate does not know is a finding, never a silent pass.
+
+`Source:` `docs/d272`'s measurement — 20 blocks claimed a language they did not
+parse.
+
+### A `./` path is a claim about this tree
+
+Inside code — a fence or a span — `./<path>` and `../<path>` mean "relative to
+this document, in this repository". The gate resolves such a path against the
+document's folder, then the repo root. A `<…>` placeholder inside it is a
+wildcard, and a path git ignores passes: the build writes it, so whether it is
+there says nothing about the document.
+
+A path that lives somewhere else loses the prefix — another repository, a mount,
+a URL. The prefix is the claim, so dropping it is what says "not here".
+
+`Source:` `docs/d272`'s measurement — 20 paths named files that had been renamed
+or folded away.
+
+### A link is navigation
+
+A relative link must resolve to something on disk, relative to its own file, and
+it is checked in every document — records included — because a link that 404s is
+broken on the day it is read.
+
+A record's **paths** are exempt, and so are a document's when its `status` is
+`done` or `deprecated`: a finished document narrates the tree it was written in,
+and what it measured then is not a claim about today.
+
+`Source:` `docs/d272`'s measurement — 15 links pointed at moved files.
+
+### Know what the gate does not read
+
+Four codes are the whole surface: `fence-language`, `fence-syntax`,
+`path-missing`, `link-missing`. No prose rule, no path in running text (a word is
+a word), and no snippet is executed — a documented command that fails on a live
+host is out of an offline gate's reach. `docs/d272` records what that leaves
+deferred.
+
 ## Before a document lands
 
 ### Read the skeleton, then cut
@@ -269,8 +321,8 @@ and `:35`.
 ## How to check a document
 
 Reading decides every rule above; two of them have a greppable smell test worth
-running before a doc lands. Both run from the repository root and print what to
-look at:
+running before a doc lands, and the code rules have a gate. All run from the
+repository root and print what to look at:
 
 ```sh
 # time-anchored words a living document must not use. The second grep drops the
@@ -281,6 +333,9 @@ grep -rnE '\b(now|currently|no longer|previously|latest|soon|eventually)\b' \
 
 # headings that open with an -ing form, or Title Case headings
 grep -nE '^#{1,4} ([A-Z][a-z]+ing\b|[A-Z][a-z]+ [A-Z][a-z]+)' docs/*.md
+
+# the code rules: fence tags that lie, paths that resolve nowhere, dead links
+./node-run.sh docs/code-check.mjs
 ```
 
 Spelling and terms fall to the word lists in the vendored guides — advisory, and

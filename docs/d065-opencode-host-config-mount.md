@@ -145,7 +145,7 @@ removed for pi, for the same reasons:
 - `coding-agent/coding-harness-persistence.md` — the persistence table this record
   updates (opencode config row becomes host, permanent).
 - `docs/d026-data-diode-audit.md` — the data dir is its audit-trail model.
-- `docs/d063-proxy-only-routing.md` / `docs/d064-provider-support-tiers.md`
+- `docs/archive/d063-proxy-only-routing.md` / `docs/d064-provider-support-tiers.md`
   — why generation still fail-closes; `docs/d190-no-remembered-lineup.md` for
   the carry-forward this record's overlay no longer keeps.
 - `coding-agent/generate.mjs` (opencode-config stage) and

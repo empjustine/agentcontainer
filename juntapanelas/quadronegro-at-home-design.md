@@ -66,13 +66,15 @@ the container chain. Use fstab with `x-systemd.automount`, an explicit
 
 With placeholder names (the live UUID inventory is still an open question):
 
-```/etc/crypttab
+```text
+# /etc/crypttab
 luks-MEMBER1  UUID=<luks-uuid-1>  /etc/credstore.encrypted/luks-MEMBER1  noauto
 luks-MEMBER2  UUID=<luks-uuid-2>  /etc/credstore.encrypted/luks-MEMBER2  noauto
 luks-MEMBER3  UUID=<luks-uuid-3>  /etc/credstore.encrypted/luks-MEMBER3  noauto
 ```
 
-```/etc/fstab
+```text
+# /etc/fstab
 UUID=<btrfs-fs-uuid>  /var/mnt/quadronegro  btrfs  noauto,x-systemd.requires=systemd-cryptsetup@luks-MEMBER1.service,x-systemd.requires=systemd-cryptsetup@luks-MEMBER2.service,x-systemd.requires=systemd-cryptsetup@luks-MEMBER3.service  0  0
 ```
 

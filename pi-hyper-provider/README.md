@@ -68,7 +68,9 @@ properties:
 - **The provider's own `/provider` document** — fetched live at generation
   and at refresh. Self-correcting: the source of truth is the source.
 - **charmbracelet/pi-hyper-provider** `src/models.ts` — the ONE behavioral
-  copy: the wire-compat mirror (`supportsStore: false`,
+  copy: the wire-compat mirror (`supportsStore: false`, the session-affinity
+  pair `sendSessionAffinityHeaders: true` + `sessionAffinityFormat:
+  "openai-nosession"` for the upstream's prompt-cache routing,
   `thinkingFormat: "deepseek"`, `maxTokensField: "max_tokens"`) and the
   ON_OFF thinking map are transcribed from that repo, exactly as the fleet's
   modelCompat mirror is (docs/d033). **This is the provenance risk to
@@ -76,11 +78,20 @@ properties:
   tripwire — `tests/pi-hyper-provider.test.mjs` (in this folder) pins today's values so a silent LOCAL
   edit is caught, but an upstream change is caught only by a human
   re-deriving against the repo. Re-derive before changing any value.
-  The client-identity header (`User-Agent: npm:@agentcontainer/pi-hyper-provider`)
-  follows the convention the vendor extension set (a UA the upstream can
-  attribute), spelled with OUR package name — the fleet's model-016 layer
-  carries its own static literal and the two should be unified when the
-  coding-agent seam closes.
+- **The vendor's current surface is `/provider/v3`, and it can say what the
+  v1 document this folder reads cannot**: `thinking: "always"` (an
+  always-reasoning model publishes `can_reason` with no enum, falls to the
+  ON_OFF fallback, and would advertise an `off` it must not offer) and
+  `default_effort_level` (pi's model shape has no home for a default effort —
+  the same rule pi-synthetic-provider's sources state). No served model is
+  `"always"`; a re-derive is due before trusting the v1 surface if that
+  changes.
+- **The client-identity header** (`User-Agent:
+  npm:@agentcontainer/pi-hyper-provider`) is a UA the upstream can attribute,
+  spelled with OUR package name (the vendor's own has since moved to a
+  versioned `<name>/<version>` shape); the fleet's model-016 layer carries its
+  own static literal and the two should be unified when the coding-agent seam
+  closes.
 
 ## Tests
 

@@ -132,7 +132,7 @@ export function gradeRecovery({ before, after, claimed, span }) {
 	 * @param {import("./episode.mjs").Defect} d
 	 * @returns {string}
 	 */
-	const key = (d) => d.path + ":" + d.key + ":" + (d.step ?? "-");
+	const key = (d) => `${d.path}:${d.key}:${d.step ?? "-"}`;
 	const beforeKeys = new Set(before.map(key));
 	const afterKeys = new Set(after.map(key));
 	return {

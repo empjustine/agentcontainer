@@ -54,14 +54,23 @@ const (
 	outcomePeerDisconnect = "peer-disconnected"
 	outcomeLocalError     = "local-error" // the local/target socket broke
 	outcomeProtocolError  = "protocol-error"
+	// outcomePeerAbort is the peer naming a failure instead of half-closing:
+	// the session ended abnormally and so does the local socket (d271).
+	outcomePeerAbort = "peer-abort"
+	// outcomeCarrierLost is a carrier that never came back: the session's own
+	// reliability layer gave up, which is not a peer that vanished.
+	outcomeCarrierLost = "carrier-lost"
 )
 
 // relayStats is exactly the metadata VPN-R19 allows: byte counts by
-// direction and an outcome — never payload, never timing per-frame.
+// direction and an outcome — never payload, never timing per-frame. abort
+// carries the peer's ABORT reason name, which is vocabulary (one byte on the
+// wire), not payload.
 type relayStats struct {
 	sent     int64 // local → tunnel (exit-node view: bytes received from the relay node)
 	received int64 // tunnel → local (exit-node view: bytes sent to the relay node)
 	outcome  string
+	abort    string
 }
 
 // closeWriter is the half-close half of VPN-R18's requirement: an HTTP
@@ -110,11 +119,21 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 	)
 	done := make(chan struct{})
 	var stopOnce sync.Once
+	// stop ends both sockets the way the session ended. A clean end closes the
+	// local socket plainly; every other outcome resets it, because a truncated
+	// stream that reads as a clean EOF is the failure d271 exists to remove.
 	stop := func() {
 		stopOnce.Do(func() {
 			close(done)
 			_ = s.Close()
-			_ = local.Close()
+			mu.Lock()
+			clean := stats.outcome == outcomeClosed || stats.outcome == ""
+			mu.Unlock()
+			if clean {
+				_ = local.Close()
+				return
+			}
+			abortLocal(local)
 		})
 	}
 	bothClosed := func() {
@@ -146,6 +165,11 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 					return // stop() already chose the outcome
 				case isTimeout(err):
 					setOutcome(outcomeIdleTimeout, err)
+					// The peer is still reachable, so it must learn why this
+					// session is ending rather than see a bare close.
+					sendAbort(s, abortIdle)
+				case errors.Is(err, errResumeExpired), errors.Is(err, errResumeRefused):
+					setOutcome(outcomeCarrierLost, err)
 				case errors.Is(err, errWSClosed), errors.Is(err, io.EOF), errors.Is(err, net.ErrClosed):
 					setOutcome(outcomePeerDisconnect, err)
 				default:
@@ -170,6 +194,7 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 				}
 				if err != nil {
 					setOutcome(outcomeLocalError, err)
+					sendAbort(s, abortLocalError)
 					stop()
 					return
 				}
@@ -188,10 +213,21 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 			case framePong:
 				// Activity evidence only; the read deadline above already
 				// consumed it.
+			case frameAbort:
+				// Terminal and abnormal: the peer names the failure and stops,
+				// so nothing more is replayed and the local socket is reset
+				// rather than half-closed (d271).
+				if len(payload) == 1 {
+					stats.abort = abortReasonName(payload[0])
+				}
+				setOutcome(outcomePeerAbort, errors.New("peer aborted the session"))
+				stop()
+				return
 			default:
 				// HELLO/CONNECT/CONNECTED/CONNECT_ERR belong to the session
-				// preamble (see tunnelserver.go / relaynode.go); a control frame
-				// from the wrong phase is a protocol error.
+				// preamble (see tunnelserver.go / relaynode.go), and ACK/RESUME
+				// to the session layer above this pump; a control frame from
+				// the wrong phase is a protocol error.
 				s.protocolViolation()
 				setOutcome(outcomeProtocolError, errors.New("session control frame during relay"))
 				stop()
@@ -234,6 +270,7 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 					return
 				}
 				setOutcome(outcomeLocalError, err)
+				sendAbort(s, abortLocalError)
 				stop()
 				return
 			}
@@ -295,6 +332,84 @@ func halfCloseWrite(local net.Conn) {
 		return
 	}
 	_ = local.Close()
+}
+
+// lingerSetter is the socket half of the abort vocabulary: without it a Close
+// with nothing queued sends a FIN, which is exactly how a broken session used
+// to read as a clean end (d271).
+type lingerSetter interface {
+	SetLinger(int) error
+}
+
+// abortLocal ends the local socket the way the session ended. The reset is
+// the honest signal for a truncated stream: a peer reading a FIN would treat
+// the missing bytes as the end of the message.
+func abortLocal(conn net.Conn) {
+	if l, ok := conn.(lingerSetter); ok {
+		_ = l.SetLinger(0)
+	}
+	_ = conn.Close()
+}
+
+// abortSender is a stream that can put a terminal frame on the live carrier
+// without waiting for a paused session to resume: an abort that cannot leave
+// now is worth nothing, and the caller closes the stream right after.
+type abortSender interface {
+	sendAbortNow(msg []byte)
+}
+
+// sendAbort delivers the session's terminal frame. It is best effort by
+// design — a dead carrier cannot carry the reason, and the exit's pause window
+// is what ends that session.
+func sendAbort(s tunnelStream, reason byte) {
+	msg, err := encodeFrame(frameAbort, tunnelStreamV1, []byte{reason})
+	if err != nil {
+		return
+	}
+	if a, ok := s.(abortSender); ok {
+		a.sendAbortNow(msg)
+		return
+	}
+	_ = s.writeTunnelMsg(msg)
+}
+
+// abortReasonName is the log's rendering of the one-byte reason; the wire
+// carries the byte only (VPN-R19: vocabulary, not free text).
+func abortReasonName(reason byte) string {
+	switch reason {
+	case abortLocalError:
+		return "local-error"
+	case abortIdle:
+		return "idle"
+	default:
+		return "unknown"
+	}
+}
+
+// resumeErrName renders a RESUME_ERR payload for the log. It accepts the
+// payload rather than a byte so a malformed refusal cannot panic the exit.
+func resumeErrName(payload []byte) string {
+	if len(payload) != 1 {
+		return "malformed"
+	}
+	switch payload[0] {
+	case resumeErrUnknown:
+		return "unknown-session"
+	case resumeErrBusy:
+		return "session-busy"
+	default:
+		return "unknown"
+	}
+}
+
+// logSessionAbort names a peer's ABORT reason once, beside the record that
+// carries the outcome token: the outcome stays the stable vocabulary, the
+// sentence carries the byte that explains it.
+func logSessionAbort(prefix, id string, stats relayStats) {
+	if stats.abort == "" {
+		return
+	}
+	logLine(sevWarn, "[%s] tunnel session %s: the peer aborted the session (%s)", prefix, id, stats.abort)
 }
 
 // writeAll loops past partial writes (net.Conn.Write is allowed to write

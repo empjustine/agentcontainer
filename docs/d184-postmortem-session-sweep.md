@@ -1,7 +1,7 @@
 ---
 id: d184
 type: module-design
-status: draft
+status: active
 title: "d184 — postmortem session sweep: orphaned worktrees and agent sessions"
 parent: datalakehouse
 depends-on: [d183]
@@ -30,7 +30,7 @@ the warehouse stores no ThinkRail-specific field.
 
 ## Status
 
-Draft; nothing implemented.
+Active — the sweep is `datalakehouse/agent-warehouse-sync.sh`, which walks the roots instead of trusting a push.
 
 ## Why a postmortem sweep
 

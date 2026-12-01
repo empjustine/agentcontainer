@@ -80,7 +80,7 @@ endpoint.
 
 - **Generation-time, not runtime**: context windows are embedded into each
   model's `cmd` as `--ctx-size/--n-predict` at generation time from
-  `07-model-entries.json` — the unit's own copy, whose _content_ it also owns (`docs/d025`, `CACHE-DESIGN.md`); model ids are just the hf-repo
+  `07-model-entries.json` — the unit's own copy, whose _content_ it also owns (`docs/d113`, `CACHE-DESIGN.md`); model ids are just the hf-repo
   (quant lives in it; the active-b and ctx slug prefixes were retired with
   their tables, d170 — a second id spelling of the same entry only invites
   callers to pin a stale one).

@@ -179,7 +179,7 @@ test("a tree with nothing to repair records no witness", async () => {
 		);
 	writeFileSync(
 		join(dir.out, "seed-3", "journey", "notes/facts.md"),
-		lines.join("\n") + "\n",
+		`${lines.join("\n")}\n`,
 	);
 	const records = await run(opts(dir, { passes: 2 }));
 	const recovery = /** @type {any} */ (

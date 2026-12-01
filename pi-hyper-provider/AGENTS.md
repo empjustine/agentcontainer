@@ -24,7 +24,13 @@ hyper-specific deltas are below.
 - **Efforts and thinking levels** come only from the published
   `reasoning_levels` enum. The ONE exception is the ON_OFF map for
   reasoning models with no enum (the vendor extension's map, fleet
-  `onOffThinking: true`) — do not extend it to other models.
+  `onOffThinking: true`) — do not extend it to other models. The ceiling to
+  know: the vendor's current surface (`/provider/v3`) distinguishes
+  `thinking: "always"` from `"toggleable"`; the v1 document this folder reads
+  publishes only `can_reason`, so an always-reasoning model would fall to the
+  ON_OFF fallback and wrongly advertise an `off`. No served model is
+  `"always"` — re-derive against the vendor repo before trusting v1 if one
+  appears.
 - **The cached-price pairing is correct as written**: `in_cached` is
   cache WRITE, `out_cached` is cache READ (verified against catwalk's own
   schema — see merge.mjs). It looks crossed; it is not.

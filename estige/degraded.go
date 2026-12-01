@@ -116,6 +116,16 @@ func (g *degradedGuard) CloseWrite() error {
 	return nil
 }
 
+// SetLinger promotes the abort half of the session vocabulary through the
+// wrapper for the same reason CloseWrite is promoted here: net.Conn has no
+// SetLinger, so the embedded conn cannot supply it (d271).
+func (g *degradedGuard) SetLinger(sec int) error {
+	if l, ok := g.Conn.(lingerSetter); ok {
+		return l.SetLinger(sec)
+	}
+	return nil
+}
+
 func (g *degradedGuard) refuse() {
 	_ = g.Close()
 	g.node.refusedRecord(g.target, g.via, "", "degraded-cleartext")

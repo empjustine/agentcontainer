@@ -38,13 +38,13 @@ in-flight change had not closed.**
 
 State at the time of writing (2026-10-29 23:07Z, `v23.0: ssl vpn`):
 
-| Gate                                                                                              | Result                                                                                      |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `node --test tests/pi-synthetic-merge.test.mjs`                                                   | **19/19 pass**                                                                              |
-| `merge.mjs` / `sources.mjs` vs their `extension/` copies                                          | **in sync** (`cmp`)                                                                         |
-| `./check-types.sh`                                                                                | **8 errors** in `generate.mjs`, `merge.mjs`, the test file                                  |
-| `biome check pi-synthetic-provider`                                                               | **4 format errors** (`TODO.md`, `extension/index.ts`, `extension/models.js`, `models.json`) |
-| generate twice, offline (`./generate.sh` then; `./npm-run.sh pi-synthetic-provider generate` now) | **byte-identical** (idempotent), 16 rows, `resolved: 4`                                     |
+| Gate                                                                                                    | Result                                                                                      |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `node --test tests/pi-synthetic-merge.test.mjs`                                                         | **19/19 pass**                                                                              |
+| `merge.mjs` / `sources.mjs` vs their `extension/` copies                                                | **in sync** (`cmp`)                                                                         |
+| `./check-types.sh`                                                                                      | **8 errors** in `generate.mjs`, `merge.mjs`, the test file                                  |
+| `biome check pi-synthetic-provider`                                                                     | **4 format errors** (`TODO.md`, `extension/index.ts`, `extension/models.js`, `models.json`) |
+| generate twice, offline (the retired `generate.sh`, then `./npm-run.sh pi-synthetic-provider generate`) | **byte-identical** (idempotent), 16 rows, `resolved: 4`                                     |
 
 ---
 
@@ -109,7 +109,7 @@ Change in `generate.mjs`:
   user: a bogus answer from the provider means the provider is down, and the
   fetch failing is the whole signal)
 - drop `--update-extension-data` and the whole copy step; ship the folder as
-  ONE pi package (`package.json` → `pi.extensions: ["./index.ts"]` at the
+  ONE pi package (`package.json` → `pi.extensions: ["./index.mjs"]` at the
   folder root, so `pi install ./pi-synthetic-provider -l` works with no `extension/`
   subfolder and no `cmp` discipline)
 

@@ -81,8 +81,16 @@ between them, and a change that needs the answer uses the lists below.
 | role                       | tools                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | runtime                    | `sh`; `node` (resolved by `./node-run.sh`, d138); `uv` + python (the PEP 723 tools, invoked as `uv run`); a container backend (`podman` or `docker`); `infisical` (the env chain); `go` (estige build/install); JDK + Maven (sbex jar); `git` (the `git/` unit and its mirrors); `duckdb` and `jq` (the datalakehouse warehouse script) |
-| development-only           | `mise` (acquisition itself); the npm gate toolchain — `biome`, `oxlint`, `knip` (installed by `./npm-tools.sh`); `oxfmt`; `shellcheck`, `shfmt`; `golangci-lint`; `ruff`, `ty`; `pnpm` (extension devDependencies); the gate environment itself (`pyproject.toml`, `uv.lock`, `.venv`)                                                  |
+| development-only           | `mise` (acquisition itself); the npm gate toolchain — `biome`, `oxlint`, `knip` (installed by `./npm-tools.sh`); `oxfmt`; `shellcheck`, `shfmt`; `golangci-lint`; `ruff`, `ty`; `pnpm` (extension devDependencies); the gate environment itself (`pyproject.toml`, `uv.lock`, `.python-version`, `.venv`)                               |
 | both (runtime and dev use) | `go` (builds the unit, runs the Go suite), `node` (runs the units, runs the node gates), `uv` (runs the tools, acquires the gate tools)                                                                                                                                                                                                 |
+
+The gate environment's interpreter is pinned by `.python-version` rather than
+left to `requires-python`'s floor. uv still decides where the interpreter comes
+from; the pin only names the version. A floor makes uv take the newest release,
+and a dependency publishing no wheel for it falls back to an sdist, so
+`uv sync --frozen` needs a C toolchain the sweep does not assume and dies before
+ty runs. The same pin governs `uv run` of the PEP 723 tools, which meets the same
+missing-wheel wall the moment it imports a compiled one.
 
 ## First application: `py-run.sh` retired
 

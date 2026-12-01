@@ -11,19 +11,20 @@ tags: ["[root]", "brd", "requirements"]
 Serve LLMs on the owner's own fleet of hosts through **one llama-swap
 instance per host**, and configure the pi coding-agent to consume that
 catalog — a single-user infrastructure setup, not a product. _(User-confirmed;
-the local-serving half is deprecated for now by docs/d108, and the goal text
-is kept as the original statement.)_
+local serving paused under docs/d108 and live again under docs/d238, so the goal
+this paragraph states is the one the tree is building.)_
 
 The same tree adapts to every host without forking per-host copies.
 Generation is capability-driven on ONE axis: **can the host run LLM
 inference itself?** — if not, it consumes inference served elsewhere in the
 fleet. The second axis this goal originally named — **can the host reach
-cloud LLM APIs directly?** — no longer changes generated config: since d063
-every host's cloud traffic is routed through the fleet's relay ("routing by
-host", the accepted method; alternatives such as a TLS-level VPN or a
-non-HTTP-proxy transport are under study, docs/d072). The consequence is
-visible in code: capability detection now serves generation only for local
-inference (`llm-local-inference/80-generate-config.mjs`), and `cloudReachable()` is
+cloud LLM APIs directly?** — no longer changes generated config: the host's
+own proxy environment decides where a request goes (`NODE_USE_ENV_PROXY=1`
+plus `HTTP(S)_PROXY`, docs/d074), and on a restricted network that proxy is
+the estige tunnel's loopback endpoint (docs/d108, docs/d188). The alternative
+this paragraph once left under study — a TLS-level VPN — is the deployed
+answer. The consequence is visible in code: capability detection now serves
+generation only for local inference (`llm-local-inference/80-generate-config.mjs`), and `cloudReachable()` is
 left answering nothing that generation asks (docs/d072).
 
 ## Stakeholders & context
@@ -43,9 +44,10 @@ left answering nothing that generation asks (docs/d072).
 - **Serving** — `llm-local-inference/` (live again per docs/d238; see
   `llm-local-inference`): local llama.cpp
   GGUF inference where the host can do it, cloud providers everywhere else
-  (directly, or relayed for hosts that cannot reach them),
-  published on LAN :9292 and reachable through the tailscale funnel (which
-  fronts estige on :8080 — docs/d027).
+  (the host's proxy env decides the path; see the goal paragraph above),
+  published on LAN :9292 and reachable from outside the host through its own
+  tsnet `tailscale serve` hostname (FR-S3). Port 8080 belongs to estige's
+  tunnel, which fronts nothing else (docs/d108).
 - **Usage** — `coding-agent/` (see `coding-agent`): the pi coding-agent's
   container image, generated `models.json`/`opencode.jsonc` layers, static
   settings, and credential handling.
@@ -78,15 +80,17 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 
 ## Functional requirements
 
-> **Direction changed (docs/d108).** FR-S1–FR-S4 (the llama-swap serving path)
-> are paused _for now_: the code keeps working, but no new clients or
-> features. FR-S5's reverse-proxy mode (legacy allowlist relay) and FR-U2's route
-> substitution are **gone**: a TLS-terminating edge sees plaintext provider
-> keys, so the allowlist relay and the client-side route form were removed
-> outright — generators emit canonical upstream URLs only, and the SSL-VPN
-> tunnel transports replace the mode. FR-U4's env allowlist remains for the
-> coding-agent. The requirement text below is unchanged, so the record of what
-> was required stays readable; the implementation status is d108's.
+> **Direction changed, twice (docs/d108, amended by docs/d238).** FR-S1–FR-S4 (the
+> llama-swap serving path) were paused by d108 and are live work again under
+> d238: the operator's GPU host is the fleet's only inference host, served as the
+> `llama-swap` provider and bound by `pi-tlalocayotl-provider`. FR-S5's
+> reverse-proxy mode (legacy allowlist relay) and FR-U2's route substitution are
+> **gone**: a TLS-terminating edge sees plaintext provider keys, so the allowlist
+> relay and the client-side route form were removed outright — generators emit
+> canonical upstream URLs only, and the SSL-VPN tunnel transports replace the
+> mode. FR-U4's env allowlist remains for the coding-agent. The requirement text
+> below is unchanged, so the record of what was required stays readable; the
+> implementation status is d108's and d238's.
 
 ### Serving — `llm-local-inference/`
 
@@ -156,10 +160,11 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   so committed entries are defaults merged UNDER what is already there
   (docs/d061; flagged as intentional, docs/d072).
   _(Operator-confirmed.)_
-- **FR-U6** — Runners never build or generate: `run.sh` mounts the
+- **FR-U6** — Runners never build or generate: `run.mjs` mounts the
   generator-installed config (`PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`,
   docs/d054); a stale or missing artifact is a loud failure pointing at the
-  generator, never an implicit regeneration (docs/d041).
+  generator, never an implicit regeneration (docs/d232 — the launcher gates no
+  harness config at all, docs/d227).
 
 ### Edge — `estige/`
 
@@ -182,7 +187,8 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 
 - **FR-L1** — A folder is the copy unit (docs/d113): every serving/usage
   folder carries its own `lib/` — a hand copy of the kernels it uses — plus its
-  own `build.sh`/`generate.sh` and `tests/`, so it can be copied out whole.
+  own `build.mjs`/`generate.mjs` where it has one, and `tests/`, so it can be
+  copied out whole.
   There is no repo-level `lib/`. Copies are owned outright, not vendored: no
   sync step, no hash gate, no shared upstream. Reaching into a sibling unit is
   not allowed: a unit's tests exercise that unit and read only its own folder,
@@ -196,14 +202,15 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   cloud-provider table, the models.dev catalog, the catwalk cache and the GGUF
   model definitions exist only in folders that read them, carrying only the
   rows that folder serves. `coding-agent/lib/cloud-providers.mjs` is the full
-  reference table; each `pi-*` extension carries its own row; the serving units
-  carry none. A fact edit is one edit per consumer (retiring docs/d024's
-  one-edit law), and the rows stay byte-comparable (docs/d050) so divergence is
-  visible in a diff.
+  reference table; a `pi-*` extension carries **no** fact table at all (docs/d118)
+  — it registers the host's own catalog and reads the vendor's listing at
+  request time — and the serving units carry none. A fact edit is one edit per
+  consumer (retiring docs/d024's one-edit law), and the rows stay
+  byte-comparable (docs/d050) so divergence is visible in a diff.
 - **FR-L4** — Toolchains are provisioned uniformly without a shared dependency:
-  the node runner (`node-run.sh`), the go builder probe and the npm dev-tool
-  lock exist as per-unit copies of one kernel, and every copy pins the same
-  versions (repo-pinned node, docs/d041; `./npm-tools.sh` from
+  the interpreter and npm trampolines (`node-run.sh`, `npm-run.sh`, `npm-tools.sh`)
+  are single repo-root copies, the go builder probe is per unit, and every copy
+  pins the same versions (repo-pinned node, docs/d138; `./npm-tools.sh` from
   `package-lock.json`, docs/d107), so no unit drags a toolchain of its own.
 
 ### Documentation
@@ -212,7 +219,8 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   standard (`docs/spec-graph-standard.md`: goal-and-requirements /
   architecture-design / module-design / submodule-design / task-spec) and one
   lifecycle status (`draft` / `active` / `stale` / `done` / `deprecated`);
-  README's documentation index groups by type and stays in sync.
+  discovery is the frontmatter, and `README.md` states the type patterns and a
+  reading path without enumerating documents (docs/d042, AGENTS.md).
 - **FR-D2** — Decision records (`docs/d0XX-*.md`) are history, not
   immutable: a record is never rewritten wholesale to change what was decided
   or why (supersession points forward via a newer record), but mechanical

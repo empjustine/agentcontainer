@@ -12,13 +12,25 @@ uv = "latest"
 # default `node` on PATH (shims).
 node = ["24"]
 
-# python = ["3.14"]
+# 3.14, not the newest release: the pipx install below runs against this
+# interpreter, and a brand-new CPython has no wheels for the compiled deps those
+# harnesses pull (zstandard and friends), so they would build from source and
+# need a C toolchain this image deliberately does not carry. The repo gate pins
+# the same version in .python-version for the same reason.
+python = ["3.14"]
 
-# "pipx:mistral-vibe" = { version = "latest", uvx_args = "--no-python-downloads --python 3.14" }
+# mistral-vibe is a best-effort harness (docs/d116) whose home the launcher
+# already persists at $VIBE_HOME (coding-harness-persistence.md). The uvx args
+# keep the interpreter installed above — uvx would otherwise fetch its own — and
+# --python names it, since --no-python-downloads forbids a download.
+"pipx:mistral-vibe" = { version = "latest", uvx_args = "--no-python-downloads --python 3.14" }
 # "pipx:huggingface-hub" = { version = "latest", uvx_args = "--no-python-downloads --python 3.14" }
 # "pipx:oci-cli" = { version = "latest", uvx_args = "--no-python-downloads --python 3.12" }
 
-# "github:JetBrains/thinkrail" = "latest"
+# ThinkRail's release carries a bare `thinkrail-linux-x64` asset, which is what
+# mise's github: backend installs; the repository is public, so the build needs
+# no token.
+"github:JetBrains/thinkrail" = "latest"
 # "npm:cline" = "latest"
 
 # crush = "latest" # aqua:charmbracelet/crush

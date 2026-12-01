@@ -44,7 +44,8 @@ Both steps are **deliberately session-scoped**: the `deps` step ends with
 `systemctl --user enable --now virtqemud.socket virtstoraged.socket
 virtnetworkd.socket`, so the guest is owned by YOUR user session — no root daemon, no polkit, no port publication
 under 1024 (the same rootless-podman constraints the container backend already
-documents in [container-tooling.md](container-tooling.md) §1.1).
+documents in [container-tooling.md](container-tooling.md)'s `workload_run`
+backend section).
 
 ## Provisioning
 

@@ -115,7 +115,7 @@ atomic-write contract, so the canonicalizer lives beside it in a sibling
 `artifact.mjs`); `artifact.mjs` adds `writeJsonArtifact` and re-exports the
 pure helpers:
 
-```js
+```text
 // Sort only the DYNAMIC maps and the set-shaped collection arrays.
 // Record field order and inner modality/effort arrays are left as
 // constructed — they are already deterministic and semantically ordered.
@@ -260,7 +260,7 @@ stable today; only the provider and model orders inside the merge are not.
   built: docs/d072/d113 retired the staging lists it guarded (see Migration).
 - `docs/archive/d023-generators-dedup.md`, `docs/archive/d024-generators-split-and-provider-facts.md`
   — the generator/artifact standards.
-- `docs/d033-generator-cascade.md`, `docs/d034-parallel-probing-and-multi-hop-peerBase.md`
+- `docs/d033-generator-cascade.md`, `docs/archive/d034-parallel-probing-and-multi-hop-peerBase.md`
   — the cascade and the parallel assembly that makes `model-012` key order
   nondeterministic.
 - `docs/archive/d037-generator-merge-verdict.md`, `docs/archive/d041-unified-generate-build-entrypoints.md`

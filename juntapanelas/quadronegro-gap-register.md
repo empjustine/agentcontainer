@@ -120,7 +120,7 @@ Five entries now carry an owner's answer rather than a proposal:
   layer_ as reference, not as work.
 - **O7** — the storage core is byte transparent, distributed by multipath and several disks, with crypto as a separable layer and keys as workload identity. Recorded in [d263](../docs/d263-juntapanelas-is-byte-transparent-object-storage.md) and [d264](../docs/d264-gocryptfs-wire-is-a-separable-layer.md).
 - **A1** — the pool is named `quadronegro` everywhere. Recorded in
-  [d260](../docs/archive/d260-pool-is-named-quadronegro.md), which was retitled on the way
+  [d266](../docs/archive/d266-pool-is-named-quadronegro.md), which was retitled on the way
   in so its title and its `## Decision` read the same token the renderer enforces.
 
 Each stays in the list while what it leaves unowned is open, which is why two of
@@ -186,8 +186,8 @@ which is how three of the converted links had to be re-pointed by hand.
   524288`, `SUB_UID_MAX 600100000`, `SUB_UID_COUNT 65536`), and `userdbctl`'s
   container-user window (`524288`–`1879048191`) reported by the owner from the
   booted host — the container is a sandbox and has no `userdbctl`. Plus the
-  reference the owner named,
-  `~/agentcontainer/androidfied-bazzite/android-user-create-example.sh`
+  reference the owner named (carried in the tree as the procedure),
+  `~/agentcontainer/androidfied-bazzite/android-user-creation.md`
   and `~/agentcontainer/docs/d252-androidfied-bazzite.md`. Anything from there is
   cited as a reference, not as this tree's contract.
 - Executed here: `node docs/spec-check.mjs` → exit 0; `quadronegro-render.py
@@ -245,7 +245,7 @@ the cheapest entry in the register and it unblocks A2 and A12.
 [workload-provisioning.md › Open questions](../workload-manager/workload-provisioning.md#open-questions).
 
 **What** The provisioning note's worked example is an allocator job whose steps
-are `./bin/workload-apply apply --phase system config/workloads/promnesia.json`
+are `bin/workload-apply apply --phase system config/workloads/promnesia.json`
 and the same with `--phase user`. Neither the binary nor `config/workloads/`
 exists, and the note leaves the replacement shape open ("a new binary or a
 `render` job field in the allocator"). Meanwhile the renderer has grown a

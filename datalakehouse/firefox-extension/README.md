@@ -13,7 +13,7 @@ tags: ["firefox-extension", "browsing-history", "bookmarks", "producer"]
 
 A Manifest V3 Firefox extension that streams the browser's own history,
 bookmarks, and page titles to the loopback daemon of d205. It is the producer
-half of [d204](../docs/d204-firefox-slurp-extension-requirements.md); the
+half of [d204](../../docs/d204-firefox-slurp-extension-requirements.md); the
 daemon that consumes it is the unit's `browse-daemon.py`.
 
 It reads no page content, injects no content script, and never talks to Firefox

@@ -88,8 +88,10 @@ var errUnboundedRefused = errors.New("the edge refused h2-post-unbounded")
 // request body carries our frames and whose response body carries the exit
 // node's. A 200 on h2 is this carrier's session-open (the 101's
 // counterpart); a 404 is the camouflage refusal (VPN-R34) and confirms
-// nothing about whether the path exists.
-func (c *relayNode) openH2Unbounded(dialCtx context.Context, id string, skipVerify bool) (tunnelStream, error) {
+// nothing about whether the path exists. resume marks the POST as a resume for
+// an existing session, which is the one form of this carrier the exit answers
+// without admitting a new session (d271).
+func (c *relayNode) openH2Unbounded(dialCtx context.Context, id string, skipVerify, resume bool) (tunnelStream, error) {
 	u := *c.cfg.tunnelURL
 	if u.Scheme != schemeWSS {
 		return nil, fmt.Errorf("h2-post-unbounded needs a wss:// tunnel URL, got %q", u.Scheme)
@@ -112,6 +114,9 @@ func (c *relayNode) openH2Unbounded(dialCtx context.Context, id string, skipVeri
 		return nil, err
 	}
 	hdr.Set(sessionIDHeader, id)
+	if resume {
+		hdr.Set(resumeHeader, id)
+	}
 	req.Header = hdr
 
 	// A redirect must never carry the credential somewhere silently: answer
@@ -228,8 +233,14 @@ func (p *h2UnboundedStream) Close() error {
 			p.readTimer = nil
 		}
 		p.timerMu.Unlock()
-		_ = p.body.Close()                     // unblocks a pending read
-		_ = p.pipe.CloseWithError(errWSClosed) // unblocks a pending write
+		_ = p.body.Close() // unblocks a pending read
+		// EOF, not CloseWithError: the request body's reader is the h2 client
+		// transport, which turns a read ERROR into RST_STREAM and discards the
+		// DATA frames it had queued — the last frames of the session (a CLOSE, a
+		// terminal ABORT) would vanish and the peer would see a break where the
+		// session ended on purpose (d271). A plain close ends the body with
+		// END_STREAM after those frames, and a pending write unblocks either way.
+		_ = p.pipe.Close()
 		p.tr.CloseIdleConnections()
 	})
 	return nil

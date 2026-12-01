@@ -29,9 +29,12 @@ const {
 	PROVIDER_IDS,
 	storeIsFresh,
 } = await import("../sources.mjs");
-const { CHAT_COMPAT, THINKING_KWARGS, thinkingKwargsFor } = await import(
-	"../compat.mjs"
-);
+const {
+	CHAT_COMPAT,
+	THINKING_KWARGS,
+	thinkingKwargsFor,
+	thinkingTokenBudgetFieldFor,
+} = await import("../compat.mjs");
 
 // The fact-table row lives in ../sources.mjs (one row per folder, docs/d113).
 // These literals are the independent copy every consumer is pinned against, so a
@@ -106,7 +109,7 @@ const row = (id, over = {}) => {
  * @returns {any}
  */
 const flexTwin = (id, over = {}) =>
-	row(id + "-flex", {
+	row(`${id}-flex`, {
 		...over,
 		display_name: over.display_name ?? id,
 		pricing: {
@@ -132,7 +135,7 @@ test("the fact-table row is pinned: one upstream, one key env, two provider ids"
 	assert.equal(NEURALWATT_BASE_URL, FACT_BASE_URL);
 	assert.equal(NEURALWATT_API_KEY_ENV, FACT_API_KEY_ENV);
 	assert.deepEqual({ ...PROVIDER_IDS }, FACT_PROVIDER_IDS);
-	assert.equal(listingUrl(), FACT_BASE_URL + "/models");
+	assert.equal(listingUrl(), `${FACT_BASE_URL}/models`);
 });
 
 test("a base-url override is absolute-http(s), trailing-slash-trimmed, loud when malformed", () => {
@@ -376,6 +379,36 @@ test("compat is the documented four, and supportsReasoningEffort follows the per
 	assert.equal(model.compat.maxTokensField, "max_completion_tokens");
 });
 
+test("the reasoning budget field follows the vendor's per-family table", () => {
+	// The docs' blanket row accepts everywhere but two named rejecters; only
+	// the served rejection (gemma-4-31b) has a published huggingface id, so a
+	// family-less or rejecting row carries no field at all.
+	const accepting = lineups([
+		row("m", {
+			capabilities: { reasoning: true, reasoning_effort: true },
+			huggingface_id: "Qwen/Qwen3.8-27B-FP8",
+		}),
+	]).standard[0];
+	assert.equal(
+		accepting.compat.thinkingTokenBudgetField,
+		"thinking_token_budget",
+	);
+	const rejecting = lineups([
+		row("gemma-4-31b", {
+			capabilities: { reasoning: true, reasoning_effort: true },
+			huggingface_id: "nvidia/Gemma-4-31B-IT-NVFP4",
+		}),
+	]).standard[0];
+	assert.equal("thinkingTokenBudgetField" in rejecting.compat, false);
+	const unkeyed = lineups([
+		row("bare", { capabilities: { reasoning: true }, reasoning: null }),
+	]).standard[0];
+	assert.equal("thinkingTokenBudgetField" in unkeyed.compat, false);
+	const quiet = lineups([row("plain")]).standard[0];
+	assert.equal("thinkingTokenBudgetField" in quiet.compat, false);
+	assert.equal(thinkingTokenBudgetFieldFor(null), undefined);
+});
+
 test("the thinking-preservation kwarg is keyed by huggingface_id, so a tracking alias follows its model", () => {
 	assert.ok(THINKING_KWARGS["Qwen/Qwen3.6-35B-A3B-FP8"]);
 	assert.deepEqual(thinkingKwargsFor("deepseek-ai/DeepSeek-V4.1-Flash-1017"), {
@@ -474,7 +507,7 @@ test("the extension registers two providers, one per tier, with no remembered li
 		assert.equal(typeof config.refreshModels, "function");
 		assert.equal(config.baseUrl, FACT_BASE_URL);
 		assert.equal(config.api, "openai-completions");
-		assert.equal(config.apiKey, "$" + FACT_API_KEY_ENV);
+		assert.equal(config.apiKey, `$${FACT_API_KEY_ENV}`);
 		assert.equal(config.authHeader, true);
 		assert.equal(
 			await config.refreshModels({

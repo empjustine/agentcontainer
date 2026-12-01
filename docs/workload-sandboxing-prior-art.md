@@ -12,15 +12,16 @@ tags: ["workload-runtime", "sandbox", "bwrap", "landlock", "seccomp", "cgroups",
 A **prior-art / what-others-do survey**, not a security or trust assessment:
 the mechanism each tool claims and how it is shaped in code, as a reference
 frame for the workload backend work. Our own statements live in
-[container-tooling.md](container-tooling.md) (the `lib/workload-runtime.sh`
-module, one hand copy per unit since docs/d113: podman/docker backends, the
+[container-tooling.md](container-tooling.md) (the `lib/workload-runtime.mjs`
+module — one hand copy per unit while more than one unit ran a workload, now
+only `coding-agent/`, docs/d113: podman/docker backends, the
 removed PRoot backend, and the bwrap backend assessment), [d020](d020-libvirt-qemu-sandbox.md) (VM backend,
 assessed) and [d043](d043-cross-repo-reference-search.md) (the farm itself).
 Paths below are bare mirrors under `~/Downloads/references/`.
 
 ## Threat model of OUR runner (the lens this survey is read through)
 
-The workload API in `lib/workload-runtime.sh` (each unit carries its own copy) is built on explicit trust
+The workload API in `coding-agent/lib/workload-runtime.mjs` (the one copy left) is built on explicit trust
 positions, chosen on cost/benefit — record them once so the survey below
 (and any future backend work) cannot silently drift into a different war:
 
@@ -413,7 +414,7 @@ maps the finding onto our description-driven runner.
 
 ### Declarative orchestration — on the mirror
 
-| Repo (present)                                    | Shape                                                                                                                                                                                                                                                                                                                             | Prior art it offers vs `lib/workload-runtime.sh`                                                                                                                                                                                                                                                                                                                                                          |
+| Repo (present)                                    | Shape                                                                                                                                                                                                                                                                                                                             | Prior art it offers vs `lib/workload-runtime.mjs`                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `podenv/podenv` (Haskell, Dhall config)           | the **closest architectural cousin of our description API**: a capability schema toggles (wayland/audio/dbus/network), smart volumes, runtime selection (podman, bwrap-like, nix flakes) — a _typed_ description rendered to backend flags, which is exactly our scalars+`workload_LISTS`+renderer split with schema-level typing | the argument for one typed description rendered into ANY backend (the user-namespace model podenv applies to daemon-LESS runtimes: rootless podman AND non-containerized commands); its isolation-by-default capability checklist is a design review for our `workload_hardening` defaults                                                                                                                |
 | `containers/podlet`                               | generates Podman **Quadlet** (systemd unit) files from podman CLI, compose files, or existing objects                                                                                                                                                                                                                             | the "declarative-ize the imperative renderer" inverse of our `_render_container`: quadlet/classical systemd-merged units are the host-native way to persist a workload description — the tool our run scripts already walk around (run.sh is imperative render + launch), kept as the "if/when systemd owns the workloads" candidate                                                                      |
@@ -601,7 +602,7 @@ exactly the wrong complexity class for a small host).
 
 Read this as a capability-intent map, not a benchmark: each tool claims the
 row, cost is the effort for **this repo's workload layer**
-(`lib/workload-runtime.sh` + backend dialects) to make that row work — so
+(`lib/workload-runtime.mjs` + backend dialects) to make that row work — so
 "free" = already expressed by our description API and renderable for at least
 podman/docker today, "shim" = small new helper/filter, "branch" = a new
 backend dialect or per-backend feature branch, and "boundary" = no mechanism

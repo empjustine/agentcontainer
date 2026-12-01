@@ -145,5 +145,5 @@ independent of it. The runner was ignoring the session mechanism.
   (the mechanism in d041(d) is refined here).
 - `docs/d052-tombstone-credential-staging.md` — no credential file is staged;
   the `auth.json` abort enforces it.
-- `docs/d030-coding-agent-flow-simplification.md` — stage-dir GC and the
+- `docs/archive/d030-coding-agent-flow-simplification.md` — stage-dir GC and the
   host↔container staging duplication this removes for pi config.

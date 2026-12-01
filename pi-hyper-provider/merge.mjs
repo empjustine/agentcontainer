@@ -70,12 +70,26 @@
  * owns that caveat; re-derive against the repo before changing any value
  * here on a hunch.
  *
+ * The session-affinity pair is the vendor's own prompt-cache routing (its
+ * src/models.ts: "Hyper keys provider pinning and upstream prompt caches on
+ * x-session-affinity"): pi's default is `false` for a non-OpenRouter base URL,
+ * so without this pair every request drops the affinity key and can land on a
+ * replica with a cold prompt cache.
+ *
  * `supportsReasoningEffort` is the one per-model member (the published
  * effort enum decides it) and is filled in by the projections.
- * @type {Readonly<{supportsStore: false, thinkingFormat: "deepseek", maxTokensField: "max_tokens"}>}
+ * @type {Readonly<{
+ *   supportsStore: false,
+ *   sendSessionAffinityHeaders: true,
+ *   sessionAffinityFormat: "openai-nosession",
+ *   thinkingFormat: "deepseek",
+ *   maxTokensField: "max_tokens",
+ * }>}
  */
 const HYPER_WIRE_COMPAT = Object.freeze({
 	supportsStore: false,
+	sendSessionAffinityHeaders: true,
+	sessionAffinityFormat: "openai-nosession",
 	thinkingFormat: "deepseek",
 	maxTokensField: "max_tokens",
 });
@@ -287,6 +301,8 @@ export function shapeCatalog(records) {
 export function compatFor(model) {
 	return {
 		supportsStore: HYPER_WIRE_COMPAT.supportsStore,
+		sendSessionAffinityHeaders: HYPER_WIRE_COMPAT.sendSessionAffinityHeaders,
+		sessionAffinityFormat: HYPER_WIRE_COMPAT.sessionAffinityFormat,
 		supportsReasoningEffort: (model.efforts?.length ?? 0) > 0,
 		thinkingFormat: HYPER_WIRE_COMPAT.thinkingFormat,
 		maxTokensField: HYPER_WIRE_COMPAT.maxTokensField,

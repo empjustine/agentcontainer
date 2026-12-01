@@ -52,9 +52,13 @@ log_info "shellcheck"
 # own .sh files (tqdm's completion.sh) that are third-party, not ours. `stage`
 # is pruned because it is local scratch awaiting the cold-storage move
 # (docs/d246, .gitignore): a half-finished dump is not this gate's subject.
+# .thinkrail is pruned for that same reason — per-worktree, gitignored scratch —
+# and docs/d272 made extracting a document's fences into .thinkrail/context/_work/
+# an ordinary thing to do, so its block files are source material, not sources.
 dev_tool_run shellcheck find . -name node_modules -prune -o \
 	-path '*/stage' -prune -o \
 	-path ./.venv -prune -o \
+	-path ./.thinkrail -prune -o \
 	-type f -name '*.sh' -exec shellcheck -x {} +
 
 # jq compile gate for the workload description filters. The last shell copy
@@ -98,6 +102,7 @@ log_info "shfmt (advisory)"
 dev_tool_run shfmt find . -path ./node_modules -prune -o \
 	-path '*/stage' -prune -o \
 	-path ./.venv -prune -o \
+	-path ./.thinkrail -prune -o \
 	-type f -name '*.sh' -exec shfmt -l {} + || true
 
 # oxfmt (gating, markdown only): the ox toolchain's prose formatter — the one
@@ -331,6 +336,21 @@ log_info "spec graph (gating — docs/spec-graph-standard.md)"
 "$repo_root/node-run.sh" "$repo_root/docs/spec-check.mjs" "$repo_root" ||
 	log_die 96 "spec graph is off-contract" \
 		hint="fix the findings above (docs/spec-graph-standard.md)"
+
+# Documentation-code gate (docs/d272): the code a document carries — the
+# language its fence claims, the paths that code names, and the links between
+# documents. The prose has had a contract and a gate since d142; the code inside
+# the documents had neither, so a fence could claim `json` over a transcript and
+# a `./build.sh` could outlive the script it named by two refactors.
+#
+# Placed after the python legs on purpose: the py/python blocks are parsed by
+# `.venv`'s interpreter, which `uv sync --frozen` above installs. On a host
+# without one the script says so and reports those blocks unparsed rather than
+# failing a box that cannot run python (the skip posture of the Go and Java legs).
+log_info "documentation code (gating — docs/writing-style.md, docs/d272)"
+"$repo_root/node-run.sh" "$repo_root/docs/code-check.mjs" "$repo_root" ||
+	log_die 96 "documentation code is off-contract" \
+		hint="fix the findings above (docs/writing-style.md's 'Code in documents')"
 
 # golangci-lint — the Go lint gate (docs/d137). estige is the repo's only Go
 # unit (docs/d102/d113) and its rule set rides in the folder

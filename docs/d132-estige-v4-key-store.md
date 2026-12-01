@@ -1,7 +1,7 @@
 ---
 id: d132
 type: module-design
-status: draft
+status: active
 title: "d132 — the v4 credential's key store: role-scoped directories, helper files and the CLI"
 parent: estige
 depends-on: [d104, d131]

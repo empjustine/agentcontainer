@@ -1,7 +1,7 @@
 ---
 id: d267
 type: module-design
-status: draft
+status: active
 title: "d267 — an exit store that admits nobody boots, warns and refuses every peer"
 parent: estige
 depends-on: [d132, d236]

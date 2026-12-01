@@ -54,7 +54,7 @@ function emit(level, msg, fields = {}) {
 		severityNumber: SEVERITY[level],
 		tool: "vault/build",
 	};
-	process.stdout.write(JSON.stringify(record) + "\n");
+	process.stdout.write(`${JSON.stringify(record)}\n`);
 }
 
 /**

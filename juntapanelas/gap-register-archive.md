@@ -248,7 +248,7 @@ is now narrow: nothing about a failed mount depends on when the pool is up.
 
 ### A1. `quadronegro` or `quadro-negro` · resolved
 
-**Where** [d260 › Decision](../docs/archive/d260-pool-is-named-quadronegro.md#decision)
+**Where** [d266 › Decision](../docs/archive/d266-pool-is-named-quadronegro.md#decision)
 (the title too), `config/pool.json` (the `mountpoint` key),
 `quadronegro-render.py:99-104`,
 [quadronegro-at-home-design.md › Model and invariants](quadronegro-at-home-design.md#model-and-invariants).
@@ -260,7 +260,7 @@ citing DR-054 — which was the amendment, not the title, so a reader arriving a
 the record first learnt the name that the code refuses.
 
 **Settled by** The record moved into this tree as
-[d260](../docs/archive/d260-pool-is-named-quadronegro.md) and was retitled on the way:
+[d266](../docs/archive/d266-pool-is-named-quadronegro.md) and was retitled on the way:
 the title, `## Decision` and `## Consequences` all read `quadronegro`, and the
 amendment stays as the account of why the hyphen went. Nothing here is left
 unowned, so the entry carries no `Start`.
@@ -592,7 +592,7 @@ are no longer unverified; the missing precondition is what stays open.
 [workload-provisioning.md › What has to be built, and what must not be](../workload-manager/workload-provisioning.md#what-has-to-be-built-and-what-must-not-be),
 `quadronegro-render.py:174-215`,
 `README.md › Payload users`,
-`~/agentcontainer/androidfied-bazzite/android-user-create-example.sh`,
+`~/agentcontainer/androidfied-bazzite/android-user-creation.md`,
 `~/agentcontainer/docs/d252-androidfied-bazzite.md:110`.
 
 **What** Two ledgers, both unimplemented. The provisioning note wants
@@ -838,7 +838,7 @@ a record, and several of them are the same decision):
 Five entries that were in this table are gone from it: M5, A7, A8, A9 and A15 all
 describe a POSIX payload layer the storage core does not have, so they are
 _Deferred to a compatibility layer_ — nothing starts on them, and nothing else
-waits on them either. A1's row is gone for the other reason: [d260](../docs/archive/d260-pool-is-named-quadronegro.md)
+waits on them either. A1's row is gone for the other reason: [d266](../docs/archive/d266-pool-is-named-quadronegro.md)
 now reads `quadronegro` in its title and its Decision, so there is nothing left
 to amend.
 

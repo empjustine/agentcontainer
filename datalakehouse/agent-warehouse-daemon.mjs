@@ -140,15 +140,15 @@ function messageOf(error) {
  */
 function canonicalJson(value) {
   if (Array.isArray(value)) {
-    return "[" + value.map(canonicalJson).join(",") + "]";
+    return `[${value.map(canonicalJson).join(",")}]`;
   }
   if (value && typeof value === "object") {
-    return "{" + Object.keys(value).sort().map(
+    return `{${Object.keys(value).sort().map(
       (key) =>
         JSON.stringify(key) +
         ":" +
         canonicalJson(/** @type {Record<string, unknown>} */ (value)[key]),
-    ).join(",") + "}";
+    ).join(",")}}`;
   }
   const encoded = JSON.stringify(value);
   return encoded === undefined ? "null" : encoded;
@@ -322,7 +322,7 @@ async function seedSeen(file) {
 				rememberSeen(lineKey(line));
 			} catch (error) {
 				process.stderr.write(
-					"agent-warehouse-daemon: cannot seed " + file + ": " + messageOf(error) + "\n",
+					`agent-warehouse-daemon: cannot seed ${file}: ${messageOf(error)}\n`,
 				);
 			}
 		}
@@ -343,7 +343,7 @@ const spoolBase = path.basename(spool);
 const seedFiles = [spool];
 try {
   for (const name of fs.readdirSync(spoolDir)) {
-    if (name.startsWith(spoolBase + ".rm.")) { seedFiles.push(path.join(spoolDir, name)); }
+    if (name.startsWith(`${spoolBase}.rm.`)) { seedFiles.push(path.join(spoolDir, name)); }
   }
 } catch {
   // the directory was created just above; a readdir failure is a real error
@@ -362,7 +362,7 @@ if (sqliteDb !== null) {
     sqliteDb.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     const keys = sqliteDb.prepare("SELECT count(*) AS n FROM seen").get().n;
     process.stdout.write(
-      "agent-warehouse-daemon: dedupe ledger vacuumed (" + keys + " keys)\n",
+      `agent-warehouse-daemon: dedupe ledger vacuumed (${keys} keys)\n`,
     );
   } catch (error) {
     process.stderr.write(
@@ -397,7 +397,7 @@ function pendingTailBytes() {
   }
   let total = 0;
   for (const name of names) {
-    if (name !== base && !name.startsWith(base + ".rm.")) { continue; }
+    if (name !== base && !name.startsWith(`${base}.rm.`)) { continue; }
     try {
       total += fs.statSync(path.join(dir, name)).size;
     } catch {
@@ -533,7 +533,7 @@ function send(res, code, obj, contentType = "application/json") {
   if (res.writableEnded) { return; }
   try {
     res.writeHead(code, { "content-type": contentType });
-    res.end(JSON.stringify(obj) + "\n");
+    res.end(`${JSON.stringify(obj)}\n`);
   } catch {
     // The client disconnected between the decision and the write.
   }
@@ -562,7 +562,7 @@ function tokenMatches(given) {
 function logRequest(req, code, started, detail) {
   process.stdout.write(
     "agent-warehouse-daemon: " + req.method + " " + (req.url || "") + " " + code +
-      " " + (Date.now() - started) + "ms" + (detail ? " " + detail : "") + "\n",
+      " " + (Date.now() - started) + "ms" + (detail ? ` ${detail}` : "") + "\n",
   );
 }
 
@@ -660,7 +660,7 @@ const server = http.createServer((req, res) => {
         return;
       }
       if (fresh.length > 0) {
-        const lines = fresh.map((item) => JSON.stringify(item.row)).join("\n") + "\n";
+        const lines = `${fresh.map((item) => JSON.stringify(item.row)).join("\n")}\n`;
         try {
           // WHY append-by-path, never a held fd: the sender rotates the spool by
           // renaming it (mv spool spool.rm.<pid>). Because this open targets the PATH on
@@ -722,7 +722,7 @@ const server = http.createServer((req, res) => {
       respond(
         200,
         { accepted: fresh.length, duplicates },
-        "accepted=" + fresh.length + " duplicates=" + duplicates,
+        `accepted=${fresh.length} duplicates=${duplicates}`,
       );
     });
   } catch (error) {
@@ -738,7 +738,7 @@ const server = http.createServer((req, res) => {
 const loopbackHost = host === "127.0.0.1" || host === "::1" ||
   host === "localhost" || host === "[::1]";
 if (!Number.isInteger(port) || port < 0 || port > 65_535) {
-  process.stderr.write("agent-warehouse-daemon: bad AGENT_INGEST_ADDR " + JSON.stringify(addr) + "\n");
+  process.stderr.write(`agent-warehouse-daemon: bad AGENT_INGEST_ADDR ${JSON.stringify(addr)}\n`);
   process.exit(64);
 }
 // The write gate is the whole boundary on a wide bind: without a token every
@@ -767,7 +767,7 @@ server.maxHeadersCount = 100;
 // are not free.
 server.maxConnections = 64;
 server.on("error", (error) => {
-  process.stderr.write("agent-warehouse-daemon: server error: " + messageOf(error) + "\n");
+  process.stderr.write(`agent-warehouse-daemon: server error: ${messageOf(error)}\n`);
   process.exit(1);
 });
 server.listen(port, host, () => {
@@ -797,7 +797,7 @@ server.listen(port, host, () => {
 function shutdown(signal) {
   if (shuttingDown) { return; }
   shuttingDown = true;
-  process.stdout.write("agent-warehouse-daemon: " + signal + " - draining\n");
+  process.stdout.write(`agent-warehouse-daemon: ${signal} - draining\n`);
   const finish = () => {
     if (sqliteDb) {
       try { sqliteDb.close(); } catch { /* already closed */ }

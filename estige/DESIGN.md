@@ -21,7 +21,7 @@ the transport requirements are [d188](../docs/d188-tunnel-contract.md)'s.
 > `allowHosts` — is deleted, not deprecated in place: a TLS-terminating edge
 > sees plaintext provider keys, and d073's trust table shows no credential
 > scheme fixes that. The mode's history (and why the shape forced
-> route-rewriting generator machinery) is [d047](../docs/d047-llm-reverse-proxy-host-allowlist.md)
+> route-rewriting generator machinery) is [d047](../docs/archive/d047-llm-reverse-proxy-host-allowlist.md)
 > and [d108](../docs/d108-serving-edge-tunnel-only.md); nothing below depends
 > on it.
 
@@ -118,6 +118,22 @@ Roles are named by network position, not protocol role (docs/d088): the
 child, docs/d095). Inside the tunnel protocol itself the ends stay
 "client"/"server" — wire roles, not deployments — and `relay.go`'s byte pump
 is shared verbatim by both nodes.
+
+## A session outlives its carrier (docs/d271)
+
+A carrier is an h2 POST body or a WebSocket; a session is the target's TCP
+connection and the byte stream on top of it, and the two have separate
+lifetimes — a carrier break is not an application's failure. The session's
+wrapper (`resume.go`) holds a bounded replay ring and an acknowledged offset,
+parks the peer's read when the carrier dies, re-dials the ladder, and replays
+from where the peer actually got to. The pump above it never learns that any of
+this happened, which is the constraint that keeps the tunnel from growing a
+second TCP inside the first (one reliability state per session, d271).
+
+Two consequences are visible from outside. A stalled carrier looks like a
+stall, not like an EOF. And an end that is _not_ clean says so: `ABORT` carries
+one reason and resets the client's socket, so a truncated stream cannot be
+mistaken for a complete one.
 
 ## Deployment boundary: packages, not launchers
 
