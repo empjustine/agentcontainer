@@ -61,9 +61,13 @@ points at.
 
 `README.md`'s open-items list holds the fields left unset on purpose
 (`requiresNonNullAssistantContent`, `supportsStore`,
-`supportsLongCacheRetention`, `thinking_token_budget`, `scope`, the host
+`supportsLongCacheRetention`, `scope`, the host
 version pin). Do not flip one because a plugin does; each needs its evidence
 (a keyed probe, or a host-version decision) and the README updated with it.
+`thinking_token_budget` left that list the intended way: the vendor's own
+per-family table (`/api/chat-completions#support-per-model`) became the
+evidence, and the field now follows it from `compat.mjs` — re-read that table,
+not a community catalog, when it changes.
 
 ## Nothing is committed
 

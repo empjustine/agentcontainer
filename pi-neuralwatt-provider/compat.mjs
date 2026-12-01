@@ -5,15 +5,15 @@
  * Two kinds live here, and the split is why the file exists:
  *   - `CHAT_COMPAT`, the provider-wide fields: a statement about how the
  *     gateway handles a request, not about a model (the docs' own framing).
- *   - `THINKING_KWARGS`, the ONE per-family request-shaping table, keyed by
- *     `metadata.huggingface_id` rather than by model id because the `nw-*`
- *     rows are tracking aliases that move between models
- *     (/guides/tracking-aliases): a table keyed by id would keep applying one
- *     family's kwarg to whatever the alias points at next.
+ *   - The per-family tables, keyed by `metadata.huggingface_id` rather than
+ *     by model id because the `nw-*` rows are tracking aliases that move
+ *     between models (/guides/tracking-aliases): a table keyed by id would
+ *     keep applying one family's fact to whatever the alias points at next.
+ *     `THINKING_KWARGS` is the reasoning-history one;
+ *     `BUDGET_REJECTING_FAMILIES` is the budget one.
  *
  * Not here on purpose: `supportsReasoningEffort` is per model
- * (`metadata.capabilities.reasoning_effort`, read in merge.mjs), and
- * `thinkingTokenBudgetField` stays unset — see the README's open items.
+ * (`metadata.capabilities.reasoning_effort`, read in merge.mjs).
  */
 
 /**
@@ -87,4 +87,42 @@ export function thinkingKwargsFor(huggingfaceId) {
 	}
 	const kwargs = THINKING_KWARGS[huggingfaceId];
 	return kwargs ? { ...kwargs } : undefined;
+}
+
+/**
+ * The families whose serving build rejects `thinking_token_budget` — the
+ * vendor's own verified table, whose blanket row is the reason the default is
+ * acceptance (/api/chat-completions#support-per-model, "Verified across the
+ * whole catalog on 2026-08-26": `deepseek-v4-flash` (and `-flex`,
+ * `-0731-canary`) and `gemma-4-31b` "Rejected with a `400`", "Every other
+ * model we serve — Accepted"). Support tracks the vLLM build a model runs
+ * on, not the family, so the docs warn to handle the 400 rather than assume
+ * the field: a family that loses support across an image bump surfaces the
+ * provider's explicit error, never a silent no-op.
+ *
+ * The `deepseek-v4-flash` rejecter is not in today's catalog and no source
+ * this folder reads publishes its huggingface id, so only the served
+ * rejection is keyed. If that family returns, re-read the docs table before
+ * trusting the accept-everything-else default.
+ * @type {Readonly<string[]>}
+ */
+const BUDGET_REJECTING_FAMILIES = Object.freeze([
+	"nvidia/Gemma-4-31B-IT-NVFP4",
+]);
+
+/**
+ * The reasoning-budget request field for one family, or undefined when the
+ * family is a documented rejecter or carries no `huggingface_id` to key. The
+ * acceptance default is the vendor's own blanket row, not absence of
+ * evidence.
+ * @param {string|null|undefined} huggingfaceId
+ * @returns {"thinking_token_budget"|undefined}
+ */
+export function thinkingTokenBudgetFieldFor(huggingfaceId) {
+	if (typeof huggingfaceId !== "string") {
+		return;
+	}
+	return BUDGET_REJECTING_FAMILIES.includes(huggingfaceId)
+		? undefined
+		: "thinking_token_budget";
 }

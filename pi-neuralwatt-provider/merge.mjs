@@ -29,9 +29,17 @@
  *     pick keeps working on a model whose distinct levels are fewer: `:high`
  *     on qwen-3.8-27b resolves to `xhigh` through `effort_aliases` instead of
  *     being hidden. `off` is `"none"` unless the model cannot stop reasoning.
+ *   - THE REASONING BUDGET FIELD follows the vendor's per-family rejection
+ *     table (compat.mjs): a reasoning row on an accepting family carries
+ *     `thinkingTokenBudgetField`, so a configured thinking budget reaches
+ *     the wire — gemma-4-31b, the one served rejecter, carries none.
  */
 
-import { CHAT_COMPAT, thinkingKwargsFor } from "./compat.mjs";
+import {
+	CHAT_COMPAT,
+	thinkingKwargsFor,
+	thinkingTokenBudgetFieldFor,
+} from "./compat.mjs";
 
 /** @typedef {import("./sources.mjs").ListingRow} ListingRow */
 /** @typedef {import("./sources.mjs").ListingLimits} ListingLimits */
@@ -273,6 +281,13 @@ function toModel(row, overrides = {}) {
 		return;
 	}
 	const input = toInput(row);
+	// The budget field rides only rows that reason: pi offers thinking levels
+	// (and therefore a configurable budget) on those alone, so a non-reasoning
+	// row would carry a key pi can never send.
+	const budgetField =
+		capabilities.reasoning === true
+			? thinkingTokenBudgetFieldFor(meta.huggingface_id)
+			: undefined;
 	/** @type {ProviderChatModelConfig} */
 	const model = {
 		id: overrides.id ?? row.id,
@@ -290,6 +305,7 @@ function toModel(row, overrides = {}) {
 		compat: {
 			...CHAT_COMPAT,
 			supportsReasoningEffort: capabilities.reasoning_effort === true,
+			...(budgetField ? { thinkingTokenBudgetField: budgetField } : {}),
 		},
 	};
 	if (model.reasoning) {
