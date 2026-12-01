@@ -560,14 +560,25 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		for _, ln := range forwardLns {
 			_ = ln.Close()
 		}
-		go func() { _ = httpSrv.Shutdown(shutdownCtx) }()
+		go func() {
+			if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+				logLine(sevWarn, "[vpn-relay] drain: %v", err)
+			}
+		}()
 		// Hijacked CONNECT sessions are not net/http handlers; the registry
 		// is the real wait (docs/d106).
 		drainLive(&c.live, drainGrace)
 		<-time.After(200 * time.Millisecond)
 		return nil
 	case err := <-serveErr:
+		// The HTTP listener died on its own, so nothing else will close the
+		// forward listeners bound above: leaving them would keep every -L port
+		// bound after this function has returned (an in-process caller meets
+		// it as "address already in use" on the next start).
 		_ = socksLn.Close()
+		for _, ln := range forwardLns {
+			_ = ln.Close()
+		}
 		if errors.Is(err, http.ErrServerClosed) || strings.Contains(err.Error(), "use of closed network connection") {
 			return nil
 		}

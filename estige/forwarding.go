@@ -107,16 +107,21 @@ func parseForwardPort(s string) (uint16, error) {
 
 // bindForwards binds every listener before serving any: half a forward set
 // is a configuration the operator did not ask for, so a failure closes what
-// was opened and refuses startup.
+// was opened and refuses startup. A close that fails is joined into the error:
+// a port left bound would make the operator's retry fail with "address already
+// in use" and hide the bind that actually refused.
 func (c *relayNode) bindForwards(runCtx context.Context, specs []forwardSpec) ([]net.Listener, error) {
 	listeners := make([]net.Listener, 0, len(specs))
 	for _, spec := range specs {
 		ln, err := new(net.ListenConfig).Listen(runCtx, "tcp", spec.listenAddr())
 		if err != nil {
+			rollback := make([]error, 0, len(listeners))
 			for _, opened := range listeners {
-				_ = opened.Close()
+				if closeErr := opened.Close(); closeErr != nil {
+					rollback = append(rollback, fmt.Errorf("close forward %s: %w", opened.Addr(), closeErr))
+				}
 			}
-			return nil, fmt.Errorf("forward %s: %w", spec.listenAddr(), err)
+			return nil, errors.Join(fmt.Errorf("forward %s: %w", spec.listenAddr(), err), errors.Join(rollback...))
 		}
 		listeners = append(listeners, ln)
 		logLine(sevInfo, "[vpn-relay] forward %s -> %s (docs/d144)", spec.listenAddr(), spec.target())
