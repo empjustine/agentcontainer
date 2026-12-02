@@ -11,9 +11,9 @@
  * WHY it exists: the ThinkRail validator checks three things (duplicate ids,
  * dangling links, parent cycles) and is silent about everything else, so the
  * vocabulary drifted unnoticed — seven records carried `type: decision` and
- * `status: implemented` until a reader happened to grep — and the standard's
- * own hand-maintained nesting roster went stale. This file is the part of the
- * contract a human should not have to re-derive with a grep pipeline.
+ * `status: implemented` until a reader happened to grep — and the hand-maintained
+ * nesting roster the contract then kept went stale. This file is the part of
+ * the contract a human should not have to re-derive with a grep pipeline.
  *
  * USAGE: `./node-run.sh docs/spec-check.mjs [root]` — the gate leg in lint.sh.
  * Exit 0 clean, 1 findings, 2 cannot read the tree. Findings are plain lines on

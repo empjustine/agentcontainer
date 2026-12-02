@@ -97,7 +97,7 @@ agentcontainer/
 ├── workload-manager/                    # → the one root-owned workload-side component (README.md = its module node): account, tmpfs home, user unit, identity socket; attestation is its own doc under it, and workload identity/keys belong here, not to persistence (d257, d258); proposed draft, not materialized
 ├── docs/                                # docs tree, typed per docs/spec-graph-standard.md
 │   ├── requirements.md                  # → BRD: what the system must do (id: goal)
-│   ├── spec-graph-standard.md           # → THE frontmatter/nesting contract, plus its Rulings and the gate's finding codes
+│   ├── spec-graph-standard.md           # → this tree's frontmatter and nesting rules: five types, five statuses, placement
 │   ├── spec-check.mjs / tests/          # → the contract's executable half: `./node-run.sh docs/spec-check.mjs`, gated by lint.sh (d140)
 │   ├── architecture.md                  # → systems reference: the copy unit, per-unit lib, root QA sweep
 │   ├── environments-and-variants.md     # → bazzite / a50 / work matrix
@@ -267,7 +267,7 @@ agentcontainer/
 
 ## Documentation index
 
-Docs are **typed and self-describing**: every Markdown file in this tree whose frontmatter carries `id` + `type` is a node in the spec graph, shaped by [docs/spec-graph-standard.md](docs/spec-graph-standard.md) (adopted in [docs/d111](docs/d111-spec-graph-standard-alignment.md)) and **enforced mechanically** by [docs/spec-check.mjs](docs/spec-check.mjs) in `./lint.sh`'s `spec graph` leg (docs/d140) — the standard's _Rulings_ section decides what it once left to implication.
+Docs are **typed and self-describing**: every Markdown file in this tree whose frontmatter carries `id` + `type` is a node in the spec graph, shaped by [docs/spec-graph-standard.md](docs/spec-graph-standard.md) (adopted in [docs/d111](docs/d111-spec-graph-standard-alignment.md)) and **enforced mechanically** by [docs/spec-check.mjs](docs/spec-check.mjs) in `./lint.sh`'s `spec graph` leg (docs/d140) — the standard's _Settled points_ section decides what it once left to implication.
 
 **This index describes the patterns, not the inventory.** Each entry's frontmatter already carries `id`, `type`, `status`, `parent` and its links, and the body says what it covers — so a specific answer is one search away (`grep -l '^status: active' docs/d127*.md`, `rg 'egress policy' docs/`, or the spec tools). Enumerating 130+ docs here only guaranteed this file was edited on nearly every doc landing, and drifted from the graph besides. Read the pattern, then search.
 

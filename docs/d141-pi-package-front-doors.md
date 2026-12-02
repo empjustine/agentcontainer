@@ -14,9 +14,10 @@ tags: [docs, spec-graph, nesting, pi-extensions]
 ## Problem
 
 Seven `pi-*` package folders existed with no node in the graph, and that was a
-decision rather than an oversight: the standard's Rulings said a node-less folder
-is legal and named these packages as the example ("installed by path, documented
-in prose"), and d125's Placement section decided the same for the newest one.
+decision rather than an oversight: the standard's Settled points said a
+node-less folder is legal and named these packages as the example ("installed by
+path, documented in prose"), and d125's Placement section decided the same for
+the newest one.
 
 The decision priced the family's prose and never weighed the graph. Each folder
 owns a real contract — an `index.ts` the pi host loads, in four of them a
