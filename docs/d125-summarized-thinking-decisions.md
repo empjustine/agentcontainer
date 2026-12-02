@@ -13,9 +13,11 @@ tags: ["pi-extensions", "reasoning", "cache", "sessions", "thinkrail"]
 
 ## Status
 
-Decisions taken; **nothing implemented**. The package folder exists with
-documentation only (`../pi-summarized-thinking/`), and the build order is its
-`TODO.md`. This record is the decision log for that extension: the design note
+Decisions taken; the dependency-free core is implemented
+(`../pi-summarized-thinking/summarize-turn.mjs` with its fixture tests) and
+nothing else is. The package folder carries that core plus documentation, and the
+build order is its `TODO.md`. This record is the decision log for that extension:
+the design note
 `../pi-summarized-thinking/summarized-thinking.md` holds the reasoning and the reversals,
 and this record holds the decisions a build must not quietly re-litigate.
 

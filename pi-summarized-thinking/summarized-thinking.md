@@ -109,6 +109,6 @@ something this extension manages and becomes something it cannot express.
 
 ## Status
 
-Design only — nothing implemented. `TODO.md` owns the
-build order, led by the regression test that keeps it honest: a turn with the
-extension on and off must produce byte-identical `llmMessages`.
+Design settled, dependency-free core built (`summarize-turn.mjs`), extension not.
+`TODO.md` owns the build order, led by the regression test that keeps it honest: a
+turn with the extension on and off must produce byte-identical `llmMessages`.

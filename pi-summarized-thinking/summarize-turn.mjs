@@ -1,0 +1,377 @@
+/**
+ * @fileoverview summarize-turn.mjs — the extension's dependency-free core: one
+ * completed turn of a pi session in, the prompt that describes it and the
+ * summary that comes back out.
+ *
+ * WHY this file imports nothing: `TODO.md` §1 and §5 both hang off it. The
+ * in-chat entry (`index.mjs`) and the sidecar/backfill CLI are two deliveries
+ * over this one core, and the sidecar must run without pi's extension runtime —
+ * a model call is data here (`options.complete` is supplied by the caller), so
+ * the tests exercise the whole file with fixtures and no provider.
+ *
+ * WHY it reads session ENTRIES rather than the `turn_end` event: an event only
+ * exists while a turn is live, and the backfill has sessions on disk. The event
+ * fields the core cannot derive — the turn's outcome — arrive through
+ * `options.outcome`, and a completed turn is the default.
+ *
+ * The rules this file implements are `../docs/d125-summarized-thinking-decisions.md`'s
+ * and `AGENTS.md`': one call per completed turn, write-once by
+ * `coveredEntryIds`, nothing enters the model context. What is deliberately
+ * absent is the model call, the model chain, and the entry append — the
+ * extension owns those (`README.md` → "How it works").
+ */
+
+/**
+ * The `customType` a summary is persisted under. It is the join key between the
+ * writer, the renderer and the write-once scan, so it is exported rather than
+ * spelled in three places.
+ */
+export const REASONING_SUMMARY_CUSTOM_TYPE = "reasoning-summary";
+
+/**
+ * The builtin configuration (`README.md` → "Configuration"), as data: env and
+ * `.pi/summarized-reasoning.json` override these, and the precedence lives with
+ * the caller, not here.
+ *
+ * `groundingChars` bounds the request snippet the summary is grounded by,
+ * `minChars` is the floor below which a turn is already its own summary (a
+ * trivial turn earns no card), `maxSummaryTokens` bounds the answer, and
+ * `toolResultChars` bounds one ledger line.
+ * @type {{readonly groundingChars: number, readonly minChars: number, readonly maxSummaryTokens: number, readonly toolResultChars: number}}
+ */
+export const SUMMARY_DEFAULTS = Object.freeze({
+	groundingChars: 1200,
+	minChars: 200,
+	maxSummaryTokens: 250,
+	toolResultChars: 400,
+});
+
+/**
+ * The shapes this file reads, declared here rather than imported from
+ * `@earendil-works/pi-*`: the folder's test run has no pi in it (TODO.md §1),
+ * and a copy unit carries the types it uses (docs/d113). They are the host's
+ * persisted session shape as published in
+ * `pi-coding-agent/dist/core/session-manager.d.ts` (`SessionEntry`) and
+ * `pi-ai/dist/types.d.ts` (`AssistantMessage`, `ToolResultMessage`, `UserMessage`),
+ * narrowed to the fields a summary is built from.
+ *
+ * @typedef {object} ThinkingContent
+ * @property {"thinking"} type
+ * @property {string} thinking
+ *
+ * @typedef {object} TextContent
+ * @property {"text"} type
+ * @property {string} text
+ *
+ * @typedef {object} ToolCall
+ * @property {"toolCall"} type
+ * @property {string} id
+ * @property {string} name
+ * @property {Record<string, unknown>} arguments
+ *
+ * @typedef {object} UserMessage
+ * @property {"user"} role
+ * @property {string | Array<{type: string, text?: string}>} content
+ *
+ * @typedef {object} AssistantMessage
+ * @property {"assistant"} role
+ * @property {Array<ThinkingContent | TextContent | ToolCall>} content
+ *
+ * @typedef {object} ToolResultMessage
+ * @property {"toolResult"} role
+ * @property {string} toolCallId
+ * @property {string} toolName
+ * @property {Array<TextContent | {type: string}>} content
+ * @property {boolean} isError
+ *
+ * A session entry: every entry carries `id`, which is what `coveredEntryIds`
+ * records.
+ * @typedef {object} MessageEntry
+ * @property {"message"} type
+ * @property {string} id
+ * @property {UserMessage | AssistantMessage | ToolResultMessage} message
+ *
+ * @typedef {object} CustomEntry
+ * @property {"custom"} type
+ * @property {string} id
+ * @property {string} customType
+ * @property {{coveredEntryIds?: string[]} | undefined} [data]
+ *
+ * @typedef {MessageEntry | CustomEntry | {type: string, id: string}} SessionEntry
+ */
+
+/**
+ * What the caller must supply. `complete` is the only impure edge: it receives
+ * the finished prompt, and the caller owns the model, the key, the abort signal
+ * and the timeout (`AGENTS.md` → "Cheap and bounded"). A rejection is the
+ * caller's to log and swallow — a failed summary is a missing card, never a
+ * failed turn — which is why this file never catches it.
+ *
+ * @typedef {object} SummarizeTurnOptions
+ * @property {(prompt: string, request: {maxTokens: number}) => Promise<string>} complete
+ * @property {string} model the resolved model id, recorded in the entry so a
+ *   card says what produced it
+ * @property {"completed" | "aborted" | "error"} [outcome] the turn's outcome
+ *   from the boundary event; an aborted or failed turn earns no summary.
+ *   Defaults to `"completed"`, which is what a backfill over stored sessions
+ *   means.
+ * @property {number} [groundingChars]
+ * @property {number} [minChars]
+ * @property {number} [maxSummaryTokens]
+ * @property {number} [toolResultChars]
+ * @property {string[]} [coveredEntryIds] ids already summarized by an earlier
+ *   entry; supplied by the caller, which owns the session scan
+ */
+
+/**
+ * One turn's material, gathered off the branch.
+ * @typedef {object} Turn
+ * @property {string[]} entryIds every entry id the turn covers, in order
+ * @property {string} grounding the request text, truncated to `groundingChars`
+ * @property {string} thinking each assistant message's thinking, in order
+ * @property {string[]} ledger one line per tool call, matched with its result
+ */
+
+/**
+ * The key an argument is named by, most specific first. A ledger line exists so
+ * a reader can follow a turn without the transcript, and for the tools the fleet
+ * runs the subject of a call is one of these (`read`'s `path`, `bash`'s
+ * `command`, `grep`'s `pattern`). Nothing else is guessed: an argument set with
+ * none of these keys is rendered as its JSON, which is honest and stays
+ * deterministic.
+ * @type {readonly string[]}
+ */
+const KEY_ARGUMENT_NAMES = Object.freeze(["path", "file_path", "command", "pattern", "query", "url", "task", "prompt"]);
+
+/**
+ * Truncate to `limit` characters, marking the cut so a reader can tell a short
+ * result from a clipped one.
+ * @param {string} text
+ * @param {number} limit
+ * @returns {string}
+ */
+function truncate(text, limit) {
+	if (text.length <= limit) {
+		return text;
+	}
+	return `${text.slice(0, limit).trimEnd()}…`;
+}
+
+/**
+ * One message's text, whichever shape its content arrived in (a plain string,
+ * or pi's content-block array; image blocks carry no text and are skipped).
+ * @param {UserMessage["content"]} content
+ * @returns {string}
+ */
+function messageText(content) {
+	if (typeof content === "string") {
+		return content;
+	}
+	return content
+		.map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))
+		.filter((text) => text !== "")
+		.join("\n");
+}
+
+/**
+ * The ledger line for one call: its name, the argument that names its subject,
+ * and the start of the result.
+ * @param {ToolCall} call
+ * @param {ToolResultMessage | undefined} result
+ * @param {number} resultChars
+ * @returns {string}
+ */
+function ledgerLine(call, result, resultChars) {
+	const key = KEY_ARGUMENT_NAMES.find((name) => typeof call.arguments[name] === "string");
+	const subject = key === undefined ? JSON.stringify(call.arguments) : String(call.arguments[key]);
+	const answer =
+		result === undefined
+			? "(no result recorded)"
+			: `${result.isError ? "error" : "ok"}: ${truncate(messageText(result.content), resultChars) || "(empty)"}`;
+	return `- ${call.name}(${truncate(subject, 120)}) → ${answer}`;
+}
+
+/**
+ * The message an entry carries, or undefined for the entry kinds that carry none.
+ * pi's `SessionEntry` union narrows on its literal `type`; this file's copy of it
+ * keeps a catch-all member so a host entry kind added later does not break the
+ * type check, which costs the narrowing one documented cast.
+ * @param {SessionEntry} entry
+ * @returns {UserMessage | AssistantMessage | ToolResultMessage | undefined}
+ */
+function entryMessage(entry) {
+	return entry.type === "message" ? /** @type {MessageEntry} */ (entry).message : undefined;
+}
+
+/**
+ * Walk the branch from the last user message and collect that turn's material.
+ * The last user message is the boundary because pi's per-turn reasoning starts
+ * there — everything after it belongs to this turn, and everything before it is
+ * an earlier turn that has (or has not) its own card.
+ *
+ * The id list spans every entry of the turn, the user message included: it is
+ * the write-once key, so a reload, a retry or a toggle that re-derives the same
+ * turn collides instead of summarizing it twice.
+ *
+ * @param {SessionEntry[]} entries
+ * @param {{groundingChars: number, toolResultChars: number}} limits
+ * @returns {Turn | null} null when the branch has no user message at all
+ */
+function collectTurn(entries, limits) {
+	let start = -1;
+	for (let index = entries.length - 1; index >= 0; index -= 1) {
+		const entry = entries[index];
+		if (entry !== undefined && entryMessage(entry)?.role === "user") {
+			start = index;
+			break;
+		}
+	}
+	if (start === -1) {
+		return null;
+	}
+
+	const turnEntries = entries.slice(start);
+	/** @type {string[]} */
+	const entryIds = [];
+	const thinking = [];
+	const thinkingParts = [];
+	const calls = [];
+	/** @type {Map<string, ToolResultMessage>} */
+	const resultsByCallId = new Map();
+	let grounding = "";
+
+	for (const entry of turnEntries) {
+		entryIds.push(entry.id);
+		const message = entryMessage(entry);
+		if (message === undefined) {
+			continue;
+		}
+
+		if (message.role === "user") {
+			grounding = messageText(message.content);
+			continue;
+		}
+		if (message.role === "toolResult") {
+			resultsByCallId.set(message.toolCallId, message);
+			continue;
+		}
+		for (const block of message.content) {
+			if (block.type === "thinking") {
+				const text = block.thinking.trim();
+				if (text !== "") {
+					thinkingParts.push(text);
+				}
+			} else if (block.type === "toolCall") {
+				calls.push(block);
+			}
+		}
+	}
+
+	thinking.push(...thinkingParts);
+	const ledger = calls.map((call) => ledgerLine(call, resultsByCallId.get(call.id), limits.toolResultChars));
+	return {
+		entryIds,
+		grounding: truncate(grounding.trim(), limits.groundingChars),
+		thinking: thinking.join("\n\n"),
+		ledger,
+	};
+}
+
+/**
+ * Is every entry of this turn already covered by a summary on the branch? The
+ * check is deliberately conservative: any overlap means the turn was summarized
+ * before (or grew out of one), and a summary is never regenerated —
+ * `AGENTS.md`'s write-once rule.
+ * @param {SessionEntry[]} entries
+ * @param {string[]} turnEntryIds
+ * @returns {boolean}
+ */
+function alreadyCovered(entries, turnEntryIds) {
+	const covered = new Set();
+	for (const entry of entries) {
+		if (entry.type !== "custom" || !("customType" in entry) || entry.customType !== REASONING_SUMMARY_CUSTOM_TYPE) {
+			continue;
+		}
+		const ids = entry.data?.coveredEntryIds;
+		if (!Array.isArray(ids)) {
+			continue;
+		}
+		for (const id of ids) {
+			covered.add(id);
+		}
+	}
+	return turnEntryIds.some((id) => covered.has(id));
+}
+
+/**
+ * The prompt one summarizer call receives: the request that opened the turn (for
+ * grounding only), the reasoning, and the ledger. The answer text is left out on
+ * purpose — it is the message right above the card in the transcript, so
+ * restating it spends tokens on what the reader already has.
+ * @param {Turn} turn
+ * @returns {string}
+ */
+function buildSummaryPrompt(turn) {
+	const sections = [
+		"Summarize this completed agent turn for a person auditing the transcript.",
+		"Say what it thought, what it did and what it concluded, in prose: no preamble,",
+		"no headings, no bullet lists, and do not restate the request. Three short",
+		"paragraphs at most.",
+		"",
+		"<request>",
+		turn.grounding,
+		"</request>",
+		"",
+		"<reasoning>",
+		turn.thinking,
+		"</reasoning>",
+	];
+	if (turn.ledger.length > 0) {
+		sections.push("", "<tools>", ...turn.ledger, "</tools>");
+	}
+	return sections.join("\n");
+}
+
+/**
+ * Summarize the branch's last completed turn, or return null when there is
+ * nothing to summarize — no turn, an aborted or failed turn, a trivial one, or a
+ * turn already covered by an earlier summary. Null is the ordinary "no card"
+ * answer; only a rejected `complete` is an error.
+ *
+ * @param {SessionEntry[]} entries the branch in session order, oldest first
+ * @param {SummarizeTurnOptions} options
+ * @returns {Promise<{summary: string, coveredEntryIds: string[], model: string} | null>}
+ */
+export async function summarizeTurn(entries, options) {
+	const { complete, model, outcome = "completed" } = options;
+	if (outcome !== "completed") {
+		return null;
+	}
+
+	const limits = {
+		groundingChars: options.groundingChars ?? SUMMARY_DEFAULTS.groundingChars,
+		toolResultChars: options.toolResultChars ?? SUMMARY_DEFAULTS.toolResultChars,
+	};
+	const turn = collectTurn(entries, limits);
+	if (turn === null) {
+		return null;
+	}
+
+	const materialChars = turn.thinking.length + turn.ledger.join("\n").length;
+	const minChars = options.minChars ?? SUMMARY_DEFAULTS.minChars;
+	if (materialChars < minChars) {
+		return null;
+	}
+	if (alreadyCovered(entries, turn.entryIds)) {
+		return null;
+	}
+
+	const summary = (
+		await complete(buildSummaryPrompt(turn), { maxTokens: options.maxSummaryTokens ?? SUMMARY_DEFAULTS.maxSummaryTokens })
+	).trim();
+	if (summary === "") {
+		return null;
+	}
+
+	return { summary, coveredEntryIds: turn.entryIds, model };
+}

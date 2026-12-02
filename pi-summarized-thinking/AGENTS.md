@@ -89,6 +89,5 @@ not advisory. If a change here needs one of them reversed, the record is edited
 first (or amended), with the reason — the folder docs and the note follow it, not
 the other way around.
 
-Nothing is implemented yet — this folder is the design of record, so a change
-that adds code also updates `README.md`'s "Where the summary goes" and `TODO.md`
-in the same pass.
+The core is implemented and the extension is not — a change that adds code also
+updates `README.md`'s "Where the summary goes" and `TODO.md` in the same pass.

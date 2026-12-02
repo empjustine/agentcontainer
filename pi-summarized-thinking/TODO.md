@@ -1,7 +1,8 @@
 # TODO — pi-summarized-thinking
 
-Open items, in the order they can be worked. Nothing is implemented: the package
-is a skeleton validated against pi and ThinkRail source, not a running extension.
+Open items, in the order they can be worked. Item 1 is implemented
+(`summarize-turn.mjs` and its tests, with no pi in the run); everything else is
+open, so the package is not a running extension.
 The design rationale is [`summarized-thinking.md`](summarized-thinking.md),
 the decisions are [`../docs/d125-summarized-thinking-decisions.md`](../docs/d125-summarized-thinking-decisions.md)
 (settled — an item below that needs one of them changed says so), and the
@@ -20,6 +21,13 @@ already a summary of an older one.
 
 Settled: one call per turn, `coveredEntryIds` for write-once, the entry shape
 `{ turnId, coveredEntryIds, summary, model }`.
+
+**Done.** `summarize-turn.mjs` is the core and `tests/summarize-turn.test.mjs`
+walks the four fixture turns with a `complete` stub — no provider, no pi import,
+`node --test` from the folder. Two points the item left open are settled in the
+code: the turn window starts at the last `user` entry and `coveredEntryIds` spans
+every entry in it, and a truncation is always marked (`…`), so a clipped result
+cannot read as a short one.
 
 ## 2. The extension itself
 

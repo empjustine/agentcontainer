@@ -23,9 +23,10 @@ the decisions a build must not re-litigate are
 the pi/ThinkRail contracts it rests on (with the symbols to check them against) are
 in [`FINDINGS.md`](FINDINGS.md). The opposite audience — compression the model
 reads, which this package refuses — has its verified contracts in
-[`model-facing-compaction.md`](model-facing-compaction.md). Nothing is
-implemented yet — `TODO.md` owns the build order and `AGENTS.md` the folder
-rules.
+[`model-facing-compaction.md`](model-facing-compaction.md). The dependency-free
+core (`summarize-turn.mjs`) and its fixture tests exist; the extension, the web
+row and the sidecar do not — `TODO.md` owns the build order and `AGENTS.md` the
+folder rules.
 
 ## What it is not
 
