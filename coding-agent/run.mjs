@@ -192,8 +192,8 @@ const providerBaseUrlEnv = Object.freeze(
 
 /**
  * The names forwarded INTO the sandbox: every provider key with its base-url
- * sibling above, the pi packages' own catalog override, the Hugging Face token,
- * and the proxy routing below.
+ * sibling above, the docs pin below, the Hugging Face token, and the proxy
+ * routing following it.
  *
  * The proxy vars are routing, not secrets (docs/d074): forwarded so the image's
  * NODE_USE_ENV_PROXY=1 has something to honor — node's native fetch/http proxy
@@ -215,6 +215,12 @@ export const vaultEnv = [
 	...providerKeyEnv,
 	...providerBaseUrlEnv,
 	"HF_TOKEN",
+	// pi-cline-pass-provider reads this at RUNTIME (sources.mjs), not at
+	// generation time: it pins the docs table on a host where
+	// raw.githubusercontent.com is unreachable, and the pin is only useful if
+	// the sandboxed extension can see it. The pinned file itself arrives
+	// through the DIRECTORY mounts.
+	"CLINE_PASS_MDX",
 	"HTTP_PROXY",
 	"HTTPS_PROXY",
 	"NO_PROXY",
