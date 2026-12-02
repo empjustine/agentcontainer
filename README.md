@@ -47,12 +47,14 @@ pinned node; the command line comes from the folder's own `package.json`).
 That holds because a folder has to survive being copied out of this tree on its own
 (docs/architecture.md), and a root sequencer would make every folder
 reference a parent that is absent from the copy. `./lint.sh`,
-`./check-types.sh`, `./test.sh` and `./vm-bench.sh` are the repo-wide **QA
-sweep**: the maintainer's view across units, which no unit imports. The first
-three are offline by contract — they read the working tree and fetch no subject
-data; `./freshness.sh` is the fourth and the only one that touches the network,
-because "is this committed cache still what upstream serves?" cannot be answered
-offline ([docs/d122](docs/d122-data-freshness-gate.md)). `./dev-tools.sh` is
+`./check-types.sh`, `./unit.sh`, `./test.sh` and `./vm-bench.sh` are the
+repo-wide **QA sweep**: the maintainer's view across units, which no unit
+imports. `./unit.sh` is the cheap loop (stops at the first red test, docs/d279);
+`./test.sh` is the census (every leg, one TAP stream, all failures listed).
+Every one of them but `./freshness.sh` is offline by contract — they read the
+working tree and fetch no subject data; `./freshness.sh` is the QA gate that
+touches the network, because "is this committed cache still what upstream
+serves?" cannot be answered offline ([docs/d122](docs/d122-data-freshness-gate.md)). `./dev-tools.sh` is
 not a sweep but the **dev host's one-command toolchain install** behind the
 first two: one pin table, mise on a dev host, the host's own binaries on
 Termux/mise-less hosts, nothing installed at all under
@@ -88,7 +90,7 @@ cloud relay moved to estige.
 agentcontainer/
 ├── node-run.sh / npm-run.sh             # → THE interpreter runners (d138): one copy each, and THE way to start a unit — `./node-run.sh <entry> [args]`, `./npm-run.sh <unit> <script>` — no per-folder copies and no per-entry shims (the pin is one edit)
 ├── log.sh / npm-tools.sh / dev-tools.sh # → operator-level shell, never imported by a unit: structured logger · on-demand npm devDependency install (d107) · the dev-host toolchain bootstrap, one pin table + mise-or-host acquisition (d139); `./dev-tools.sh` installs the profile
-├── lint.sh / check-types.sh / test.sh / vm-bench.sh# → the repo-wide QA sweep (d113): shellcheck+jq+oxfmt+biome+oxlint+knip+ruff+ty, golangci-lint and sbex's Java static analysis (d219) gates, the spec-graph contract (d140), tsc, and every unit's tests (test.sh globs `<unit>/tests/` and runs estige's Go suite explicitly, d123) — driven from the root because no unit imports them (the sweep owns no test of its own)
+├── lint.sh / check-types.sh / unit.sh / test.sh / vm-bench.sh# → the repo-wide QA sweep (d113): shellcheck+jq+oxfmt+biome+oxlint+knip+ruff+ty, golangci-lint and sbex's Java static analysis (d219) gates, the spec-graph contract (d140), tsc, and every unit's tests (test.sh globs `<unit>/tests/` and runs estige's Go suite explicitly, d123; unit.sh is the fast half, d279) — driven from the root because no unit imports them (the sweep owns no test of its own)
 ├── freshness.sh                         # → the QA sweep's one NETWORK gate (d122): every pi-* `generate --check` + the offline HF manifest audit, so a stale committed cache fails a gate instead of a review; key-gated listings skip loudly, run it via ./vault/environment.sh to include them
 ├── cleanup/                             # → tree-agnostic reproducible-artifact cleanup (README.md = its module node): one script per type, dry-run default, three git guards; own lib/ + tests/, git-gc.sh outside run-all.sh
 ├── androidfied-bazzite/                 # → workload isolation as Android-style profiles on the Fedora Atomic hosts (README.md = its module node): empty non-wheel profile accounts running ephemeral container or VM workloads as user units, a small per-user tmpfs home, and no persistence until a secret is issued against the workload's identity gives it one (then a bucket and a slow view) — isolation here, persistence there as a capability, nothing ambient, and no privileged capability in a workload, one root-owned manager as the whole host side (d252, d256, d258); draft — helpers not yet implemented, what blocks ranked in OPEN-POINTS.md
