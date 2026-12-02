@@ -177,7 +177,7 @@ thing without a hand-maintained table.
 | `architecture-design`   | spans the repository or crosses module boundaries: the map, the shared rules, prior art, system-wide decisions                | `docs/architecture.md`, `docs/environments-and-variants.md`, prior-art and audit docs, the d0XX records that change the layout or a shared contract                                                |
 | `module-design`         | confined to one runner folder or one module (`coding-agent/`, `estige/`, `git/`, `llm-local-inference/`, or a `pi-*` package) | each module's `README.md` + `DESIGN.md`, a `pi-*` package's `README.md`, the module-scoped decision records                                                                                        |
 | `submodule-design`      | a directory-level subsystem inside a package                                                                                  | `estige/CI.md`, `llm-local-inference/CACHE-DESIGN.md`                                                                                                                                              |
-| `task-spec`             | one piece of work with acceptance criteria                                                                                    | temporary by definition — the ThinkRail tools write them to `.thinkrail/context/TASK-*.md` and the work's landing removes them. Nothing durable belongs here; a finished decision becomes a record |
+| `task-spec`             | one piece of work with acceptance criteria                                                                                    | temporary by definition — created at `.thinkrail/context/TASK-*.md`, landed as `status: done` and never deleted (the file is the reader's account of what the work did). Nothing durable belongs here; a finished decision becomes a record |
 
 Choosing between the first two is the only judgement call: **would the decision
 still hold if the module were deleted?** Yes → `architecture-design`. No →
@@ -237,13 +237,14 @@ Rules that keep the value parseable:
 Two locations are indexed but sit outside the docs tree, and both are
 load-bearing rather than incidental:
 
-- **`.thinkrail/context/TASK-*.md`** are genuine `task-spec` nodes: the graph
-  tools index them, `spec_grep` finds them, and that is intended — they are the
-  work-in-flight layer. They stand outside the durable tree (some carry
+- **`.thinkrail/context/TASK-*.md`** are genuine `task-spec` nodes — the
+  work-in-flight layer, standing outside the durable tree. Some carry
   `parent: architecture` because the session that started them wrote it; no
-  archive of the tree depends on that edge) and they disappear when the work
-  lands. A checkout without the tooling has no such folder: skip it rather than
-  treating those files as docs, which is why the checks below exclude it.
+  archive of the tree depends on that edge. Landing the work retires a
+  task-spec with `status: done` and leaves the file in place: it is the account
+  of what the work did, so it is never deleted (d278). A checkout without the
+  tooling has no such folder: skip it rather than treating those files as docs,
+  which is why the checks below exclude it.
 - **`.agents/skills/SPEC.md`** is the one vendored node. It keeps `id` + `type`
   and deliberately has no `parent`: the package nodes it belongs to
   (`module-thinkrail-workflow`, `module-spec-graph`) ship with the workflow
@@ -306,6 +307,9 @@ Three constraints bind the placement, and the first one decides:
   a body `## Status` line naming the successor.
 - Finishing an investigation → `status: done`; move it to `docs/archive/` if
   nothing points at its path.
+- Landing the work a `task-spec` describes → `status: done`, file left where it
+  is. Retired, never deleted: the durable part has already moved into the owning
+  spec, and the task-spec remains the account of how the work went.
 - Renaming a file → keep the `id`, retarget every reference (grep the id, not
   the path), and leave the old spelling out of the tree entirely.
 - Retiring a module → `status: deprecated` on its docs; do not delete them
