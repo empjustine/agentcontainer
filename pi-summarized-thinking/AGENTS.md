@@ -40,21 +40,27 @@ needs to be hidden.
 ## Cheap and bounded
 
 One call per turn that generated something — an abort over real work counts, a
-turn cut to nothing does not. A small `maxTokens`, temperature 0, reasoning off,
-an abort signal, and a timeout. A failed summary is a missing card — never a
-failed turn, never a retry loop, never a fallback to the session's own model
-(that silently bills the reasoning model at full price).
+turn cut to nothing does not. Temperature 0, reasoning off, an abort signal, and
+a timeout. A failed summary is a missing card — never a failed turn, never a
+retry loop, never a fallback to the session's own model (that silently bills the
+reasoning model at full price).
 
-What is deliberately NOT bounded is the reasoning input: the turn's thinking goes
-into the prompt whole, because it is what the summary exists to abridge.
-`grounding_chars` and `tool_result_chars` bound the snippet and the ledger, which
-are grounding, not reasoning.
+**No token budget, in either direction.** Nothing in this repository can count a
+token: pi-ai ships no tokenizer, and its `maxTokens` is a request field a
+provider's tokenizer enforces, so a number would be a bound asked for and never
+checked. The reasoning input therefore goes into the prompt whole (it is what the
+summary exists to abridge), and the output is bounded by the prompt's "three
+short paragraphs at most" plus the anti-expansion guard — a card no shorter than
+the material it stands in for is not written at all
+(`../docs/d125-summarized-thinking-decisions.md`).
 
-The summarizer's own reasoning is the one budget left open. A small cheap model
-can need more thinking than the model that wrote the turn, so `reasoning off` is
-a pairing with the 250-token card budget, not a principle: turning reasoning on
-without paying for it in `maxSummaryTokens` truncates the card. That pairing is
-recorded as open in `../docs/d125-summarized-thinking-decisions.md`.
+`grounding_chars` and `tool_result_chars` are not exceptions: they bound the
+grounding snippet and one ledger line, which are inputs the summary quotes, not
+reasoning it compresses.
+
+The summarizer's own reasoning is held down by `reasoning off` alone. A small
+cheap model can need more thinking than the model that wrote the turn, and no
+measurement here can tell whether it did.
 
 ## The model chain is data, in one place
 

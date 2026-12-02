@@ -32,6 +32,13 @@ code: the turn window starts at the last `user` entry and `coveredEntryIds` span
 every entry in it, and a truncation is always marked (`…`), so a clipped result
 cannot read as a short one.
 
+The answer's length is settled the same way — by what this repository can measure.
+No token budget exists (nothing here can count tokens; pi-ai's `maxTokens` is a
+bound the provider applies, never one this side checks), so the guard is the
+output's own length in characters: an answer no shorter than the turn's reasoning
+plus tool ledger earns no card at all, because the transcript already holds text
+that short one fold away. See `../docs/d125-summarized-thinking-decisions.md`.
+
 ## 2. The extension itself — deprecated
 
 **Do not build.** A summary card inside the pi-coding-agent TUI reads worse than

@@ -123,12 +123,22 @@ prompt every turn.
 
 ### The summarizer is a `complete()` call, not an agent turn
 
-It runs outside the agent loop: one model call with reasoning **off**, a small
-`maxTokens`, temperature 0, an abort signal and a timeout. Nothing about it
-surfaces as the session's thinking, no tool is available to it, and a failure is a
-missing card rather than a failed turn — never a retry loop, and never a fallback
-to the session's own model (that would silently bill the reasoning model at full
-price).
+It runs outside the agent loop: one model call with reasoning **off**,
+temperature 0, an abort signal and a timeout. Nothing about it surfaces as the
+session's thinking, no tool is available to it, and a failure is a missing card
+rather than a failed turn — never a retry loop, and never a fallback to the
+session's own model (that would silently bill the reasoning model at full price).
+
+**No token budget is requested or enforced, because nothing here can count a
+token.** pi-ai (1.7.0) ships no tokenizer and exports no estimator; its
+`maxTokens` is a request field a provider's own tokenizer applies, so any number
+would be a bound asked for and never checked. The answer is bounded by two things
+this repository can see: the prompt's "three short paragraphs at most", and the
+anti-expansion guard — `summarizeTurn` writes no card when the answer is no
+shorter than the material it would stand in for, measured in characters against
+the turn's reasoning **and** its tool ledger (the same quantity `minChars`
+measures). A card that long is a detour to text the transcript already holds, so
+the honest answer is no card rather than a copy of the turn.
 
 ### The model chain has a fixed order, and the alias rung is tried first
 
@@ -255,11 +265,14 @@ honest, and these cards cannot drift because they are the entries under the
 transcript. The price is part of the settled answer, not a caveat to find later:
 a decision older than the last few cards is out of view, and a caller whose cards
 live in a file must hand them over itself (`options.context`) or its turns are
-summarized without that context. Also open: `maxSummaryTokens` bounds the
-completion, which on a reasoning summarizer bounds its reasoning too — the one
-place a cap on "the work of producing the card" survives. Lifting it (a
-per-provider budget, or no bound at all) is not decided here. `grounding_chars`
-and `tool_result_chars` stay whatever this settles: they bound the grounding
-snippet and the tool ledger, not the reasoning the summary exists to abridge.
-None of them can break the decisions above — that is the point of listing them
-separately.
+summarized without that context.
+
+The token-budget question left open above is closed: there is no
+`maxSummaryTokens`. It was a request field the provider's tokenizer applies, so it
+bounded a completion this side could not measure — and on a reasoning summarizer
+it silently bounded the reasoning too, which is the one cap the no-cap rule
+forbids. What survives as a bound is the anti-expansion guard, in characters, on
+the output. `grounding_chars` and `tool_result_chars` are unrelated to it: they
+bound the grounding snippet and the tool ledger, not the reasoning the summary
+exists to abridge. None of them can break the decisions above — that is the point
+of listing them separately.

@@ -116,19 +116,26 @@ self-registered.
 6. nothing resolves → disable for the session and say so once
 
 Request shape: `getApiKeyAndHeaders(model)` (pi ≥ 0.63; `getApiKey` is gone),
-reasoning **off** (`thinkingLevelMap.off: "none"` on GLM-4.7-Flash), `maxTokens`
-≈ 250, temperature 0, abort signal, timeout. A failed summary is a missing card,
-never a failed turn.
+reasoning **off** (`thinkingLevelMap.off: "none"` on GLM-4.7-Flash), temperature
+0, abort signal, timeout. A failed summary is a missing card, never a failed
+turn.
 
-**No reasoning input is capped.** The turn's thinking text goes into the prompt
-whole: it is exactly what the reader wanted abridged, so a bound on it would cut
-the material and keep the summary.
+**No token budget, in either direction, because nothing here can count a token.**
+pi-ai ships no tokenizer, and its `maxTokens` is a request field a provider's own
+tokenizer enforces — a number we would ask for and could never check. So the
+reasoning input goes into the prompt whole (it is exactly what the reader wanted
+abridged), and the answer is bounded by what the code can measure:
 
-The summarizer's own reasoning is the one budget `reasoning off` holds down, and
-it is held down by the 250-token card budget rather than by principle — a cheap,
-small model may need more thinking than the model that wrote the turn, so
-`maxSummaryTokens` must pay for both if reasoning is ever turned on. Which of the
-two moves is the open question `docs/d125` records.
+- **The prompt asks for "three short paragraphs at most".**
+- **The anti-expansion guard** — `summarizeTurn` returns no card when the answer
+  is no shorter than the material it stands in for. Characters, not tokens,
+  because that is the one length exact on both sides; a card no shorter than the
+  turn's reasoning and ledger is a detour to text the transcript already holds
+  one fold away.
+
+The summarizer's own reasoning is therefore held down by `reasoning off` alone —
+a cheap, small model may need more thinking than the model that wrote the turn,
+and nothing here can bound that either way (`docs/d125`).
 
 ## Commands
 
@@ -194,8 +201,8 @@ short form, and each one is a bill:
 - **Write-once** — a reload, retry or toggle never regenerates a summary.
 - **Reads, never writes** — the rolling context is the branch's earlier cards.
   Nothing is re-derived, re-ordered or re-persisted to build it.
-- **Cheap and bounded** — one call per turn, small `maxTokens`, reasoning off,
-  timeout, abort signal.
+- **Cheap and bounded** — one call per turn, temperature 0, reasoning off,
+  timeout, abort signal; no card when the answer is no shorter than the turn.
 
 ## Layout
 

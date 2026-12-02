@@ -36,8 +36,15 @@ export const REASONING_SUMMARY_CUSTOM_TYPE = "reasoning-summary";
  *
  * `groundingChars` bounds the request snippet the summary is grounded by,
  * `minChars` is the floor below which a turn is already its own summary (a
- * trivial turn earns no card), `maxSummaryTokens` bounds the answer, and
- * `toolResultChars` bounds one ledger line.
+ * trivial turn earns no card), and `toolResultChars` bounds one ledger line.
+ *
+ * WHY there is no token budget here: nothing in this repository can count a
+ * token. pi-ai ships no tokenizer, and its `maxTokens` is a request field a
+ * provider's own tokenizer enforces, so a number here would be a bound we ask
+ * for and cannot check. The output is bounded by the prompt ("three short
+ * paragraphs at most") and by the anti-expansion guard in `summarizeTurn`,
+ * which compares two strings this file holds — characters, the one length that
+ * is exact on both sides.
  *
  * `contextCards` and `contextChars` bound the rolling context: the cards
  * earlier turns already wrote, how many of them and how many characters in
@@ -47,12 +54,14 @@ export const REASONING_SUMMARY_CUSTOM_TYPE = "reasoning-summary";
  * decision, answered as "the last few cards"). WHY cards and not a second
  * digest: they are already on the branch and append-only, so this costs no new
  * store and mutates nothing.
- * @type {{readonly groundingChars: number, readonly minChars: number, readonly maxSummaryTokens: number, readonly toolResultChars: number, readonly contextCards: number, readonly contextChars: number}}
+ * Local rather than exported: the caller overrides these through its own
+ * options, and a second copy of the numbers would be a second place they can
+ * drift. `knip` is the check that keeps it that way until a consumer exists.
+ * @type {{readonly groundingChars: number, readonly minChars: number, readonly toolResultChars: number, readonly contextCards: number, readonly contextChars: number}}
  */
-export const SUMMARY_DEFAULTS = Object.freeze({
+const SUMMARY_DEFAULTS = Object.freeze({
 	groundingChars: 1200,
 	minChars: 200,
-	maxSummaryTokens: 250,
 	toolResultChars: 400,
 	contextCards: 3,
 	contextChars: 1200,
@@ -131,12 +140,11 @@ const MIN_CONTEXT_CARD_CHARS = 40;
  * failed turn — which is why this file never catches it.
  *
  * @typedef {object} SummarizeTurnOptions
- * @property {(prompt: string, request: {maxTokens: number}) => Promise<string>} complete
+ * @property {(prompt: string) => Promise<string>} complete
  * @property {string} model the resolved model id, recorded in the entry so a
  *   card says what produced it
  * @property {number} [groundingChars]
  * @property {number} [minChars]
- * @property {number} [maxSummaryTokens]
  * @property {number} [toolResultChars]
  * @property {number} [contextCards] how many earlier cards the prompt carries;
  *   `0` turns the rolling context off
@@ -461,9 +469,10 @@ function buildSummaryPrompt(turn, context) {
 }
 
 /**
- * Summarize the branch's last turn, or return null when there is nothing to
- * summarize — no turn, a turn that generated less than the floor, or a turn
- * already covered by an earlier summary. Null is the ordinary "no card" answer;
+ * Summarize the branch's last turn, or return null when there is nothing worth
+ * a card — no turn, a turn that generated less than the floor, a turn already
+ * covered by an earlier summary, or an answer that came back no shorter than
+ * the material it would stand in for. Null is the ordinary "no card" answer;
  * only a rejected `complete` is an error.
  *
  * @param {SessionEntry[]} entries the branch in session order, oldest first
@@ -500,13 +509,18 @@ export async function summarizeTurn(entries, options) {
 				turn,
 				rollingContext(entries, turn.startIndex, limits, options.context ?? []),
 			),
-			{
-				maxTokens:
-					options.maxSummaryTokens ?? SUMMARY_DEFAULTS.maxSummaryTokens,
-			},
 		)
 	).trim();
 	if (summary === "") {
+		return null;
+	}
+	// A card no shorter than the material it stands in for costs the reader a
+	// detour: the reasoning and the ledger are already in the transcript, one
+	// fold away. chars, not tokens, because this is the one length both sides
+	// can be measured in (see the defaults' note on why there is no token
+	// budget). The floor above measures the same quantity, so the two agree on
+	// what a turn's material is.
+	if (summary.length >= materialChars) {
 		return null;
 	}
 

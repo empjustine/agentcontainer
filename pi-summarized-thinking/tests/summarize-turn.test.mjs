@@ -13,8 +13,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { REASONING_SUMMARY_CUSTOM_TYPE, summarizeTurn, SUMMARY_DEFAULTS } =
-	await import("../summarize-turn.mjs");
+const { REASONING_SUMMARY_CUSTOM_TYPE, summarizeTurn } = await import(
+	"../summarize-turn.mjs"
+);
 
 /**
  * A user message entry — the boundary a turn is cut at.
@@ -108,15 +109,15 @@ function summaryEntry(id, coveredEntryIds, text = "an earlier card") {
 function recorder(reply = "It read two files, then said what it found.") {
 	/** @type {string[]} */
 	const prompts = [];
-	/** @type {{maxTokens: number}[]} */
-	const requests = [];
-	/** @type {(prompt: string, request: {maxTokens: number}) => Promise<string>} */
-	const complete = async (prompt, request) => {
-		prompts.push(prompt);
-		requests.push(request);
+	/** @type {string[][]} */
+	const argumentCounts = [];
+	/** @type {(...args: unknown[]) => Promise<string>} */
+	const complete = async (...args) => {
+		prompts.push(String(args[0]));
+		argumentCounts.push(args.slice(1).map(String));
 		return reply;
 	};
-	return { prompts, requests, complete };
+	return { prompts, argumentCounts, complete };
 }
 
 const THREE_CALLS = [
@@ -179,7 +180,11 @@ test("the three-call turn: one card, every entry covered, the prompt carries the
 		"a4",
 	]);
 	assert.equal(fake.prompts.length, 1, "one call per turn");
-	assert.equal(fake.requests[0]?.maxTokens, SUMMARY_DEFAULTS.maxSummaryTokens);
+	assert.deepEqual(
+		fake.argumentCounts[0],
+		[],
+		"the prompt is the whole request: a token budget here would be a bound asked of the provider, never one this side checks",
+	);
 
 	const prompt = fake.prompts[0] ?? "";
 	assert.match(
@@ -543,4 +548,43 @@ test("the context budget keeps the newest card and drops what no longer reads", 
 	const prompt = fake.prompts[0] ?? "";
 	assert.match(prompt, /C: z{60}/, "the newest card survives the whole budget");
 	assert.doesNotMatch(prompt, /A: /, "the oldest card is the first to go");
+});
+
+test("a card no shorter than the material it stands in for earns nothing", async () => {
+	const material = 300;
+	const turn = [user("u1", "why?"), assistant("a1", [thinking("t".repeat(material))])];
+
+	const sameLength = recorder("s".repeat(material));
+	assert.equal(
+		await summarizeTurn(turn, { complete: sameLength.complete, model: "m" }),
+		null,
+		"equal length is no abridgement: the card would be a detour to text already in the transcript",
+	);
+
+	const oneLonger = recorder("s".repeat(material + 1));
+	assert.equal(
+		await summarizeTurn(turn, { complete: oneLonger.complete, model: "m" }),
+		null,
+	);
+
+	const oneShorter = recorder("s".repeat(material - 1));
+	assert.ok(
+		await summarizeTurn(turn, { complete: oneShorter.complete, model: "m" }),
+		"one character shorter is still an abridgement",
+	);
+});
+
+test("the guard measures the ledger too, so a tool-heavy turn is not judged by its thinking alone", async () => {
+	const ledgerOnly = [
+		user("u1", "check the gate"),
+		assistant("a1", [call("c1", "bash", { command: "./lint.sh" })]),
+		toolResult({ id: "r1", callId: "c1", toolName: "bash", text: "l".repeat(400) }),
+	];
+	// material = the clipped tool line (400 chars incl. its subject) + nothing of
+	// thinking, so a 300-char card is still shorter than what it replaces.
+	const fake = recorder("s".repeat(300));
+	assert.ok(
+		await summarizeTurn(ledgerOnly, { complete: fake.complete, model: "m" }),
+		"the ledger is part of the material the guard compares against",
+	);
 });
