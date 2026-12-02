@@ -116,9 +116,8 @@ self-registered.
 6. nothing resolves → disable for the session and say so once
 
 Request shape: `getApiKeyAndHeaders(model)` (pi ≥ 0.63; `getApiKey` is gone),
-reasoning **off** (`thinkingLevelMap.off: "none"` on GLM-4.7-Flash), temperature
-0, abort signal, timeout. A failed summary is a missing card, never a failed
-turn.
+no `reasoning` and no `thinkingBudgets` (below), temperature 0, abort signal,
+timeout. A failed summary is a missing card, never a failed turn.
 
 **No token budget, in either direction, because nothing here can count a token.**
 pi-ai ships no tokenizer, and its `maxTokens` is a request field a provider's own
@@ -133,9 +132,14 @@ abridged), and the answer is bounded by what the code can measure:
   turn's reasoning and ledger is a detour to text the transcript already holds
   one fold away.
 
-The summarizer's own reasoning is therefore held down by `reasoning off` alone —
-a cheap, small model may need more thinking than the model that wrote the turn,
-and nothing here can bound that either way (`docs/d125`).
+**No reasoning level is selected, in either direction.** `reasoning` is left
+absent — not `off`, not a level. Forcing a small cheap model not to think is the
+wrong default for a call whose product is fidelity (it may need _more_ thinking
+than the model that wrote the turn), and a named level would smuggle in pi-ai's
+per-level token budgets (1024…16384) — the same unmeasurable number the rule
+above refuses. Absent is not `off` on every wire: where thinking is opt-in
+(Anthropic messages enables it with `budget_tokens`) the summarizer does not
+think, and where the provider has a default, the provider decides (`docs/d125`).
 
 ## Commands
 
@@ -201,8 +205,9 @@ short form, and each one is a bill:
 - **Write-once** — a reload, retry or toggle never regenerates a summary.
 - **Reads, never writes** — the rolling context is the branch's earlier cards.
   Nothing is re-derived, re-ordered or re-persisted to build it.
-- **Cheap and bounded** — one call per turn, temperature 0, reasoning off,
-  timeout, abort signal; no card when the answer is no shorter than the turn.
+- **Cheap and bounded** — one call per turn, temperature 0, no reasoning level
+  selected, timeout, abort signal; no card when the answer is no shorter than the
+  turn.
 
 ## Layout
 

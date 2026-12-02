@@ -40,10 +40,10 @@ needs to be hidden.
 ## Cheap and bounded
 
 One call per turn that generated something — an abort over real work counts, a
-turn cut to nothing does not. Temperature 0, reasoning off, an abort signal, and
-a timeout. A failed summary is a missing card — never a failed turn, never a
-retry loop, never a fallback to the session's own model (that silently bills the
-reasoning model at full price).
+turn cut to nothing does not. Temperature 0, an abort signal, a timeout, and no
+reasoning level (below). A failed summary is a missing card — never a failed
+turn, never a retry loop, never a fallback to the session's own model (that
+silently bills the reasoning model at full price).
 
 **No token budget, in either direction.** Nothing in this repository can count a
 token: pi-ai ships no tokenizer, and its `maxTokens` is a request field a
@@ -58,9 +58,15 @@ the material it stands in for is not written at all
 grounding snippet and one ledger line, which are inputs the summary quotes, not
 reasoning it compresses.
 
-The summarizer's own reasoning is held down by `reasoning off` alone. A small
-cheap model can need more thinking than the model that wrote the turn, and no
-measurement here can tell whether it did.
+**No reasoning level is selected, in either direction.** The request leaves
+`reasoning` **absent** — not `off`, and not a level. Forcing a small cheap model
+not to think is the wrong default for a call whose product is fidelity: it may
+need _more_ thinking than the model that wrote the turn. Naming a level instead
+would smuggle in pi-ai's per-level token budgets (1024…16384), the same
+unmeasurable number the paragraph above refuses. Absent is not `off` on every
+wire, and that asymmetry is honest to state: where thinking is opt-in (Anthropic
+messages enables it with `budget_tokens`) the summarizer does not think, and
+where the provider has a default, the provider decides.
 
 ## The model chain is data, in one place
 

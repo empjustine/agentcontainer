@@ -99,8 +99,8 @@ something this extension manages and becomes something it cannot express.
   only the final answer's card becomes the chain summary. Accepted: folding
   several cards per turn is a _rendering_ problem worth zero tokens, whereas
   rewriting them costs the cache (this note's rule).
-- The summarizer's tokens never surface as thinking: it is a `complete()` call with
-  reasoning off, not an agent turn.
+- The summarizer's tokens never surface as thinking: it is a `complete()` call
+  that selects no reasoning level, not an agent turn.
 - Delivery is a `custom` entry in the in-chat design, so the TUI needed
   `registerEntryRenderer` and ThinkRail one web row. **That delivery is
   deprecated** (docs/d125): built, used, and worse than the thinking it summarized.

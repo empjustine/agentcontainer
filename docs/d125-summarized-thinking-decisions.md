@@ -123,11 +123,23 @@ prompt every turn.
 
 ### The summarizer is a `complete()` call, not an agent turn
 
-It runs outside the agent loop: one model call with reasoning **off**,
-temperature 0, an abort signal and a timeout. Nothing about it surfaces as the
-session's thinking, no tool is available to it, and a failure is a missing card
-rather than a failed turn — never a retry loop, and never a fallback to the
-session's own model (that would silently bill the reasoning model at full price).
+It runs outside the agent loop: one model call with temperature 0, an abort
+signal and a timeout, and **no reasoning level selected** (`reasoning` absent —
+not `"off"`, see below). Nothing about it surfaces as the session's thinking, no
+tool is available to it, and a failure is a missing card rather than a failed
+turn — never a retry loop, and never a fallback to the session's own model (that
+would silently bill the reasoning model at full price).
+
+**`off` was the first shape, and it was wrong in both directions.** The call used
+to pin `reasoning: "off"` (which reached the wire as `effort: "none"` on the
+generated GLM rung); it now sends no level at all. Forcing a small cheap model not
+to think is the wrong default for a call whose product is fidelity — it may need
+_more_ thinking than the model that wrote the turn — and naming any level instead
+would smuggle in pi-ai's own per-level token budgets (1024, 2048, 8192, 16384),
+the unmeasurable number the next paragraph refuses. Absent is not `"off"` on
+every wire, and that asymmetry is the honest statement: where thinking is opt-in
+(Anthropic messages enables it with `budget_tokens`) the summarizer does not
+think, and where the provider carries a default, the provider decides.
 
 **No token budget is requested or enforced, because nothing here can count a
 token.** pi-ai (1.7.0) ships no tokenizer and exports no estimator; its
