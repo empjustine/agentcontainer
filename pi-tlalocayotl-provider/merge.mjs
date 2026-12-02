@@ -53,10 +53,14 @@
 
 /**
  * The compat members a serving side may publish for a reasoning control. A
- * whitelist, not a pass-through: the block is operator-written config, and an
- * unknown key would make pi reject the installed models.json on the next read
- * (its compat schema is closed).
- * @typedef {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} PublishedCompat
+ * whitelist of NAMES, and a shape check on their VALUES: the compat block is
+ * open (an extra member validates fine and pi ignores it), but a
+ * `chatTemplateKwargs` member must be a literal or pi's resolver object whose
+ * `$var` names one of three values — a bare `{omitWhenOff: true}` fails
+ * validation for the WHOLE installed models.json, taking every provider with
+ * it, cloud included (docs/d280).
+ * @typedef {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, PiChatTemplateKwargValue> }} PublishedCompat
+ * @typedef {string | number | boolean | { $var: string, omitWhenOff?: boolean }} PiChatTemplateKwargValue
  */
 
 /**
@@ -274,8 +278,45 @@ export function shapeRow(row) {
 	};
 }
 
+/** pi's three resolver names — the only `$var` values its schema accepts. */
+const PI_CHAT_TEMPLATE_VARS = new Set([
+	"thinking.enabled",
+	"thinking.effort",
+	"thinking.budget",
+]);
+
 /**
- * The published compat block reduced to the members this folder can honour.
+ * One `chatTemplateKwargs` value as pi accepts it, or undefined for a shape pi
+ * would reject. Dropping the bad member keeps the model usable; forwarding it
+ * costs every model in the file.
+ * @param {unknown} value
+ * @returns {PiChatTemplateKwargValue|undefined}
+ */
+function piKwargValue(value) {
+	if (value === null) {
+		return;
+	}
+	const kind = typeof value;
+	if (kind === "string" || kind === "number" || kind === "boolean") {
+		return /** @type {PiChatTemplateKwargValue} */ (value);
+	}
+	if (kind !== "object" || Array.isArray(value)) {
+		return;
+	}
+	const { $var, omitWhenOff } = /** @type {{$var?: unknown, omitWhenOff?: unknown}} */ (
+		value
+	);
+	if (typeof $var !== "string" || !PI_CHAT_TEMPLATE_VARS.has($var)) {
+		return;
+	}
+	return {
+		$var,
+		...(typeof omitWhenOff === "boolean" ? { omitWhenOff } : {}),
+	};
+}
+
+/**
+ * The published compat block reduced to what this folder can honour.
  * @param {unknown} value the raw `meta.llamaswap.compat`
  * @returns {PublishedCompat|undefined} undefined when it publishes none
  */
@@ -296,7 +337,17 @@ function publishedCompat(value) {
 		chatTemplateKwargs !== null &&
 		!Array.isArray(chatTemplateKwargs)
 	) {
-		compat.chatTemplateKwargs = chatTemplateKwargs;
+		/** @type {Record<string, PiChatTemplateKwargValue>} */
+		const kwargs = {};
+		for (const [member, raw] of Object.entries(chatTemplateKwargs)) {
+			const checked = piKwargValue(raw);
+			if (checked !== undefined) {
+				kwargs[member] = checked;
+			}
+		}
+		if (Object.keys(kwargs).length > 0) {
+			compat.chatTemplateKwargs = kwargs;
+		}
 	}
 	return Object.keys(compat).length > 0 ? compat : undefined;
 }

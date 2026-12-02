@@ -498,7 +498,7 @@ test("a published family table wins over the built-in two-state one", () => {
 				thinkingFormat: "chat-template",
 				chatTemplateKwargs: {
 					enable_thinking: { $var: "thinking.enabled" },
-					reasoning_effort: { omitWhenOff: true },
+					reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
 				},
 			},
 		},
@@ -509,7 +509,7 @@ test("a published family table wins over the built-in two-state one", () => {
 	assert.equal(compat.thinkingFormat, "chat-template");
 	assert.deepEqual(compat.chatTemplateKwargs, {
 		enable_thinking: { $var: "thinking.enabled" },
-		reasoning_effort: { omitWhenOff: true },
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
 	});
 	// The transcribed llama.cpp facts stay: the published block only adds or
 	// overrides the reasoning members.
@@ -518,18 +518,37 @@ test("a published family table wins over the built-in two-state one", () => {
 	assert.equal(published.thinkingLevelMap?.xhigh, "xhigh");
 });
 
-test("an unknown published compat member is dropped, not passed through", () => {
-	// The block is operator-written config and pi's compat schema is closed: an
-	// unrecognised key would make the installed models.json unreadable.
+test("a published compat member this folder cannot honour is dropped", () => {
+	// The compat block itself is OPEN — pi ignores a member it does not know —
+	// but a `chatTemplateKwargs` value is not: pi's schema takes a literal or a
+	// resolver object whose `$var` names one of three values, and a bare
+	// `{omitWhenOff: true}` fails validation for the WHOLE installed
+	// models.json, taking every provider with it. So names are filtered and
+	// values are checked (docs/d280).
 	const shaped = shapeRow(
 		row({
 			llamaswap: {
 				reasoning: true,
-				compat: { thinkingFormat: "chat-template", nonsenseKey: true },
+				compat: {
+					thinkingFormat: "chat-template",
+					chatTemplateKwargs: {
+						enable_thinking: { $var: "thinking.enabled" },
+						reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+						preserve_thinking: true,
+						bare_omit: { omitWhenOff: true },
+						unknown_var: { $var: "thinking.something" },
+						junk: "fine",
+					},
+				},
 			},
 		}),
 	);
-	assert.deepEqual(shaped?.compat, { thinkingFormat: "chat-template" });
+	assert.deepEqual(shaped?.compat?.chatTemplateKwargs, {
+		enable_thinking: { $var: "thinking.enabled" },
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+		preserve_thinking: true,
+		junk: "fine",
+	});
 });
 
 test("models are emitted in canonical id order (docs/d050)", () => {

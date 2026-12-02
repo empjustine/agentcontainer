@@ -318,7 +318,19 @@ function publishedEffortMap(id, efforts) {
 		return null;
 	}
 	const name = id.slice(id.lastIndexOf("/") + 1);
-	return THINKING_CANNOT_BE_DISABLED.test(name) ? { ...map, off: null } : map;
+	if (!THINKING_CANNOT_BE_DISABLED.test(name)) {
+		return map;
+	}
+	// Dropping `off` must not leave a map with no rung: pi reads an all-null map
+	// as "reasoning model, zero levels" and clamps every request to `off`, so the
+	// model silently never thinks. A family whose only published value was the
+	// disabling one keeps NO map here rather than an invented rung — this folder
+	// has no ladder fallback, and "no source" is the state the callers already
+	// render (docs/d280).
+	const withoutOff = { ...map, off: null };
+	return Object.values(withoutOff).some((effort) => effort !== null)
+		? withoutOff
+		: null;
 }
 
 /**

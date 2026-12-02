@@ -213,7 +213,18 @@ const THINKING_CANNOT_BE_DISABLED = /^glm-5\.[34]/;
 function publishedEffortMap(id, efforts) {
 	const map = thinkingLevelMapFor(efforts) ?? { ...ON_OFF_THINKING_LEVEL_MAP };
 	const name = id.slice(id.lastIndexOf("/") + 1);
-	return THINKING_CANNOT_BE_DISABLED.test(name) ? { ...map, off: null } : map;
+	if (!THINKING_CANNOT_BE_DISABLED.test(name)) {
+		return map;
+	}
+	// Dropping `off` must not leave a map with no rung: an all-null map reads as
+	// "reasoning model, zero levels", so pi clamps every request to `off` and the
+	// model silently never thinks — the failure the map exists to prevent. A
+	// family whose ONLY published value was the disabling one therefore falls
+	// back to the ON_OFF map minus its `off`: one state, `max`.
+	const withoutOff = { ...map, off: null };
+	return Object.values(withoutOff).some((effort) => effort !== null)
+		? withoutOff
+		: { ...ON_OFF_THINKING_LEVEL_MAP, off: null };
 }
 
 /**

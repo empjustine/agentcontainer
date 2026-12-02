@@ -98,9 +98,18 @@ model id at the consumer.
   second derivation.
 - A consumer copies only members it knows (`thinkingFormat`,
   `chatTemplateKwargs` for the extension) and merges them **over** the
-  provider's transcribed wire facts. The block is operator-written config and
-  pi's compat schema is closed, so an unrecognised key would make the installed
-  `models.json` unreadable.
+  provider's transcribed wire facts. The compat block itself is open — pi
+  ignores a member it does not know — but the members are filtered anyway
+  because the block is operator-written config and a consumer should not
+  forward a claim it cannot honour.
+- A `chatTemplateKwargs` **value** is the one shape pi validates strictly: a
+  literal, or a resolver object whose `$var` names `thinking.enabled`,
+  `thinking.effort` or `thinking.budget`. `$var` is required, so a bare
+  `{omitWhenOff: true}` or an empty `{}` fails validation for the **whole**
+  installed `models.json` — every provider, cloud included, disappears from the
+  selector. `thinking.effort` is the resolver that maps the selected level
+  through `thinkingLevelMap`; that is the member a family publishes when the
+  template reads an effort string.
 - The generated entry merges the per-model block over `LLAMA_SWAP_COMPAT` for
   the same reason: the llama.cpp facts (no `store`, `max_tokens` field, no raw
   effort) still hold for every local model, and only the reasoning members are
@@ -111,9 +120,19 @@ model id at the consumer.
 Three of pi's wire paths treat `off` as a real disable; `openai-responses`
 drops it entirely. Where a family has a genuine switch, the map carries
 `off: "off"` — a _string_, so pi offers the level — and the effort member is
-paired with `{omitWhenOff: true}` so that string never reaches the wire while
-the switch travels in `enable_thinking` (or a skip). Where the family cannot be
-disabled, `off` is `null` and the level is hidden.
+paired with `{ $var: "thinking.effort", omitWhenOff: true }` so that string
+never reaches the wire while the switch travels in `enable_thinking` (or a
+skipped member). Where the family cannot be disabled, `off` is `null` and the
+level is hidden.
+
+### Dropping `off` must not empty the map
+
+A vendor filter runs after the enum mapping, so the two rules meet: a family
+whose only published value was the disabling one would leave an all-null map —
+the silent-never-thinks failure again. Each builder therefore re-checks after
+the filter: the extension that has a ladder fallback keeps its ON/OFF map minus
+`off` (one state, `max`), and a folder with no ladder fallback publishes no map
+at all rather than an invented rung.
 
 ## Consequences
 

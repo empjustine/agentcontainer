@@ -17,15 +17,17 @@
  * The shape is pi's own (see `docs/models-configuration.md`): `thinkingFormat`
  * names the wire family, `chatTemplateKwargs` is the member map, and
  * `thinkingLevelMap` maps a pi level to the template's value (`null` = pi hides
- * the level). A resolver key means "computed from the request":
- * `{$var: "thinking.enabled"}` is the on/off boolean, `{omitWhenOff: true}`
- * drops the member when thinking is off. An EMPTY object means "the selected
- * level, mapped through `thinkingLevelMap`" — which is why a family that can
- * turn thinking off pairs the effort member with `omitWhenOff`: the map then
+ * the level). A member's value is a literal, or pi's resolver object — and the
+ * resolver's `$var` is REQUIRED: pi's schema accepts exactly
+ * `thinking.enabled`, `thinking.effort` and `thinking.budget`, so a bare
+ * `{omitWhenOff: true}` or an empty `{}` makes the whole installed models.json
+ * unreadable, every provider gone (docs/d280). `thinking.effort` is the one
+ * that maps the selected level through `thinkingLevelMap`, which is why a
+ * family that can turn thinking off pairs it with `omitWhenOff`: the map then
  * carries a real `off` value (pi reads `null` as "unsupported" and hides the
  * level) without that value ever reaching the wire.
  *
- * @typedef {Record<string, string | number | boolean | { $var: "thinking.enabled" | "thinking.budget" } | { omitWhenOff?: true }>} ChatTemplateKwargs
+ * @typedef {Record<string, string | number | boolean | { $var: "thinking.enabled" | "thinking.effort" | "thinking.budget", omitWhenOff?: boolean }>} ChatTemplateKwargs
  * @typedef {Record<"off"|"minimal"|"low"|"medium"|"high"|"xhigh"|"max", string|null>} ThinkingLevelMap
  * @typedef {{ reasoning: boolean, compat?: { thinkingFormat: string, chatTemplateKwargs?: ChatTemplateKwargs }, thinkingLevelMap?: ThinkingLevelMap }} ReasoningFacts
  */
@@ -92,7 +94,9 @@ const FAMILIES = [
 			reasoning: true,
 			compat: {
 				thinkingFormat: "chat-template",
-				chatTemplateKwargs: { reasoning_effort: { omitWhenOff: true } },
+				chatTemplateKwargs: {
+					reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+				},
 			},
 			thinkingLevelMap: {
 				off: null,
@@ -119,7 +123,7 @@ const FAMILIES = [
 				chatTemplateKwargs: {
 					enable_thinking: { $var: "thinking.enabled" },
 					preserve_thinking: true,
-					reasoning_effort: { omitWhenOff: true },
+					reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
 				},
 			},
 			thinkingLevelMap: {

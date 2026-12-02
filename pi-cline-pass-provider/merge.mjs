@@ -9,8 +9,12 @@
  * bills the quota, not the token, so the honest block is zero.
  *
  * Deliberately absent: alias tiers (ClinePass publishes no rotating tier ids)
- * and a thinking-level map (no source publishes an effort enum, so
- * `reasoning` stays false and pi sends no thinking parameter).
+ * and a thinking-level map. The two are separate claims (docs/d280): these ids
+ * are REASONING models — the lineup's own ids and the upstream catalogs say so
+ * — while no source publishes the levels ClinePass would accept, so
+ * `reasoning: true` carries the capability and NO map carries no control. pi
+ * then sends no thinking member at all; inventing a ladder here would put level
+ * strings on a wire nobody documented.
  */
 
 import { CLINE_PASS_ID_PREFIX } from "./sources.mjs";

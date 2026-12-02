@@ -190,6 +190,24 @@ test("a family the vendor cannot disable loses its off level", () => {
 		)?.thinkingLevelMap?.off,
 		"none",
 	);
+
+	// An enum whose ONLY usable value is the disabling one must not degrade to
+	// an all-null map: pi reads that as "reasons but supports nothing", clamps
+	// every request to `off`, and the model silently never thinks. The ON_OFF
+	// map minus its off level keeps exactly one rung.
+	assert.deepEqual(
+		shapeRow(record({ id: "glm-5.4", reasoning_levels: ["none"] }))
+			?.thinkingLevelMap,
+		{
+			off: null,
+			minimal: null,
+			low: null,
+			medium: null,
+			high: null,
+			xhigh: null,
+			max: "max",
+		},
+	);
 });
 
 test("a reasoning model with NO enum gets the ON_OFF map, a non-reasoning model gets none", () => {

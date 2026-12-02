@@ -14,8 +14,12 @@
  *    carried by pi rather than by this table;
  *  - Inkling publishes no off state (its lowest rung does not disable) and one
  *    rung, `xhigh`;
- *  - a Qwen3.6/3.8 repo publishes the effort member with `omitWhenOff`, so the
- *    level `off` is SELECTABLE without the string "off" reaching the wire;
+ *  - a Qwen3.6/3.8 repo publishes the effort member as pi's `thinking.effort`
+ *    resolver with `omitWhenOff`, so the level `off` is SELECTABLE without the
+ *    string "off" reaching the wire;
+ *  - every published member is a shape pi's schema ACCEPTS: a resolver value
+ *    carries `$var`, because a bare `{omitWhenOff: true}` makes pi drop the
+ *    whole installed models.json, every provider with it;
  *  - DeepSeek publishes one state and no thinking format, because its
  *    template's effort is a number pi cannot map;
  *  - a `:QUANT` suffix does not change which family a repo belongs to.
@@ -47,20 +51,21 @@ test("a family whose lowest rung still reasons publishes no off state", () => {
 	assert.equal(facts.thinkingLevelMap?.off, null);
 	assert.equal(facts.thinkingLevelMap?.xhigh, "xhigh");
 	assert.deepEqual(facts.compat?.chatTemplateKwargs, {
-		reasoning_effort: { omitWhenOff: true },
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
 	});
 });
 
 test("a family with a real switch keeps off selectable without sending it", () => {
 	// The pairing is the whole point: `off` must be a STRING so pi offers the
-	// level (a null value reads as "unsupported"), and `omitWhenOff` keeps that
-	// string out of `reasoning_effort` — the switch travels in enable_thinking.
+	// level (a null value reads as "unsupported"), and the `thinking.effort`
+	// resolver plus `omitWhenOff` keep that string out of `reasoning_effort` —
+	// the switch travels in enable_thinking.
 	const facts = reasoningFacts("unsloth/Qwen3.8-27B-GGUF:Q6_K");
 	assert.equal(facts.compat?.thinkingFormat, "chat-template");
 	assert.deepEqual(facts.compat?.chatTemplateKwargs, {
 		enable_thinking: { $var: "thinking.enabled" },
 		preserve_thinking: true,
-		reasoning_effort: { omitWhenOff: true },
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
 	});
 	assert.equal(facts.thinkingLevelMap?.off, "off");
 	assert.equal(facts.thinkingLevelMap?.medium, "medium");
@@ -80,6 +85,30 @@ test("a numeric-effort template publishes one state and no format", () => {
 		xhigh: null,
 		max: "max",
 	});
+});
+
+test("every published member is a shape pi's schema accepts", () => {
+	// pi's ChatTemplateKwargValueSchema takes a literal or a resolver object
+	// whose `$var` is REQUIRED and one of three names; anything else fails
+	// validation for the WHOLE installed models.json, so every provider — cloud
+	// included — disappears from the selector. A `{}` or a bare
+	// `{omitWhenOff: true}` is exactly that failure.
+	const accepted = new Set(["thinking.enabled", "thinking.effort", "thinking.budget"]);
+	for (const repo of [
+		"unsloth/Qwen3.8-27B-GGUF:Q6_K",
+		"ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+		"unsloth/gemma-4-12b-it-GGUF:Q6_K",
+	]) {
+		const kwargs = reasoningFacts(repo).compat?.chatTemplateKwargs ?? {};
+		for (const [member, value] of Object.entries(kwargs)) {
+			const literal = ["string", "number", "boolean"].includes(typeof value);
+			const resolver =
+				typeof value === "object" &&
+				value !== null &&
+				accepted.has(/** @type {any} */ (value).$var);
+			assert.ok(literal || resolver, `${repo}: ${member} is not a pi value`);
+		}
+	}
 });
 
 test("the quant suffix does not change the family", () => {

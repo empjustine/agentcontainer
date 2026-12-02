@@ -200,6 +200,19 @@ test("a family the vendor cannot disable loses its off level", () => {
 		)?.thinkingLevelMap?.off,
 		"none",
 	);
+	// No ladder fallback exists in this folder, so a family whose only published
+	// value was the disabling one keeps NO map rather than an invented rung —
+	// "no source" rather than an all-null map, which pi would read as "reasoning
+	// model, zero levels" and clamp every request to `off` (docs/d280).
+	assert.equal(
+		shapeRow(
+			row({
+				id: "z-ai/glm-5.3",
+				reasoning_parameters: { efforts: ["none"] },
+			}),
+		)?.thinkingLevelMap,
+		null,
+	);
 });
 
 test("the modality gate drops what pi cannot drive and trims what it can", () => {
