@@ -157,6 +157,11 @@ test("thinking levels come from the published enum only, with NO off-state fallb
 	assert.equal(map?.max, "max");
 	const withNone = thinkingLevelMapFor(["none", "low"]);
 	assert.equal(withNone?.off, "none");
+	// An enum of values pi cannot express ("default", "auto", "none"-only) must
+	// not become an all-null map: pi reads that as a reasoning model with no
+	// supported level, clamps to "off", and never thinks — the exact failure the
+	// map exists to prevent. It degrades to "no enum" (docs/d280).
+	assert.equal(thinkingLevelMapFor(["auto"]), null);
 	assert.equal(thinkingLevelMapFor(undefined), null);
 });
 

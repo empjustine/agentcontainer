@@ -45,6 +45,18 @@
  * @property {number|undefined} maxTokens the gateway's published output cap,
  *   or the window when it published none (prompt and output share it)
  * @property {boolean} reasoning
+ * @property {ThinkingLevelMap} [thinkingLevelMap] the served template's own
+ *   ladder, when the operator published one
+ * @property {PublishedCompat} [compat] the compat members that say HOW the
+ *   reasoning control reaches the wire, when published
+ */
+
+/**
+ * The compat members a serving side may publish for a reasoning control. A
+ * whitelist, not a pass-through: the block is operator-written config, and an
+ * unknown key would make pi reject the installed models.json on the next read
+ * (its compat schema is closed).
+ * @typedef {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} PublishedCompat
  */
 
 /**
@@ -83,20 +95,26 @@ const LLAMA_CPP_WIRE_COMPAT = Object.freeze({
 /**
  * The thinking map for a reasoning model, transcribed with the same file:
  * llama.cpp's reasoning control is a template switch (`enable_thinking`), not
- * an effort ladder, so `off` disables it, `medium` is the single
- * representative "on" state, and everything between is unsupported. Only
- * valid paired with `thinkingFormat: "qwen-chat-template"` and
- * `supportsReasoningEffort: false`, which is exactly the pair
- * `LLAMA_CPP_WIRE_COMPAT` + `compatFor` produce.
+ * an effort ladder, so `off` disables it, `max` is the single representative
+ * "on" state, and everything between is unsupported. Only valid paired with
+ * `thinkingFormat: "qwen-chat-template"` and `supportsReasoningEffort: false`,
+ * which is exactly the pair `LLAMA_CPP_WIRE_COMPAT` + `compatFor` produce.
+ *
+ * `max` rather than `medium` because the wire has two states and pi's default
+ * level is `medium`: with a mid-ladder representative, a default request sends
+ * `enable_thinking: true` while the selector claims a gradient it cannot
+ * express (llm-local-inference writes the same two states into the config
+ * metadata, docs/d280).
  * @type {Readonly<ThinkingLevelMap>}
  */
 const LLAMA_CPP_THINKING_LEVEL_MAP = Object.freeze({
 	off: "off",
 	minimal: null,
 	low: null,
-	medium: "medium",
+	medium: null,
 	high: null,
 	xhigh: null,
+	max: "max",
 });
 
 /** A finite number, or undefined. */
@@ -240,6 +258,8 @@ export function shapeRow(row) {
 		return;
 	}
 	const contextWindow = contextWindowFor(row);
+	const published = row?.meta?.llamaswap;
+	const compat = publishedCompat(published?.compat);
 	return {
 		id,
 		name: nameFor(row),
@@ -247,7 +267,38 @@ export function shapeRow(row) {
 		contextWindow,
 		maxTokens: maxTokensFor(row, contextWindow),
 		reasoning: isReasoningRow(row),
+		...(published?.thinkingLevelMap
+			? { thinkingLevelMap: published.thinkingLevelMap }
+			: {}),
+		...(compat ? { compat } : {}),
 	};
+}
+
+/**
+ * The published compat block reduced to the members this folder can honour.
+ * @param {unknown} value the raw `meta.llamaswap.compat`
+ * @returns {PublishedCompat|undefined} undefined when it publishes none
+ */
+function publishedCompat(value) {
+	if (typeof value !== "object" || value === null) {
+		return;
+	}
+	const { thinkingFormat, chatTemplateKwargs } = /** @type {PublishedCompat} */ (
+		value
+	);
+	/** @type {PublishedCompat} */
+	const compat = {};
+	if (typeof thinkingFormat === "string") {
+		compat.thinkingFormat = thinkingFormat;
+	}
+	if (
+		typeof chatTemplateKwargs === "object" &&
+		chatTemplateKwargs !== null &&
+		!Array.isArray(chatTemplateKwargs)
+	) {
+		compat.chatTemplateKwargs = chatTemplateKwargs;
+	}
+	return Object.keys(compat).length > 0 ? compat : undefined;
 }
 
 /**
@@ -307,7 +358,9 @@ export function compatFor(reasoning) {
  *
  * `thinkingLevelMap` rides every reasoning model: its absence makes pi
  * fabricate `off`…`high`, which would advertise an effort ladder llama.cpp
- * does not have.
+ * does not have. The serving side's own map wins when it published one — the
+ * family template decides which members exist, and this folder cannot know
+ * that (docs/d280).
  * @param {MergedModel} model
  * @returns {ProviderChatModelConfig}
  */
@@ -322,10 +375,12 @@ export function toExtensionModel(model) {
 		reasoning: model.reasoning,
 		input: model.input,
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		compat: compatFor(model.reasoning),
+		compat: { ...compatFor(model.reasoning), ...model.compat },
 	};
 	if (model.reasoning) {
-		entry.thinkingLevelMap = { ...LLAMA_CPP_THINKING_LEVEL_MAP };
+		entry.thinkingLevelMap = {
+			...(model.thinkingLevelMap ?? LLAMA_CPP_THINKING_LEVEL_MAP),
+		};
 	}
 	return entry;
 }

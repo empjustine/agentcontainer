@@ -58,6 +58,13 @@ export function shapeCatalog(lineup) {
  * The extension projection: pi's schema requires the fields a lineup entry
  * does not carry, so they carry its documented defaults and the zero cost
  * block (docs/models-configuration.md).
+ *
+ * `reasoning: true` while nothing here knows the effort enum, because the two
+ * are different claims: a gateway serving GLM-5.2, DeepSeek V4.1, Kimi K3 and
+ * Claude serves models that emit thinking tokens, and `reasoning: false` would
+ * say none of them ever does. Without a `thinkingLevelMap` pi sends no
+ * thinking parameter at all, so the gateway's own default applies — capability
+ * from evidence, control only from a source (docs/d280, docs/d057).
  * @param {MergedModel} model
  * @returns {ProviderModelConfig}
  */
@@ -65,7 +72,7 @@ export function toExtensionModel({ id, name }) {
 	return {
 		id,
 		name,
-		reasoning: false,
+		reasoning: true,
 		input: ["text"],
 		contextWindow: 128_000,
 		maxTokens: 16_384,

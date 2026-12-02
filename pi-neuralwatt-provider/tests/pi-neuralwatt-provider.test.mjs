@@ -364,19 +364,44 @@ test("a non-reasoning model carries no thinking map, and a missing block invents
 	assert.equal("thinkingLevelMap" in declared, false);
 });
 
-test("compat is the documented four, and supportsReasoningEffort follows the per-model flag", () => {
+test("compat is the documented four, and supportsReasoningEffort follows the map", () => {
 	assert.equal(CHAT_COMPAT.supportsDeveloperRole, false);
 	assert.equal(
 		CHAT_COMPAT.requiresReasoningContentOnAssistantMessages,
 		false,
 	);
 	assert.equal(CHAT_COMPAT.maxTokensField, "max_completion_tokens");
-	const model = lineups([
-		row("m", { capabilities: { reasoning: true, reasoning_effort: true } }),
+	// The capability flag alone claims an effort is understood without naming
+	// which strings it understands, and pi sends the raw level when a map is
+	// absent — so the flag follows the map (docs/d280).
+	const mapped = lineups([
+		row("m", {
+			capabilities: { reasoning: true, reasoning_effort: true },
+			reasoning: { supported_efforts: ["low", "high"], accepted_efforts: ["low", "high"] },
+		}),
 	]).standard[0];
-	assert.equal(model.compat.supportsDeveloperRole, false);
-	assert.equal(model.compat.supportsReasoningEffort, true);
-	assert.equal(model.compat.maxTokensField, "max_completion_tokens");
+	assert.equal(mapped.compat.supportsDeveloperRole, false);
+	assert.equal(mapped.compat.supportsReasoningEffort, true);
+	assert.equal(mapped.compat.maxTokensField, "max_completion_tokens");
+	const unmapped = lineups([
+		row("n", { capabilities: { reasoning: true, reasoning_effort: true } }),
+	]).standard[0];
+	assert.equal(unmapped.compat.supportsReasoningEffort, false);
+	assert.equal("thinkingLevelMap" in unmapped, false);
+});
+
+test("an effort enum none of whose values are pi levels yields no map", () => {
+	// The all-null map is the silent failure this guards: pi reads it as a
+	// reasoning model that supports no level, clamps to "off", and never sends
+	// a thinking request at all.
+	const model = lineups([
+		row("m", {
+			capabilities: { reasoning: true, reasoning_effort: true },
+			reasoning: { supported_efforts: ["default"], accepted_efforts: ["default"] },
+		}),
+	]).standard[0];
+	assert.equal("thinkingLevelMap" in model, false);
+	assert.equal(model.compat.supportsReasoningEffort, false);
 });
 
 test("the reasoning budget field follows the vendor's per-family table", () => {

@@ -147,6 +147,16 @@ export function thinkingLevelMapFor(efforts) {
 		);
 		map[level] = effort && efforts.includes(effort) ? effort : null;
 	}
+	// An enum whose values all miss pi's vocabulary must not become an all-null
+	// map: getSupportedThinkingLevels reads that as "a reasoning model that
+	// supports no level", every request clamps to "off", and the model silently
+	// never thinks. models.dev publishes "default" and "auto", which map to
+	// nothing here, so the shape is reachable — returning null keeps "the source
+	// said nothing usable" together with "the source said nothing", which the
+	// callers already handle (docs/d057's rule for prices, applied to efforts).
+	if (!Object.values(map).some((effort) => effort !== null)) {
+		return null;
+	}
 	return map;
 }
 
@@ -284,6 +294,34 @@ function effortsOf(row) {
 }
 
 /**
+ * A family whose vendor documents that thinking "can only be enabled": Z.ai
+ * states it for GLM-5.3, GLM-5.3-Flash and GLM-5.4, while the mirrored catalog
+ * still lists a disabling value (`none`) for them. Offering the level sends a
+ * request the vendor says cannot be honoured — a strict server 400s and a
+ * permissive one reasons anyway, so the selector would lie either way
+ * (docs/d280). Only `off` is dropped, and the match is on the model's own name
+ * so a gateway's vendor prefix does not matter.
+ */
+const THINKING_CANNOT_BE_DISABLED = /^glm-5\.[34]/;
+
+/**
+ * The published effort map with the vendor's own limits applied: the vendor
+ * filter runs AFTER the enum mapping, because the enum states what the catalog
+ * carries and the vendor states what it will honour.
+ * @param {string} id
+ * @param {string[]|undefined} efforts
+ * @returns {ThinkingLevelMap|null}
+ */
+function publishedEffortMap(id, efforts) {
+	const map = thinkingLevelMapFor(efforts);
+	if (!map) {
+		return null;
+	}
+	const name = id.slice(id.lastIndexOf("/") + 1);
+	return THINKING_CANNOT_BE_DISABLED.test(name) ? { ...map, off: null } : map;
+}
+
+/**
  * Shape one listing row. Returns the model record, or undefined when the row
  * cannot be driven by pi at all (the modality gate) or carries no id.
  * @param {ListingRow} row
@@ -318,7 +356,7 @@ export function shapeRow(row) {
 			(strings(row.supported_features)?.includes("reasoning") ?? false) ||
 			Boolean(effortsOf(row)?.some((e) => e !== "none")),
 		efforts: effortsOf(row),
-		thinkingLevelMap: thinkingLevelMapFor(effortsOf(row)),
+		thinkingLevelMap: publishedEffortMap(row.id, effortsOf(row)),
 		cost: piCost({
 			input: perMillion(pricing.prompt),
 			output: perMillion(pricing.completion),

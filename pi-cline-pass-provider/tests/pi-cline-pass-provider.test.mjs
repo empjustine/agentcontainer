@@ -223,9 +223,12 @@ test("the extension fills what the registration schema requires", () => {
 	// registration overwrites the models layer: the one published fact
 	// (docs/d022/d033) must ride on every model or it is silently lost.
 	assert.deepEqual(entry.compat, CLINE_PASS_COMPAT);
-	// No source publishes an effort enum for these ids, so no thinking map is
-	// invented and pi sends no thinking parameter.
-	assert.equal(entry.reasoning, false);
+	// Capability and control are separate claims: these are chat models that
+	// emit thinking tokens, so `reasoning` is true, and no source publishes an
+	// effort enum we could send, so no thinking map is invented and pi sends no
+	// thinking parameter (the gateway's own default applies) — docs/d280.
+	assert.equal(entry.reasoning, true);
+	assert.equal("thinkingLevelMap" in entry, false);
 });
 
 test("the model store TTL is the refresh gate, not an absolute clock", () => {

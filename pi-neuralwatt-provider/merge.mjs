@@ -169,6 +169,14 @@ export function thinkingLevelMapFor(reasoning) {
 		}
 		map[level] = accepted.includes(level) ? level : null;
 	}
+	// An all-null map is not a map: pi reads it as "a reasoning model that
+	// supports no level", clamps every request to "off", and the model never
+	// thinks. A listing that publishes efforts the alias/accepted sets do not
+	// name yields exactly that shape, so it degrades to "no map" — the caller
+	// then sends no effort and the gateway's own default applies.
+	if (!Object.values(map).some((effort) => effort !== null)) {
+		return null;
+	}
 	return map;
 }
 
@@ -288,6 +296,15 @@ function toModel(row, overrides = {}) {
 		capabilities.reasoning === true
 			? thinkingTokenBudgetFieldFor(meta.huggingface_id)
 			: undefined;
+	// The effort claim follows the MAP, not the capability flag: pi sends the
+	// requested level verbatim when a map is absent, and nothing here names what
+	// this gateway accepts for a row whose `metadata.reasoning` the listing does
+	// not publish. `capabilities.reasoning_effort: true` says an effort is
+	// understood, not which strings it understands, so a flag without a map puts
+	// an unverifiable literal on the wire (docs/d057).
+	const effortMap = capabilities.reasoning
+		? thinkingLevelMapFor(meta.reasoning)
+		: null;
 	/** @type {ProviderChatModelConfig} */
 	const model = {
 		id: overrides.id ?? row.id,
@@ -304,15 +321,12 @@ function toModel(row, overrides = {}) {
 		},
 		compat: {
 			...CHAT_COMPAT,
-			supportsReasoningEffort: capabilities.reasoning_effort === true,
+			supportsReasoningEffort: effortMap !== null,
 			...(budgetField ? { thinkingTokenBudgetField: budgetField } : {}),
 		},
 	};
-	if (model.reasoning) {
-		const map = thinkingLevelMapFor(meta.reasoning);
-		if (map) {
-			model.thinkingLevelMap = map;
-		}
+	if (effortMap) {
+		model.thinkingLevelMap = effortMap;
 	}
 	if (input.includes("image")) {
 		const images = imageLimits(limits);

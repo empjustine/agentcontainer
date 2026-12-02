@@ -172,8 +172,34 @@ test("thinking levels come from the published enum only", () => {
 		null,
 		"an unpublished level is hidden, never invented",
 	);
+	// An enum of values pi cannot express ("default", "auto", "none"-only) must
+	// not become an all-null map: pi reads that as a reasoning model with no
+	// supported level, clamps to "off", and never thinks — the exact failure the
+	// map exists to prevent. It degrades to "no enum" (docs/d280).
+	assert.equal(thinkingLevelMapFor(["default"]), null);
 	assert.equal(thinkingLevelMapFor(undefined), null);
 	assert.equal(thinkingLevelMapFor([]), null);
+});
+
+test("a family the vendor cannot disable loses its off level", () => {
+	// Z.ai documents GLM-5.3/5.4 thinking as "can only be enabled" while the
+	// catalog lists `none`, so the level would be selectable and unhonourable;
+	// the other rungs stand, and the match ignores a vendor prefix (docs/d280).
+	const glm = row({
+		id: "z-ai/glm-5.3-flash",
+		reasoning_parameters: { efforts: ["none", "high"] },
+	});
+	assert.equal(shapeRow(glm)?.thinkingLevelMap?.off, null);
+	assert.equal(shapeRow(glm)?.thinkingLevelMap?.high, "high");
+	assert.equal(
+		shapeRow(
+			row({
+				id: "z-ai/glm-5.2",
+				reasoning_parameters: { efforts: ["none", "high"] },
+			}),
+		)?.thinkingLevelMap?.off,
+		"none",
+	);
 });
 
 test("the modality gate drops what pi cannot drive and trims what it can", () => {

@@ -64,6 +64,7 @@ import {
 
 import { logError, logInfo, logWarn, setLogTool } from "./lib/log.mjs";
 import { shardOne } from "./lib/model-entries.mjs";
+import { reasoningFacts } from "./lib/reasoning.mjs";
 
 /**
  * The inference-endpoint probes the local layer is gated on (docs/d087), as a
@@ -530,7 +531,8 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		// capabilities.context enriches llama-swap's served metadata with the
 		// context window; the "metadata" key (exact name required by llama-swap)
 		// mirrors a pi-coding-agent models.json provider.models[] entry
-		// (reasoning / input / contextWindow / maxTokens).
+		// (reasoning / input / contextWindow / maxTokens, plus the reasoning
+		// control's wire shape where a family template reads one).
 		//
 		// NO cost key, and that absence is deliberate: this farm bills nothing
 		// per token, and a placeholder block is what once invalidated the whole
@@ -538,15 +540,25 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		// moment the key appears — docs/d057, coding-agent/tests/pi-cost.test.mjs).
 		// A consumer therefore fills zeros on its side; do not reintroduce one
 		// here to "complete" the metadata mirror.
+		// The reasoning control is the family template's, so it is stated here
+		// once and travels with the model: llama-swap republishes this block
+		// verbatim, and both consumers (coding-agent's piModel, the tlalocayotl
+		// extension) copy it rather than re-deriving a ladder from the model id
+		// (lib/reasoning.mjs).
+		const reasoning = reasoningFacts(id);
 		models[id] = {
 			cmd,
 			capabilities: { in: modalities, out: ["text"], context: ctxSize },
 			metadata: {
 				id,
-				reasoning: true,
+				reasoning: reasoning.reasoning,
 				input: modalities,
 				contextWindow: ctxSize,
 				maxTokens: Math.min(ctxSize, nPredict),
+				...(reasoning.compat ? { compat: reasoning.compat } : {}),
+				...(reasoning.thinkingLevelMap
+					? { thinkingLevelMap: reasoning.thinkingLevelMap }
+					: {}),
 			},
 		};
 	}

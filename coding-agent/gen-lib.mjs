@@ -60,6 +60,20 @@ export const cloudProvidersPath = join(scriptDir, "lib", "cloud-providers.json")
  * @property {string} [baseUrl] per-model base URL — set together with api
  *   when the listing names one per dialect: a mixed surface lives at a path
  *   per dialect, not at one provider root (docs/d048)
+ * @property {Record<ThinkingLevel, string|null>} [thinkingLevelMap] the
+ *   levels the model's own template/service accepts, when the serving side
+ *   published them — absent means "no published ladder", never "fabricate
+ *   one" (docs/d280)
+ * @property {ModelCompat} [compat] per-model wire facts, merged OVER the
+ *   provider block: a reasoning control is a property of the model's
+ *   template, so it cannot live at provider level (docs/d280)
+ *
+ * @typedef {LlmCompat & { thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} ModelCompat
+ */
+
+/**
+ * pi's thinking levels, in ladder order.
+ * @typedef {"off"|"minimal"|"low"|"medium"|"high"|"xhigh"|"max"} ThinkingLevel
  */
 
 /**
@@ -398,7 +412,8 @@ export function piModel(entry) {
 		meta?.reasoning ??
 		(typeof listed === "object" ? listed?.supported : listed) ??
 		true;
-	return {
+	/** @type {PiModel} */
+	const model = {
 		id: entry.id,
 		...(name ? { name } : {}),
 		reasoning,
@@ -408,6 +423,18 @@ export function piModel(entry) {
 		...(cost ? { cost } : {}),
 		...(route ? { api: route.api, baseUrl: route.baseUrl } : {}),
 	};
+	// The reasoning control a serving side published travels WITH the model: it
+	// is a property of that model's template, so re-deriving it from the id (or
+	// leaving it at provider level) is how the layer and the served truth drift
+	// apart (docs/d280). Absent stays absent — pi then sends no thinking member
+	// and the server's own default applies.
+	if (meta?.thinkingLevelMap) {
+		model.thinkingLevelMap = meta.thinkingLevelMap;
+	}
+	if (meta?.compat) {
+		model.compat = { ...LLAMA_SWAP_COMPAT, ...meta.compat };
+	}
+	return model;
 }
 
 /**

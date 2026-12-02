@@ -132,6 +132,16 @@ export function thinkingLevelMapFor(efforts) {
 		);
 		map[level] = effort && efforts.includes(effort) ? effort : null;
 	}
+	// An enum whose values all miss pi's vocabulary must not become an all-null
+	// map: getSupportedThinkingLevels reads that as "a reasoning model that
+	// supports no level", every request clamps to "off", and the model silently
+	// never thinks. models.dev publishes "default" and "auto", which map to
+	// nothing here, so the shape is reachable — returning null keeps "the source
+	// said nothing usable" together with "the source said nothing", which the
+	// callers already handle (docs/d057's rule for prices, applied to efforts).
+	if (!Object.values(map).some((effort) => effort !== null)) {
+		return null;
+	}
 	return map;
 }
 
