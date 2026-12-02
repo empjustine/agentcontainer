@@ -124,11 +124,13 @@ Each line here is a decision with an owner, not an omission:
   vocabulary would be a wire claim nobody checked. Landing it needs a working
   `INFERX_API_KEY` and follows `pi-verboo-provider`'s shape.
 - **The synthetic compat divergence.** `pi-synthetic-provider` sets
-  `compat.supportsReasoningEffort` from the published effort enum; `model-019`'s
-  row carries no compat block, so the fleet artifact leaves that flag to pi's URL
-  auto-detection. The extension is the side with evidence (the listing publishes
-  the enum); aligning the generator is a regeneration, recorded in
-  `pi-synthetic-provider/README.md`.
+  `compat.supportsReasoningEffort` from the effort enum's **usable map** — an
+  enum whose values all miss pi's vocabulary publishes no map, and a set flag
+  would then send the requested level verbatim ([d280](d280-reasoning-control-comes-from-the-wire.md));
+  `model-019`'s row carries no compat block, so the fleet artifact leaves that
+  flag to pi's URL auto-detection. The extension is the side with evidence (the
+  listing publishes the enum); aligning the generator is a regeneration,
+  recorded in `pi-synthetic-provider/README.md`.
 - **One farm, two provider ids.** The fleet layer registers `llama-swap`, the
   extension registers `tlalocayotl` (docs/d238 keeps both names). A host with
   the agent dir AND the extension installed sees two providers for one upstream.

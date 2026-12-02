@@ -303,6 +303,39 @@ test("image limits come from the published numbers, and are absent when none are
 	assert.equal("inputLimits" in textOnly, false);
 });
 
+test("an enum nothing can map drops the capability, and its budget with it", () => {
+	// `reasoning: true` over a null map would leave pi's fabricated ladder in the
+	// selector; the budget field rides a reasoning row, so it goes too — a key pi
+	// can never send (docs/d280).
+	const shaped = lineups([
+		row("opaque", {
+			capabilities: { reasoning: true },
+			reasoning: reasoning({
+				supported_efforts: ["auto"],
+				accepted_efforts: ["auto"],
+			}),
+		}),
+	]).standard[0];
+	assert.equal(shaped?.thinkingLevelMap, undefined);
+	assert.equal(shaped?.reasoning, false);
+	assert.equal(shaped?.compat?.supportsReasoningEffort, false);
+	assert.equal(shaped?.compat?.thinkingTokenBudgetField, undefined);
+
+	// A reasoning row with NO published enum keeps its capability and its budget:
+	// nothing was discarded, and the budget field is how the control reaches the
+	// wire.
+	const silent = lineups([
+		row("silent", {
+			capabilities: { reasoning: true },
+			huggingface_id: "Qwen/Qwen3.8-27B",
+			reasoning: reasoning({ supported_efforts: [], accepted_efforts: [] }),
+		}),
+	]).standard[0];
+	assert.equal(silent?.thinkingLevelMap, undefined);
+	assert.equal(silent?.reasoning, true);
+	assert.equal(typeof silent?.compat?.thinkingTokenBudgetField, "string");
+});
+
 test("thinking levels are alias-expanded so a legacy pick keeps working", () => {
 	// qwen-3.8-27b's shape: four distinct levels, seven accepted, aliases for
 	// the rest. A user's :high pick must resolve to the served xhigh.

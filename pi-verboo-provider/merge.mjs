@@ -176,14 +176,21 @@ export function shapeRow(row) {
 		return;
 	}
 	const efforts = effortValues(row);
+	const thinkingLevelMap = thinkingLevelMapFor(efforts);
+	// The capability needs a map to stand on, not merely a `reasoning` object
+	// (docs/d280): this folder publishes no compat block, so pi's URL detection
+	// leaves `supportsReasoningEffort` on and sends `map[level] ?? level` — with
+	// no map that is the raw pi level, a request the listing never named. The
+	// sibling extension reaches the same rule from the same trap
+	// (pi-verboo-provider/README.md, Prior art).
 	return {
 		id,
 		name: id,
 		input: toInput(row),
 		contextWindow: num(row.context_window),
-		reasoning: row.reasoning !== undefined,
+		reasoning: row.reasoning !== undefined && thinkingLevelMap !== null,
 		efforts,
-		thinkingLevelMap: thinkingLevelMapFor(efforts),
+		thinkingLevelMap,
 	};
 }
 

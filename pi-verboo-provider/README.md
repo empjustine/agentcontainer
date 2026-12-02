@@ -71,6 +71,66 @@ the provider's own publication or pi's own schema default. The committed
 artifacts' only non-live input was the seeding at landing, recorded in
 AGENTS.md — the fleet keeps no cache of the listing (docs/d191).
 
+## Prior art
+
+[ivan-cavero/pi-verboo-provider](https://github.com/ivan-cavero/pi-verboo-provider)
+is the sibling implementation of this same gateway as a pi extension, and the
+only prior art this folder has. It is reference material, never a source: this
+folder copies none of it (see Provenance), and the divergences below are
+deliberate. It is worth the read when a wire question comes up, because it
+answers some with a live probe (`scripts/probe-report.json`, 2026-09-25) that
+this folder never ran.
+
+Its reasoning handling, read at the pinned source:
+
+- **Every level is an explicit map entry.** `src/thinking-levels.ts` derives the
+  map the way this folder does — `none` → `off`, same-named efforts pass
+  through, every other pi level an explicit `null` — and its header states the
+  same trap independently: `getSupportedThinkingLevels` treats an OMITTED
+  `off`/`minimal`/`low`/`medium`/`high` key as supported, so a level the listing
+  never declared must be `null`, never absent (docs/d280; the header cites pi-ai
+  0.87.1 and pi 1.7.0 still filters identically).
+- **A `reasoning` object with no usable enum is not a capability.**
+  `entryFromLiveCapability` sets `reasoning = thinkingLevelMapFromEfforts(...)
+  !== undefined`, so a row that declares `reasoning` but no `effort_levels` is
+  registered "off only (conservative, honest)" rather than with a fabricated
+  ladder. That is the same boundary this folder draws.
+- **`default_effort` is parsed and never applied**, because pi's model shape has
+  no default-effort field. Its README's remark that pi "clamps the request up to
+  the nearest supported level (usually Verboo's own `default_effort`)" describes
+  `clampThinkingLevel`, which walks UP the ladder first — an observation about
+  pi, not a mechanism the extension implements.
+- **No budget cap and no `thinkingTokenBudgetField`**: the listing publishes
+  neither, and neither folder invents one (docs/d125).
+
+Where this folder diverges, and why:
+
+- **Compat: measured there, absent here.** Its `VERBOO_COMPAT` carries six
+  probe-measured members. Five of them agree with what pi detects for this host;
+  the sixth, `maxTokensField: "max_tokens"`, is the one where detection disagrees
+  (pi picks `max_completion_tokens` for a host outside its own list). No probe
+  here has settled which the gateway accepts, so this folder publishes no compat
+  block at all: an unverified block is a wire claim, and pi's detection is
+  already right on the members that matter (docs/d280).
+- **A committed baseline there, no lineup here.** Its package commits
+  `src/catalog.generated.ts` as the offline fallback, and that table has rotted
+  against the live listing: the README's rows (`deepseek-v4-flash`, `mimo-v2.5`,
+  and `deepseek-v4.1-flash` without a disable level) are not what `/models`
+  serves today (`deepseek-v4-pro`, `deepseek-v4-pro-0813`, `hy4-flash`,
+  `mimo-v2.6-flash`, and a `none` on `deepseek-v4.1-flash`). This folder keeps
+  no lineup at all (docs/d190) and reports an unreadable source as a failure
+  instead of reviving a remembered one.
+- **`maxTokens`: a wide envelope there, the schema default here.** It registers
+  65536 for every model with a caveat measured by the probe (262144 accepted on
+  the 1M-context rows, 131072 on `qwen3.8-27b`, 502 above); this folder states
+  the schema's own 16384. Both refuse to invent a published cap, which the
+  listing does not carry.
+- **Its error taxonomy and committed model cache are out of scope here.**
+  `src/verboo-errors.ts` maps structured status/codes to cause and fix, and its
+  `fetchModels` persists a `models-store.json` snapshot with no freshness gate.
+  This folder keeps pi's own error surface and its own cached-lineup answer
+  (docs/d190).
+
 ## Tests
 
 ```sh
@@ -78,8 +138,9 @@ AGENTS.md — the fleet keeps no cache of the listing (docs/d191).
 ```
 
 Network-free (injected fetch) and rule-pinning: the source contract, the
-auth-gated bearer, the no-price/no-maxTokens rules, the reasoning-object
-presence rule, and the committed artifacts — never the live lineup.
+auth-gated bearer, the no-price/no-maxTokens rules, the map-from-enum rule (a
+capability needs a usable map, not a `reasoning` object), and the published
+levels — never the live lineup.
 
 ## Base URL override
 

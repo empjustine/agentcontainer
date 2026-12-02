@@ -52,14 +52,18 @@
  */
 
 /**
- * The compat members a serving side may publish for a reasoning control. A
- * whitelist of NAMES, and a shape check on their VALUES: the compat block is
- * open (an extra member validates fine and pi ignores it), but a
- * `chatTemplateKwargs` member must be a literal or pi's resolver object whose
- * `$var` names one of three values — a bare `{omitWhenOff: true}` fails
- * validation for the WHOLE installed models.json, taking every provider with
- * it, cloud included (docs/d280).
- * @typedef {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, PiChatTemplateKwargValue> }} PublishedCompat
+ * The compat block a serving side publishes with a model. The block is open —
+ * an extra member validates fine and pi ignores the ones it does not know — so
+ * every member is forwarded and only the VALUES of `chatTemplateKwargs` are
+ * checked: a member must be a literal or pi's resolver object whose `$var`
+ * names one of three values, and a bare `{omitWhenOff: true}` fails validation
+ * for the WHOLE installed models.json, taking every provider with it, cloud
+ * included (docs/d280).
+ * @typedef {{
+ *   thinkingFormat?: string,
+ *   chatTemplateKwargs?: Record<string, PiChatTemplateKwargValue>,
+ *   [member: string]: unknown,
+ * }} PublishedCompat
  * @typedef {string | number | boolean | { $var: string, omitWhenOff?: boolean }} PiChatTemplateKwargValue
  */
 
@@ -316,40 +320,46 @@ function piKwargValue(value) {
 }
 
 /**
- * The published compat block reduced to what this folder can honour.
+ * The published compat block with its one strictly-validated member checked.
+ * Everything else travels as published: the publisher here is this tree's own
+ * generated metadata, read back from the serving API, so a member one reader
+ * does not know is a statement and not noise — filtering by name would make
+ * this consumer disagree with `coding-agent`'s `piModel` about the same block
+ * (docs/d239).
  * @param {unknown} value the raw `meta.llamaswap.compat`
- * @returns {PublishedCompat|undefined} undefined when it publishes none
+ * @returns {PublishedCompat|undefined} undefined when the row publishes no block
+ *   at all — an empty object means the block was published and names no format
  */
 function publishedCompat(value) {
 	if (typeof value !== "object" || value === null) {
 		return;
 	}
-	const { thinkingFormat, chatTemplateKwargs } = /** @type {PublishedCompat} */ (
+	const { chatTemplateKwargs, ...rest } = /** @type {PublishedCompat} */ (
 		value
 	);
-	/** @type {PublishedCompat} */
-	const compat = {};
-	if (typeof thinkingFormat === "string") {
-		compat.thinkingFormat = thinkingFormat;
-	}
 	if (
-		typeof chatTemplateKwargs === "object" &&
-		chatTemplateKwargs !== null &&
-		!Array.isArray(chatTemplateKwargs)
+		typeof chatTemplateKwargs !== "object" ||
+		chatTemplateKwargs === null ||
+		Array.isArray(chatTemplateKwargs)
 	) {
-		/** @type {Record<string, PiChatTemplateKwargValue>} */
-		const kwargs = {};
-		for (const [member, raw] of Object.entries(chatTemplateKwargs)) {
-			const checked = piKwargValue(raw);
-			if (checked !== undefined) {
-				kwargs[member] = checked;
-			}
-		}
-		if (Object.keys(kwargs).length > 0) {
-			compat.chatTemplateKwargs = kwargs;
+		return rest;
+	}
+	/** @type {Record<string, PiChatTemplateKwargValue>} */
+	const kwargs = {};
+	for (const [member, raw] of Object.entries(chatTemplateKwargs)) {
+		const checked = piKwargValue(raw);
+		if (checked !== undefined) {
+			kwargs[member] = checked;
 		}
 	}
-	return Object.keys(compat).length > 0 ? compat : undefined;
+	// An EMPTY block is a statement, not an absence: a family whose template takes
+	// no kwarg this tree can drive publishes `compat: {}` so the row says "here is
+	// the control, and it names no format". Returning undefined for it would make
+	// the projection fall back to `qwen-chat-template` and send `enable_thinking`
+	// to a template that never reads it (docs/d280).
+	return Object.keys(kwargs).length > 0
+		? { ...rest, chatTemplateKwargs: kwargs }
+		: rest;
 }
 
 /**
@@ -426,7 +436,9 @@ export function toExtensionModel(model) {
 		reasoning: model.reasoning,
 		input: model.input,
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		compat: { ...compatFor(model.reasoning), ...model.compat },
+		compat: model.compat
+			? { ...LLAMA_CPP_WIRE_COMPAT, ...model.compat }
+			: compatFor(model.reasoning),
 	};
 	if (model.reasoning) {
 		entry.thinkingLevelMap = {

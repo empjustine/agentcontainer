@@ -352,6 +352,16 @@ export function shapeRow(row) {
 	}
 	const pricing = row.pricing ?? {};
 	const target = aliasTarget(row);
+	const efforts = effortsOf(row);
+	const thinkingLevelMap = publishedEffortMap(row.id, efforts);
+	// An enum we cannot map is a control we cannot honour, and the capability goes
+	// with it: keeping `reasoning: true` over a null map leaves pi's fabricated
+	// ladder in the selector, and the first level a session defaults to would be
+	// one this row never named. Refusing costs a true capability claim; assuming
+	// one costs a request the vendor did not document (docs/d280). A row that
+	// publishes NO enum keeps its capability — silence is not an error, and no
+	// effort member rides without a map.
+	const unmappable = (efforts?.length ?? 0) > 0 && thinkingLevelMap === null;
 	return {
 		id: row.id,
 		...(target ? { pointsAt: target } : {}),
@@ -365,10 +375,11 @@ export function shapeRow(row) {
 		contextWindow: num(row.context_length),
 		maxTokens: num(row.max_output_length),
 		reasoning:
-			(strings(row.supported_features)?.includes("reasoning") ?? false) ||
-			Boolean(effortsOf(row)?.some((e) => e !== "none")),
-		efforts: effortsOf(row),
-		thinkingLevelMap: publishedEffortMap(row.id, effortsOf(row)),
+			!unmappable &&
+			((strings(row.supported_features)?.includes("reasoning") ?? false) ||
+				Boolean(efforts?.some((effort) => effort !== "none"))),
+		efforts,
+		thinkingLevelMap,
 		cost: piCost({
 			input: perMillion(pricing.prompt),
 			output: perMillion(pricing.completion),
@@ -431,8 +442,12 @@ export function toExtensionModel(model) {
 		reasoning: model.reasoning,
 		input: model.input,
 		cost: model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		// The flag follows the MAP, never the raw enum: pi sends the requested
+		// level verbatim when no map exists, so an enum whose values all miss pi's
+		// vocabulary would put a literal the provider never published on the wire
+		// (docs/d280's rule, the same one pi-neuralwatt-provider applies).
 		compat: {
-			supportsReasoningEffort: (model.efforts?.length ?? 0) > 0,
+			supportsReasoningEffort: model.thinkingLevelMap !== null,
 		},
 	};
 	if (model.reasoning && model.thinkingLevelMap) {

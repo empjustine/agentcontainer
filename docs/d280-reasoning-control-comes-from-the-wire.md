@@ -56,6 +56,9 @@ this tree's family rule is "a chat model reasons until something says
 otherwise", and a wrongly-true flag costs a `thinking` block a server ignores,
 while a wrongly-false one hides the feature from a model that has it.
 
+**The one exception is a provider whose control this tree cannot state at all**
+— see "Two states, and the flag can be the only one".
+
 ### Control only from a source
 
 A level reaches the published map **only** if a source names it:
@@ -78,11 +81,62 @@ the silent-never-thinks failure. Every builder in this tree therefore returns
 `null` (no map) instead of an all-null map, and the rule lives with each
 builder because each one reads a different source (docs/d113's copy-unit rule).
 
+### A control that cannot be mapped takes the capability with it
+
+Where a source publishes an effort enum and no value survives into a pi level,
+the row publishes **no map and no capability** (`reasoning: false`). A null map
+beside `reasoning: true` leaves pi's fabricated `off`…`high` ladder in the
+selector, and the level a session defaults to is then one nobody published —
+the failure this record exists to remove. Refusing the capability costs a true
+claim about a model that does reason; assuming it costs a request the vendor
+never documented, and between a wrong selector and a wrong request the request
+is the one that leaves the machine.
+
+A capability without a control stays **only where the same publication also
+silences the effort member**, and the two sources make that statement in
+different ways:
+
+- `pi-neuralwatt-provider` derives `supportsReasoningEffort` from its own map, so
+  a row that reasons with no enum publishes `supportsReasoningEffort: false`
+  beside its `thinkingTokenBudgetField` — no effort member rides, and the
+  capability is truthful.
+- `pi-verboo-provider` publishes no compat block at all, because none of the
+  members is verified for that gateway. Without one, pi's URL detection leaves
+  `supportsReasoningEffort` on and sends `map[level] ?? level`, so a row with no
+  map would put the session's raw level on the wire. There the capability goes
+  with the control — a `reasoning` object whose enum is empty or unmappable is
+  registered `reasoning: false`, the choice the sibling extension
+  (github.com/ivan-cavero/pi-verboo-provider) reaches from the same trap, and the
+  one this record's own principle demands: a flag that cannot be checked must not
+  be assumed.
+
+This is also why ClinePass publishes `reasoning: false` per row rather than per
+provider: no row there has a control to map, so no row may offer a level (see
+"Two states, and the flag can be the only one").
+
 ### `supportsReasoningEffort` follows the map
 
-The flag is set from _the map being present_, never from a capability flag the
-source published. pi with the flag and no map sends the raw level string
-verbatim; that is an unverifiable literal on the wire, and on a strict server a 400.
+The flag is set from _the built map being present_, never from the raw effort
+enum and never from a capability flag the source published. The two differ
+exactly where it matters: an enum whose values all miss pi's vocabulary builds
+no map, and with the flag still set pi sends the requested level **verbatim** —
+an unverifiable literal on the wire, and on a strict server a 400. Every
+builder derives it from its own map (`pi-hyper-provider`,
+`pi-synthetic-provider`, `pi-neuralwatt-provider`, and the coding-agent
+generator's Hyper spec), so a model either has a ladder and may send an effort
+member, or has neither.
+
+### A present compat block is the publisher's statement
+
+A row that publishes `compat` has stated the control, and a consumer must not
+add a fallback format to it. `llm-local-inference` publishes an **empty**
+`compat: {}` for a family whose control it cannot drive (a launch-time
+`reasoning_effort` number, for instance): the block says "published, and it
+names no format", which is how the extension and `piModel` both avoid adding
+`qwen-chat-template` and sending `enable_thinking` to a template that never
+reads it. Absent means "no facts published" and keeps the transcribed
+llama.cpp default. The distinction is presence, not truthiness — an empty
+object is a value, and `80-generate-config.mjs` writes it out.
 
 ### One shape per surface, and the shape is published with the model
 
@@ -96,12 +150,15 @@ model id at the consumer.
   verbatim, so both consumers — the coding-agent generator's `piModel` and the
   `pi-tlalocayotl-provider` extension — copy it: one publisher, two readers, no
   second derivation.
-- A consumer copies only members it knows (`thinkingFormat`,
-  `chatTemplateKwargs` for the extension) and merges them **over** the
-  provider's transcribed wire facts. The compat block itself is open — pi
-  ignores a member it does not know — but the members are filtered anyway
-  because the block is operator-written config and a consumer should not
-  forward a claim it cannot honour.
+- Both consumers forward the published block **whole** and replace only the
+  member whose value shape pi validates strictly. The block is open — pi
+  ignores a member it does not know — and its author is this tree
+  (`llm-local-inference`'s per-family table, read back from the serving API),
+  not an upstream guess, so a member one reader does not read is still the
+  publisher's statement and travels. Filtering by NAME was the earlier shape and
+  it split the two readers: an operator's `supportsDeveloperRole: true` reached
+  `models.json` and was silently dropped by the extension. One rule, both
+  readers, no list to keep in sync (docs/d239).
 - A `chatTemplateKwargs` **value** is the one shape pi validates strictly: a
   literal, or a resolver object whose `$var` names `thinking.enabled`,
   `thinking.effort` or `thinking.budget`. `$var` is required, so a bare
@@ -114,6 +171,31 @@ model id at the consumer.
   the same reason: the llama.cpp facts (no `store`, `max_tokens` field, no raw
   effort) still hold for every local model, and only the reasoning members are
   the family's.
+
+### Two states, and the flag can be the only one
+
+pi's model type has two relevant fields and no third state between them: a
+`reasoning` boolean and a `thinkingLevelMap`. `thinkingLevelMap` maps a level
+to the wire value; there is no way to spell "the model reasons, and pi must
+never ask it to". Every spelling of "send nothing" is therefore a real member
+on the wire (`enable_thinking: false`, `thinking: {type: "disabled"}`,
+`reasoning: {effort: "none"}`, `thinkingBudget: 0`), each read by one api path
+only — and of the compat keys, only a `chat-template` block whose every member
+is `{…, omitWhenOff: true}` can degenerate to sending nothing at all, because
+the request builder then returns `undefined`.
+
+So when a provider publishes **no** control this tree can state, the flag goes
+off with the control: `reasoning: false` collapses pi's ladder to `["off"]` on
+every api path at once, so no session default and no settings value can request
+a level, and the server's own default applies. `ClinePass` is that case — a
+gateway serving GLM-5.2, DeepSeek V4.1, Kimi K3 and Claude, whose levels no
+source publishes. Its ids reason; its published state says otherwise, because
+the alternative is a selector whose every entry either sends nothing or puts a
+`reasoning_effort` on a wire with no published enum (pi's URL detection sets
+`supportsReasoningEffort` for `api.cline.bot` all by itself). The capability is
+under-claimed on purpose, and the generated layer's ClinePass spec says the same
+(`onOffThinking: false`, no model compat), so the extension and the installed
+file cannot disagree.
 
 ### `off` is a level, and one surface spells it as a member
 
@@ -150,6 +232,15 @@ at all rather than an invented rung.
   facts** (llama-swap copies the operator's `metadata` verbatim; a bare row has
   none) and gets the two-state default, which is why the extension's own
   fallback stays rather than being deleted.
+- **One model id can have two serving sides, and each publishes its own
+  ladder.** `hf:thinkingmachines/Inkling-2-Mini` is served by the tlalocayotl
+  container's llama.cpp (whose embedded template documents `none`…`max` and
+  whose card measured everything at `xhigh`) and by Synthetic's API (whose
+  documentation offers `low`, `medium` and `high`). The local family table is
+  keyed on the locally served repo and states the template's ladder; the
+  Synthetic provider states the listing's. Neither copies the other, because a
+  rung the serving side does not read is a selector entry that sends a value
+  nothing honours.
 - **`models.dev` can publish three kinds of `reasoning_options`** (`efforts`,
   `budget_tokens`, `toggle`) and its `default`/`auto` variants map to nothing —
   both are the "no usable enum" case, which degrades to no map.

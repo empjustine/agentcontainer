@@ -68,7 +68,9 @@ export const cloudProvidersPath = join(scriptDir, "lib", "cloud-providers.json")
  *   provider block: a reasoning control is a property of the model's
  *   template, so it cannot live at provider level (docs/d280)
  *
- * @typedef {LlmCompat & { thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} ModelCompat
+ * @typedef {LlmCompat & { thinkingFormat?: string, chatTemplateKwargs?: Record<string, PiChatTemplateKwarg> }} ModelCompat
+ *
+ * @typedef {string | number | boolean | { $var: string, omitWhenOff?: boolean }} PiChatTemplateKwarg
  */
 
 /**
@@ -432,9 +434,90 @@ export function piModel(entry) {
 		model.thinkingLevelMap = meta.thinkingLevelMap;
 	}
 	if (meta?.compat) {
-		model.compat = { ...LLAMA_SWAP_COMPAT, ...meta.compat };
+		model.compat = /** @type {ModelCompat} */ ({
+			...LLAMA_SWAP_COMPAT,
+			...publishedCompat(meta.compat),
+		});
 	}
 	return model;
+}
+
+/**
+ * pi's three `chatTemplateKwargs` resolver names — the only `$var` values its
+ * schema accepts.
+ * @type {ReadonlySet<string>}
+ */
+const PI_CHAT_TEMPLATE_VARS = new Set([
+	"thinking.enabled",
+	"thinking.effort",
+	"thinking.budget",
+]);
+
+/**
+ * The part of a published compat block this folder can read: operators write
+ * the same members pi does, and a member this file never looks at is the
+ * operator's business.
+ * @typedef {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} PublishedModelCompat
+ */
+
+/**
+ * One `chatTemplateKwargs` value as pi accepts it, or undefined for a shape pi
+ * would reject. `$var` is REQUIRED on a resolver object, so a bare
+ * `{omitWhenOff: true}` — which an operator editing a llama-swap config can
+ * easily write — fails validation for the WHOLE installed models.json, every
+ * provider gone, cloud included. Dropping the member keeps the model usable;
+ * forwarding it costs the file (docs/d280).
+ * @param {unknown} value
+ * @returns {PiChatTemplateKwarg|undefined}
+ */
+function piKwargValue(value) {
+	if (value === null) {
+		return;
+	}
+	const kind = typeof value;
+	if (kind === "string" || kind === "number" || kind === "boolean") {
+		return /** @type {PiChatTemplateKwarg} */ (value);
+	}
+	if (kind !== "object" || Array.isArray(value)) {
+		return;
+	}
+	const { $var, omitWhenOff } = /** @type {{$var?: unknown, omitWhenOff?: unknown}} */ (
+		value
+	);
+	if (typeof $var !== "string" || !PI_CHAT_TEMPLATE_VARS.has($var)) {
+		return;
+	}
+	return {
+		$var,
+		...(typeof omitWhenOff === "boolean" ? { omitWhenOff } : {}),
+	};
+}
+
+/**
+ * The published compat block with its `chatTemplateKwargs` values shape-checked —
+ * the one place the block can be invalid, and invalid there costs the whole
+ * installed file (docs/d280).
+ * @param {PublishedModelCompat} compat
+ * @returns {PublishedModelCompat}
+ */
+function publishedCompat(compat) {
+	if (!compat.chatTemplateKwargs) {
+		return compat;
+	}
+	/** @type {Record<string, PiChatTemplateKwarg>} */
+	const kwargs = {};
+	for (const [member, raw] of Object.entries(compat.chatTemplateKwargs)) {
+		const checked = piKwargValue(raw);
+		if (checked !== undefined) {
+			kwargs[member] = checked;
+		}
+	}
+	// Everything else the operator published travels untouched — this file checks
+	// ONE member's value shape, it does not curate the block.
+	const { chatTemplateKwargs: _published, ...rest } = compat;
+	return Object.keys(kwargs).length > 0
+		? { ...rest, chatTemplateKwargs: kwargs }
+		: rest;
 }
 
 /**

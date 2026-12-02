@@ -208,23 +208,33 @@ const THINKING_CANNOT_BE_DISABLED = /^glm-5\.[34]/;
  * filter runs after it rather than inside it.
  * @param {string} id
  * @param {string[]|undefined} efforts
- * @returns {ThinkingLevelMap}
+ * @returns {ThinkingLevelMap|null} null when the vendor filter left no rung
  */
 function publishedEffortMap(id, efforts) {
-	const map = thinkingLevelMapFor(efforts) ?? { ...ON_OFF_THINKING_LEVEL_MAP };
+	const mapped = thinkingLevelMapFor(efforts);
+	// An enum whose every value misses pi's vocabulary is a control this folder
+	// cannot honour, and the capability goes with it (docs/d280): keeping
+	// `reasoning: true` would leave pi's fabricated ladder in the selector. Only a
+	// row that publishes NO enum gets the ON_OFF ladder fallback — there the fleet
+	// declares two-state thinking and named no effort, so nothing is discarded.
+	if (mapped === null && (efforts?.length ?? 0) > 0) {
+		return null;
+	}
+	const map = mapped ?? { ...ON_OFF_THINKING_LEVEL_MAP };
 	const name = id.slice(id.lastIndexOf("/") + 1);
 	if (!THINKING_CANNOT_BE_DISABLED.test(name)) {
 		return map;
 	}
 	// Dropping `off` must not leave a map with no rung: an all-null map reads as
 	// "reasoning model, zero levels", so pi clamps every request to `off` and the
-	// model silently never thinks — the failure the map exists to prevent. A
-	// family whose ONLY published value was the disabling one therefore falls
-	// back to the ON_OFF map minus its `off`: one state, `max`.
+	// model silently never thinks — the failure the map exists to prevent. And a
+	// substituted rung is worse than none: the ON_OFF map's `max` would claim an
+	// effort this family's enum never published, so the record publishes NO map
+	// and the caller drops the capability with it (docs/d280).
 	const withoutOff = { ...map, off: null };
 	return Object.values(withoutOff).some((effort) => effort !== null)
 		? withoutOff
-		: { ...ON_OFF_THINKING_LEVEL_MAP, off: null };
+		: null;
 }
 
 /**
@@ -301,7 +311,14 @@ export function shapeRow(record) {
 		return;
 	}
 	const efforts = effortValues(record);
-	const reasoning = record.can_reason === true;
+	const thinkingLevelMap =
+		record.can_reason === true ? publishedEffortMap(id, efforts) : null;
+	// A record that reasons but whose every published rung was filtered out has no
+	// state left to publish: a substituted `max` would put an effort on the wire
+	// this family never documented, and pi has no "reasons, never ask" spelling.
+	// The record therefore goes with the control — `reasoning: false`, so no
+	// session default can request a level (docs/d280).
+	const reasoning = record.can_reason === true && thinkingLevelMap !== null;
 	return {
 		id,
 		name: typeof record.name === "string" && record.name ? record.name : id,
@@ -310,7 +327,7 @@ export function shapeRow(record) {
 		maxTokens: num(record.default_max_tokens),
 		reasoning,
 		efforts,
-		thinkingLevelMap: reasoning ? publishedEffortMap(id, efforts) : null,
+		thinkingLevelMap,
 		cost: toCost(record),
 	};
 }
@@ -336,10 +353,16 @@ export function shapeCatalog(records) {
 /**
  * The wire-compat mirror for one shaped model: the provider-level facts plus
  * the one per-model member the published enum decides — which is why it is
- * DERIVED here rather than stored on the record (it is a function of
- * 'efforts'). Same values on both projections — the registration surface
- * has no provider-level compat slot, so the per-model copy is the only
- * placement that survives registration.
+ * DERIVED here rather than stored on the record. Same values on both
+ * projections — the registration surface has no provider-level compat slot, so
+ * the per-model copy is the only placement that survives registration.
+ *
+ * The flag follows the MAP, not the raw enum: it asks pi to put the mapped
+ * effort on the wire, and with no map pi sends the requested level verbatim — so
+ * an enum whose values all miss pi's vocabulary (models.dev's `default`/`auto`)
+ * would reach the provider as a level it never published (docs/d280). An
+ * effort-less model that fell back to the ON_OFF map is the same case from the
+ * other side: no ladder, so no effort member.
  * @param {MergedModel} model
  * @returns {NonNullable<ProviderChatModelConfig["compat"]>}
  */
@@ -348,7 +371,8 @@ export function compatFor(model) {
 		supportsStore: HYPER_WIRE_COMPAT.supportsStore,
 		sendSessionAffinityHeaders: HYPER_WIRE_COMPAT.sendSessionAffinityHeaders,
 		sessionAffinityFormat: HYPER_WIRE_COMPAT.sessionAffinityFormat,
-		supportsReasoningEffort: (model.efforts?.length ?? 0) > 0,
+		supportsReasoningEffort:
+			model.reasoning && thinkingLevelMapFor(model.efforts) !== null,
 		thinkingFormat: HYPER_WIRE_COMPAT.thinkingFormat,
 		maxTokensField: HYPER_WIRE_COMPAT.maxTokensField,
 	};

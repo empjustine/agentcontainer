@@ -49,9 +49,21 @@ test("an unknown family gets the template switch and nothing else", () => {
 test("a family whose lowest rung still reasons publishes no off state", () => {
 	const facts = reasoningFacts("ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF");
 	assert.equal(facts.thinkingLevelMap?.off, null);
-	assert.equal(facts.thinkingLevelMap?.xhigh, "xhigh");
 	assert.deepEqual(facts.compat?.chatTemplateKwargs, {
 		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+	});
+	// Every rung the LOCALLY SERVED template documents, `xhigh` included: it is
+	// the setting the card measured everything at. Synthetic serves the same model
+	// under the same id with a narrower documented control, and that side reads its
+	// own listing instead of this table (pi-synthetic-provider).
+	assert.deepEqual(facts.thinkingLevelMap, {
+		off: null,
+		minimal: "minimal",
+		low: "low",
+		medium: "medium",
+		high: "high",
+		xhigh: "xhigh",
+		max: "max",
 	});
 });
 
@@ -75,7 +87,10 @@ test("a family with a real switch keeps off selectable without sending it", () =
 
 test("a numeric-effort template publishes one state and no format", () => {
 	const facts = reasoningFacts("ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF");
-	assert.equal("compat" in facts, false);
+	// Present but EMPTY: the block says the control was published and names no
+	// format, so neither consumer adds `qwen-chat-template` and sends a kwarg
+	// this template never reads. Absent would mean "no facts published".
+	assert.deepEqual(facts.compat, {});
 	assert.deepEqual(facts.thinkingLevelMap, {
 		off: null,
 		minimal: null,

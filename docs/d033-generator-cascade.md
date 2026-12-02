@@ -13,8 +13,8 @@ depends-on: [coding-agent]
 
 ## Status
 
-The reachability rule survives in `coding-agent/route-probe.mjs`; the generator names and invocation in this body are historical (d232).
-
+The reachability rule survives in `coding-agent/route-probe.mjs`; the generator
+names and invocation in this body are historical (d232).
 The three `coding-agent/` model generators
 (`generate-local-llama-swap.mjs`, `generate-cloud-providers.mjs` —
 the d037 merge of the former pi-native + alternative generators —
@@ -221,7 +221,9 @@ Provider-specific mirrors:
   `charmbracelet/pi-hyper-provider` `src/models.ts`:
   `supportsStore: false`, `maxTokensField: "max_tokens"`,
   `thinkingFormat: "deepseek"`, `supportsReasoningEffort: <bool>` (true only
-  when the model exposes a reasoning-effort enum). Effort-less reasoning
+  when the model's effort enum built a usable map — an enum whose values all
+  miss pi's vocabulary must not send a level string nobody published,
+  [d280](d280-reasoning-control-comes-from-the-wire.md)). Effort-less reasoning
   models (`glm-5`, `kimi-k2-thinking`, …) get the extension's
   `ON_OFF_THINKING_LEVEL_MAP` (`off: "off"`, `max: "max"`, rest null — pi
   "max" is the single representative "on" state), which only makes sense with

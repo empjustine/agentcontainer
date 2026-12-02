@@ -314,6 +314,64 @@ test("every extension key is one pi defines — no folder-specific field rides a
 	assert.deepEqual(entry.compat, { supportsReasoningEffort: true });
 });
 
+test("an enum with no usable rung sends no effort, and says so", () => {
+	// The flag asks pi to put the mapped effort on the wire; with no map pi sends
+	// the requested level VERBATIM, so an enum of values that miss pi's vocabulary
+	// (models.dev's `default`/`auto`) would reach the provider as a level it never
+	// published. The flag follows the map, and the capability goes with it: a null
+	// map beside `reasoning: true` leaves pi's fabricated ladder in the selector
+	// (docs/d280).
+	const [model] = shapeListing([
+		row({
+			id: "hf:a/opaque",
+			reasoning_parameters: { efforts: ["default", "auto"] },
+		}),
+	]);
+	assert.ok(model);
+	assert.equal(model.thinkingLevelMap, null);
+	assert.equal(model.reasoning, false);
+	assert.deepEqual(toExtensionModel(model).compat, {
+		supportsReasoningEffort: false,
+	});
+
+	// Silence is the other case: a row that reasons and publishes no enum keeps
+	// the capability, because nothing had to be discarded — it just sends no
+	// effort member.
+	const [silent] = shapeListing([
+		row({ id: "hf:a/silent", reasoning_parameters: undefined }),
+	]);
+	assert.ok(silent);
+	assert.equal(silent.thinkingLevelMap, null);
+	assert.equal(silent.reasoning, true);
+});
+
+test("the Synthetic-served Inkling publishes the three rungs its docs list", () => {
+	// One model id, two serving sides: huihui's tlalocayotl serves the GGUF
+	// through its own llama.cpp template (a wider ladder, its own table in
+	// llm-local-inference), and this provider serves `hf:thinkingmachines/
+	// Inkling-2-Mini` behind Synthetic's API, whose documentation offers `low`,
+	// `medium` and `high` only. The ladder here is the LISTING's, so each side
+	// states the control it actually has.
+	const [model] = shapeListing([
+		row({
+			id: "hf:thinkingmachines/Inkling-2-Mini",
+			reasoning_parameters: { efforts: ["low", "medium", "high"] },
+		}),
+	]);
+	assert.ok(model);
+	assert.deepEqual(model.thinkingLevelMap, {
+		off: null,
+		minimal: null,
+		low: "low",
+		medium: "medium",
+		high: "high",
+		xhigh: null,
+		max: null,
+	});
+	const entry = toExtensionModel(model);
+	assert.deepEqual(entry.compat, { supportsReasoningEffort: true });
+});
+
 test("a published effort enum becomes the map; no enum means no parameter", () => {
 	// `getSupportedThinkingLevels` derives the advertised set from
 	// thinkingLevelMap, and fabricates off..high when the map is absent — so a

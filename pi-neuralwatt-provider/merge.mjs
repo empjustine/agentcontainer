@@ -289,13 +289,6 @@ function toModel(row, overrides = {}) {
 		return;
 	}
 	const input = toInput(row);
-	// The budget field rides only rows that reason: pi offers thinking levels
-	// (and therefore a configurable budget) on those alone, so a non-reasoning
-	// row would carry a key pi can never send.
-	const budgetField =
-		capabilities.reasoning === true
-			? thinkingTokenBudgetFieldFor(meta.huggingface_id)
-			: undefined;
 	// The effort claim follows the MAP, not the capability flag: pi sends the
 	// requested level verbatim when a map is absent, and nothing here names what
 	// this gateway accepts for a row whose `metadata.reasoning` the listing does
@@ -305,13 +298,30 @@ function toModel(row, overrides = {}) {
 	const effortMap = capabilities.reasoning
 		? thinkingLevelMapFor(meta.reasoning)
 		: null;
+	// An effort enum this folder cannot map drops the capability with the control
+	// (docs/d280): beside `reasoning: true` a null map leaves pi's fabricated
+	// ladder in the selector, and the level a session picks from it is a string the
+	// listing never published. A row that publishes a control with no enum is the
+	// opposite case — nothing here had to be discarded, so the capability stands
+	// and the budget field is how it reaches the wire.
+	const unmappable =
+		capabilities.reasoning === true &&
+		(strings(meta.reasoning?.supported_efforts)?.length ?? 0) > 0 &&
+		effortMap === null;
+	const reasoning = capabilities.reasoning === true && !unmappable;
+	// The budget field rides only rows that reason: pi offers thinking levels
+	// (and therefore a configurable budget) on those alone, so a non-reasoning
+	// row would carry a key pi can never send.
+	const budgetField = reasoning
+		? thinkingTokenBudgetFieldFor(meta.huggingface_id)
+		: undefined;
 	/** @type {ProviderChatModelConfig} */
 	const model = {
 		id: overrides.id ?? row.id,
 		name: overrides.name ?? displayName(row),
 		contextWindow,
 		maxTokens: resolveMaxTokens(limits.max_output_tokens, contextWindow),
-		reasoning: capabilities.reasoning === true,
+		reasoning,
 		input,
 		cost: {
 			input: num(pricing.input_per_million) ?? 0,

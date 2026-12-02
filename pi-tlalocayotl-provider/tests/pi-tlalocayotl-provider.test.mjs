@@ -551,6 +551,39 @@ test("a published compat member this folder cannot honour is dropped", () => {
 	});
 });
 
+test("a published block that names no format adds no format", () => {
+	// A family whose template takes no kwarg this tree can drive publishes an
+	// EMPTY compat block: "here is the control, and it names no format". Falling
+	// back to the transcribed `qwen-chat-template` would send `enable_thinking`
+	// to a template that never reads it (docs/d280).
+	const fixed = entry({
+		llamaswap: {
+			reasoning: true,
+			thinkingLevelMap: {
+				off: null,
+				minimal: null,
+				low: null,
+				medium: null,
+				high: null,
+				xhigh: null,
+				max: "max",
+			},
+			compat: {},
+		},
+	});
+	const compat = /** @type {any} */ (fixed.compat);
+	assert.equal(compat.thinkingFormat, undefined);
+	assert.equal("chatTemplateKwargs" in compat, false);
+	// The transcribed wire facts are still there — it is only the thinking
+	// member the published block decides.
+	assert.equal(compat.maxTokensField, "max_tokens");
+
+	// A row with NO published block still gets the two-state default: an
+	// unpublishable row is llama.cpp's own shape.
+	const bare = entry({ llamaswap: { reasoning: true } });
+	assert.equal(/** @type {any} */ (bare.compat).thinkingFormat, "qwen-chat-template");
+});
+
 test("models are emitted in canonical id order (docs/d050)", () => {
 	const ids = shapeListing([row({ id: "z-last" }), row({ id: "a-first" })]).map(
 		(model) => model.id,

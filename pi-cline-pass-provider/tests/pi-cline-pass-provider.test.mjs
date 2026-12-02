@@ -223,11 +223,13 @@ test("the extension fills what the registration schema requires", () => {
 	// registration overwrites the models layer: the one published fact
 	// (docs/d022/d033) must ride on every model or it is silently lost.
 	assert.deepEqual(entry.compat, CLINE_PASS_COMPAT);
-	// Capability and control are separate claims: these are chat models that
-	// emit thinking tokens, so `reasoning` is true, and no source publishes an
-	// effort enum we could send, so no thinking map is invented and pi sends no
-	// thinking parameter (the gateway's own default applies) — docs/d280.
-	assert.equal(entry.reasoning, true);
+	// Capability and control are separate claims (docs/d280), and pi has no
+	// state for "reasons, but never ask it to": `reasoning: true` without a map
+	// still puts pi's fabricated ladder in the selector — a level that sends
+	// nothing, or a raw `reasoning_effort` on a gateway with no published enum.
+	// No source publishes this gateway's levels, so the flag goes off with the
+	// control and no thinking member is ever sent.
+	assert.equal(entry.reasoning, false);
 	assert.equal("thinkingLevelMap" in entry, false);
 });
 

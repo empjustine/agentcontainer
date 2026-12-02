@@ -29,7 +29,7 @@
  *
  * @typedef {Record<string, string | number | boolean | { $var: "thinking.enabled" | "thinking.effort" | "thinking.budget", omitWhenOff?: boolean }>} ChatTemplateKwargs
  * @typedef {Record<"off"|"minimal"|"low"|"medium"|"high"|"xhigh"|"max", string|null>} ThinkingLevelMap
- * @typedef {{ reasoning: boolean, compat?: { thinkingFormat: string, chatTemplateKwargs?: ChatTemplateKwargs }, thinkingLevelMap?: ThinkingLevelMap }} ReasoningFacts
+ * @typedef {{ reasoning: boolean, compat?: { thinkingFormat?: string, chatTemplateKwargs?: ChatTemplateKwargs }, thinkingLevelMap?: ThinkingLevelMap }} ReasoningFacts
  */
 
 /**
@@ -65,6 +65,11 @@ const SWITCH_ONLY = {
  */
 const FIXED_AT_LAUNCH = {
 	reasoning: true,
+	// An EMPTY compat block is the statement "published, and it names no
+	// format": both consumers read a present block as authoritative, so neither
+	// falls back to `qwen-chat-template` and sends a kwarg this template never
+	// reads. Omitting the key instead would be read as "no facts published".
+	compat: {},
 	thinkingLevelMap: {
 		off: null,
 		minimal: null,
@@ -85,10 +90,18 @@ const FIXED_AT_LAUNCH = {
  */
 const FAMILIES = [
 	{
-		// The card documents `reasoning_effort: xhigh` per request and states
-		// that the lowest setting does not disable thinking — so there is no
-		// off state to publish, and one rung to offer
-		// (model-cards/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF.md).
+		// The embedded template accepts `none`, `minimal`, `low`, `medium`, `high`,
+		// `xhigh`, `max` and a number from 0.0 to 0.99, and the card's whole results
+		// table was measured at `xhigh` — so the ladder is every documented rung
+		// except `off`: the base model's card says the lowest setting does not fully
+		// disable reasoning, and a level that only pretends to disable is worse than
+		// a hidden one (model-cards/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF.md,
+		// "Chat template and reasoning effort").
+		//
+		// This table is keyed on the LOCALLY SERVED repo, so it describes the local
+		// llama.cpp template only. The same model id is also served by Synthetic,
+		// whose own documented control is narrower — that side publishes its ladder
+		// from its own listing (pi-synthetic-provider) and never reads this file.
 		match: /\/Inkling-2-Mini-/,
 		facts: {
 			reasoning: true,
@@ -100,12 +113,12 @@ const FAMILIES = [
 			},
 			thinkingLevelMap: {
 				off: null,
-				minimal: null,
-				low: null,
-				medium: null,
-				high: null,
+				minimal: "minimal",
+				low: "low",
+				medium: "medium",
+				high: "high",
 				xhigh: "xhigh",
-				max: null,
+				max: "max",
 			},
 		},
 	},

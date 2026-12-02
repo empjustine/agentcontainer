@@ -555,7 +555,11 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 				input: modalities,
 				contextWindow: ctxSize,
 				maxTokens: Math.min(ctxSize, nPredict),
-				...(reasoning.compat ? { compat: reasoning.compat } : {}),
+				// Presence, not truthiness: an empty block says "published, no
+				// format", which is how a consumer knows not to add one.
+				...(reasoning.compat === undefined
+					? {}
+					: { compat: reasoning.compat }),
 				...(reasoning.thinkingLevelMap
 					? { thinkingLevelMap: reasoning.thinkingLevelMap }
 					: {}),
