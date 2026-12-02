@@ -90,8 +90,9 @@ one successor _replaces_ its predecessor: each rolling step would then see only 
 lossy version of the last one, and decisions evaporate silently over a long chain.
 Cards are the entries themselves, so nothing is rewritten to build them and the
 chain cannot collapse;
-the price is that a decision older than the window is out of view, which is
-recorded in `Open decisions` rather than hidden.
+the price is that a decision older than the window is out of view, which the
+unit's `TODO.md` and `README.md` state rather than hide, and which is repeated
+in `Open decisions` below.
 
 The write is keyed by `coveredEntryIds` and is **immutable**: a reload, a retry, a
 toggle or a re-run must not regenerate it. Regeneration is a new entry, never an
@@ -243,5 +244,8 @@ last few cards the branch already carries (`context_cards` / `context_chars`,
 defaults 3 and 1200, plus `options.context` for a caller whose cards live in a
 file) rather than a digest of its own — a second store would have to be kept
 honest, and these cards cannot drift because they are the entries under the
-transcript. None of them can break the decisions above — that is the point of
-listing them separately.
+transcript. The price is part of the settled answer, not a caveat to find later:
+a decision older than the last few cards is out of view, and a caller whose cards
+live in a file must hand them over itself (`options.context`) or its turns are
+summarized without that context. None of them can break the decisions above —
+that is the point of listing them separately.

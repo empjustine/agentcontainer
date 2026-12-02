@@ -82,8 +82,11 @@ something this extension manages and becomes something it cannot express.
   rebuilds the system prompt every turn, so any dynamic fragment there would void
   the entire prefix on every request).
 - One call per completed turn, over thinking + a truncated tool ledger + a
-  grounding snippet. Never a rolling summary: each rolling step sees only a lossy
-  predecessor, so decisions quietly evaporate.
+  grounding snippet, plus the last few cards earlier turns already wrote (bounded
+  by `context_cards` / `context_chars`) — a second input, not a second pass.
+  Never a rolling summary: each rolling step would see only a lossy predecessor,
+  so decisions quietly evaporate. The cards are the entries themselves, so
+  nothing is rewritten to build them and the chain cannot collapse.
 - Write-once, keyed by `coveredEntryIds`: a reload, a retry, or a toggle is a
   no-op rather than a regeneration.
 - `hide_thinking_block` concerns retire with the rewrite — pi's

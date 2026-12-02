@@ -87,12 +87,19 @@ renderer and no web row, which is exactly why it survived the in-chat one.
 
 Closed: the summarizer reads an earlier-turn context. It was raised as "might a
 rolling context be needed so the tool knows what it is summarizing at all", and
-the answer is the last few cards — `summarize-turn.mjs` already exports what
-turns 1..N-1 wrote, and `context_cards` / `context_chars` bound how many reach
-the call (defaults 3 and 1200, `0` off). No second store: the cards are the
-ones on the branch. The consequence stays honest — a decision older than the
-last three cards is still out of view, which is the price of not maintaining a
-digest.
+the answer is the last few cards. Inside the extension the core reads the
+`reasoning-summary` entries already on the branch, and `context_cards` /
+`context_chars` bound how many reach the call (defaults 3 and 1200, `0` off).
+For a caller whose cards live outside the branch — this sidecar writes a
+`<session>.reasoning.jsonl`, not session entries — the core cannot find them:
+`options.context` is that caller's channel, and filling it is the sidecar's
+obligation. Skip it and every backfilled turn gets an empty `<earlier>` block,
+which is a worse summary, not an error. No second store: the cards are the
+entries under the transcript. Synthesizing fake `custom` entries so a backfilled
+session could pass for a live one was considered and dropped — it would write
+text into a session file that no live session wrote, against the read-only rule
+in `AGENTS.md`. The consequence stays honest: a decision older than the last
+three cards is out of view, the price of not maintaining a digest.
 
 ## 6. Verify the two upstream assumptions
 
