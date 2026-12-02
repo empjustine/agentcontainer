@@ -85,10 +85,14 @@ edit. Re-read the read-only rule in `AGENTS.md` before writing any of it.
 This is the delivery the design keeps. It needs no extension runtime, no TUI
 renderer and no web row, which is exactly why it survived the in-chat one.
 
-Open: whether the summarizer reads an earlier-turn context — see the unit's
-README and docs/d125 `Open decisions`; today `summarize-turn.mjs` sees the turn
-alone, so a summary of turn 40 can name a decision turn 3 established only if that
-turn is still in the ledger it was given.
+Closed: the summarizer reads an earlier-turn context. It was raised as "might a
+rolling context be needed so the tool knows what it is summarizing at all", and
+the answer is the last few cards — `summarize-turn.mjs` already exports what
+turns 1..N-1 wrote, and `context_cards` / `context_chars` bound how many reach
+the call (defaults 3 and 1200, `0` off). No second store: the cards are the
+ones on the branch. The consequence stays honest — a decision older than the
+last three cards is still out of view, which is the price of not maintaining a
+digest.
 
 ## 6. Verify the two upstream assumptions
 

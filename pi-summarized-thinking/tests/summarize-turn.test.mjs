@@ -13,7 +13,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { REASONING_SUMMARY_CUSTOM_TYPE, summarizeTurn, SUMMARY_DEFAULTS } = await import("../summarize-turn.mjs");
+const { REASONING_SUMMARY_CUSTOM_TYPE, summarizeTurn, SUMMARY_DEFAULTS } =
+	await import("../summarize-turn.mjs");
 
 /**
  * A user message entry — the boundary a turn is cut at.
@@ -21,7 +22,13 @@ const { REASONING_SUMMARY_CUSTOM_TYPE, summarizeTurn, SUMMARY_DEFAULTS } = await
  * @param {string} text
  */
 function user(id, text) {
-	return { type: "message", id, parentId: null, timestamp: "2026-01-01T00:00:00Z", message: { role: "user", content: text } };
+	return {
+		type: "message",
+		id,
+		parentId: null,
+		timestamp: "2026-01-01T00:00:00Z",
+		message: { role: "user", content: text },
+	};
 }
 
 /**
@@ -30,7 +37,13 @@ function user(id, text) {
  * @param {object[]} blocks
  */
 function assistant(id, blocks) {
-	return { type: "message", id, parentId: null, timestamp: "2026-01-01T00:00:00Z", message: { role: "assistant", content: blocks } };
+	return {
+		type: "message",
+		id,
+		parentId: null,
+		timestamp: "2026-01-01T00:00:00Z",
+		message: { role: "assistant", content: blocks },
+	};
 }
 
 /**
@@ -43,29 +56,46 @@ function toolResult({ id, callId, toolName, text, isError = false }) {
 		id,
 		parentId: null,
 		timestamp: "2026-01-01T00:00:00Z",
-		message: { role: "toolResult", toolCallId: callId, toolName, content: [{ type: "text", text }], isError },
+		message: {
+			role: "toolResult",
+			toolCallId: callId,
+			toolName,
+			content: [{ type: "text", text }],
+			isError,
+		},
 	};
 }
 
 /** @param {string} text */
 const thinking = (text) => ({ type: "thinking", thinking: text });
 /** @param {string} id @param {string} name @param {Record<string, unknown>} args */
-const call = (id, name, args) => ({ type: "toolCall", id, name, arguments: args });
+const call = (id, name, args) => ({
+	type: "toolCall",
+	id,
+	name,
+	arguments: args,
+});
 /** @param {string} text */
 const answer = (text) => ({ type: "text", text });
 
 /**
  * A reasoning-summary entry as `index.mjs` will persist it, used to prove the
- * write-once scan.
+ * write-once scan and to feed the rolling context.
  * @param {string} id
  * @param {string[]} coveredEntryIds
+ * @param {string} [text]
  */
-function summaryEntry(id, coveredEntryIds) {
+function summaryEntry(id, coveredEntryIds, text = "an earlier card") {
 	return {
 		type: "custom",
 		id,
 		customType: REASONING_SUMMARY_CUSTOM_TYPE,
-		data: { turnId: "turn-1", coveredEntryIds, summary: "an earlier card", model: "synthetic/syn:small:text" },
+		data: {
+			turnId: "turn-1",
+			coveredEntryIds,
+			summary: text,
+			model: "synthetic/syn:small:text",
+		},
 	};
 }
 
@@ -90,48 +120,102 @@ function recorder(reply = "It read two files, then said what it found.") {
 const THREE_CALLS = [
 	user("u1", "why does the lint gate fail on the new folder?"),
 	assistant("a1", [
-		thinking("The gate names oxfmt, so I start with the formatter's config rather than the code."),
+		thinking(
+			"The gate names oxfmt, so I start with the formatter's config rather than the code.",
+		),
 		call("c1", "read", { path: "pi-summarized-thinking/README.md" }),
 	]),
-	toolResult({ id: "r1", callId: "c1", toolName: "read", text: "line one\nline two" }),
+	toolResult({
+		id: "r1",
+		callId: "c1",
+		toolName: "read",
+		text: "line one\nline two",
+	}),
 	assistant("a2", [
-		thinking("The README has no frontmatter id, so the spec gate looks elsewhere."),
+		thinking(
+			"The README has no frontmatter id, so the spec gate looks elsewhere.",
+		),
 		call("c2", "grep", { pattern: "customType" }),
 	]),
-	toolResult({ id: "r2", callId: "c2", toolName: "grep", text: "README.md:12: customType" }),
+	toolResult({
+		id: "r2",
+		callId: "c2",
+		toolName: "grep",
+		text: "README.md:12: customType",
+	}),
 	assistant("a3", [
 		thinking("Two candidates, and the entry type settles it."),
 		call("c3", "bash", { command: "./node-run.sh docs/spec-check.mjs" }),
 	]),
-	toolResult({ id: "r3", callId: "c3", toolName: "bash", text: "spec graph: clean" }),
+	toolResult({
+		id: "r3",
+		callId: "c3",
+		toolName: "bash",
+		text: "spec graph: clean",
+	}),
 	assistant("a4", [answer("The gate was stale, not the folder.")]),
 ];
 
 test("the three-call turn: one card, every entry covered, the prompt carries the material", async () => {
 	const fake = recorder();
-	const card = await summarizeTurn(THREE_CALLS, { complete: fake.complete, model: "synthetic/syn:small:text" });
+	const card = await summarizeTurn(THREE_CALLS, {
+		complete: fake.complete,
+		model: "synthetic/syn:small:text",
+	});
 
 	assert.ok(card, "a completed turn with material earns a card");
 	assert.equal(card.summary, "It read two files, then said what it found.");
 	assert.equal(card.model, "synthetic/syn:small:text");
-	assert.deepEqual(card.coveredEntryIds, ["u1", "a1", "r1", "a2", "r2", "a3", "r3", "a4"]);
+	assert.deepEqual(card.coveredEntryIds, [
+		"u1",
+		"a1",
+		"r1",
+		"a2",
+		"r2",
+		"a3",
+		"r3",
+		"a4",
+	]);
 	assert.equal(fake.prompts.length, 1, "one call per turn");
 	assert.equal(fake.requests[0]?.maxTokens, SUMMARY_DEFAULTS.maxSummaryTokens);
 
 	const prompt = fake.prompts[0] ?? "";
-	assert.match(prompt, /why does the lint gate fail on the new folder\?/, "the request grounds the summary");
-	assert.match(prompt, /The gate names oxfmt/, "the reasoning is in the prompt");
-	assert.match(prompt, /- read\(pi-summarized-thinking\/README\.md\) → ok: line one/);
+	assert.match(
+		prompt,
+		/why does the lint gate fail on the new folder\?/,
+		"the request grounds the summary",
+	);
+	assert.match(
+		prompt,
+		/The gate names oxfmt/,
+		"the reasoning is in the prompt",
+	);
+	assert.match(
+		prompt,
+		/- read\(pi-summarized-thinking\/README\.md\) → ok: line one/,
+	);
 	assert.match(prompt, /- grep\(customType\) → ok: README\.md:12: customType/);
-	assert.match(prompt, /- bash\(\.\/node-run\.sh docs\/spec-check\.mjs\) → ok: spec graph: clean/);
-	assert.doesNotMatch(prompt, /The gate was stale, not the folder\./, "the answer text is left out — the reader already has it");
+	assert.match(
+		prompt,
+		/- bash\(\.\/node-run\.sh docs\/spec-check\.mjs\) → ok: spec graph: clean/,
+	);
+	assert.doesNotMatch(
+		prompt,
+		/The gate was stale, not the folder\./,
+		"the answer text is left out — the reader already has it",
+	);
 });
 
 test("a turn that never thought still earns a card, from the ledger", async () => {
 	const entries = [
 		user("u1", "run the tests"),
 		assistant("a1", [call("c1", "bash", { command: "./test.sh" })]),
-		toolResult({ id: "r1", callId: "c1", toolName: "bash", text: "unit tests: 412 pass" }),
+		toolResult({
+			id: "r1",
+			callId: "c1",
+			toolName: "bash",
+			text: "unit tests: 412 pass",
+		}),
 		assistant("a2", [answer("All green.")]),
 	];
 	const fake = recorder("It ran the suite, and it passed.");
@@ -142,22 +226,39 @@ test("a turn that never thought still earns a card, from the ledger", async () =
 	});
 
 	assert.ok(card);
-	assert.match(fake.prompts[0] ?? "", /<reasoning>\n\n<\/reasoning>/, "the reasoning section is present and empty");
-	assert.match(fake.prompts[0] ?? "", /- bash\(\.\/test\.sh\) → ok: unit tests: 412 pass/);
+	assert.match(
+		fake.prompts[0] ?? "",
+		/<reasoning>\n\n<\/reasoning>/,
+		"the reasoning section is present and empty",
+	);
+	assert.match(
+		fake.prompts[0] ?? "",
+		/- bash\(\.\/test\.sh\) → ok: unit tests: 412 pass/,
+	);
 });
 
 test("an aborted turn earns no card, and the model is never called", async () => {
 	const fake = recorder();
-	const card = await summarizeTurn(THREE_CALLS, { complete: fake.complete, model: "m", outcome: "aborted" });
+	const card = await summarizeTurn(THREE_CALLS, {
+		complete: fake.complete,
+		model: "m",
+		outcome: "aborted",
+	});
 
 	assert.equal(card, null);
 	assert.equal(fake.prompts.length, 0);
 });
 
 test("a turn already covered by a summary is a no-op (write-once)", async () => {
-	const entries = [...THREE_CALLS, summaryEntry("s1", ["u1", "a1", "r1", "a2", "r2", "a3", "r3", "a4"])];
+	const entries = [
+		...THREE_CALLS,
+		summaryEntry("s1", ["u1", "a1", "r1", "a2", "r2", "a3", "r3", "a4"]),
+	];
 	const fake = recorder();
-	const card = await summarizeTurn(entries, { complete: fake.complete, model: "m" });
+	const card = await summarizeTurn(entries, {
+		complete: fake.complete,
+		model: "m",
+	});
 
 	assert.equal(card, null, "a reload, a retry or a toggle never regenerates");
 	assert.equal(fake.prompts.length, 0);
@@ -166,24 +267,39 @@ test("a turn already covered by a summary is a no-op (write-once)", async () => 
 test("a summary that covered only part of the turn still blocks a second card", async () => {
 	const entries = [...THREE_CALLS, summaryEntry("s1", ["a2"])];
 	const fake = recorder();
-	assert.equal(await summarizeTurn(entries, { complete: fake.complete, model: "m" }), null);
+	assert.equal(
+		await summarizeTurn(entries, { complete: fake.complete, model: "m" }),
+		null,
+	);
 	assert.equal(fake.prompts.length, 0);
 });
 
 test("a turn below the floor earns no card", async () => {
 	const fake = recorder();
-	const card = await summarizeTurn([user("u1", "hi"), assistant("a1", [answer("Hello.")])], {
-		complete: fake.complete,
-		model: "m",
-	});
+	const card = await summarizeTurn(
+		[user("u1", "hi"), assistant("a1", [answer("Hello.")])],
+		{
+			complete: fake.complete,
+			model: "m",
+		},
+	);
 	assert.equal(card, null, "a trivial turn is already its own summary");
 	assert.equal(fake.prompts.length, 0);
 });
 
 test("a branch with no user message earns no card", async () => {
 	const fake = recorder();
-	assert.equal(await summarizeTurn([], { complete: fake.complete, model: "m" }), null);
-	assert.equal(await summarizeTurn([assistant("a1", [answer("orphan")])], { complete: fake.complete, model: "m" }), null);
+	assert.equal(
+		await summarizeTurn([], { complete: fake.complete, model: "m" }),
+		null,
+	);
+	assert.equal(
+		await summarizeTurn([assistant("a1", [answer("orphan")])], {
+			complete: fake.complete,
+			model: "m",
+		}),
+		null,
+	);
 	assert.equal(fake.prompts.length, 0);
 });
 
@@ -192,13 +308,28 @@ test("the grounding snippet is cut at groundingChars, and the ledger at toolResu
 	const entries = [
 		user("u1", longRequest),
 		assistant("a1", [call("c1", "bash", { command: "y".repeat(50) })]),
-		toolResult({ id: "r1", callId: "c1", toolName: "bash", text: "z".repeat(50) }),
+		toolResult({
+			id: "r1",
+			callId: "c1",
+			toolName: "bash",
+			text: "z".repeat(50),
+		}),
 	];
 	const fake = recorder();
-	await summarizeTurn(entries, { complete: fake.complete, model: "m", groundingChars: 10, toolResultChars: 10, minChars: 0 });
+	await summarizeTurn(entries, {
+		complete: fake.complete,
+		model: "m",
+		groundingChars: 10,
+		toolResultChars: 10,
+		minChars: 0,
+	});
 
 	const prompt = fake.prompts[0] ?? "";
-	assert.match(prompt, /<request>\nxxxxxxxxxx…\n<\/request>/, "the request is cut, not silently shortened");
+	assert.match(
+		prompt,
+		/<request>\nxxxxxxxxxx…\n<\/request>/,
+		"the request is cut, not silently shortened",
+	);
 	assert.match(prompt, /→ ok: z{10}…/, "the result is cut");
 });
 
@@ -206,15 +337,134 @@ test("a failed tool result is marked, and an unknown argument set falls back to 
 	const entries = [
 		user("u1", "check the store"),
 		assistant("a1", [call("c1", "store_probe", { shard: "s3", depth: 2 })]),
-		toolResult({ id: "r1", callId: "c1", toolName: "store_probe", text: "connection refused", isError: true }),
+		toolResult({
+			id: "r1",
+			callId: "c1",
+			toolName: "store_probe",
+			text: "connection refused",
+			isError: true,
+		}),
 	];
 	const fake = recorder();
-	await summarizeTurn(entries, { complete: fake.complete, model: "m", minChars: 0 });
-	assert.match(fake.prompts[0] ?? "", /- store_probe\(\{"shard":"s3","depth":2\}\) → error: connection refused/);
+	await summarizeTurn(entries, {
+		complete: fake.complete,
+		model: "m",
+		minChars: 0,
+	});
+	assert.match(
+		fake.prompts[0] ?? "",
+		/- store_probe\(\{"shard":"s3","depth":2\}\) → error: connection refused/,
+	);
 });
 
 test("an empty answer is no card rather than an empty one", async () => {
 	const fake = recorder("   ");
-	assert.equal(await summarizeTurn(THREE_CALLS, { complete: fake.complete, model: "m" }), null);
-	assert.equal(fake.prompts.length, 1, "the call was made; its answer was unusable");
+	assert.equal(
+		await summarizeTurn(THREE_CALLS, { complete: fake.complete, model: "m" }),
+		null,
+	);
+	assert.equal(
+		fake.prompts.length,
+		1,
+		"the call was made; its answer was unusable",
+	);
+});
+
+/**
+ * The branch with earlier turns already summarized: two prior cards, then the
+ * three-call turn, so the rolling context has something to read.
+ */
+const WITH_EARLIER = [
+	user("u0", "which store holds the cold tier?"),
+	assistant("a0", [
+		thinking("Two records disagree, so I check the archive index."),
+	]),
+	summaryEntry(
+		"s1",
+		["u0", "a0"],
+		"It settled the split: d203 owns the local cold tier.",
+	),
+	summaryEntry("s2", ["u1x"], "It then wrote the tier's acceptance criteria."),
+	...THREE_CALLS,
+];
+
+test("earlier cards reach the prompt, oldest first, framed as context", async () => {
+	const fake = recorder();
+	const card = await summarizeTurn(WITH_EARLIER, {
+		complete: fake.complete,
+		model: "m",
+	});
+	assert.ok(card);
+
+	const prompt = fake.prompts[0] ?? "";
+	assert.match(prompt, /<earlier>/, "the cards are labelled as earlier turns");
+	assert.match(
+		prompt,
+		/do not summarize them again/,
+		"the frame says they are context, not material",
+	);
+	const first = prompt.indexOf("d203 owns the local cold tier");
+	const second = prompt.indexOf("wrote the tier's acceptance criteria");
+	assert.ok(
+		first > 0 && second > first,
+		"oldest first, so the thread reads forwards",
+	);
+	assert.ok(
+		first < prompt.indexOf("<request>"),
+		"the cards precede the turn they place",
+	);
+	assert.match(
+		prompt,
+		/The gate names oxfmt/,
+		"the current turn is still there",
+	);
+});
+
+test("only the most recent contextCards cards reach the prompt", async () => {
+	const cards = [1, 2, 3, 4, 5].map((n) =>
+		summaryEntry(`s${n}`, [`x${n}`], `Card number ${n} of the session.`),
+	);
+	const fake = recorder();
+	await summarizeTurn([...cards, ...THREE_CALLS], {
+		complete: fake.complete,
+		model: "m",
+	});
+
+	assert.match(fake.prompts[0] ?? "", /Card number 3 of the session/);
+	assert.match(fake.prompts[0] ?? "", /Card number 5 of the session/);
+	assert.doesNotMatch(
+		fake.prompts[0] ?? "",
+		/Card number 1 of the session/,
+		"the oldest cards fall off first",
+	);
+});
+
+test("contextCards: 0 turns the rolling context off", async () => {
+	const fake = recorder();
+	await summarizeTurn(WITH_EARLIER, {
+		complete: fake.complete,
+		model: "m",
+		contextCards: 0,
+	});
+	assert.doesNotMatch(
+		fake.prompts[0] ?? "",
+		/<earlier>/,
+		"the caller can buy back the tokens",
+	);
+});
+
+test("the context budget keeps the newest card and drops what no longer reads", async () => {
+	const cards = ["A", "B", "C"].map((letter) =>
+		summaryEntry(`s${letter}`, [`x${letter}`], `${letter}: ${"z".repeat(60)}`),
+	);
+	const fake = recorder();
+	await summarizeTurn([...cards, ...THREE_CALLS], {
+		complete: fake.complete,
+		model: "m",
+		contextChars: 70,
+	});
+
+	const prompt = fake.prompts[0] ?? "";
+	assert.match(prompt, /C: z{60}/, "the newest card survives the whole budget");
+	assert.doesNotMatch(prompt, /A: /, "the oldest card is the first to go");
 });

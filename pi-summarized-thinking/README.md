@@ -141,13 +141,24 @@ optional; an explicit `provider` + `model_id` replaces the candidate chain.
   "model_id": "syn:small:text",
   "grounding_chars": 1200,
   "summarize_min_chars": 200,
-  "max_summary_tokens": 250
+  "max_summary_tokens": 250,
+  "context_cards": 3,
+  "context_chars": 1200
 }
 ```
 
 Environment: `SUMMARIZER_PROVIDER`, `SUMMARIZER_MODEL_ID`,
 `SUMMARIZER_GROUNDING_CHARS`, `SUMMARIZER_MIN_CHARS`,
-`SUMMARIZER_MAX_TOKENS`.
+`SUMMARIZER_MAX_TOKENS`, `SUMMARIZER_CONTEXT_CARDS`,
+`SUMMARIZER_CONTEXT_CHARS`.
+
+`context_cards` / `context_chars` bound the rolling context: the cards earlier
+turns already wrote are handed to the call, `context_cards` most recent of them
+and `context_chars` characters in total, newest first into that budget. `0`
+turns it off. WHY cards and not a session digest: they are already on the branch
+and append-only, so continuity costs no second store and mutates nothing — while
+a summary of turn 40 that cannot see turn 3 can only describe its own work in
+isolation (docs/d125's open decision, answered as "the last few cards").
 
 ## Invariants
 
@@ -160,6 +171,8 @@ short form, and each one is a bill:
   tool-call message and its results.
 - **Only edit what has never been sent** — in practice: nothing at all.
 - **Write-once** — a reload, retry or toggle never regenerates a summary.
+- **Reads, never writes** — the rolling context is the branch's earlier cards.
+  Nothing is re-derived, re-ordered or re-persisted to build it.
 - **Cheap and bounded** — one call per turn, small `maxTokens`, reasoning off,
   timeout, abort signal.
 

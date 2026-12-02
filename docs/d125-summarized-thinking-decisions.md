@@ -225,9 +225,12 @@ upstream assumptions this section used to leave open are settled there: the
 ## Open decisions
 
 Tracked in `../pi-summarized-thinking/TODO.md`, not decided here: the exact
-schema of the external tool's output, whether the tool re-summarizes a session a
-second model has already covered, and whether an earlier-turn context is fed to
-the summarizer (today it reads the turn alone). The alias question is closed
-(docs/d190) and the ThinkRail row is closed as rejected with the in-chat
-delivery. None of them can break the decisions above — that is the point of
-listing them separately.
+schema of the external tool's output and whether the tool re-summarizes a session
+a second model has already covered. The alias question is closed (docs/d190), the
+ThinkRail row is closed as rejected with the in-chat delivery, and the
+earlier-turn context is settled as a rolling one: the summarizer is handed the
+last few cards the branch already carries (`context_cards` / `context_chars`,
+defaults 3 and 1200) rather than a digest of its own — a second store would have
+to be kept honest, and these cards cannot drift because they are the entries
+under the transcript. None of them can break the decisions above — that is the
+point of listing them separately.

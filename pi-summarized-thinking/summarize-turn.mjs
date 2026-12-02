@@ -37,13 +37,24 @@ export const REASONING_SUMMARY_CUSTOM_TYPE = "reasoning-summary";
  * `minChars` is the floor below which a turn is already its own summary (a
  * trivial turn earns no card), `maxSummaryTokens` bounds the answer, and
  * `toolResultChars` bounds one ledger line.
- * @type {{readonly groundingChars: number, readonly minChars: number, readonly maxSummaryTokens: number, readonly toolResultChars: number}}
+ *
+ * `contextCards` and `contextChars` bound the rolling context: the cards
+ * earlier turns already wrote, how many of them and how many characters in
+ * total. WHY a rolling view at all: a summary of turn 40 that cannot see turn
+ * 3's decision can only describe its own work in isolation, and the person
+ * reading a long transcript is exactly who needs the thread (docs/d125's open
+ * decision, answered as "the last few cards"). WHY cards and not a second
+ * digest: they are already on the branch and append-only, so this costs no new
+ * store and mutates nothing.
+ * @type {{readonly groundingChars: number, readonly minChars: number, readonly maxSummaryTokens: number, readonly toolResultChars: number, readonly contextCards: number, readonly contextChars: number}}
  */
 export const SUMMARY_DEFAULTS = Object.freeze({
 	groundingChars: 1200,
 	minChars: 200,
 	maxSummaryTokens: 250,
 	toolResultChars: 400,
+	contextCards: 3,
+	contextChars: 1200,
 });
 
 /**
@@ -95,7 +106,7 @@ export const SUMMARY_DEFAULTS = Object.freeze({
  * @property {"custom"} type
  * @property {string} id
  * @property {string} customType
- * @property {{coveredEntryIds?: string[]} | undefined} [data]
+ * @property {{coveredEntryIds?: string[], summary?: string} | undefined} [data]
  *
  * @typedef {MessageEntry | CustomEntry | {type: string, id: string}} SessionEntry
  */
@@ -119,6 +130,9 @@ export const SUMMARY_DEFAULTS = Object.freeze({
  * @property {number} [minChars]
  * @property {number} [maxSummaryTokens]
  * @property {number} [toolResultChars]
+ * @property {number} [contextCards] how many earlier cards the prompt carries;
+ *   `0` turns the rolling context off
+ * @property {number} [contextChars]
  * @property {string[]} [coveredEntryIds] ids already summarized by an earlier
  *   entry; supplied by the caller, which owns the session scan
  */
@@ -126,6 +140,9 @@ export const SUMMARY_DEFAULTS = Object.freeze({
 /**
  * One turn's material, gathered off the branch.
  * @typedef {object} Turn
+ * @property {number} startIndex the index of the entry that opened the window —
+ *   everything before it is an earlier turn, and that is where the rolling
+ *   context is read from
  * @property {string[]} entryIds every entry id the turn covers, in order
  * @property {string} grounding the request text, truncated to `groundingChars`
  * @property {string} thinking each assistant message's thinking, in order
@@ -141,7 +158,16 @@ export const SUMMARY_DEFAULTS = Object.freeze({
  * deterministic.
  * @type {readonly string[]}
  */
-const KEY_ARGUMENT_NAMES = Object.freeze(["path", "file_path", "command", "pattern", "query", "url", "task", "prompt"]);
+const KEY_ARGUMENT_NAMES = Object.freeze([
+	"path",
+	"file_path",
+	"command",
+	"pattern",
+	"query",
+	"url",
+	"task",
+	"prompt",
+]);
 
 /**
  * Truncate to `limit` characters, marking the cut so a reader can tell a short
@@ -168,7 +194,9 @@ function messageText(content) {
 		return content;
 	}
 	return content
-		.map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))
+		.map((block) =>
+			block.type === "text" && typeof block.text === "string" ? block.text : "",
+		)
 		.filter((text) => text !== "")
 		.join("\n");
 }
@@ -182,8 +210,13 @@ function messageText(content) {
  * @returns {string}
  */
 function ledgerLine(call, result, resultChars) {
-	const key = KEY_ARGUMENT_NAMES.find((name) => typeof call.arguments[name] === "string");
-	const subject = key === undefined ? JSON.stringify(call.arguments) : String(call.arguments[key]);
+	const key = KEY_ARGUMENT_NAMES.find(
+		(name) => typeof call.arguments[name] === "string",
+	);
+	const subject =
+		key === undefined
+			? JSON.stringify(call.arguments)
+			: String(call.arguments[key]);
 	const answer =
 		result === undefined
 			? "(no result recorded)"
@@ -200,7 +233,9 @@ function ledgerLine(call, result, resultChars) {
  * @returns {UserMessage | AssistantMessage | ToolResultMessage | undefined}
  */
 function entryMessage(entry) {
-	return entry.type === "message" ? /** @type {MessageEntry} */ (entry).message : undefined;
+	return entry.type === "message"
+		? /** @type {MessageEntry} */ (entry).message
+		: undefined;
 }
 
 /**
@@ -268,8 +303,11 @@ function collectTurn(entries, limits) {
 	}
 
 	thinking.push(...thinkingParts);
-	const ledger = calls.map((call) => ledgerLine(call, resultsByCallId.get(call.id), limits.toolResultChars));
+	const ledger = calls.map((call) =>
+		ledgerLine(call, resultsByCallId.get(call.id), limits.toolResultChars),
+	);
 	return {
+		startIndex: start,
 		entryIds,
 		grounding: truncate(grounding.trim(), limits.groundingChars),
 		thinking: thinking.join("\n\n"),
@@ -289,7 +327,11 @@ function collectTurn(entries, limits) {
 function alreadyCovered(entries, turnEntryIds) {
 	const covered = new Set();
 	for (const entry of entries) {
-		if (entry.type !== "custom" || !("customType" in entry) || entry.customType !== REASONING_SUMMARY_CUSTOM_TYPE) {
+		if (
+			entry.type !== "custom" ||
+			!("customType" in entry) ||
+			entry.customType !== REASONING_SUMMARY_CUSTOM_TYPE
+		) {
 			continue;
 		}
 		const ids = entry.data?.coveredEntryIds;
@@ -304,19 +346,87 @@ function alreadyCovered(entries, turnEntryIds) {
 }
 
 /**
+ * The cards earlier turns already wrote, oldest first, bounded by count and by
+ * total characters. The newest cards win the budget: they are the turns this one
+ * continues, so the oldest card is the first to go when the session is long.
+ * A card clipped below a readable size is dropped rather than kept as a
+ * fragment — "…" next to a turn teaches the summarizer nothing.
+ * @param {SessionEntry[]} entries
+ * @param {number} startIndex the turn window's opening index
+ * @param {{contextCards: number, contextChars: number}} limits
+ * @returns {string[]}
+ */
+function rollingContext(entries, startIndex, limits) {
+	const cardCount = Math.max(0, limits.contextCards);
+	if (cardCount === 0) {
+		return [];
+	}
+
+	const cards = [];
+	for (let index = 0; index < startIndex; index += 1) {
+		const entry = entries[index];
+		if (
+			entry === undefined ||
+			entry.type !== "custom" ||
+			!("customType" in entry)
+		) {
+			continue;
+		}
+		const custom = /** @type {CustomEntry} */ (entry);
+		const summary =
+			custom.customType === REASONING_SUMMARY_CUSTOM_TYPE
+				? custom.data?.summary
+				: undefined;
+		if (typeof summary === "string" && summary.trim() !== "") {
+			cards.push(summary.trim());
+		}
+	}
+
+	const kept = [];
+	let budget = Math.max(0, limits.contextChars);
+	for (const card of cards.slice(-cardCount).reverse()) {
+		if (budget < 40) {
+			break;
+		}
+		const clipped = truncate(card, budget);
+		kept.unshift(clipped);
+		budget -= clipped.length;
+	}
+	return kept;
+}
+
+/**
  * The prompt one summarizer call receives: the request that opened the turn (for
  * grounding only), the reasoning, and the ledger. The answer text is left out on
  * purpose — it is the message right above the card in the transcript, so
  * restating it spends tokens on what the reader already has.
+ *
+ * The earlier cards come first and are labelled as context, not as material: a
+ * summarizer handed three old cards without that frame will summarize them
+ * again.
  * @param {Turn} turn
+ * @param {string[]} context
  * @returns {string}
  */
-function buildSummaryPrompt(turn) {
+function buildSummaryPrompt(turn, context) {
+	/** @type {string[]} */
 	const sections = [
 		"Summarize this completed agent turn for a person auditing the transcript.",
 		"Say what it thought, what it did and what it concluded, in prose: no preamble,",
 		"no headings, no bullet lists, and do not restate the request. Three short",
 		"paragraphs at most.",
+	];
+	if (context.length > 0) {
+		sections.push(
+			"",
+			"<earlier>",
+			"Cards you wrote for earlier turns of this session, oldest first. Use them to",
+			"place this turn in the session; do not summarize them again.",
+			...context.map((card) => `<card>\n${card}\n</card>`),
+			"</earlier>",
+		);
+	}
+	sections.push(
 		"",
 		"<request>",
 		turn.grounding,
@@ -325,7 +435,7 @@ function buildSummaryPrompt(turn) {
 		"<reasoning>",
 		turn.thinking,
 		"</reasoning>",
-	];
+	);
 	if (turn.ledger.length > 0) {
 		sections.push("", "<tools>", ...turn.ledger, "</tools>");
 	}
@@ -350,7 +460,10 @@ export async function summarizeTurn(entries, options) {
 
 	const limits = {
 		groundingChars: options.groundingChars ?? SUMMARY_DEFAULTS.groundingChars,
-		toolResultChars: options.toolResultChars ?? SUMMARY_DEFAULTS.toolResultChars,
+		toolResultChars:
+			options.toolResultChars ?? SUMMARY_DEFAULTS.toolResultChars,
+		contextCards: options.contextCards ?? SUMMARY_DEFAULTS.contextCards,
+		contextChars: options.contextChars ?? SUMMARY_DEFAULTS.contextChars,
 	};
 	const turn = collectTurn(entries, limits);
 	if (turn === null) {
@@ -367,7 +480,16 @@ export async function summarizeTurn(entries, options) {
 	}
 
 	const summary = (
-		await complete(buildSummaryPrompt(turn), { maxTokens: options.maxSummaryTokens ?? SUMMARY_DEFAULTS.maxSummaryTokens })
+		await complete(
+			buildSummaryPrompt(
+				turn,
+				rollingContext(entries, turn.startIndex, limits),
+			),
+			{
+				maxTokens:
+					options.maxSummaryTokens ?? SUMMARY_DEFAULTS.maxSummaryTokens,
+			},
+		)
 	).trim();
 	if (summary === "") {
 		return null;
