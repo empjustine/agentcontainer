@@ -76,11 +76,9 @@
 
 import { spawnSync } from "node:child_process";
 import {
-	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 } from "node:fs";
@@ -90,7 +88,6 @@ import { fileURLToPath } from "node:url";
 
 import {
 	backupArtifact,
-	copyArtifact,
 	readArtifactOrNull,
 	serializeArtifact,
 	writeArtifact,
@@ -156,44 +153,6 @@ function parseMcpConfig(text, path) {
 			error: String(err),
 		});
 		return null;
-	}
-}
-
-/**
- * Mirror the freshly generated models.json and its model-*.json layers into
- * the committed snapshot dir — identical in URL form to what the agent dir
- * gets (docs/d041/d070/d108: generation emits real upstream URLs and no
- * install-time rewrite exists). Each copy goes through tmp + rename, so a
- * crash cannot leave the artifact the next run seeds from torn (docs/d228 R8).
- * Without this copy-back
- * `./npm-run.sh coding-agent generate` refreshes only the agent dir, so the
- * committed coding-agent/models.json stays frozen: the artifact a review
- * reads would keep an old generation. Container hosts only (docs/d059). A
- * read-only snapshot dir (e.g. a copied folder mounted ro) is expected and
- * only warns.
- * @param {string} modelsOut the merged models.json just installed
- * @param {string} outDir this run's output dir — the only place the fresh
- *   layers exist before this copy-back
- * @param {string} snapshotDir the committed snapshot dir (this script's dir)
- * @returns {void}
- */
-function refreshCommittedSnapshot(modelsOut, outDir, snapshotDir) {
-	const committedModels = join(snapshotDir, "models.json");
-	try {
-		if (modelsOut !== committedModels) {
-			copyArtifact(modelsOut, committedModels);
-			for (const name of readdirSync(outDir)) {
-				if (/^model-.*\.json$/.test(name)) {
-					copyArtifact(join(outDir, name), join(snapshotDir, name));
-				}
-			}
-		}
-		logInfo("committed snapshot refreshed", { path: snapshotDir });
-	} catch (err) {
-		logWarn("committed snapshot refresh skipped (read-only dir?)", {
-			path: snapshotDir,
-			error: err,
-		});
 	}
 }
 
@@ -312,17 +271,15 @@ function installModels(modelsText, agentDir) {
 }
 
 /**
- * Install opencode's config into BOTH the host config dir (the sandbox's
- * mount source, docs/d065) and this dir's committed snapshot. Both carry the
- * same canonical URL form (docs/d070/d108): the host copy is what the sandbox
- * mounts, the committed copy is the reviewed git diff, so it refreshes on
- * every host that runs this stage, Termux included.
+ * Install opencode's config into the host config dir — the sandbox's mount
+ * source (docs/d065) — and nowhere else. The unit ships no snapshot of it
+ * (docs/d278): the file this run generated IS the overlay, so a copy beside the
+ * sources could only be a stale second opinion about what the host mounts.
  * @param {string} generated the generator's output file
  * @param {string} hostDir opencode's config dir on this host
- * @param {string} snapshotDir the committed snapshot dir (this script's dir)
  * @returns {void}
  */
-function installOpencode(generated, hostDir, snapshotDir) {
+function installOpencode(generated, hostDir) {
 	// Best-effort .bak insurance, same as the settings/models installs above:
 	// generated ephemeral files, not a preservation contract.
 	const installed = /** @type {any} */ (JSON.parse(readFileSync(generated, "utf-8")));
@@ -331,20 +288,6 @@ function installOpencode(generated, hostDir, snapshotDir) {
 	backupArtifact(host);
 	writeArtifact(host, serializeArtifact(installed));
 	logInfo("opencode config installed", { path: host });
-
-	// The committed snapshot: warn-only on a read-only dir, like
-	// refreshCommittedSnapshot.
-	try {
-		copyArtifact(generated, join(snapshotDir, "opencode.jsonc"));
-		logInfo("committed opencode snapshot refreshed", {
-			path: join(snapshotDir, "opencode.jsonc"),
-		});
-	} catch (err) {
-		logWarn("committed opencode snapshot refresh skipped (read-only dir?)", {
-			path: join(snapshotDir, "opencode.jsonc"),
-			error: err,
-		});
-	}
 }
 
 /**
@@ -460,16 +403,6 @@ async function main() {
 			PI_MODELS_JSON: join(outDir, "models.json"),
 			PI_DEFAULT_MODEL_JSON: join(outDir, "default-model.json"),
 		};
-		// Seed the run's layer dir from the committed layers so a layer the
-		// generator writes nothing for still merges the set the reviewed snapshot
-		// describes — no generator reads history from that dir any more
-		// (docs/d190 retired d064's stale-preserve, which did). The retired staging
-		// made this copy part of every run too (docs/d072).
-		for (const name of readdirSync(scriptDir)) {
-			if (/^model-.*\.json$/.test(name)) {
-				copyFileSync(join(scriptDir, name), join(outDir, name));
-			}
-		}
 		// d063 fail closed: a failed pi generator means its layers were not
 		// written — there is no committed-artifact fallback any more (d070 §6
 		// retired SKIP_GEN; installing one raw would ship canonical URLs).
@@ -537,27 +470,24 @@ async function main() {
 		// override to opencode's own knob keeps other tools on the host default.
 		//
 		// The install mirrors what this script does for pi's settings/models.json
-		// (docs/d054, docs/d065): generate into a per-run COPY of the committed
-		// overlay — the copy is the write target, and a fresh output dir carries no
-		// history for the generator to fall back on (docs/d190) — then on success
-		// install BOTH the host config dir (the dir the launcher mounts rw into the
-		// sandbox) and this dir's committed opencode.jsonc. Termux skips the stage
-		// entirely (pi-only path) unless OPENCODE_CONFIG_DIR is set.
+		// (docs/d054, docs/d065): generate the overlay into this run's output dir,
+		// then on success install it to the host config dir (the dir the launcher
+		// mounts rw into the sandbox). Nothing is read back as a seed — the
+		// generator builds every row from the fact table (docs/d190 retired the
+		// d064 local stale-preserve), and the unit keeps no copy of the overlay
+		// (docs/d278). Termux skips the stage entirely (pi-only path) unless
+		// OPENCODE_CONFIG_DIR is set.
 		const ocHostDir =
 			env.OPENCODE_CONFIG_DIR ??
 			join(env.XDG_CONFIG_HOME ?? join(env.HOME ?? "", ".config"), "opencode");
-		let ocOut = "";
-		if (!termux || env.OPENCODE_CONFIG_DIR) {
-			ocOut = join(outDir, "opencode.json");
-			const committed = readArtifactOrNull(join(scriptDir, "opencode.jsonc"));
-			if (committed !== null) {
-				writeArtifact(ocOut, committed);
-			}
-		}
+		const ocOut =
+			!termux || env.OPENCODE_CONFIG_DIR
+				? join(outDir, "opencode.json")
+				: "";
 		let ocGenerated = false;
 		if (ocOut && existsSync(join(scriptDir, "generate-opencode.mjs"))) {
 			// d063 fail closed, same as the pi generator above: a half-written
-			// overlay would leave a stale provider map in the committed opencode.jsonc.
+			// overlay would install a partial provider map on the host.
 			if (!runStage(join(scriptDir, "generate-opencode.mjs"), [ocOut], generatorEnv)) {
 				throw failure("opencode generator failed — aborting (nothing written)", 1, {
 					script: "generate-opencode.mjs",
@@ -586,18 +516,11 @@ async function main() {
 		installMcp(join(scriptDir, "mcp.json"), join(agentDir, "mcp.json"));
 
 		if (ocGenerated) {
-			installOpencode(ocOut, ocHostDir, scriptDir);
+			installOpencode(ocOut, ocHostDir);
 		}
 
 		if (stagedSettings !== null) {
 			installSettings(stagedSettings, join(agentDir, "settings.json"));
-		}
-
-		// Warn-only by contract (a read-only snapshot dir is expected), so it
-		// cannot half-fail the commit — and it goes last: the live install is
-		// ahead of the review surface it leaves behind as a git diff.
-		if (!termux && modelsOut !== join(scriptDir, "models.json")) {
-			refreshCommittedSnapshot(modelsOut, outDir, scriptDir);
 		}
 
 		logInfo("done", { agentDir });

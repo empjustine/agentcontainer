@@ -22,12 +22,13 @@
  * GOTCHA: opencode's V1 config puts the provider map under the top-level key
  * `provider` (**singular**) — `providers` is a V2 key the V1 loader rejects.
  *
- * Usage: node generate-opencode.mjs [out]
- *   out defaults to ./opencode.jsonc. generate.mjs passes a SCRATCH copy of
- *   the committed overlay as out and then installs the result to BOTH the
- *   host config dir (the sandbox's mount source) and the committed
- *   opencode.jsonc (docs/d065) — the reviewed snapshot. Nothing reads the
- *   previous state back through out any more (docs/d190 retired the d064
+ * Usage: node generate-opencode.mjs <out>
+ *   `out` is required: the overlay is written where the caller will install it
+ *   from, and generate.mjs points it at its per-run output dir before
+ *   installing to the host config dir (the sandbox's mount source, docs/d065).
+ *   There is no default path on purpose — a default beside these sources would
+ *   recreate the committed `opencode.jsonc` that docs/d278 retired. Nothing
+ *   reads the previous state back through out (docs/d190 retired the d064
  *   local stale-preserve), so a fresh output dir is enough.
  */
 
@@ -42,7 +43,7 @@ import {
 } from "./gen-lib.mjs";
 import { writeJsonArtifact } from "./lib/artifact.mjs";
 import { providerFacts, readCloudProviders } from "./lib/cloud-providers.mjs";
-import { exitCodeOf } from "./lib/failure.mjs";
+import { exitCodeOf, failure } from "./lib/failure.mjs";
 import { logError, logInfo, logWarn, setLogTool } from "./lib/log.mjs";
 import {
 	bearerHeaders,
@@ -219,7 +220,13 @@ function opencodeProvider(name, baseUrl, apiKeyEnv, models) {
 async function main() {
 	setLogTool("coding-agent/generate-opencode");
 	const env = process.env;
-	const out = process.argv[2] ?? join(scriptDir, "opencode.jsonc");
+	const out = process.argv[2] ?? "";
+	if (out === "") {
+		throw failure(
+			"usage: generate-opencode.mjs <out> — the overlay's write path",
+			2,
+		);
+	}
 
 	// The dir this run owns: generate.mjs points $PI_LAYER_DIR at its per-run
 	// output dir, and a manual run lands beside its own sources. The models.dev

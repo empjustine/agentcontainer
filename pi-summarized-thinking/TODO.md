@@ -101,9 +101,9 @@ digest.
 - `ctx.modelRegistry.find("synthetic", "syn:small:text")` — **resolves**. The
   assumption that the generated layer carries no alias is stale:
   `generate-pi-coding-agent.mjs` sets `lineupFromFacts: true` for `synthetic`
-  (docs/d190), so `../coding-agent/model-019-cloud-synthetic.json` publishes the tier rows
-  beside the canonical one. Rung 4 therefore stops being the expected path; it
-  stays as the fallback for a layer generated before d190.
+  (docs/d190), so the layer it writes publishes the tier rows beside the
+  canonical one. Rung 4 therefore stops being the expected path; it stays as
+  the fallback for an agent dir whose models.json predates d190.
 - `getApiKeyAndHeaders(model)` on pi **1.5.0** (ThinkRail's pin), read off the
   installed typings: `Promise<ResolvedRequestAuth>`, one of
   `{ ok: true, apiKey?, headers?, baseUrl?, env? }` and `{ ok: false, error }` —

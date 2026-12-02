@@ -1,5 +1,4 @@
 ---
-
 id: pi-summarized-thinking
 type: module-design
 status: draft
@@ -142,13 +141,13 @@ optional; an explicit `provider` + `model_id` replaces the candidate chain.
 
 ```json
 {
-	"provider": "synthetic",
-	"model_id": "syn:small:text",
-	"grounding_chars": 1200,
-	"summarize_min_chars": 200,
-	"max_summary_tokens": 250,
-	"context_cards": 3,
-	"context_chars": 1200
+  "provider": "synthetic",
+  "model_id": "syn:small:text",
+  "grounding_chars": 1200,
+  "summarize_min_chars": 200,
+  "max_summary_tokens": 250,
+  "context_cards": 3,
+  "context_chars": 1200
 }
 ```
 

@@ -62,10 +62,10 @@ per-concern verdict; the supersession is recorded in the
    tree anywhere), then installs the artifacts (there is no separate install
    step).
 
-| Generator                      | Emits                                                                                                                                                                                                 | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `generate-pi-coding-agent.mjs` | the `model-*.json` layers → merged `models.json`, plus the `default-model.json` overlay                                                                                                               | ALL pi config — the four former stage generators are its internal stages, in order: `generateLocalLlamaSwap` (`model-010-local-default.json`, **ADDS** the `llama-swap` provider for local GGUF), `generateCloudProviders` (`model-012-cloud-pi-native.json` override-only, empty when every pi-native endpoint is reachable, plus `model-015/016/017/018/019-*.json` — authoritative full rows for `cline-pass`/`hyper`/`inferx`/`verboo`/`synthetic`, docs/d037/d033/d057), `mergeModels` (models.json), `generateDefaultModel` (`default-model.json` — the operator's hardcoded pair, docs/d036) |
-| `generate-opencode.mjs`        | `opencode.json` → BOTH the host config dir (`$OPENCODE_CONFIG_DIR`, default `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` — the sandbox's mount source) and the committed `opencode.jsonc` (docs/d065) | the opencode-format twin — different schema and input set, same detection cascade minus cline-pass/hyper (docs/d033); skipped on Termux unless `OPENCODE_CONFIG_DIR` is set                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Generator                      | Emits                                                                                                                                                                                       | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `generate-pi-coding-agent.mjs` | the intermediate `model-*.json` layers in the run dir → merged `models.json`, plus the `default-model.json` overlay (docs/d278: none of them is committed)                                  | ALL pi config — the four former stage generators are its internal stages, in order: `generateLocalLlamaSwap` (`model-010-local-default.json`, **ADDS** the `llama-swap` provider for local GGUF), `generateCloudProviders` (`model-012-cloud-pi-native.json` override-only, empty when every pi-native endpoint is reachable, plus `model-015/016/017/018/019-*.json` — authoritative full rows for `cline-pass`/`hyper`/`inferx`/`verboo`/`synthetic`, docs/d037/d033/d057), `mergeModels` (models.json), `generateDefaultModel` (`default-model.json` — the operator's hardcoded pair, docs/d036) |
+| `generate-opencode.mjs`        | `opencode.json` → the host config dir (`$OPENCODE_CONFIG_DIR`, default `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` — the sandbox's mount source; docs/d065). No committed copy (docs/d278) | the opencode-format twin — different schema and input set, same detection cascade minus cline-pass/hyper (docs/d033); skipped on Termux unless `OPENCODE_CONFIG_DIR` is set                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **The layered cake** — the merge contract's single home is the
 `generate-pi-coding-agent.mjs` header (the former `merge-models-json.mjs`
@@ -140,8 +140,8 @@ through the environment proxy.
   split while keeping its per-layer merge verdicts — d033 remains the semantic
   spec for the layers; d037 is history (d232).
 - **Canonical URLs everywhere** (docs/d108 supersedes d063's route half;
-  URL form per docs/d070): committed and installed artifacts both carry the
-  fact-table canonical upstream, probes fetch each provider's canonical
+  URL form per docs/d070): every generated row carries the fact-table
+  canonical upstream, probes fetch each provider's canonical
   `<baseUrl>/models`, and both reach the edge through the environment proxy
   (`NODE_USE_ENV_PROXY=1`, docs/d074) — no base URL, no per-provider
   prefixed route, and no install-time rewrite anywhere in this folder.
@@ -182,11 +182,13 @@ through the environment proxy.
   docs/d113). `lib/log.sh` went with the shell: `lib/log.mjs` was already the
   same contract.
 - **URL form is verified, not assumed** (docs/d070):
-  `check-canonical-artifacts.mjs` is the one detector — canonical upstreams
-  over the committed artifacts (guarded by `tests/artifact-urls.test.mjs`) and
-  inside generation. It is not a launch gate (docs/d227): the agent dir is host
-  state, so a route-form leftover there is caught by a committed-snapshot
-  review or by regenerating, not by refusing the launch.
+  `check-canonical-artifacts.mjs` is the one detector — run it over a file
+  (`node check-canonical-artifacts.mjs <models-or-opencode-file>`) and it
+  reports every provider URL that is not the fact-table upstream for its id
+  (`tests/artifact-urls.test.mjs` is its regression set). It is not a launch
+  gate (docs/d227): the agent dir is host state, so a route-form leftover there
+  is a diagnostic, not a refused launch — and there is no committed artifact to
+  review for it any more (docs/d278).
 - **Route building is gone** (docs/d027, removed as insecure by docs/d108):
   cloud routes were `<base>/<upstream-host>` on the reverse proxy; clients
   reach upstreams through the tunnel's proxy env instead (v3 transports, d104
@@ -260,9 +262,8 @@ attribution, or behavioral copy — and every behavioral copy must be flagged).
 
 Copy unit = **this folder alone** (`docs/architecture.md`, docs/d113): its own
 `lib/`, its own build/generate entry, its own `tests/`. Nothing one level
-up is implied — and nothing below is shared either: `tests/committed-manifests.test.mjs`
-(docs/d050's canonicity guard) lives here because this folder owns every
-manifest it asserts on.
+up is implied — and nothing below is shared either: every test here is about
+this folder's own code or its own output, so it travels with the folder.
 
 `lib/` here is a hand copy, owned outright — no sync step, no upstream to keep
 in step with, and this folder may retune any of it without touching a sibling.

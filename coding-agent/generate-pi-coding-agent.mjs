@@ -25,9 +25,11 @@
  * THE LAYERED CAKE (the merge contract — this header is its single home; the
  * former merge-models-json.mjs header moved here): every `model-*.json` is a
  * `models.json`-shaped layer (`{ "providers": { "<id>": {...} } }`, or `{}`
- * for a no-op), and `mergeModels` reads every `model-*.json` in this script's
- * dir in **lexical filename order** — the zero-padded lexorank (`010`, `012`,
- * `015`, `016`, `017`) makes filename sort equal merge order:
+ * for a no-op), and `mergeModels` reads every `model-*.json` in the run's
+ * layer dir in **lexical filename order** — the zero-padded lexorank (`010`,
+ * `012`, `015`, `016`, `017`) makes filename sort equal merge order. The files
+ * below are this run's intermediate, not the unit's committed content
+ * (docs/d278) — the names stay because they are the merge order:
  *
  * ```text
  * model-010-local-default.json
@@ -1895,13 +1897,14 @@ async function main() {
 	 * Where the `model-*.json` layers are written — and, in `mergeModels`,
 	 * where they are read from — for THIS run. generate.mjs points
 	 * $PI_LAYER_DIR at its per-run output dir; a manual run lands in the
-	 * module's own dir, which is where the committed layers live.
+	 * module's own dir.
 	 *
 	 * WHY the override exists (docs/d072): the retired d023 scratch staging
 	 * gave every run a private layer dir that was committed back only after a
-	 * fully successful generation — that is the property this preserves. It
-	 * matters twice: `mergeModels` globs the whole dir, and the committed
-	 * layers seed it before this run rewrites any (generate.mjs does that).
+	 * fully successful generation — that is the property this preserves, and
+	 * with the committed layers gone (docs/d278) it is also what keeps one run's
+	 * leftovers from merging into the next: the dir is fresh, so the layers it
+	 * merges are exactly the ones this run wrote.
 	 */
 	const layerDir = env.PI_LAYER_DIR ?? scriptDir;
 	mkdirSync(layerDir, { recursive: true });

@@ -1,5 +1,4 @@
 ---
-
 id: summarized-thinking
 type: module-design
 status: draft

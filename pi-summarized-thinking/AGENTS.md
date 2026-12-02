@@ -51,8 +51,8 @@ Order: explicit pin → local llama-swap → `synthetic/syn:small:text` →
 Candidates live in one list, so adding or reordering a rung is one edit. A
 candidate is usable only if `ctx.modelRegistry.find(provider, modelId)`
 resolves; never register a provider to make a candidate work. `syn:small:text`
-must be tried **first and skipped on miss** — the generated
-`../coding-agent/model-019-cloud-synthetic.json` does not emit the alias.
+must be tried **first and skipped on miss** — the synthetic row the generator
+writes is not guaranteed to carry the alias (docs/d190).
 
 ## Reading sessions is read-only
 

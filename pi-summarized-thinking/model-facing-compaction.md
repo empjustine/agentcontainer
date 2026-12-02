@@ -1,5 +1,4 @@
 ---
-
 id: model-facing-compaction
 type: module-design
 status: draft
