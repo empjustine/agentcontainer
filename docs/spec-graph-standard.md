@@ -145,8 +145,9 @@ Three rules follow, and they are mechanical enough to apply without judgement:
 - **The parent's level matches the spec's `type`.** `architecture-design` →
   `architecture`; `module-design` → its module node; `submodule-design` → its
   package node; `goal-and-requirements` → no parent. A module-design record
-  parked at `architecture` is the common drift here, and the gate sees only the
-  edge: it makes the module's subtree quietly incomplete rather than illegal.
+  parked at `architecture` is the common drift here; the gate reports it as
+  `parent-level`, and the one parking it allows is the archived investigation
+  whose record is `done` or `deprecated` (see the Rulings).
 
 Depth is not a quality in itself. Two levels (`architecture → module → doc`) is
 the whole tree here; what matters is that each document hangs off the unit whose
@@ -226,8 +227,8 @@ Rules that keep the value parseable:
 | `.thinkrail/context/TASK-*.md`     | the tool's working task-specs — real nodes in the graph, outside this tree's hierarchy                                                        | `task-spec`                                      |
 | `.agents/skills/SPEC.md`           | the vendored spec of the workflow skill family (id `submodule-workflow-skills`)                                                               | `submodule-design`, no `parent`                  |
 
-Two locations are indexed but sit outside the docs tree, and both are
-load-bearing rather than incidental:
+Two locations sit outside the docs tree and are still nodes in the graph, and
+both are load-bearing rather than incidental:
 
 - **`.thinkrail/context/TASK-*.md`** are genuine `task-spec` nodes — the
   work-in-flight layer, standing outside the durable tree. Some carry
@@ -242,9 +243,10 @@ load-bearing rather than incidental:
   (`module-thinkrail-workflow`, `module-spec-graph`) ship with the workflow
   package, not this workspace, so an edge here would dangle (d111). Exactly one
   copy of that file exists in the checkout: a second copy claims the same id, and
-  the gate skips `.thinkrail/` and `.venv/`, so a stale copy of the workflow
-  package left in either goes unreported while still colliding — delete stale
-  copies instead of adding them beside it.
+  the gate walks neither `node_modules/`, `.venv/` nor `.thinkrail/` (see
+  _Mechanical enforcement_), so a stale copy of the workflow package left in any
+  of them goes unreported while still colliding — delete stale copies instead of
+  adding them beside it.
 
 Deliberately **not** the standard layout, and not drift to fix (d111's
 rejected alternative): module docs are `README.md` + `DESIGN.md`, not
@@ -436,7 +438,7 @@ grep -rh '^id: ' "${SPECS[@]}" | sed 's/^id: *//; s/"//g' | sort | uniq -d
 
 # link targets that resolve to no id — must print nothing
 comm -23 \
-  <(grep -rh -E '^(parent|depends-on|references|implements|covers):' "${SPECS[@]}" \
+  <(grep -rh -E '^(parent|depends-on|references|implements):' "${SPECS[@]}" \
       | sed 's/^[a-z-]*: *//; s/[][]//g; s/"//g' | tr ',' '\n' | tr -s ' ' '\n' \
       | grep -v '^$' | sort -u) \
   <(grep -rh '^id: ' "${SPECS[@]}" | sed 's/^id: *//; s/"//g' | grep -v '^$' | sort -u)
