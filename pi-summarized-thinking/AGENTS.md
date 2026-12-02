@@ -6,8 +6,10 @@ what is specific here.
 
 ## The one rule: this extension never changes the model's context
 
-Every other rule below is a consequence. A summary is a `custom` entry; the
-model that produced the turn never sees it, in this turn or any later one.
+Every other rule below is a consequence. A summary is written for a human — as a
+`custom` entry in the deprecated in-chat delivery, as a sidecar file in the
+supported one — and the model that produced the turn never sees it, in this turn
+or any later one.
 
 - **No `custom_message`, no `context_edit`, no system-prompt fragment, no
   injected tool result.** If a feature needs the model to read the summary, that
@@ -19,10 +21,12 @@ model that produced the turn never sees it, in this turn or any later one.
   tool-call message and its results.
 - **Write-once.** A summary is immutable once written; a reload, a retry or a
   re-run must not regenerate it.
-- **The regression that matters is byte equality.** The sharpest test for any
-  change here: run a turn with the extension loaded and off, and compare the
-  serialized `llmMessages` the provider would receive. If they differ, the change
-  is wrong, however good the card looks.
+- **The regression that mattered was byte equality.** The sharpest test for the
+  in-chat delivery: run a turn with the extension loaded and off, and compare the
+  serialized `llmMessages` the provider would receive. The entry shape is gone
+  with that delivery, but the rule outlives it: a consumer of the core reads
+  session files and never writes into a session, so no byte the provider reads
+  can change.
 
 ## The audience is the human
 
@@ -57,12 +61,13 @@ the branch to a leaf. It **never** appends into a session file a live session ha
 open: the live in-memory leaf would diverge and the tree would corrupt. It writes
 beside the session, not into it.
 
-## Render defensively
+## Render defensively (deprecated surface)
 
-Entry `data` is a persisted schema read back by a later version of this extension.
-Render from the fields that are present, degrade to "summary unavailable", and
-never assume a field exists — a session written by an earlier build is loaded by
-a later one.
+The in-chat card is retired, so this binds nothing today. Kept because it is the
+rule any revival starts from: entry `data` is a persisted schema read back by a
+later version of the extension — render from the fields that are present, degrade
+to "summary unavailable", and never assume a field exists, because a session
+written by an earlier build is loaded by a later one.
 
 ## `FINDINGS.md` is not `PENDING.md`
 

@@ -21,9 +21,14 @@ the design note
 `../pi-summarized-thinking/summarized-thinking.md` holds the reasoning and the reversals,
 and this record holds the decisions a build must not quietly re-litigate.
 
-One section has since been overruled: **Placement** below is superseded by
-docs/d141, which gives every `pi-*` package a module front door and moved this
-extension's design note into its own folder. Every other decision here stands.
+Two sections have since been overruled, and neither by argument: **Placement**
+below is superseded by docs/d141, which gives every `pi-*` package a module front
+door and moved this extension's design note into its own folder; and **the in-chat
+delivery** was built, used, and abandoned — a summary card inside the
+pi-coding-agent UI reads worse than the folded thinking beside it, and the
+ThinkRail web extension it needed is experimental by its own account. The core
+decisions stand, because the tool that survives sits on them: the entry shape,
+write-once, the cache rule, the model chain, and read-only sessions.
 
 ## Problem
 
@@ -123,7 +128,16 @@ open (below) — deliberately not silently "fixed" by hand-editing a generated f
 
 ### Two deliveries over one core, and session files are read-only
 
-The core is `entries → summary text`, dependency-free, so both deliveries are
+**The in-chat delivery is deprecated.** It was the design's whole point when the
+record was written, and the point was wrong: a summary card inside the
+pi-coding-agent TUI is worse than the folded thinking it sits beside, and the
+ThinkRail web row it needed only ever existed as a proposal on an experimental
+surface. The commands below and the boundary-draft entry belong to that abandoned
+delivery. What survives is the second one — an external "think trace
+interpretability" tool that reads session files and writes its own output beside
+them — and the core stays delivery-agnostic so that tool is a thin consumer.
+
+The core is `entries → summary text`, dependency-free, so both deliveries were
 thin: an in-chat `custom` entry (TUI renderer + one ThinkRail web row) and a
 sidecar `<session>.reasoning.jsonl` for backfill, re-summarization with another
 model, and audit. The sidecar reads pi JSONL through `SessionManager.open()`,
@@ -141,7 +155,8 @@ inside a live tree.
 explicit `provider` + `model_id` replaces the candidate chain. The commands are
 `/reasoning-summary` (toggle, default on), `/reasoning-summary-test` (one call,
 prints, writes nothing) and `/reasoning-summary-model <provider/modelId>` (pin;
-empty args reset). Toggling is a _rendering_ decision — it can change what a human
+empty args reset) — the abandoned in-chat surface's, kept because they pin the
+configuration contract a reader of the core still needs. Toggling is a _rendering_ decision — it can change what a human
 sees and can stop new writes, but it can never change what the model sees, because
 nothing this extension writes is model-visible.
 
@@ -167,14 +182,14 @@ other and both point here.
 - The summary is not selectable, searchable or quotable by the model — permanently.
   That is the design, and it is also the one request a user may plausibly make
   ("let the model see it") that this extension refuses.
-- ThinkRail needs one web change to show the card: the entry arrives in
-  `getSessionMessages` (whose transcript roles include `custom`) but the live
-  `entry_appended` event carries only `{ entryType }`.
+- ThinkRail would need one web change to show the card, and does not get it: the
+  live `entry_appended` event carries only `{ entryType }`, and the row was
+  dropped with the in-chat delivery.
 - Every future feature is cheap to evaluate: "does it add anything to the model
   context?" is a yes/no gate, and the answer is no.
-- The extension is a `pi-*` package like the rest of the family, so installing,
-  trusting and removing it are the family's ordinary operations (docs/d100,
-  docs/d116).
+- The core is a folder of plain ESM with no pi import (the first item in
+  `../pi-summarized-thinking/TODO.md` is its tests running under `node --test`), so it ships as part of whatever tool consumes it rather than as an installable
+  `pi-*` package.
 
 ## Alternatives rejected
 
@@ -190,24 +205,29 @@ other and both point here.
 - **An external-only sidecar tool.** Attractive (retroactive coverage, model
   comparison, absolute no-leak guarantee) but it lives beside the chat, needs
   credentials and polling, and cannot present a card in the transcript. Kept as a
-  second delivery over the same core instead of as the architecture.
+  second delivery over the same core instead of as the architecture — and then
+  **overturned by use**: the in-chat card was tried and abandoned, so the external
+  tool is now the architecture and the core's only consumer.
 - **An in-process-only extension with the summary as thinking.** Reuses pi's own
   rendering path for free, at the cost of the entire cache argument above.
 
 ## Verification status
 
-Source-level only, and that is all that exists: the entry semantics, the boundary
-draft contract, the compaction projection and ThinkRail's event/transcript paths
-were read in pi 1.5.0 and ThinkRail source (citations in
-`../pi-summarized-thinking/FINDINGS.md`). No runtime behaviour has been observed,
-because nothing is built. Two upstream assumptions are explicitly unresolved
-there (`getApiKeyAndHeaders` field names on 1.5.0; whether `syn:small:text`
-resolves against the generated catalogue).
+Source-level only, and that is all there exists for the in-chat delivery the
+record was written for; the core has fixture tests but no model has been called
+through it. The entry semantics, the boundary draft contract, the compaction
+projection and ThinkRail's event/transcript paths were read in pi 1.5.0 and
+ThinkRail source (citations in `../pi-summarized-thinking/FINDINGS.md`). The two
+upstream assumptions this section used to leave open are settled there: the
+`syn:small:text` alias resolves against the generated layer (docs/d190), and
+`getApiKeyAndHeaders` is `Promise<ResolvedRequestAuth>` on both 1.5.0 and 1.7.0.
 
 ## Open decisions
 
-Tracked in `../pi-summarized-thinking/TODO.md`, not decided here: whether the
-generator should emit the `syn:*` alias; whether the ThinkRail row is worth the
-web change or the sidecar delivery alone suffices; and the exact schema of the
-sidecar file. None of them can break the decisions above — that is the point of
+Tracked in `../pi-summarized-thinking/TODO.md`, not decided here: the exact
+schema of the external tool's output, whether the tool re-summarizes a session a
+second model has already covered, and whether an earlier-turn context is fed to
+the summarizer (today it reads the turn alone). The alias question is closed
+(docs/d190) and the ThinkRail row is closed as rejected with the in-chat
+delivery. None of them can break the decisions above — that is the point of
 listing them separately.

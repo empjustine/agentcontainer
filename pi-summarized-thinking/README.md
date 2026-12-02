@@ -9,12 +9,12 @@ references: [d100, d118, summarized-thinking]
 tags: [pi-extensions, summarized-thinking, reasoning]
 ---
 
-# pi-summarized-thinking — end-of-turn reasoning summaries as a pi package
+# pi-summarized-thinking — end-of-turn reasoning summaries for a human reader
 
-One summarizer call at the end of a completed turn, written into the session as a
-`custom` entry: a small "what it thought and did" card for the person reading the
-transcript. The model's context is untouched — a session with this extension
-loaded hands the provider exactly the same bytes as one without it.
+One summarizer call at the end of a completed turn, reduced to a small "what it
+thought and did" note for the person reading the transcript. The model's context
+is untouched: the core writes nothing the provider reads, and the tool that
+consumes it reads session files instead of appending to them.
 
 Design rationale, the reversals that produced it, and the cache arithmetic live
 in [`summarized-thinking.md`](summarized-thinking.md);
@@ -24,8 +24,11 @@ the pi/ThinkRail contracts it rests on (with the symbols to check them against) 
 in [`FINDINGS.md`](FINDINGS.md). The opposite audience — compression the model
 reads, which this package refuses — has its verified contracts in
 [`model-facing-compaction.md`](model-facing-compaction.md). The dependency-free
-core (`summarize-turn.mjs`) and its fixture tests exist; the extension, the web
-row and the sidecar do not — `TODO.md` owns the build order and `AGENTS.md` the
+core (`summarize-turn.mjs`) and its fixture tests exist. The **in-chat extension is
+deprecated**: it was built and used, and a summary card inside the
+pi-coding-agent TUI read worse than the folded thinking beside it, so the
+ThinkRail row for it is rejected outright — the supported shape is an external
+think-trace tool over the same core. `TODO.md` owns what is left, `AGENTS.md` the
 folder rules.
 
 ## What it is not
@@ -72,16 +75,20 @@ tokens are not the session's tokens and there is no thinking to suppress.
 
 ## Where the summary goes
 
-Two deliveries over one dependency-free core (`entries → summary text`):
+One dependency-free core (`entries → summary text`) with two deliveries written
+into the design, of which only the second is supported:
 
-| Delivery                             | What it does                                                                             | What it costs                             |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- | ----------------------------------------- |
-| In-chat, `custom` entry              | live card in the transcript; TUI via `registerEntryRenderer`, ThinkRail via one row type | one web change in ThinkRail (below)       |
-| Sidecar, `<session>.reasoning.jsonl` | backfill over existing sessions, re-summarize with another model, audit trail            | a viewer or a host endpoint that reads it |
+| Delivery                             | What it does                                                                             | Status                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| In-chat, `custom` entry              | live card in the transcript; TUI via `registerEntryRenderer`, ThinkRail via one row type | **deprecated** — tried, worse than the thinking it summarizes |
+| Sidecar, `<session>.reasoning.jsonl` | backfill over existing sessions, re-summarize with another model, audit trail            | the supported shape; a viewer reads it                        |
 
-The sidecar reader opens pi JSONL with `SessionManager.open(path)`, walks to a
-leaf, and writes **beside** the session — never into a file a live session has
-open, or the in-memory leaf and the file diverge and the tree corrupts.
+The in-chat card's own risk was context leakage through a `custom_message`, a
+`context_edit` or a system-prompt fragment; the sidecar reader opens pi JSONL
+with `SessionManager.open(path)`, walks to a leaf, and writes **beside** the
+session — never into a file a live session has open, or the in-memory leaf and
+the file diverge and the tree corrupts. It needs no extension runtime, no TUI
+renderer and no web row, which is why it is the one that survives.
 
 ## Model chain
 
@@ -109,13 +116,17 @@ never a failed turn.
 
 ## Commands
 
+The in-chat surface is deprecated; the table stays because it pins the
+configuration contract a consumer of the core still has to honour, and because a
+revival would start here.
+
 | Command                                       | Purpose                                                                                 |
 | --------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `/reasoning-summary`                          | Toggle the card (default ON). OFF stops writing entries; existing ones stay.            |
 | `/reasoning-summary-test`                     | One summarizer call over the current turn, printed inline, nothing written.             |
 | `/reasoning-summary-model <provider/modelId>` | Pin the summarizer; empty args reset to env/file/builtin. Must resolve in the registry. |
 
-In ThinkRail these arrive through `getSessionCommands` and the bridged `ctx.ui`
+In ThinkRail these arrived through `getSessionCommands` and the bridged `ctx.ui`
 (`select` / `confirm` / `input` / `notify`) — which is why the test command prints
 instead of opening a custom component: `ctx.ui.custom` is a stub there.
 
@@ -156,7 +167,8 @@ short form, and each one is a bill:
 
 | File                         | Role                                                                                     |
 | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| `index.ts`, `package.json`   | the extension entry and its `pi.extensions` manifest — the folder IS the package         |
+| `summarize-turn.mjs`         | the dependency-free core, and the only code here; `tests/` covers it with `node --test`  |
+| `index.ts`, `package.json`   | the deprecated extension entry and its `pi.extensions` manifest — do not build           |
 | `README.md`                  | this file: what it is, how it runs, the model chain, the commands                        |
 | `FINDINGS.md`                | pi/ThinkRail contracts with citations, the cache rule, the superseded claims             |
 | `model-facing-compaction.md` | the other audience: verified pi and LLMLingua contracts for a compressor the model reads |

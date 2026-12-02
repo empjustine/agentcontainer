@@ -1,8 +1,11 @@
 # TODO — pi-summarized-thinking
 
 Open items, in the order they can be worked. Item 1 is implemented
-(`summarize-turn.mjs` and its tests, with no pi in the run); everything else is
-open, so the package is not a running extension.
+(`summarize-turn.mjs` and its tests, with no pi in the run). Items 2–4 are
+**deprecated**: the in-chat delivery was built and abandoned (docs/d125), so they
+are kept as the record of a rejected shape rather than as work to do. Item 5 is
+the only supported shape — an external "think trace interpretability" tool over
+the same core.
 The design rationale is [`summarized-thinking.md`](summarized-thinking.md),
 the decisions are [`../docs/d125-summarized-thinking-decisions.md`](../docs/d125-summarized-thinking-decisions.md)
 (settled — an item below that needs one of them changed says so), and the
@@ -29,52 +32,49 @@ code: the turn window starts at the last `user` entry and `coveredEntryIds` span
 every entry in it, and a truncation is always marked (`…`), so a clipped result
 cannot read as a short one.
 
-## 2. The extension itself
+## 2. The extension itself — deprecated
 
-`index.ts` with `package.json`, following `../pi-synthetic-provider/`. **Done** = a real
-pi turn writes a `custom` entry (`customType: "reasoning-summary"`), the TUI
-renders it through `registerEntryRenderer`, and the three commands work
-(`/reasoning-summary`, `/reasoning-summary-test`, `/reasoning-summary-model`).
+**Do not build.** A summary card inside the pi-coding-agent TUI reads worse than
+the folded thinking beside it; that was the verdict from using it, and it retires
+the shape rather than the core.
 
-Settled: append via a `turn_end` boundary draft of kind `custom` (atomic with the
-boundary, `pi.appendEntry` equivalent); config precedence env >
+The original spec, kept so the rejection is legible: `index.ts` with
+`package.json`, following `../pi-synthetic-provider/`, a real pi turn writing a
+`custom` entry (`customType: "reasoning-summary"`), the TUI rendering it through
+`registerEntryRenderer`, and three commands (`/reasoning-summary`,
+`/reasoning-summary-test`, `/reasoning-summary-model`).
+
+Settled while it was live, and still the configuration contract the core carries:
+append via a `turn_end` boundary draft of kind `custom`; config precedence env >
 `.pi/summarized-reasoning.json` > builtin; the model chain order in `README.md`.
 
-Watch: `_refreshFinalizedContext()` re-derives `agent.state.messages` from the
-projection after drafts are committed — confirm a `custom` draft neither shifts
-an existing entry id nor reorders the transcript.
+Watch, if anything ever revives it: `_refreshFinalizedContext()` re-derives
+`agent.state.messages` from the projection after drafts are committed — confirm a
+`custom` draft neither shifts an existing entry id nor reorders the transcript.
 
-## 3. The regression test that justifies the whole design
+## 3. The regression test that justifies the whole design — deprecated
 
-A test that runs one turn twice, extension on and extension off, and asserts the
-serialized `llmMessages` handed to the provider are identical. **Done** = it
-fails if anyone later adds a `custom_message`, a `context_edit`, or a
-system-prompt fragment. This is the test the design exists to keep green.
+**Do not build.** The test protected the in-chat delivery's one real risk: a
+`custom` entry, a `context_edit` or a system-prompt fragment leaking into
+`llmMessages`. With no in-chat entry there is nothing to leak, and the external
+tool never touches a session file a provider reads.
 
-## 4. ThinkRail: one row, and the live payload
+Original spec, for the day a delivery is revived: run one turn twice, extension
+on and off, and assert the serialized `llmMessages` handed to the provider are
+identical.
 
-A summary written at `turn_end` is **invisible in ThinkRail** until two web
-pieces exist: `apps/web/src/store/appStore.ts` (map the new `customType`) and
-`apps/web/src/chat/hydrate.ts` (`messagesToRuntime`, same mapping for reloads).
-The live event is thin — `sessionEventProjection.ts` emits `entry_appended` with
-`{ entryType }` only — so either widen that payload or refetch on settle
-(`getSessionMessages` already returns `custom` roles via
-`TRANSCRIPT_MESSAGE_ROLES`).
+## 4. ThinkRail: one row, and the live payload — deprecated
 
-**Done** = a turn's card appears in the web transcript, survives reload, and the
-entry is not double-rendered by both the entry path and the message path.
+**Rejected, not deferred.** The row only ever existed to render the card of item
+2, and ThinkRail UI extensions are experimental by the project's own account; the
+supported tool lives outside both UIs. Nothing here is worth a web change.
 
-Also unresolved by docs/d125 on purpose: whether the card is worth this web change
-at all, or the sidecar delivery (item 5) is enough for the audit use it serves. If
-the answer is "not worth it", this item closes as rejected and docs/d125's `Open
-decisions` shrinks by one — a re-plan, not a new record.
+Kept as the record: a summary written at `turn_end` was invisible in ThinkRail
+until `apps/web/src/store/appStore.ts` mapped the `customType` and
+`apps/web/src/chat/hydrate.ts` did the same for reloads, and the live
+`entry_appended` event carried `{ entryType }` only.
 
-Decide: `packages/server/src/extensions/catalog.ts` records tool names through an
-inert proxy, so a command-only extension has nothing to catalog — confirm it
-still appears sensibly in Settings → Extensions, or ship it as a plain package
-loaded from the agent dir with no ThinkRail wrapper at all.
-
-## 5. Sidecar / backfill CLI
+## 5. The external think-trace tool — the only supported shape
 
 Read sessions with `SessionManager.open(path)`, walk to the leaf, summarize every
 completed turn, write `<session>.reasoning.jsonl` beside the file. **Done** = it
@@ -82,8 +82,13 @@ runs over a directory of existing sessions without touching them, and a
 re-summarization with a different model produces a second sidecar rather than an
 edit. Re-read the read-only rule in `AGENTS.md` before writing any of it.
 
-Blocked on item 1 (the core must be importable without pi's extension runtime —
-that is the point of keeping it dependency-free).
+This is the delivery the design keeps. It needs no extension runtime, no TUI
+renderer and no web row, which is exactly why it survived the in-chat one.
+
+Open: whether the summarizer reads an earlier-turn context — see the unit's
+README and docs/d125 `Open decisions`; today `summarize-turn.mjs` sees the turn
+alone, so a summary of turn 40 can name a decision turn 3 established only if that
+turn is still in the ledger it was given.
 
 ## 6. Verify the two upstream assumptions
 
