@@ -1,4 +1,5 @@
 ---
+
 id: pi-summarized-thinking
 type: module-design
 status: draft
@@ -60,6 +61,10 @@ At the `turn_end` boundary, for a turn that produced a final answer (outcome
 
 1. Read the turn off the branch — the user message that opened it, each assistant
    message's thinking, and the tool ledger (name, key argument, truncated result).
+   Then, for context rather than for summary, the cards earlier turns wrote: the
+   `reasoning-summary` entries before the turn window plus any `options.context`
+   cards a caller holds outside the branch, bounded by `context_cards` /
+   `context_chars` and labelled `<earlier>` in the prompt.
 2. One summarizer call over that material, grounded by a snippet of the preceding
    user/tool text.
 3. Return one boundary draft — `{ type: "custom", customType:
@@ -137,13 +142,13 @@ optional; an explicit `provider` + `model_id` replaces the candidate chain.
 
 ```json
 {
-  "provider": "synthetic",
-  "model_id": "syn:small:text",
-  "grounding_chars": 1200,
-  "summarize_min_chars": 200,
-  "max_summary_tokens": 250,
-  "context_cards": 3,
-  "context_chars": 1200
+	"provider": "synthetic",
+	"model_id": "syn:small:text",
+	"grounding_chars": 1200,
+	"summarize_min_chars": 200,
+	"max_summary_tokens": 250,
+	"context_cards": 3,
+	"context_chars": 1200
 }
 ```
 
@@ -155,10 +160,15 @@ Environment: `SUMMARIZER_PROVIDER`, `SUMMARIZER_MODEL_ID`,
 `context_cards` / `context_chars` bound the rolling context: the cards earlier
 turns already wrote are handed to the call, `context_cards` most recent of them
 and `context_chars` characters in total, newest first into that budget. `0`
-turns it off. WHY cards and not a session digest: they are already on the branch
-and append-only, so continuity costs no second store and mutates nothing — while
-a summary of turn 40 that cannot see turn 3 can only describe its own work in
-isolation (docs/d125's open decision, answered as "the last few cards").
+turns it off, and `context_chars` buys nothing at all below 40 — a card clipped to
+a fragment costs tokens and teaches nothing, so it is dropped instead
+(`MIN_CONTEXT_CARD_CHARS`). WHY cards and not a session digest: they are already
+on the branch and append-only, so continuity costs no second store and mutates
+nothing — while a summary of turn 40 that cannot see turn 3 can only describe its
+own work in isolation (docs/d125's open decision, answered as "the last few
+cards"). A caller that keeps its cards outside the branch — the sidecar, whose
+cards live in a file — passes them in `options.context`, and they join the same
+bounded list.
 
 ## Invariants
 

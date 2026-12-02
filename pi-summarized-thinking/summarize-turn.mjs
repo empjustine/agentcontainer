@@ -58,6 +58,17 @@ export const SUMMARY_DEFAULTS = Object.freeze({
 });
 
 /**
+ * The smallest clipped card worth handing to a summarizer. WHY a floor rather
+ * than a rounded budget: a card cut to a fragment teaches the call nothing while
+ * still spending the tokens, so the rolling context stops short of the bound
+ * instead of leaving a `…` beside the turn. It is named because
+ * `README.md` → "Configuration" documents it as the one number that can make
+ * `context_chars` buy less than it says.
+ * @type {number}
+ */
+const MIN_CONTEXT_CARD_CHARS = 40;
+
+/**
  * The shapes this file reads, declared here rather than imported from
  * `@earendil-works/pi-*`: the folder's test run has no pi in it (TODO.md §1),
  * and a copy unit carries the types it uses (docs/d113). They are the host's
@@ -133,6 +144,10 @@ export const SUMMARY_DEFAULTS = Object.freeze({
  * @property {number} [contextCards] how many earlier cards the prompt carries;
  *   `0` turns the rolling context off
  * @property {number} [contextChars]
+ * @property {string[]} [context] cards the caller already holds, oldest first,
+ *   appended after the branch's own. WHY the caller can need this: the external
+ *   backfill writes a sidecar file, not session entries, so its earlier cards
+ *   are nowhere on the branch it passes in.
  * @property {string[]} [coveredEntryIds] ids already summarized by an earlier
  *   entry; supplied by the caller, which owns the session scan
  */
@@ -354,9 +369,10 @@ function alreadyCovered(entries, turnEntryIds) {
  * @param {SessionEntry[]} entries
  * @param {number} startIndex the turn window's opening index
  * @param {{contextCards: number, contextChars: number}} limits
+ * @param {string[]} supplied cards the caller holds, appended after the branch's
  * @returns {string[]}
  */
-function rollingContext(entries, startIndex, limits) {
+function rollingContext(entries, startIndex, limits, supplied) {
 	const cardCount = Math.max(0, limits.contextCards);
 	if (cardCount === 0) {
 		return [];
@@ -381,11 +397,16 @@ function rollingContext(entries, startIndex, limits) {
 			cards.push(summary.trim());
 		}
 	}
+	for (const card of supplied) {
+		if (card.trim() !== "") {
+			cards.push(card.trim());
+		}
+	}
 
 	const kept = [];
 	let budget = Math.max(0, limits.contextChars);
 	for (const card of cards.slice(-cardCount).reverse()) {
-		if (budget < 40) {
+		if (budget < MIN_CONTEXT_CARD_CHARS) {
 			break;
 		}
 		const clipped = truncate(card, budget);
@@ -483,7 +504,7 @@ export async function summarizeTurn(entries, options) {
 		await complete(
 			buildSummaryPrompt(
 				turn,
-				rollingContext(entries, turn.startIndex, limits),
+				rollingContext(entries, turn.startIndex, limits, options.context ?? []),
 			),
 			{
 				maxTokens:

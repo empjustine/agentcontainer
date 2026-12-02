@@ -439,6 +439,48 @@ test("only the most recent contextCards cards reach the prompt", async () => {
 	);
 });
 
+test("cards the caller supplies join the branch's own, which is how the sidecar gets a context", async () => {
+	const fake = recorder();
+	await summarizeTurn(THREE_CALLS, {
+		complete: fake.complete,
+		model: "m",
+		context: ["It published the store's first half yesterday."],
+	});
+
+	// The sidecar writes a file, not session entries, so its earlier cards are
+	// nowhere on the branch it passes in — hence an explicit input.
+	assert.match(
+		fake.prompts[0] ?? "",
+		/It published the store's first half yesterday\./,
+	);
+});
+
+test("contextChars below the readable floor buys no context rather than a fragment", async () => {
+	const narrow = recorder();
+	await summarizeTurn(WITH_EARLIER, {
+		complete: narrow.complete,
+		model: "m",
+		contextChars: 30,
+	});
+	assert.doesNotMatch(
+		narrow.prompts[0] ?? "",
+		/<earlier>/,
+		"a card clipped to a fragment is dropped, not shown",
+	);
+
+	const roomy = recorder();
+	await summarizeTurn(WITH_EARLIER, {
+		complete: roomy.complete,
+		model: "m",
+		contextChars: 80,
+	});
+	assert.match(
+		roomy.prompts[0] ?? "",
+		/<earlier>/,
+		"just above the floor, the newest card is still worth its tokens",
+	);
+});
+
 test("contextCards: 0 turns the rolling context off", async () => {
 	const fake = recorder();
 	await summarizeTurn(WITH_EARLIER, {

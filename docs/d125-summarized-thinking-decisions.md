@@ -79,9 +79,19 @@ fragment, no injected tool result, no writer that touches anything but a new
 
 The summarizer runs at the `turn_end` boundary for a turn whose outcome is
 `completed`, over that turn's thinking plus a truncated tool ledger, and the
-result is committed as a boundary `custom` draft. Never per round, and never as a
-rolling summary — each rolling step sees only a lossy predecessor, so decisions
-evaporate silently over a long chain.
+result is committed as a boundary `custom` draft. Never per round.
+
+**Bounded cards are context, and they are not the rolling summary this record
+rejects.** The call is also handed the three most recent cards earlier turns
+wrote (or as many as `context_chars` pays for, 1200 by default), labelled
+`<earlier>` and instructed to place the turn in the session rather than restate
+them — a second input, not a second pass. What stays rejected is the shape where
+one successor _replaces_ its predecessor: each rolling step would then see only a
+lossy version of the last one, and decisions evaporate silently over a long chain.
+Cards are the entries themselves, so nothing is rewritten to build them and the
+chain cannot collapse;
+the price is that a decision older than the window is out of view, which is
+recorded in `Open decisions` rather than hidden.
 
 The write is keyed by `coveredEntryIds` and is **immutable**: a reload, a retry, a
 toggle or a re-run must not regenerate it. Regeneration is a new entry, never an
@@ -230,7 +240,8 @@ a second model has already covered. The alias question is closed (docs/d190), th
 ThinkRail row is closed as rejected with the in-chat delivery, and the
 earlier-turn context is settled as a rolling one: the summarizer is handed the
 last few cards the branch already carries (`context_cards` / `context_chars`,
-defaults 3 and 1200) rather than a digest of its own — a second store would have
-to be kept honest, and these cards cannot drift because they are the entries
-under the transcript. None of them can break the decisions above — that is the
-point of listing them separately.
+defaults 3 and 1200, plus `options.context` for a caller whose cards live in a
+file) rather than a digest of its own — a second store would have to be kept
+honest, and these cards cannot drift because they are the entries under the
+transcript. None of them can break the decisions above — that is the point of
+listing them separately.
