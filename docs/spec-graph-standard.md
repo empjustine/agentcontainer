@@ -5,7 +5,7 @@ status: active
 title: "The spec-graph standard: frontmatter contract, five types, five lifecycle statuses"
 parent: architecture
 depends-on: [d042]
-references: [d111, d072, d112]
+references: [d111, d072, d112, d278]
 tags: ["docs", "spec-graph", "contract", "taxonomy"]
 ---
 
@@ -22,22 +22,15 @@ The vocabulary is not this repository's invention (d111; the bespoke
 requirements/reference/design taxonomy it replaces is d042's, kept there as
 history). Writing the contract down here has one purpose: **a checkout with no
 ThinkRail tooling — or an agent with none of its skills loaded — still knows
-the shape a document must have.** The tooling does not check the whole
-contract: `spec_validate` reports duplicate ids, dangling links and parent
-cycles, and nothing else. The vocabulary, `title`, and the nesting rules are
-this file's job (see [What the tooling checks, and what it does
-not](#what-the-tooling-checks-and-what-it-does-not)). When the two disagree,
-this file is what a reader without the tooling has, so keep it exact.
+the shape a document must have.**
 
-**Which rules are whose.** The tooling's own requirement set is narrower, and
-the difference is deliberate. ThinkRail requires `id`, `type` and `title`,
-treats `status`, `parent` and the link lists as optional, and validates three
-failure classes. Everything this file demands beyond that — `status` and
-`parent` as required fields, the closed vocabularies, the id spelling, the
-nesting levels, d117's file/edge agreement — is required by _this repository_
-and enforced by `docs/spec-check.mjs`, the gate `./lint.sh` runs. So read a rule
-here as "this tree requires it" unless it names the tooling, and where the two
-differ obey the stricter one: the gate is the one that can fail a build.
+**Which rules are whose.** This repository owns this file and the gate that
+enforces it — `docs/spec-check.mjs`, run by `./lint.sh`'s `spec graph` leg — and
+it does not own the spec-graph tooling. What that tooling requires, writes,
+indexes or reports is its own contract, released elsewhere on its own schedule,
+so it is not described here (d278). Read every rule in this file as "this tree
+requires it", and read a green run of the base tool as evidence about the base
+tool: the gate is what decides whether this tree's contract holds.
 
 ## The contract
 
@@ -45,20 +38,20 @@ A document is part of the graph when its file starts with a `---` frontmatter
 block that carries **`id`** and **`type`**. Nothing else makes a file a node,
 and a markdown file whose frontmatter lacks either field is simply not one —
 `llm-local-inference/model-cards/*.md` are notes, not specs. Being a node is not the same
-as meeting the contract below, and the validator only sees part of it.
+as meeting the contract below.
 
-The `required` column is this tree's requirement, enforced by the gate — not the
-tooling's, which asks for less (see _Which rules are whose_).
+The `required` column is this tree's requirement, enforced by the gate (see
+_Which rules are whose_).
 
 | field                                    | required         | rule                                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                                     | yes              | Unique across the whole tree. Lowercase kebab-case (`gguf-model-tooling`) or a `dNNN` record handle (`d104`, `d114`). **Stable** — never renumber, never reuse; every link in the tree points at it. A bare `dNNN` only: no suffixed variants, ever (see [Colliding numbers](#colliding-numbers)).                                                                                    |
 | `type`                                   | yes              | One of the five types below. Nothing else ever.                                                                                                                                                                                                                                                                                                                                       |
-| `title`                                  | yes              | One line, human sentence. Required by ThinkRail's own skill and by this tree, but enforced by neither tool: `spec_validate` is silent when it is missing, and `spec_create`'s mandatory `title` argument still writes no `title:` field when handed an empty string. The gate is what enforces this.                                                                                  |
-| `status`                                 | yes              | One of the five lifecycle values below. Nothing else ever. Absence is drift, not a default — the gate reports it (ThinkRail treats the field as optional).                                                                                                                                                                                                                            |
+| `title`                                  | yes              | One line, human sentence — the node's name in prose. A node without one is incomplete; the gate reports it (`title-missing`).                                                                                                                                                                                                                                                         |
+| `status`                                 | yes              | One of the five lifecycle values below. Nothing else ever. Absence is drift, not a default — the gate reports it (`status-missing`).                                                                                                                                                                                                                                                  |
 | `parent`                                 | all but the root | One id — the tree edge. A **code unit** only: `goal`, `architecture`, a module node, a submodule node (see [Nesting](#nesting-the-expected-shape)). Exempt by design: the graph root, and any node under `.agents/` — the vendored spec's package nodes ship with the workflow package, so an edge there would dangle (d111; see [Where specs live](#where-specs-live-in-this-tree)). |
-| `depends-on`, `references`, `implements` | optional         | Lists of **ids**, not paths: `[d073, d077]`. The validator reports every value here that resolves to no id.                                                                                                                                                                                                                                                                           |
-| `covers`                                 | optional         | A list of ids the tooling writes but **never resolves**: a `covers` value pointing at nothing is silent drift (`spec_get` lists no such edge). Unused in this tree — prefer `references` for the edge you actually mean.                                                                                                                                                              |
+| `depends-on`, `references`, `implements` | optional         | Lists of **ids**, not paths: `[d073, d077]`. Every value here must resolve to a node; the gate reports one that does not (`edge-unresolved`).                                                                                                                                                                                                                                         |
+| `covers`                                 | optional         | A list of ids nothing in this tree resolves: a `covers` value pointing at nothing is silent drift, and the gate does not read the edge at all. Unused in this tree — prefer `references` for the edge you actually mean.                                                                                                                                                              |
 | `tags`                                   | optional         | Free-form list. Genre words live here, not in `type` (`bugfix`, `research`).                                                                                                                                                                                                                                                                                                          |
 
 Two hard rules that a graph walker cannot forgive:
@@ -152,9 +145,8 @@ Three rules follow, and they are mechanical enough to apply without judgement:
 - **The parent's level matches the spec's `type`.** `architecture-design` →
   `architecture`; `module-design` → its module node; `submodule-design` → its
   package node; `goal-and-requirements` → no parent. A module-design record
-  parked at `architecture` is the common drift here, and it is invisible to the
-  validator: it makes the module's subtree quietly incomplete rather than
-  illegal.
+  parked at `architecture` is the common drift here, and the gate sees only the
+  edge: it makes the module's subtree quietly incomplete rather than illegal.
 
 Depth is not a quality in itself. Two levels (`architecture → module → doc`) is
 the whole tree here; what matters is that each document hangs off the unit whose
@@ -248,15 +240,11 @@ load-bearing rather than incidental:
 - **`.agents/skills/SPEC.md`** is the one vendored node. It keeps `id` + `type`
   and deliberately has no `parent`: the package nodes it belongs to
   (`module-thinkrail-workflow`, `module-spec-graph`) ship with the workflow
-  package, not this workspace, so an edge here would dangle (d111). Which trees
-  the tools index matters here, because it is narrower than "the tree" and wider
-  than git: they skip `node_modules/` (an id-bearing file there is invisible to
-  `spec_grep`, `spec_get` and `spec_validate`) and index **everything else,
-  including trees `.gitignore` hides** — `.venv/`, `__pycache__/` and
-  `.thinkrail/context/` all answer to a search. So a second copy of that file
-  anywhere outside `node_modules/` is an immediate duplicate-id failure: keep
-  exactly one, and delete stale copies of the workflow package instead of adding
-  them beside it.
+  package, not this workspace, so an edge here would dangle (d111). Exactly one
+  copy of that file exists in the checkout: a second copy claims the same id, and
+  the gate skips `.thinkrail/` and `.venv/`, so a stale copy of the workflow
+  package left in either goes unreported while still colliding — delete stale
+  copies instead of adding them beside it.
 
 Deliberately **not** the standard layout, and not drift to fix (d111's
 rejected alternative): module docs are `README.md` + `DESIGN.md`, not
@@ -281,10 +269,10 @@ Three constraints bind the placement, and the first one decides:
 2. Write the frontmatter: `id`, `type`, `status`, `title`, `parent`, and links
    as **ids**. The `parent` is the code unit the document belongs to — the
    module it describes, or `architecture` when it spans modules — never the
-   record it happens to follow from (that is `depends-on`). `spec_create`
-   scaffolds only `id` and `type`, so a node taken straight from it fails the
-   gate three times over (`parent-missing`, `status-missing`, `title-missing`):
-   add the rest with `spec_update` in the same sitting.
+   record it happens to follow from (that is `depends-on`). The tool's scaffold
+   is a convenience, not this contract: write that frontmatter yourself, or
+   complete it with `spec_update` in the same sitting, and run the gate before
+   moving on.
 3. Give it a home per the table above. **Do not add an index row.** The README
    documentation index describes the five `type` patterns and a short reading
    path; it deliberately does not enumerate documents, because a row per doc
@@ -317,29 +305,10 @@ Three constraints bind the placement, and the first one decides:
 - Adding a record under an existing one → no: a record joins its module node
   (or `architecture`) and takes `depends-on` for the record it answers.
 
-## What the tooling checks, and what it does not
-
-`spec_validate` reports exactly three failures: duplicate ids, `parent` /
-`depends-on` / `references` / `implements` values that resolve to no node, and
-parent cycles. Everything else in this contract is silent to it (measured
-against this tree in d112, and re-measured on the tooling itself in d140's
-amendment):
-
-| the tooling                                                                           | the contract                                                         |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| reports duplicate ids, dangling links and cycles — run it after any structural change | nothing extra: the same failures                                     |
-| requires only `id`, `type`, `title`                                                   | `status` and `parent` required as well (see _Which rules are whose_) |
-| writes and indexes any `type:` / `status:` value                                      | the five types and five statuses; nobody else checks them            |
-| accepts a missing `title`                                                             | a title on every node                                                |
-| writes `covers` but never resolves it                                                 | `references` for an edge you mean                                    |
-| accepts a record as a parent, or a module-scoped spec at `architecture`               | the nesting rules above                                              |
-| skips `node_modules/` and indexes every other tree, `.gitignore` or not               | exactly one copy of a vendored spec                                  |
-
-That gap is the reason the checks below exist: they are the part the tooling
-does not do, and skipping them is how this tree carried 33 misplaced nodes
-through a dozen green validation runs (d112).
-
 ## Mechanical enforcement
+
+Skipping these checks is how this tree carried 33 misplaced nodes through a
+dozen green validation runs (d112).
 
 `./docs/spec-check.mjs` is the executable half of this contract (adopted by
 d140). Every rule above that a machine can decide is checked by `./lint.sh`'s
@@ -349,10 +318,10 @@ ThinkRail tooling, no YAML package — and it walks the whole tree except `.git`
 `node_modules`, `.venv` and `.thinkrail`. The last two are skipped on purpose:
 `.venv` is disposable, and `.thinkrail` holds task-specs the durable tree does
 not depend on, so a spec-shaped file in either sits outside this gate's view —
-a duplicate id or a half-node there is reported by nothing here. Its own suite, `docs/tests/spec-check.test.mjs`, is run by
-`./test.sh` and pins every finding code below, the walk's skip list, and the
-committed tree's cleanliness — a rule added here without a fixture there is
-unpinned.
+a duplicate id or a half-node there is reported by nothing here. Its own
+suite, `docs/tests/spec-check.test.mjs`, is run by `./test.sh` and pins every
+finding code below, the walk's skip list, and the committed tree's
+cleanliness — a rule added here without a fixture there is unpinned.
 
 Run it alone as `./node-run.sh docs/spec-check.mjs [root]`: exit 0 clean, 1
 findings, 2 unreadable tree. A finding prints as `path: [code] sentence`, and
@@ -433,9 +402,8 @@ contracts — the first six are enforced by the gate.
   test suite owns behaviour worth a node. The principle is unchanged, only the
   example: a directory with no contract to state carries no frontmatter, and
   that is not drift.
-- **`covers` stays unenforced.** The gate ignores it, matching the validator:
-  an edge nothing resolves is worse to "fix" mechanically than to leave alone
-  until someone means it.
+- **`covers` stays unenforced.** The gate ignores it: an edge nothing resolves
+  is worse to "fix" mechanically than to leave alone until someone means it.
 
 ## Checking the graph without the tooling
 
