@@ -171,12 +171,12 @@ thing without a hand-maintained table.
 
 `type` answers **scope**, not genre: how far the document's authority reaches.
 
-| type                    | scope                                                                                                                         | in this tree                                                                                                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `goal-and-requirements` | what the system must do — normative, one document                                                                             | `docs/requirements.md` (id `goal`, the root of the living tree)                                                                                                                                    |
-| `architecture-design`   | spans the repository or crosses module boundaries: the map, the shared rules, prior art, system-wide decisions                | `docs/architecture.md`, `docs/environments-and-variants.md`, prior-art and audit docs, the d0XX records that change the layout or a shared contract                                                |
-| `module-design`         | confined to one runner folder or one module (`coding-agent/`, `estige/`, `git/`, `llm-local-inference/`, or a `pi-*` package) | each module's `README.md` + `DESIGN.md`, a `pi-*` package's `README.md`, the module-scoped decision records                                                                                        |
-| `submodule-design`      | a directory-level subsystem inside a package                                                                                  | `estige/CI.md`, `llm-local-inference/CACHE-DESIGN.md`                                                                                                                                              |
+| type                    | scope                                                                                                                         | in this tree                                                                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `goal-and-requirements` | what the system must do — normative, one document                                                                             | `docs/requirements.md` (id `goal`, the root of the living tree)                                                                                                                                                                             |
+| `architecture-design`   | spans the repository or crosses module boundaries: the map, the shared rules, prior art, system-wide decisions                | `docs/architecture.md`, `docs/environments-and-variants.md`, prior-art and audit docs, the d0XX records that change the layout or a shared contract                                                                                         |
+| `module-design`         | confined to one runner folder or one module (`coding-agent/`, `estige/`, `git/`, `llm-local-inference/`, or a `pi-*` package) | each module's `README.md` + `DESIGN.md`, a `pi-*` package's `README.md`, the module-scoped decision records                                                                                                                                 |
+| `submodule-design`      | a directory-level subsystem inside a package                                                                                  | `estige/CI.md`, `llm-local-inference/CACHE-DESIGN.md`                                                                                                                                                                                       |
 | `task-spec`             | one piece of work with acceptance criteria                                                                                    | temporary by definition — created at `.thinkrail/context/TASK-*.md`, landed as `status: done` and never deleted (the file is the reader's account of what the work did). Nothing durable belongs here; a finished decision becomes a record |
 
 Choosing between the first two is the only judgement call: **would the decision
@@ -334,7 +334,6 @@ amendment):
 | writes `covers` but never resolves it                                                 | `references` for an edge you mean                                    |
 | accepts a record as a parent, or a module-scoped spec at `architecture`               | the nesting rules above                                              |
 | skips `node_modules/` and indexes every other tree, `.gitignore` or not               | exactly one copy of a vendored spec                                  |
-| indexes `.venv/` and `.thinkrail/` — the gate skips both                              | no durable node in either; nothing to check there                    |
 
 That gap is the reason the checks below exist: they are the part the tooling
 does not do, and skipping them is how this tree carried 33 misplaced nodes
@@ -347,9 +346,10 @@ d140). Every rule above that a machine can decide is checked by `./lint.sh`'s
 `spec graph` leg, so "is the graph valid?" does not depend on somebody
 remembering a grep pipeline. It needs node and nothing else — no network, no
 ThinkRail tooling, no YAML package — and it walks the whole tree except `.git`,
-`node_modules`, `.venv` and `.thinkrail` (the blind spot the tooling table above
-names: the last two are trees ThinkRail does index, so nothing durable may live
-in either). Its own suite, `docs/tests/spec-check.test.mjs`, is run by
+`node_modules`, `.venv` and `.thinkrail`. The last two are skipped on purpose:
+`.venv` is disposable, and `.thinkrail` holds task-specs the durable tree does
+not depend on, so a spec-shaped file in either sits outside this gate's view —
+a duplicate id or a half-node there is reported by nothing here. Its own suite, `docs/tests/spec-check.test.mjs`, is run by
 `./test.sh` and pins every finding code below, the walk's skip list, and the
 committed tree's cleanliness — a rule added here without a fixture there is
 unpinned.
