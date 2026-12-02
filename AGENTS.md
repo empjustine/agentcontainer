@@ -164,8 +164,9 @@ arguing with the gate.
 - **A folder is a copy unit** (docs/d113): each unit carries its own pruned
   `lib/` copy of the shared kernels it uses, so it can be copied out whole.
   Reaching into a sibling unit is not allowed (`docs/architecture.md`). Tests
-  live in `<unit>/tests/` and read only their own folder; the repo-wide sweep
-  (`test.sh`) runs them all but contributes none.
+  live in `<unit>/tests/` and read only their own folder; the repo-wide sweeps
+  (`unit.sh` while working, `test.sh` for the census) run them all but contribute
+  none (docs/d279).
 - **A wrapped error keeps its cause chain** (docs/d045): construct the wrapper
   with `cause`, `AggregateError.errors`, or `SuppressedError.suppressed`
   instead of copying a message and dropping the original. A diagnostic that

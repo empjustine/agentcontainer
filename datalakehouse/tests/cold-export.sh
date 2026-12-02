@@ -1,4 +1,5 @@
 #!/bin/sh
+# sweep-class: host — needs a real duckdb, so ./unit.sh leaves it to ./test.sh
 # Cold-export tests (docs/d275): the snapshot is published, its manifest matches
 # the files it names, every parquet reads back to the manifest's row count, --dry
 # writes nothing, and an absent table is skipped instead of failing the run.

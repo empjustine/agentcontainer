@@ -1,4 +1,5 @@
 #!/bin/sh
+# sweep-class: host — needs a JDK and maven, so ./unit.sh leaves it to ./test.sh
 # run.sh — this unit's leg of the repo test sweep. test.sh globs
 # `./*/tests/*.sh`, so the hook needs no edit to the sweep to be picked up.
 #
