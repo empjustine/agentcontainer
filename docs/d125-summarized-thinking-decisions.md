@@ -75,11 +75,19 @@ Consequence for every future addition: no `context_edit`, no system-prompt
 fragment, no injected tool result, no writer that touches anything but a new
 `custom` entry at the tail of the branch.
 
-### One call per completed turn, append-only, write-once
+### One call per turn that generated something, append-only, write-once
 
-The summarizer runs at the `turn_end` boundary for a turn whose outcome is
-`completed`, over that turn's thinking plus a truncated tool ledger, and the
-result is committed as a boundary `custom` draft. Never per round.
+The summarizer runs at the `turn_end` boundary for any turn that generated
+material — thinking or tool output — over that thinking plus a truncated tool
+ledger, and the result is committed as a boundary `custom` draft. Never per round.
+
+The turn's outcome is not a filter. An earlier shape gated the call on
+`outcome === "completed"`, which read an abort as "nothing worth abridging"; it
+is the opposite of what an abort means for this feature. A turn the user cut
+short after real work carries the reasoning the reader wanted abridged, and a
+smaller summarizer may need more of its own thinking to compress that reasoning,
+not less — so the material floor is the only gate, and the reasoning input is
+passed whole.
 
 **Bounded cards are context, and they are not the rolling summary this record
 rejects.** The call is also handed the three most recent cards earlier turns
@@ -247,5 +255,11 @@ honest, and these cards cannot drift because they are the entries under the
 transcript. The price is part of the settled answer, not a caveat to find later:
 a decision older than the last few cards is out of view, and a caller whose cards
 live in a file must hand them over itself (`options.context`) or its turns are
-summarized without that context. None of them can break the decisions above —
-that is the point of listing them separately.
+summarized without that context. Also open: `maxSummaryTokens` bounds the
+completion, which on a reasoning summarizer bounds its reasoning too — the one
+place a cap on "the work of producing the card" survives. Lifting it (a
+per-provider budget, or no bound at all) is not decided here. `grounding_chars`
+and `tool_result_chars` stay whatever this settles: they bound the grounding
+snippet and the tool ledger, not the reasoning the summary exists to abridge.
+None of them can break the decisions above — that is the point of listing them
+separately.

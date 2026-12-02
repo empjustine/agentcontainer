@@ -55,8 +55,10 @@ by discipline.
 
 ## How it works
 
-At the `turn_end` boundary, for a turn that produced a final answer (outcome
-`completed`, no tool results pending):
+At the `turn_end` boundary, for any turn that generated material — thinking or
+tool results — whatever ended it. An abort is not a filter: a turn the user cut
+short after real work is summarized like any other, and a turn that generated
+less than `summarize_min_chars` earns no card whether it completed or not.
 
 1. Read the turn off the branch — the user message that opened it, each assistant
    message's thinking, and the tool ledger (name, key argument, truncated result).
@@ -117,6 +119,16 @@ Request shape: `getApiKeyAndHeaders(model)` (pi ≥ 0.63; `getApiKey` is gone),
 reasoning **off** (`thinkingLevelMap.off: "none"` on GLM-4.7-Flash), `maxTokens`
 ≈ 250, temperature 0, abort signal, timeout. A failed summary is a missing card,
 never a failed turn.
+
+**No reasoning input is capped.** The turn's thinking text goes into the prompt
+whole: it is exactly what the reader wanted abridged, so a bound on it would cut
+the material and keep the summary.
+
+The summarizer's own reasoning is the one budget `reasoning off` holds down, and
+it is held down by the 250-token card budget rather than by principle — a cheap,
+small model may need more thinking than the model that wrote the turn, so
+`maxSummaryTokens` must pay for both if reasoning is ever turned on. Which of the
+two moves is the open question `docs/d125` records.
 
 ## Commands
 

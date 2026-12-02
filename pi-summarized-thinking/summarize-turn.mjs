@@ -1,7 +1,7 @@
 /**
- * @fileoverview summarize-turn.mjs — the extension's dependency-free core: one
- * completed turn of a pi session in, the prompt that describes it and the
- * summary that comes back out.
+ * @fileoverview summarize-turn.mjs — the extension's dependency-free core: the
+ * session's last turn in, the prompt that describes it and the summary that
+ * comes back out.
  *
  * WHY this file imports nothing: `TODO.md` §1 and §5 both hang off it. The
  * in-chat entry (`index.mjs`) and the sidecar/backfill CLI are two deliveries
@@ -11,11 +11,12 @@
  *
  * WHY it reads session ENTRIES rather than the `turn_end` event: an event only
  * exists while a turn is live, and the backfill has sessions on disk. The event
- * fields the core cannot derive — the turn's outcome — arrive through
- * `options.outcome`, and a completed turn is the default.
+ * carries the turn's outcome, and this file ignores it on purpose: the reasoning
+ * a turn generated is worth abridging whether the turn was answered or cut
+ * short, and the floor below already answers "was anything generated at all".
  *
  * The rules this file implements are `../docs/d125-summarized-thinking-decisions.md`'s
- * and `AGENTS.md`': one call per completed turn, write-once by
+ * and `AGENTS.md`': one call per turn that generated something, write-once by
  * `coveredEntryIds`, nothing enters the model context. What is deliberately
  * absent is the model call, the model chain, and the entry append — the
  * extension owns those (`README.md` → "How it works").
@@ -133,10 +134,6 @@ const MIN_CONTEXT_CARD_CHARS = 40;
  * @property {(prompt: string, request: {maxTokens: number}) => Promise<string>} complete
  * @property {string} model the resolved model id, recorded in the entry so a
  *   card says what produced it
- * @property {"completed" | "aborted" | "error"} [outcome] the turn's outcome
- *   from the boundary event; an aborted or failed turn earns no summary.
- *   Defaults to `"completed"`, which is what a backfill over stored sessions
- *   means.
  * @property {number} [groundingChars]
  * @property {number} [minChars]
  * @property {number} [maxSummaryTokens]
@@ -464,20 +461,17 @@ function buildSummaryPrompt(turn, context) {
 }
 
 /**
- * Summarize the branch's last completed turn, or return null when there is
- * nothing to summarize — no turn, an aborted or failed turn, a trivial one, or a
- * turn already covered by an earlier summary. Null is the ordinary "no card"
- * answer; only a rejected `complete` is an error.
+ * Summarize the branch's last turn, or return null when there is nothing to
+ * summarize — no turn, a turn that generated less than the floor, or a turn
+ * already covered by an earlier summary. Null is the ordinary "no card" answer;
+ * only a rejected `complete` is an error.
  *
  * @param {SessionEntry[]} entries the branch in session order, oldest first
  * @param {SummarizeTurnOptions} options
  * @returns {Promise<{summary: string, coveredEntryIds: string[], model: string} | null>}
  */
 export async function summarizeTurn(entries, options) {
-	const { complete, model, outcome = "completed" } = options;
-	if (outcome !== "completed") {
-		return null;
-	}
+	const { complete, model } = options;
 
 	const limits = {
 		groundingChars: options.groundingChars ?? SUMMARY_DEFAULTS.groundingChars,

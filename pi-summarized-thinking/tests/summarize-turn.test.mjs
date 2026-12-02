@@ -35,14 +35,16 @@ function user(id, text) {
  * An assistant entry from its content blocks.
  * @param {string} id
  * @param {object[]} blocks
+ * @param {"stop" | "aborted" | "error"} [stopReason] how the message ended; a
+ *   turn cut short is still a turn the summarizer sees
  */
-function assistant(id, blocks) {
+function assistant(id, blocks, stopReason = "stop") {
 	return {
 		type: "message",
 		id,
 		parentId: null,
 		timestamp: "2026-01-01T00:00:00Z",
-		message: { role: "assistant", content: blocks },
+		message: { role: "assistant", content: blocks, stopReason },
 	};
 }
 
@@ -237,15 +239,47 @@ test("a turn that never thought still earns a card, from the ledger", async () =
 	);
 });
 
-test("an aborted turn earns no card, and the model is never called", async () => {
+test("a turn the user cut short still earns a card for what it generated", async () => {
+	// The reversal the design settled on: an abort says nothing about whether
+	// reasoning was produced, and the reasoning is the part the reader wanted
+	// abridged. The floor is what decides, so an abort over real work summarizes
+	// like any other turn.
+	const aborted = [
+		user("u1", "find why the gate fails"),
+		assistant(
+			"a1",
+			[
+				thinking(
+					"Two candidate causes: a stale generated artifact, or a rule the new folder trips. The lint output names biome, so I start from the artifact and check whether it is the one the generator would write today.",
+				),
+				call("c1", "bash", { command: "./lint.sh" }),
+			],
+			"aborted",
+		),
+		toolResult({
+			id: "r1",
+			callId: "c1",
+			toolName: "bash",
+			text: "biome: 3 errors in coding-agent/generate.mjs",
+		}),
+	];
 	const fake = recorder();
-	const card = await summarizeTurn(THREE_CALLS, {
-		complete: fake.complete,
-		model: "m",
-		outcome: "aborted",
-	});
+	const card = await summarizeTurn(aborted, { complete: fake.complete, model: "m" });
 
-	assert.equal(card, null);
+	assert.ok(card, "an abort is not a reason to drop the reasoning it produced");
+	assert.deepEqual(card.coveredEntryIds, ["u1", "a1", "r1"]);
+	assert.match(fake.prompts[0] ?? "", /Two candidate causes/);
+});
+
+test("an aborted turn that generated nothing earns no card", async () => {
+	// The other half of the reversal: dropping the outcome gate must not turn a
+	// cut-short-to-nothing turn into a card. The floor, not the outcome, decides.
+	const aborted = [user("u1", "hi"), assistant("a1", [], "aborted")];
+	const fake = recorder();
+	assert.equal(
+		await summarizeTurn(aborted, { complete: fake.complete, model: "m" }),
+		null,
+	);
 	assert.equal(fake.prompts.length, 0);
 });
 

@@ -39,10 +39,22 @@ needs to be hidden.
 
 ## Cheap and bounded
 
-One call per completed turn. A small `maxTokens`, temperature 0, reasoning off,
+One call per turn that generated something — an abort over real work counts, a
+turn cut to nothing does not. A small `maxTokens`, temperature 0, reasoning off,
 an abort signal, and a timeout. A failed summary is a missing card — never a
 failed turn, never a retry loop, never a fallback to the session's own model
 (that silently bills the reasoning model at full price).
+
+What is deliberately NOT bounded is the reasoning input: the turn's thinking goes
+into the prompt whole, because it is what the summary exists to abridge.
+`grounding_chars` and `tool_result_chars` bound the snippet and the ledger, which
+are grounding, not reasoning.
+
+The summarizer's own reasoning is the one budget left open. A small cheap model
+can need more thinking than the model that wrote the turn, so `reasoning off` is
+a pairing with the 250-token card budget, not a principle: turning reasoning on
+without paying for it in `maxSummaryTokens` truncates the card. That pairing is
+recorded as open in `../docs/d125-summarized-thinking-decisions.md`.
 
 ## The model chain is data, in one place
 

@@ -19,8 +19,8 @@ function over session entries: it picks the turn off a branch, builds the
 prompt from thinking + a truncated tool ledger + a grounding snippet, and returns
 text. **Done** = unit tests over fixture entries (no model call, no pi import)
 covering: a turn with three tool calls, a turn with no thinking at all, a turn cut
-short by an abort (`outcome: "aborted"` → no summary), a turn whose thinking is
-already a summary of an older one.
+short by an abort (summarized for what it generated; a cut-to-nothing turn earns
+no card), a turn whose thinking is already a summary of an older one.
 
 Settled: one call per turn, `coveredEntryIds` for write-once, the entry shape
 `{ turnId, coveredEntryIds, summary, model }`.
