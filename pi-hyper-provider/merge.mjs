@@ -240,9 +240,10 @@ function publishedEffortMap(id, efforts) {
 /**
  * The "complete or absent" price rule (docs/d057) with the fleet's
  * complete-with-zeros variant: hyper's wire is numeric and routinely
- * publishes a real `0` for cache-write, and the fleet's modelCompat-era
- * rows carry `cacheWrite: 0` for exactly those models (model-016) — voiding
- * the block would drop the prices that ARE published. An all-zero (or
+ * publishes a real `0` for cache-write, and the fleet layer the generator used
+ * to emit (`model-016`, retired with its row) carried `cacheWrite: 0` for
+ * exactly those models — voiding the block would drop the prices that ARE
+ * published. An all-zero (or
  * absent) block still yields undefined: "priced at nothing" is spelled by
  * omitting the block, not by asserting a number pi already assumes.
  * @param {{input?: number|undefined, output?: number|undefined, cacheRead?: number|undefined, cacheWrite?: number|undefined}|undefined} cost

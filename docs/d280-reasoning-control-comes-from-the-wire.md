@@ -241,6 +241,11 @@ at all rather than an invented rung.
   Synthetic provider states the listing's. Neither copies the other, because a
   rung the serving side does not read is a selector entry that sends a value
   nothing honours.
+- **The generator holds no reasoning rule of its own for an extension's
+  provider.** Its `ON_OFF_THINKING_LEVEL_MAP`, its per-model compat mirror and
+  its `modelCompat` hook were the hyper row's, so they left with the row; a
+  published control now comes from the extension that read the source
+  ([d239](d239-generator-extension-parity.md)).
 - **`models.dev` can publish three kinds of `reasoning_options`** (`efforts`,
   `budget_tokens`, `toggle`) and its `default`/`auto` variants map to nothing —
   both are the "no usable enum" case, which degrades to no map.

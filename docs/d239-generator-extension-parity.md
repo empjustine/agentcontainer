@@ -17,6 +17,17 @@ through two different mechanisms: committed artifacts on one side, a
 coverage those two must keep, closes the two provider gaps it found, and names
 the rest so a later reader does not have to reconstruct "why is this missing".
 
+## Status
+
+The parity table below is read with one change: four of the five full rows left
+the generator. `cline-pass`, `hyper`, `verboo` and `synthetic` are emitted by
+`pi-cline-pass-provider`, `pi-hyper-provider`, `pi-verboo-provider` and
+`pi-synthetic-provider` alone, so the two surfaces this record compares for them
+became one — the extension. Their rows stay in this body as the record of the
+divergences that decided the retirement, and `model-017-cloud-inferx.json` stays
+generator-only, which is why "inferx has no extension" remains an open gap rather
+than a resolved one.
+
 ## Problem
 
 A host that has a generated agent dir sees every fleet provider; a host that has

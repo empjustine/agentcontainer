@@ -4,12 +4,12 @@
  *
  * Why one source (the pi-synthetic-provider verdict, docs/d096, applied to a provider
  * whose listing is just as authoritative): hyper's `/provider` endpoint
- * publishes the lineup, the metadata and the prices in ONE document, and the
- * fleet's own fetch of it (coding-agent, docs/d033/d057/d191)
- * is already the enrichment source for model-016. A second catalog (models.dev
- * carries hyper too) can only lag or contradict it — for the EXTENSION the
- * listing alone is the catalog, because pi does not build this provider in
- * and nothing else can supply the dialect.
+ * publishes the lineup, the metadata and the prices in ONE document. The fleet
+ * generator used to fetch the same document to enrich its own hyper layer
+ * (docs/d033/d057/d191); that row is retired, so this reader is the only one
+ * left. A second catalog (models.dev carries hyper too) can only lag or
+ * contradict it — for the EXTENSION the listing alone is the catalog, because
+ * pi does not build this provider in and nothing else can supply the dialect.
  *
  * The route machinery never existed here. This reads the fact table's
  * CANONICAL upstream (docs/d070) directly and relies on the environment's

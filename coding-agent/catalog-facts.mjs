@@ -1,15 +1,16 @@
 /**
- * @fileoverview catalog-facts.mjs — the LIVE secondary catalogs the pi and
+ * @fileoverview catalog-facts.mjs — the LIVE secondary catalog the pi and
  * opencode generators read: Charm's multi-provider catwalk listing
- * (https://catwalk.charm.land/v2/providers) and one provider's own model
- * listing on its base URL (docs/d191).
+ * (https://catwalk.charm.land/v2/providers, docs/d191).
  *
- * Both are fetched per run and handed over in memory. NO cache file is
- * written, read or committed, and a failed fetch returns `null` — the caller
- * publishes nothing rather than a copy of what the source answered some other
- * day. The corpus is why: the committed models.dev copy had fallen 235→330
- * providers behind the live catalog, and each per-provider facts cache kept
+ * It is fetched per run and handed over in memory. NO cache file is written,
+ * read or committed, and a failed fetch returns `null` — the caller publishes
+ * nothing rather than a copy of what the source answered some other day. The
+ * corpus is why: the committed models.dev copy had fallen 235→330 providers
+ * behind the live catalog, and each per-provider facts cache kept
  * republishing ids its provider had already rotated away (docs/d189, d190).
+ * The per-provider listing went with its readers: an extension that reads its
+ * own source needs no relay, so this module now carries catwalk alone.
  *
  * Fetching: `upstreamCandidates` (route-probe.mjs) addresses the canonical
  * upstream and reaches it through the environment proxy (docs/d074, d108).
@@ -21,7 +22,7 @@
  * or otherwise, reach whoever terminated the handshake.
  *
  * Record shapes stay RAW, unnormalized: each consumer owns its rendering (the
- * pi generator's per-provider factsMapper, the catwalk id map). No fetch URL
+ * catwalk id map). No fetch URL
  * reaches an ARTIFACT (docs/d086): the winning candidate is capability-bearing
  * (the tunnel mount IS the credential) and rotates with it, so only a local
  * `warn` line may name one — nothing written here is ever committed.
@@ -33,16 +34,6 @@ import { tlsUnverifiable, upstreamCandidates } from "./route-probe.mjs";
 const CATWALK_PATH_AND_QUERY = "/v2/providers";
 /** The catwalk listing is a large document; provider /models lists are small. */
 const CATWALK_TIMEOUT_MS = 10_000;
-const FACTS_TIMEOUT_MS = 8000;
-
-/**
- * The raw provider records a per-provider facts fetch holds — only `id` is
- * contractual here, because the fields are provider-specific (hyper's
- * `can_reason` vs verboo's `reasoning.effort_levels`) and each consumer's
- * mapper reads the rest.
- * @typedef {object} ProviderFactsModel
- * @property {string} id
- */
 
 /**
  * A raw catwalk provider model record.
@@ -67,15 +58,6 @@ const FACTS_TIMEOUT_MS = 8000;
  * @property {string} id
  * @property {string} [name]
  * @property {CatwalkModel[]} models
- */
-
-/**
- * Where one provider's facts live, relative to its base URL. `listKey` is the
- * JSON key holding the array: hyper serves `{models:[…]}`, verboo the
- * OpenAI-shaped `{object:"list", data:[…]}`.
- * @typedef {object} FactsEndpoint
- * @property {string} path suffix appended to the provider base URL
- * @property {string} [listKey]
  */
 
 // --- shared plumbing --------------------------------------------------------
@@ -126,7 +108,7 @@ async function relayFetch({
 
 /**
  * Pi provider ID → catwalk provider ID. Every pi id absent here has no catwalk
- * view at all (nvidia, mistral, cline-pass, hyper, inferx, verboo), which is
+ * view at all (nvidia, mistral, inferx), which is
  * why `getCatwalkModels` returns null rather than an empty list.
  * @type {Readonly<Record<string, string>>}
  */
@@ -185,60 +167,4 @@ export function getCatwalkModels(catwalk, piProviderId) {
 	// `name` is optional in the raw record; fall back to the id so the return
 	// type stays `{id, name}` for display consumers.
 	return provider.models.map((m) => ({ id: m.id, name: m.name ?? m.id }));
-}
-
-// --- per-provider facts -----------------------------------------------------
-
-/**
- * Fetch one provider's own model listing (docs/d057, d191). Fail closed on
- * unverified TLS (docs/d033): the handshake is unauthenticated there, so the
- * key is never written to an impostor.
- * @param {{ id: string, baseUrl: string }} provider the provider's identity and
- *   the upstream this run uses (canonical, or its `<KEY>_BASE_URL` override)
- * @param {FactsEndpoint} endpoint where its listing lives under that base
- * @param {string|undefined} apiKey the provider's key, from the caller's env
- * @param {boolean} tlsDisabled the runtime TLS state, from the caller
- * @returns {Promise<ProviderFactsModel[]|null>} the served records, or null
- *   when the provider did not answer (the caller publishes nothing)
- */
-export async function fetchProviderFacts(
-	provider,
-	endpoint,
-	apiKey,
-	tlsDisabled,
-) {
-	const { path, listKey = "models" } = endpoint;
-	const upstream = new URL(provider.baseUrl);
-	const basePath = upstream.pathname.replace(/\/+$/, "");
-	/** @type {{ "Content-Type": string, Authorization?: string }} */
-	const headers = { "Content-Type": "application/json" };
-	const key = apiKey?.trim();
-	if (key) {
-		headers.Authorization = `Bearer ${key}`;
-	}
-
-	const payload = await relayFetch({
-		candidates: upstreamCandidates(upstream.host, `${basePath}${path}`),
-		label: provider.id,
-		timeoutMs: FACTS_TIMEOUT_MS,
-		headers,
-		tlsDisabled,
-	});
-	const records =
-		payload === undefined || payload === null
-			? null
-			: /** @type {any} */ (payload)[listKey];
-	if (!Array.isArray(records) || records.length === 0) {
-		logWarn(`${provider.id} served no ${listKey} array`, {
-			reason:
-				payload === undefined
-					? "no candidate delivered"
-					: "listing without records",
-		});
-		return null;
-	}
-	logInfo(`${provider.id} listing fetched`, {
-		[listKey]: records.length,
-	});
-	return /** @type {ProviderFactsModel[]} */ (records);
 }

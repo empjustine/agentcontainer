@@ -215,10 +215,6 @@ export const vaultEnv = [
 	...providerKeyEnv,
 	...providerBaseUrlEnv,
 	"HF_TOKEN",
-	// pi-cline-pass-provider reads this at runtime: a host that pins the docs table
-	// instead of fetching it must reach the sandboxed extension too, with the
-	// pinned file arriving through the DIRECTORY mounts.
-	"CLINE_PASS_MDX",
 	"HTTP_PROXY",
 	"HTTPS_PROXY",
 	"NO_PROXY",
