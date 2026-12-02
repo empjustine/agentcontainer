@@ -87,20 +87,29 @@ that is the point of keeping it dependency-free).
 
 ## 6. Verify the two upstream assumptions
 
-- `ctx.modelRegistry.find("synthetic", "syn:small:text")` on the container's own
-  generated `models.json` — expected to **miss** (the alias is absent from
-  `../coding-agent/model-019-cloud-synthetic.json`) and fall through to
-  `hf:zai-org/GLM-4.7-Flash`. If it resolves, the fallback rung is dead weight
-  and `FINDINGS.md` needs correcting.
-- `getApiKeyAndHeaders(model)` on pi **1.5.0** (ThinkRail's pin). `getApiKey` is
-  gone; the replacement's field names were reported upstream, not read off 1.5.0
-  typings.
+**Done, and both answers differ from what the file assumed.**
+
+- `ctx.modelRegistry.find("synthetic", "syn:small:text")` — **resolves**. The
+  assumption that the generated layer carries no alias is stale:
+  `generate-pi-coding-agent.mjs` sets `lineupFromFacts: true` for `synthetic`
+  (docs/d190), so `../coding-agent/model-019-cloud-synthetic.json` publishes the tier rows
+  beside the canonical one. Rung 4 therefore stops being the expected path; it
+  stays as the fallback for a layer generated before d190.
+- `getApiKeyAndHeaders(model)` on pi **1.5.0** (ThinkRail's pin), read off the
+  installed typings: `Promise<ResolvedRequestAuth>`, one of
+  `{ ok: true, apiKey?, headers?, baseUrl?, env? }` and `{ ok: false, error }` —
+  the same shape in 1.7.0, which the sibling `pi-*` units devDepend on. It is
+  async, and a `{ ok: false }` answer degrades down the chain instead of
+  throwing.
+
+Both corrections are in `FINDINGS.md`.
 
 ## 7. The catalogue gap, if it is one
 
-`coding-agent/lib/catwalk-facts.json` publishes `syn:small:text` as the
-provider's `default_small_model_id`, but `generate-pi-coding-agent.mjs` emits only
-the canonical `hf:…` row. Either the alias should be emitted too (a generator
-change, with its own tests) or the alias-first order is permanently a miss and
-should be documented as such. **Do not** hand-edit the generated
-`model-019-cloud-synthetic.json`.
+**Closed — there is no gap.** `coding-agent/lib/catwalk-facts.json` publishes
+`syn:small:text` as the provider's `default_small_model_id`, and the generator
+emits it: `lineupFromFacts: true` makes the public listing the lineup for
+`synthetic` (docs/d190), so the tier rows and the canonical `hf:…` row are in the
+same generated layer. Neither branch this item offered applies — no generator
+change, and the alias-first order is not a permanent miss. **Do not** hand-edit
+the generated `model-019-cloud-synthetic.json`.

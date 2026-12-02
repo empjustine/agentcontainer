@@ -96,8 +96,8 @@ self-registered.
 3. `synthetic/syn:small:text` — cheapest cloud tier that is still coherent here;
    **try the alias first**
 4. `synthetic/hf:zai-org/GLM-4.7-Flash` — the same model by canonical id, for a
-   registry whose generated catalogue emits no `syn:*` alias (`coding-agent/model-019-cloud-synthetic.json`
-   does not; the upstream fact table does)
+   registry whose generated catalogue is older than docs/d190 or was hand-edited
+   (a layer generated since then carries the `syn:*` tier rows)
 5. the host's own cheap-model preference (ThinkRail's `oneshot.ts` tier list),
    then `ctx.model`
 6. nothing resolves → disable for the session and say so once
