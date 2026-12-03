@@ -114,7 +114,7 @@ case "$(cat "$tmp/argv6" 2>/dev/null || echo)" in
 esac
 
 # --- 4c. an empty INFISICAL_SECRET_PATH counts as unset -------------------
-INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv7" INFISICAL_SECRET_PATH= \
+INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv7" INFISICAL_SECRET_PATH='' \
 	sh "$UNIT/environment.sh" "$tmp/target.sh" >/dev/null 2>&1 || true
 case "$(cat "$tmp/argv7" 2>/dev/null || echo)" in
 	*"--path=/inference"*) check "an empty INFISICAL_SECRET_PATH is unset" yes yes ;;
