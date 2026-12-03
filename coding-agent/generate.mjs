@@ -391,7 +391,7 @@ async function main() {
 
 		logInfo("generating pi config (layers + merge + default overlay)");
 		// One generator, one process: generate-pi-coding-agent.mjs runs the local
-		// GGUF layer, the cloud layers (docs/d037 override-only + full rows), the
+		// GGUF layer, the cloud override layer (docs/d037), the
 		// layer merge, and the operator default-model overlay internally, each
 		// stage isolated so one failure does not take the rest down (the same
 		// contract the former per-stage child processes had). Its default stage

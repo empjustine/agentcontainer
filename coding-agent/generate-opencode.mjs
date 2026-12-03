@@ -78,8 +78,8 @@ import {
 /**
  * The providers opencode ships natively, from the shared fact table
  * (docs/d024). ClinePass is deliberately absent: opencode has no built-in
- * cline-pass provider, and the cline-pass layer is owned exclusively by
- * generate-pi-coding-agent.mjs's full rows (docs/d022).
+ * cline-pass provider, and its layer belongs to pi-cline-pass-provider
+ * (docs/d022).
  * @type {readonly string[]}
  */
 const CLOUD_PROVIDER_IDS = ["opencode", "opencode-go", "openrouter"];

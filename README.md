@@ -192,6 +192,13 @@ agentcontainer/
 │   ├── tests/                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the seeding provenance + the fleet seam
 │
+├── pi-inferx-provider/                  # InferX as a pi package (d096): the lineup is the provider's PUBLIC catalog page, because its /v1/models listing is auth-gated
+│   ├── sources.mjs / merge.mjs          #   → the ONE source read (a pure, tested HTML parse — there is no JSON catalog) · the ONE shaping step + projection
+│   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)
+│   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
+│   ├── tests/                           #   → this folder's own tests (network-free: an injected fetch and one HTML fixture)
+│   ├── AGENTS.md / README.md            #   → folder rules · install + the reasoning stance and its upgrade procedure
+│
 ├── pi-tlalocayotl-provider/             # the operator's llama-swap gateway as a pi package (d100): ONE loadable extension, no generator — the key-gated /v1/models listing is the lineup
 │   ├── sources.mjs / merge.mjs          #   → the ONE listing read (llama-swap's data[] + meta.llamaswap) · the ONE shaping step + the host's transcribed llama.cpp compat (window, cap, modalities, reasoning)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package

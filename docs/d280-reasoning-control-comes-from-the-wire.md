@@ -122,9 +122,9 @@ exactly where it matters: an enum whose values all miss pi's vocabulary builds
 no map, and with the flag still set pi sends the requested level **verbatim** —
 an unverifiable literal on the wire, and on a strict server a 400. Every
 builder derives it from its own map (`pi-hyper-provider`,
-`pi-synthetic-provider`, `pi-neuralwatt-provider`, and the coding-agent
-generator's Hyper spec), so a model either has a ladder and may send an effort
-member, or has neither.
+`pi-synthetic-provider`, `pi-neuralwatt-provider`,
+`pi-cline-pass-provider`), so a model either has a ladder and may send an
+effort member, or has neither.
 
 ### A present compat block is the publisher's statement
 
@@ -193,9 +193,9 @@ source publishes. Its ids reason; its published state says otherwise, because
 the alternative is a selector whose every entry either sends nothing or puts a
 `reasoning_effort` on a wire with no published enum (pi's URL detection sets
 `supportsReasoningEffort` for `api.cline.bot` all by itself). The capability is
-under-claimed on purpose, and the generated layer's ClinePass spec says the same
-(`onOffThinking: false`, no model compat), so the extension and the installed
-file cannot disagree.
+under-claimed on purpose. The generated layer said the same while it existed
+(`onOffThinking: false`, no model compat); the extension is the only surface
+now ([d239](d239-generator-extension-parity.md)).
 
 ### `off` is a level, and one surface spells it as a member
 

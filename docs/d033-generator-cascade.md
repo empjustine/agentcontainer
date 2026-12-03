@@ -16,17 +16,19 @@ depends-on: [coding-agent]
 The reachability rule survives in `coding-agent/route-probe.mjs`; the generator
 names and invocation in this body are historical (d232).
 
-The full rows this body describes went further than that. Four of them —
-cline-pass (`model-015`), hyper (`model-016`), verboo (`model-018`) and synthetic
-(`model-019`) — are served by extensions of their own, so the generator stopped
-emitting them: a provider that reads a live listing ships the reader
-(`pi-cline-pass-provider`, `pi-hyper-provider`, `pi-verboo-provider`,
-`pi-synthetic-provider`), and `model-017-cloud-inferx.json` is the one full row
-left because no extension serves it ([d239](d239-generator-extension-parity.md)).
-Everything this body says about a provider-specific compat mirror is therefore
-the extension's mechanism now, and the reasoning half of it is
-[d280](d280-reasoning-control-comes-from-the-wire.md)'s. The cascade itself —
-probe, catalog slice, catwalk union, layered merge — is unchanged.
+The full rows this body describes went further than that: all five are served
+by extensions of their own, so the generator emits none at all. Cline-pass
+(`model-015`), hyper (`model-016`), verboo (`model-018`) and synthetic
+(`model-019`) became `pi-cline-pass-provider`, `pi-hyper-provider`,
+`pi-verboo-provider` and `pi-synthetic-provider` — a provider that reads a live
+listing ships the reader — and inferx (`model-017`), the last one, became
+`pi-inferx-provider` ([d239](d239-generator-extension-parity.md),
+[d281](d281-inferx-lineup-comes-from-its-catalog-page.md)). Everything this body
+says about a provider-specific compat mirror and about full-row emission is
+therefore history: the extension owns the former, and the reasoning half of it
+is [d280](d280-reasoning-control-comes-from-the-wire.md)'s. The cascade the
+body describes for the OVERRIDE rows — probe, catalog slice, catwalk union,
+layered merge — is unchanged, and it is all that is left.
 
 The three `coding-agent/` model generators
 (`generate-local-llama-swap.mjs`, `generate-cloud-providers.mjs` —

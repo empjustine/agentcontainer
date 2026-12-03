@@ -13,7 +13,11 @@ tags: [coding-agent, llm-reverse-proxy, generators, models-dev]
 
 **Status:** implemented — the cache half is superseded by
 [d191](d191-fetch-per-run-catalogs.md): the listing is fetched per run, nothing
-is committed, and a provider that cannot answer publishes nothing.
+is committed, and a provider that cannot answer publishes nothing. The full mode
+this record describes left the generator entirely
+([d239](d239-generator-extension-parity.md)), so `catalogOptional` and the flags
+below exist in no code path: `pi-verboo-provider` is where the source choice this
+record argued for lives.
 
 ## Problem
 
