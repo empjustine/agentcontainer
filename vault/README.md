@@ -47,6 +47,35 @@ infisical binary anywhere", and a vault failure is the CLI's own status.
 secrets, and they are this unit's parameters: a change to them is a change to
 secrets management, not to any consumer. `INFISICAL_ENV` picks the vault
 environment (default `prod`), `INFISICAL_BIN` names an explicit binary.
+`INFISICAL_ENVIRONMENT` — the CLI's own name for that choice — is inert here: the
+flag is always passed, so this unit's parameter is the one that decides.
+
+One folder answers every consumer, and the loader passes it as
+`--path=/inference`. The CLI can take that flag more than once: repeated
+`--path` values merge their folders into one child environment, and a name that
+exists in several resolves to the **last** `--path`. `INFISICAL_SECRET_PATH` is
+the same input supplied by the environment, and it holds a single folder — it
+cannot express a merge, because that needs the flag repeated. `--recursive`
+is the other way to widen a single path, and it pulls every subfolder of it.
+The loader names the flag explicitly, so a host's `INFISICAL_SECRET_PATH` has no
+effect on this chain.
+
+## Upstream reference
+
+`https://infisical.com/docs/mcp` is Infisical's documentation MCP server: an
+HTTP MCP endpoint over the published docs (search, plus a read-only virtual
+filesystem holding the doc pages and OpenAPI specs), and the fastest way for an
+agent asked to change this folder to read the vendor's current text. It is a
+docs reader and nothing else — it cannot fetch a secret — so it never appears in
+the chain. The CLI reference the pinned argv was written against is
+`https://infisical.com/docs/cli/reference-agents`, which is also the source of
+the two limits that surprise a consumer: the CLI refuses to inject secrets named
+`HOME`, `PATH`, `PWD`, `SHELL`, `TERM` and a short list beside them, or starting
+with `XDG_` or `LC_`, and it injects imported secrets by default
+(`--include-imports`).
+
+A page read from it is scratch, not a file this folder keeps: a vendor page in
+the tree would be a second version of the CLI contract.
 
 ## What is not built
 
