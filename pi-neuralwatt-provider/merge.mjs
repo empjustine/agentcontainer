@@ -169,6 +169,14 @@ export function thinkingLevelMapFor(reasoning) {
 		}
 		map[level] = accepted.includes(level) ? level : null;
 	}
+	// An all-null map is not a map: pi reads it as "a reasoning model that
+	// supports no level", clamps every request to "off", and the model never
+	// thinks. A listing that publishes efforts the alias/accepted sets do not
+	// name yields exactly that shape, so it degrades to "no map" — the caller
+	// then sends no effort and the gateway's own default applies.
+	if (!Object.values(map).some((effort) => effort !== null)) {
+		return null;
+	}
 	return map;
 }
 
@@ -281,20 +289,39 @@ function toModel(row, overrides = {}) {
 		return;
 	}
 	const input = toInput(row);
+	// The effort claim follows the MAP, not the capability flag: pi sends the
+	// requested level verbatim when a map is absent, and nothing here names what
+	// this gateway accepts for a row whose `metadata.reasoning` the listing does
+	// not publish. `capabilities.reasoning_effort: true` says an effort is
+	// understood, not which strings it understands, so a flag without a map puts
+	// an unverifiable literal on the wire (docs/d057).
+	const effortMap = capabilities.reasoning
+		? thinkingLevelMapFor(meta.reasoning)
+		: null;
+	// An effort enum this folder cannot map drops the capability with the control
+	// (docs/d280): beside `reasoning: true` a null map leaves pi's fabricated
+	// ladder in the selector, and the level a session picks from it is a string the
+	// listing never published. A row that publishes a control with no enum is the
+	// opposite case — nothing here had to be discarded, so the capability stands
+	// and the budget field is how it reaches the wire.
+	const unmappable =
+		capabilities.reasoning === true &&
+		(strings(meta.reasoning?.supported_efforts)?.length ?? 0) > 0 &&
+		effortMap === null;
+	const reasoning = capabilities.reasoning === true && !unmappable;
 	// The budget field rides only rows that reason: pi offers thinking levels
 	// (and therefore a configurable budget) on those alone, so a non-reasoning
 	// row would carry a key pi can never send.
-	const budgetField =
-		capabilities.reasoning === true
-			? thinkingTokenBudgetFieldFor(meta.huggingface_id)
-			: undefined;
+	const budgetField = reasoning
+		? thinkingTokenBudgetFieldFor(meta.huggingface_id)
+		: undefined;
 	/** @type {ProviderChatModelConfig} */
 	const model = {
 		id: overrides.id ?? row.id,
 		name: overrides.name ?? displayName(row),
 		contextWindow,
 		maxTokens: resolveMaxTokens(limits.max_output_tokens, contextWindow),
-		reasoning: capabilities.reasoning === true,
+		reasoning,
 		input,
 		cost: {
 			input: num(pricing.input_per_million) ?? 0,
@@ -304,15 +331,12 @@ function toModel(row, overrides = {}) {
 		},
 		compat: {
 			...CHAT_COMPAT,
-			supportsReasoningEffort: capabilities.reasoning_effort === true,
+			supportsReasoningEffort: effortMap !== null,
 			...(budgetField ? { thinkingTokenBudgetField: budgetField } : {}),
 		},
 	};
-	if (model.reasoning) {
-		const map = thinkingLevelMapFor(meta.reasoning);
-		if (map) {
-			model.thinkingLevelMap = map;
-		}
+	if (effortMap) {
+		model.thinkingLevelMap = effortMap;
 	}
 	if (input.includes("image")) {
 		const images = imageLimits(limits);

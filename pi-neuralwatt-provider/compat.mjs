@@ -12,8 +12,12 @@
  *     `THINKING_KWARGS` is the reasoning-history one;
  *     `BUDGET_REJECTING_FAMILIES` is the budget one.
  *
- * Not here on purpose: `supportsReasoningEffort` is per model
- * (`metadata.capabilities.reasoning_effort`, read in merge.mjs).
+ * Not here on purpose: `supportsReasoningEffort` and the thinking map are per
+ * model, both derived in merge.mjs from the row's own `metadata.reasoning`
+ * (`supported_efforts`/`accepted_efforts`/`effort_aliases`). The flag follows
+ * the map, never `capabilities.reasoning_effort` alone: pi sends the raw level
+ * when no map is published, so a flag without one is an unverifiable string on
+ * the wire.
  */
 
 /**

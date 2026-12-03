@@ -172,8 +172,47 @@ test("thinking levels come from the published enum only", () => {
 		null,
 		"an unpublished level is hidden, never invented",
 	);
+	// An enum of values pi cannot express ("default", "auto", "none"-only) must
+	// not become an all-null map: pi reads that as a reasoning model with no
+	// supported level, clamps to "off", and never thinks — the exact failure the
+	// map exists to prevent. It degrades to "no enum" (docs/d280).
+	assert.equal(thinkingLevelMapFor(["default"]), null);
 	assert.equal(thinkingLevelMapFor(undefined), null);
 	assert.equal(thinkingLevelMapFor([]), null);
+});
+
+test("a family the vendor cannot disable loses its off level", () => {
+	// Z.ai documents GLM-5.3/5.4 thinking as "can only be enabled" while the
+	// catalog lists `none`, so the level would be selectable and unhonourable;
+	// the other rungs stand, and the match ignores a vendor prefix (docs/d280).
+	const glm = row({
+		id: "z-ai/glm-5.3-flash",
+		reasoning_parameters: { efforts: ["none", "high"] },
+	});
+	assert.equal(shapeRow(glm)?.thinkingLevelMap?.off, null);
+	assert.equal(shapeRow(glm)?.thinkingLevelMap?.high, "high");
+	assert.equal(
+		shapeRow(
+			row({
+				id: "z-ai/glm-5.2",
+				reasoning_parameters: { efforts: ["none", "high"] },
+			}),
+		)?.thinkingLevelMap?.off,
+		"none",
+	);
+	// No ladder fallback exists in this folder, so a family whose only published
+	// value was the disabling one keeps NO map rather than an invented rung —
+	// "no source" rather than an all-null map, which pi would read as "reasoning
+	// model, zero levels" and clamp every request to `off` (docs/d280).
+	assert.equal(
+		shapeRow(
+			row({
+				id: "z-ai/glm-5.3",
+				reasoning_parameters: { efforts: ["none"] },
+			}),
+		)?.thinkingLevelMap,
+		null,
+	);
 });
 
 test("the modality gate drops what pi cannot drive and trims what it can", () => {
@@ -272,6 +311,64 @@ test("every extension key is one pi defines — no folder-specific field rides a
 		"reasoning",
 		"thinkingLevelMap",
 	]);
+	assert.deepEqual(entry.compat, { supportsReasoningEffort: true });
+});
+
+test("an enum with no usable rung sends no effort, and says so", () => {
+	// The flag asks pi to put the mapped effort on the wire; with no map pi sends
+	// the requested level VERBATIM, so an enum of values that miss pi's vocabulary
+	// (models.dev's `default`/`auto`) would reach the provider as a level it never
+	// published. The flag follows the map, and the capability goes with it: a null
+	// map beside `reasoning: true` leaves pi's fabricated ladder in the selector
+	// (docs/d280).
+	const [model] = shapeListing([
+		row({
+			id: "hf:a/opaque",
+			reasoning_parameters: { efforts: ["default", "auto"] },
+		}),
+	]);
+	assert.ok(model);
+	assert.equal(model.thinkingLevelMap, null);
+	assert.equal(model.reasoning, false);
+	assert.deepEqual(toExtensionModel(model).compat, {
+		supportsReasoningEffort: false,
+	});
+
+	// Silence is the other case: a row that reasons and publishes no enum keeps
+	// the capability, because nothing had to be discarded — it just sends no
+	// effort member.
+	const [silent] = shapeListing([
+		row({ id: "hf:a/silent", reasoning_parameters: undefined }),
+	]);
+	assert.ok(silent);
+	assert.equal(silent.thinkingLevelMap, null);
+	assert.equal(silent.reasoning, true);
+});
+
+test("the Synthetic-served Inkling publishes the three rungs its docs list", () => {
+	// One model id, two serving sides: huihui's tlalocayotl serves the GGUF
+	// through its own llama.cpp template (a wider ladder, its own table in
+	// llm-local-inference), and this provider serves `hf:thinkingmachines/
+	// Inkling-2-Mini` behind Synthetic's API, whose documentation offers `low`,
+	// `medium` and `high` only. The ladder here is the LISTING's, so each side
+	// states the control it actually has.
+	const [model] = shapeListing([
+		row({
+			id: "hf:thinkingmachines/Inkling-2-Mini",
+			reasoning_parameters: { efforts: ["low", "medium", "high"] },
+		}),
+	]);
+	assert.ok(model);
+	assert.deepEqual(model.thinkingLevelMap, {
+		off: null,
+		minimal: null,
+		low: "low",
+		medium: "medium",
+		high: "high",
+		xhigh: null,
+		max: null,
+	});
+	const entry = toExtensionModel(model);
 	assert.deepEqual(entry.compat, { supportsReasoningEffort: true });
 });
 

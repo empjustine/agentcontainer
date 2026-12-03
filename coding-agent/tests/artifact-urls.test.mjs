@@ -1,17 +1,17 @@
 /**
- * @fileoverview artifact-urls.test.mjs — the static half of d070's
- * Verification: every COMMITTED artifact must carry fact-table canonical
- * upstream URLs, and the detector must actually catch a URL that is not one
- * (the leftover route form of the deprecated reverse proxy, docs/d108).
+ * @fileoverview artifact-urls.test.mjs — the detector's own coverage: a
+ * generated models.json / opencode overlay carries fact-table canonical
+ * upstreams, and this verdict must catch the URL forms that are not one (the
+ * leftover route form of the deprecated reverse proxy, docs/d108).
  *
- * Everything goes through check-canonical-artifacts.mjs — the same module
- * the launcher guards launches with — so a detector regression fails here rather
- * than only on a real host at launch time (d070 Verification).
+ * The subject is a file an operator points at (`node
+ * check-canonical-artifacts.mjs <file>`), not a committed artifact: the unit
+ * ships none (docs/d278), so the fixtures below are the whole regression set
+ * and each one names the shape it stands for.
  *
  * Run: node --test   (discovers tests/*.test.mjs from the repo root)
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -27,28 +27,6 @@ const unitRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CLOUD_PROVIDERS = readCloudProviders(
 	join(unitRoot, "lib/cloud-providers.json"),
 );
-const readDoc = (/** @type {string} */ p) =>
-	JSON.parse(readFileSync(join(unitRoot, p), "utf-8"));
-
-/** Every committed artifact that carries provider URLs (d070 §1). */
-const COMMITTED = [
-	"models.json",
-	"model-010-local-default.json",
-	"model-012-cloud-pi-native.json",
-	"model-015-cloud-cline-pass.json",
-	"model-016-cloud-hyper.json",
-	"model-017-cloud-inferx.json",
-	"model-018-cloud-verboo.json",
-	"model-019-cloud-synthetic.json",
-	"opencode.jsonc",
-];
-
-for (const file of COMMITTED) {
-	test(`committed ${file} carries canonical upstreams only`, () => {
-		const violations = canonicalViolations(readDoc(file), CLOUD_PROVIDERS);
-		assert.deepEqual(violations, [], violations.join("\n"));
-	});
-}
 
 test("detector rejects an id the fact table does not know", () => {
 	const violations = canonicalViolations(

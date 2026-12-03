@@ -57,10 +57,15 @@ const RELAY_PATH_AND_QUERY = "/api.json?type=all";
 const REQUEST_TIMEOUT_MS = 15_000;
 /**
  * Provider entries the generators read from the catalog; each must exist with
- * a models map or the payload is rejected.
+ * a models map or the payload is rejected. These are the rows whose lineup
+ * comes FROM the catalog: the two ids behind one mixed surface, whose dialect
+ * only a listing can describe, so a missing slice leaves them publishing no
+ * models at all (docs/d048). A provider an extension serves is deliberately
+ * absent — its absence from the catalog costs that extension nothing and must
+ * not reject a payload here.
  * @type {readonly string[]}
  */
-const REQUIRED_PROVIDERS = ["opencode", "opencode-go", "cline-pass", "hyper"];
+const REQUIRED_PROVIDERS = ["opencode", "opencode-go"];
 /**
  * Reject obviously-wrong payloads (404 HTML, captive portal, truncated
  * download) while tolerating normal catalog growth/shrink over time.

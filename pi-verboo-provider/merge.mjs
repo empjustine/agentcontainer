@@ -132,6 +132,16 @@ export function thinkingLevelMapFor(efforts) {
 		);
 		map[level] = effort && efforts.includes(effort) ? effort : null;
 	}
+	// An enum whose values all miss pi's vocabulary must not become an all-null
+	// map: getSupportedThinkingLevels reads that as "a reasoning model that
+	// supports no level", every request clamps to "off", and the model silently
+	// never thinks. models.dev publishes "default" and "auto", which map to
+	// nothing here, so the shape is reachable — returning null keeps "the source
+	// said nothing usable" together with "the source said nothing", which the
+	// callers already handle (docs/d057's rule for prices, applied to efforts).
+	if (!Object.values(map).some((effort) => effort !== null)) {
+		return null;
+	}
 	return map;
 }
 
@@ -166,14 +176,21 @@ export function shapeRow(row) {
 		return;
 	}
 	const efforts = effortValues(row);
+	const thinkingLevelMap = thinkingLevelMapFor(efforts);
+	// The capability needs a map to stand on, not merely a `reasoning` object
+	// (docs/d280): this folder publishes no compat block, so pi's URL detection
+	// leaves `supportsReasoningEffort` on and sends `map[level] ?? level` — with
+	// no map that is the raw pi level, a request the listing never named. The
+	// sibling extension reaches the same rule from the same trap
+	// (pi-verboo-provider/README.md, Prior art).
 	return {
 		id,
 		name: id,
 		input: toInput(row),
 		contextWindow: num(row.context_window),
-		reasoning: row.reasoning !== undefined,
+		reasoning: row.reasoning !== undefined && thinkingLevelMap !== null,
 		efforts,
-		thinkingLevelMap: thinkingLevelMapFor(efforts),
+		thinkingLevelMap,
 	};
 }
 

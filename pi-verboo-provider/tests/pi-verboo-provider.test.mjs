@@ -157,6 +157,11 @@ test("thinking levels come from the published enum only, with NO off-state fallb
 	assert.equal(map?.max, "max");
 	const withNone = thinkingLevelMapFor(["none", "low"]);
 	assert.equal(withNone?.off, "none");
+	// An enum of values pi cannot express ("default", "auto", "none"-only) must
+	// not become an all-null map: pi reads that as a reasoning model with no
+	// supported level, clamps to "off", and never thinks — the exact failure the
+	// map exists to prevent. It degrades to "no enum" (docs/d280).
+	assert.equal(thinkingLevelMapFor(["auto"]), null);
 	assert.equal(thinkingLevelMapFor(undefined), null);
 });
 
@@ -166,6 +171,33 @@ test("the reasoning object's PRESENCE is the reasoning declaration", () => {
 	assert.equal(reasoning?.reasoning, true);
 	assert.equal(plain?.reasoning, false);
 	assert.equal(effortValues(row({ reasoning: {} })), undefined);
+});
+
+test("a capability with no usable map is dropped with the control", () => {
+	// `reasoning: true` over a null map is the state d280 refuses: pi fills the
+	// gap with its fabricated ladder, and a session's default level then rides a
+	// wire the listing never named. Refusing the capability is the cheaper error.
+	const opaque = shapeRow(
+		row({ reasoning: { effort_levels: ["default", "auto"] } }),
+	);
+	assert.equal(opaque?.thinkingLevelMap, null);
+	assert.equal(opaque?.reasoning, false);
+
+	// A row that declares reasoning and publishes no enum lands in the same place,
+	// for the same reason: before the capability could stand on nothing, this
+	// folder publishes no compat block, so pi's detected `supportsReasoningEffort`
+	// would put the session's raw level on the wire. The sibling extension refuses
+	// it too (README, Prior art), and the wire is what the rule protects.
+	const silent = shapeRow(row({ reasoning: {} }));
+	assert.equal(silent?.thinkingLevelMap, null);
+	assert.equal(silent?.reasoning, false);
+
+	// The capability survives only where the map does.
+	const enumd = shapeRow(
+		row({ reasoning: { effort_levels: ["low", "high"] } }),
+	);
+	assert.equal(enumd?.reasoning, true);
+	assert.equal(enumd?.thinkingLevelMap?.high, "high");
 });
 
 test("input modalities come from the vision flag; the id is the honest name", () => {
@@ -226,7 +258,10 @@ test("the extension loads and registers a provider with no remembered lineup", a
 		// registration rather than faking the whole surface.
 		entry.default(
 			/** @type {any} */ ({
-				registerProvider: (/** @type {string} */ id, /** @type {any} */ config) => {
+				registerProvider: (
+					/** @type {string} */ id,
+					/** @type {any} */ config,
+				) => {
 					registered.push({ id, config });
 				},
 			}),
@@ -311,23 +346,33 @@ test("the request signal composes the caller's cancellation with the deadline", 
 		signal: controller.signal,
 		fetchImpl: async (/** @type {any} */ _url, /** @type {any} */ init) => {
 			seen = init.signal;
-			return /** @type {any} */ ({ ok: true, status: 200, json: async () => ({ data: [{ id: "x" }] }) });
+			return /** @type {any} */ ({
+				ok: true,
+				status: 200,
+				json: async () => ({ data: [{ id: "x" }] }),
+			});
 		},
 	});
 	assert.ok(seen, "fetch was called with a signal");
-	assert.notEqual(seen, controller.signal, "composed, so the ceiling rides along");
+	assert.notEqual(
+		seen,
+		controller.signal,
+		"composed, so the ceiling rides along",
+	);
 	assert.equal(seen.aborted, false);
 	controller.abort();
 	assert.equal(seen.aborted, true, "the caller's abort reaches the request");
 });
-
 
 // The base-url schema (coding-agent/DESIGN.md): every unit accepts
 // <KEY>_BASE_URL derived from its key env.
 const { baseUrlFromEnv } = await import("../sources.mjs");
 
 test("the base-url override derives from the key env", () => {
-	assert.equal(baseUrlFromEnv("VERBOO_API_KEY", "https://code.verboo.ai/router/v1", {}), "https://code.verboo.ai/router/v1");
+	assert.equal(
+		baseUrlFromEnv("VERBOO_API_KEY", "https://code.verboo.ai/router/v1", {}),
+		"https://code.verboo.ai/router/v1",
+	);
 	assert.equal(
 		baseUrlFromEnv("VERBOO_API_KEY", "https://code.verboo.ai/router/v1", {
 			VERBOO_BASE_URL: "https://mirror.example/v1/",
@@ -356,10 +401,12 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 	);
 	const realFetch = globalThis.fetch;
 	let calls = 0;
-	globalThis.fetch = /** @type {any} */ (async () => {
-		calls += 1;
-		throw new Error("the cache-only phase must not reach the network");
-	});
+	globalThis.fetch = /** @type {any} */ (
+		async () => {
+			calls += 1;
+			throw new Error("the cache-only phase must not reach the network");
+		}
+	);
 	try {
 		const storedModel = {
 			id: "restored",
@@ -429,7 +476,13 @@ test("a verified read is persisted, and a failed one publishes nothing (docs/d19
 				},
 			}),
 		);
-		globalThis.fetch = /** @type {any} */ ((async () => ({ ok: true, status: 200, json: async () => ({ data: [row({})] }) })));
+		globalThis.fetch = /** @type {any} */ (
+			async () => ({
+				ok: true,
+				status: 200,
+				json: async () => ({ data: [row({})] }),
+			})
+		);
 		const before = Date.now();
 		const models = await config.refreshModels({
 			allowNetwork: true,

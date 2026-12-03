@@ -215,9 +215,11 @@ entry — device provisioning stopped being a stage of somebody else's build.
   a way to obtain its tool. mise stays out of every RUNTIME path (docs/d051,
   d082): a root `mise.toml` is still not committed, and a harness-written one is
   gitignored.
-- `lint.sh`, `check-types.sh`, `test.sh`, `vm-bench.sh` — the repo-wide QA
-  sweep: QA is the maintainer's view _across_ units, so it lives outside all of
-  them and no unit imports it. It owns **no test of its own** — every test sits
+- `lint.sh`, `check-types.sh`, `unit.sh`, `test.sh`, `vm-bench.sh` — the repo-wide
+  QA sweep: QA is the maintainer's view _across_ units, so it lives outside all of
+  them and no unit imports it. The two test runners split by job (docs/d279):
+  `unit.sh` runs the cheap legs and stops at the first red test, `test.sh` runs
+  every leg, keeps going, and prints one TAP stream with a point per test file. It owns **no test of its own** — every test sits
   in `<unit>/tests/` beside the code it exercises (docs/d113), including
   docs/d050's committed-manifest guard, which followed its manifests into
   `coding-agent/tests/` once d108 left it a single unit. `test.sh`'s globs
@@ -292,8 +294,10 @@ are working on, through the root runner (docs/d138).
   contract of docs/d140, the documentation-code contract of docs/d272, and
   golangci-lint whose Go rule set is
   `estige/.golangci.yml` — docs/d107/d137), `./check-types.sh` (tsc over every
-  unit's JS), `./test.sh` (runs every `<unit>/tests/` plus estige's in-package
-  Go suite, and owns none of them), `./vm-bench.sh` (docs/vm-build-bench.md),
+  unit's JS), `./unit.sh` (the node sweep plus the shell tests that need no host
+  capability; stops at the first failure, docs/d279), `./test.sh` (runs every
+  `<unit>/tests/` plus estige's in-package Go suite as one TAP stream, and owns
+  none of them), `./vm-bench.sh` (docs/vm-build-bench.md),
   and `./freshness.sh` (docs/d122) — the one sweep that needs the network,
   because a stale committed cache is otherwise a valid artifact that only
   review could catch. `./dev-tools.sh` is not a sweep: it is the dev host's

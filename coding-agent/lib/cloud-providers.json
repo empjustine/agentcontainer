@@ -47,7 +47,7 @@
 		"apiKeyEnv": "VERBOO_API_KEY",
 		"baseUrl": "https://code.verboo.ai/router/v1",
 		"support": "first-class",
-		"note": "The FULL real base, path suffix included (docs/d027): the upstream serves its OpenAI surface under /router/v1, and the client route carries that path client-side (providerRouteUrl, docs/d047) — the allowlist row itself is the host root only. Also the ONE fact-table provider with no models.dev catalog row at all, and catwalk does not carry it either — the vendored catalog is replaced wholesale on every refresh, so a hand-added row would be transient (docs/d032 F1). Its lineup therefore comes from coding-agent/catalog-facts.mjs's cache of the provider's own `<base>/models` listing, which also makes this row the one whose baseUrl — not a catalog `api` — is the facts endpoint (catalogOptional, docs/d057)."
+		"note": "The FULL real base, path suffix included (docs/d027): the upstream serves its OpenAI surface under /router/v1, and the client route carries that path client-side (providerRouteUrl, docs/d047) — the allowlist row itself is the host root only. Also the ONE fact-table provider with no models.dev catalog row at all, and catwalk does not carry it either — the vendored catalog is replaced wholesale on every refresh, so a hand-added row would be transient (docs/d032 F1). Its lineup is `pi-verboo-provider`'s own read of the provider's `<base>/models` listing (docs/d057, d190); this row exists for the vault allowlist and the canonical base URL, not as a lineup source."
 	},
 	{
 		"id": "synthetic",
@@ -55,7 +55,7 @@
 		"apiKeyEnv": "SYNTHETIC_API_KEY",
 		"baseUrl": "https://api.synthetic.new/openai/v1",
 		"support": "first-class",
-		"note": "The FULL real base, path suffix included (docs/d027): the upstream serves its OpenAI surface under /openai/v1 and both catalogs (models.dev `api`, catwalk `api_endpoint`) agree with it, so no drift whitelist (docs/d032 F3) applies. Unlike verboo, BOTH catalogs carry this provider (models.dev with the full per-model records, catwalk with live prices), so the lineup rides the standard catalog cascade — no catalogOptional facts-cache needed (docs/d057). First-class: its hf:-prefixed lineup is the fleet's main non-subscription reasoning source."
+		"note": "The FULL real base, path suffix included (docs/d027): the upstream serves its OpenAI surface under /openai/v1 and both catalogs (models.dev `api`, catwalk `api_endpoint`) agree with it, so no drift whitelist (docs/d032 F3) applies. Unlike verboo, BOTH catalogs carry this provider (models.dev with the full per-model records, catwalk with live prices); the LINEUP is `pi-synthetic-provider`'s own read of `<base>/models`, because the vendored rungs were measured to change no emitted value while serving four rotated-away ids (docs/d096, d190). This row exists for the vault allowlist and the canonical base URL. First-class: its hf:-prefixed lineup is the fleet's main non-subscription reasoning source."
 	},
 	{
 		"id": "mistral",

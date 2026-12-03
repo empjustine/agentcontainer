@@ -43,10 +43,45 @@ infisical binary anywhere", and a vault failure is the CLI's own status.
 
 ## Pinned identity
 
-`INFISICAL_API_URL`, `INFISICAL_PROJECT_ID` and the `/inference` path are ROUTING, not
-secrets, and they are this unit's parameters: a change to them is a change to
-secrets management, not to any consumer. `INFISICAL_ENV` picks the vault
-environment (default `prod`), `INFISICAL_BIN` names an explicit binary.
+`INFISICAL_API_URL`, `INFISICAL_PROJECT_ID` and the fetch folder (default
+`/inference`) are ROUTING, not secrets, and they are this unit's parameters: a
+change to them is a change to secrets management, not to any consumer.
+`INFISICAL_ENV` picks the vault environment (default `prod`), `INFISICAL_BIN`
+names an explicit binary. `INFISICAL_ENVIRONMENT` — the CLI's own name for
+that choice — is inert here: the flag is always passed, so this unit's
+parameter is the one that decides.
+
+One folder answers every consumer; the loader's default for it is
+`/inference`, and a host's non-empty `INFISICAL_SECRET_PATH` overrides that
+default — the same class of override as the identity above, so a host can move
+the chain without editing this folder. The CLI can take `--path` more than
+once: repeated values merge their folders into one child environment — one
+fetch per folder, and a name that exists in several resolves to the **last**
+`--path`. A folder that cannot be read aborts the run before the target
+starts, so a consumer never sees a half-vault. The env var carries a single
+folder, so it can select but never merge — that needs the flag repeated, which
+is a change to this loader, not an env change. `--recursive` is the other way
+to widen a single path, and it pulls every subfolder of it.
+
+## Upstream reference
+
+`https://infisical.com/docs/mcp` is Infisical's documentation MCP server: an
+HTTP MCP endpoint over the published docs (search, plus a read-only virtual
+filesystem holding the doc pages and OpenAPI specs), and the fastest way for an
+agent asked to change this folder to read the vendor's current text. It is a
+docs reader and nothing else — it cannot fetch a secret — so it never appears in
+the chain. It is registered on this host as a user-level MCP server
+(`infisical-docs` in `~/.pi/agent/mcp.json`), so an agent can search the docs
+without leaving the harness. The CLI reference the pinned argv was written
+against is
+`https://infisical.com/docs/cli/reference-agents`, which is also the source of
+the two limits that surprise a consumer: the CLI refuses to inject secrets named
+`HOME`, `PATH`, `PWD`, `SHELL`, `TERM` and a short list beside them, or starting
+with `XDG_` or `LC_`, and it injects imported secrets by default
+(`--include-imports`).
+
+A page read from it is scratch, not a file this folder keeps: a vendor page in
+the tree would be a second version of the CLI contract.
 
 ## What is not built
 

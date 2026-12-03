@@ -150,8 +150,63 @@ test("thinking levels come from the published enum only", () => {
 		null,
 		"an unpublished level is hidden, never invented",
 	);
+	// An enum of values pi cannot express ("default", "auto") must not become an
+	// all-null map: pi reads that as a reasoning model with no supported level,
+	// clamps to "off", and never thinks — the exact failure the map exists to
+	// prevent. It yields no map, and the caller drops the capability with it
+	// (docs/d280).
+	assert.equal(thinkingLevelMapFor(["default"]), null);
 	assert.equal(thinkingLevelMapFor(undefined), null);
 	assert.equal(thinkingLevelMapFor([]), null);
+});
+
+test("a family the vendor cannot disable loses its off level", () => {
+	// The catalog lists `none` for the Z.ai family and Z.ai documents thinking
+	// as "can only be enabled": offering the level would send a request the
+	// vendor cannot honour. Every other rung stands (docs/d280).
+	const glm = shapeRow(
+		record({
+			id: "glm-5.3",
+			reasoning_levels: ["none", "low", "high"],
+		}),
+	);
+	assert.equal(glm?.thinkingLevelMap?.off, null);
+	assert.equal(glm?.thinkingLevelMap?.low, "low");
+	assert.equal(glm?.thinkingLevelMap?.high, "high");
+
+	// The match is on the model's own name, so a gateway's vendor prefix and a
+	// neighbouring family that CAN be disabled both behave.
+	assert.equal(
+		shapeRow(
+			record({
+				id: "z-ai/glm-5.4",
+				reasoning_levels: ["none", "high"],
+			}),
+		)?.thinkingLevelMap?.off,
+		null,
+	);
+	assert.equal(
+		shapeRow(
+			record({ id: "glm-5.2", reasoning_levels: ["none", "high"] }),
+		)?.thinkingLevelMap?.off,
+		"none",
+	);
+
+	// An enum whose ONLY published value is the disabling one leaves nothing to
+	// offer after the vendor filter. Substituting the ON_OFF map's `max` would
+	// claim an effort this family never documented, and an all-null map would
+	// read as "reasons but supports nothing" — so the record drops the capability
+	// WITH the control and publishes no map at all (docs/d280).
+	const emptied = shapeRow(
+		record({ id: "glm-5.4", reasoning_levels: ["none"] }),
+	);
+	assert.equal(emptied?.reasoning, false);
+	assert.equal(emptied?.thinkingLevelMap, null);
+	assert.equal(
+		/** @type {any} */ (compatFor(/** @type {any} */ (emptied)))
+			.supportsReasoningEffort,
+		false,
+	);
 });
 
 test("a reasoning model with NO enum gets the ON_OFF map, a non-reasoning model gets none", () => {
@@ -252,6 +307,19 @@ test("the compat mirror is the vendor transcription, with the enum deciding effo
 		maxTokensField: "max_tokens",
 	});
 	assert.equal(effortValues(record({ reasoning_levels: ["MAX"] }))?.[0], "max");
+	// An enum of values that miss pi's vocabulary is a control this folder cannot
+	// honour, so the row publishes neither a map nor the flag: the flag is the
+	// request to put the MAPPED effort on the wire, and pi sends the requested
+	// level verbatim when there is no map to read. The ON_OFF fallback belongs to
+	// a row that publishes NO enum — there nothing is discarded (docs/d280).
+	const opaque = shapeRow(record({ reasoning_levels: ["default", "auto"] }));
+	assert.ok(opaque);
+	assert.equal(opaque.thinkingLevelMap, null);
+	assert.equal(opaque.reasoning, false);
+	assert.equal(
+		/** @type {any} */ (compatFor(opaque)).supportsReasoningEffort,
+		false,
+	);
 });
 
 test("an unpublishable cost is omitted from the record; the extension fills zeros", () => {

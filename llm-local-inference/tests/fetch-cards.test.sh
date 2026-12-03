@@ -74,12 +74,17 @@ fetch.MANIFEST_DIR = lib / "hf-manifests"
 fetch.CARDS = tmp / "model-cards"
 
 calls = []
+# `expand` is recorded, not ignored: it REPLACES the default field set
+# (docs/d276), so a run that stops naming "sha" gets a silent null commit
+# instead of a failure — the drift a stub is supposed to catch.
+expands = []
 
 
 class FakeApi:
-    def repo_info(self, repo_id, revision):
+    def repo_info(self, repo_id, revision, expand):
         calls.append(("info", repo_id))
-        return types.SimpleNamespace(sha="abc123")
+        expands.append(tuple(expand))
+        return types.SimpleNamespace(sha="abc123", gguf=None)
 
     def list_repo_tree(self, repo_id, revision, recursive):
         calls.append(("tree", repo_id))
@@ -146,6 +151,7 @@ check("no nested READMEs", sorted(p.name for p in (tmp / "model-cards").rglob("R
 check("one card fetch per repo", sorted(c[1] for c in calls if c[0] == "card"),
       ["acme/audit-GGUF", "acme/drift-GGUF", "acme/served-GGUF"])
 check("one tree fetch per repo", len([c for c in calls if c[0] == "tree"]), 4)
+check("gguf expand names gguf and sha", set(expands), {("gguf", "sha")})
 check("card pinned to manifest commit", {c[2] for c in calls if c[0] == "card"}, {"abc123"})
 raise SystemExit(1 if fails else 0)
 PY

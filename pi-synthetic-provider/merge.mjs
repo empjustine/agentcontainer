@@ -147,6 +147,16 @@ export function thinkingLevelMapFor(efforts) {
 		);
 		map[level] = effort && efforts.includes(effort) ? effort : null;
 	}
+	// An enum whose values all miss pi's vocabulary must not become an all-null
+	// map: getSupportedThinkingLevels reads that as "a reasoning model that
+	// supports no level", every request clamps to "off", and the model silently
+	// never thinks. models.dev publishes "default" and "auto", which map to
+	// nothing here, so the shape is reachable — returning null keeps "the source
+	// said nothing usable" together with "the source said nothing", which the
+	// callers already handle (docs/d057's rule for prices, applied to efforts).
+	if (!Object.values(map).some((effort) => effort !== null)) {
+		return null;
+	}
 	return map;
 }
 
@@ -284,6 +294,46 @@ function effortsOf(row) {
 }
 
 /**
+ * A family whose vendor documents that thinking "can only be enabled": Z.ai
+ * states it for GLM-5.3, GLM-5.3-Flash and GLM-5.4, while the mirrored catalog
+ * still lists a disabling value (`none`) for them. Offering the level sends a
+ * request the vendor says cannot be honoured — a strict server 400s and a
+ * permissive one reasons anyway, so the selector would lie either way
+ * (docs/d280). Only `off` is dropped, and the match is on the model's own name
+ * so a gateway's vendor prefix does not matter.
+ */
+const THINKING_CANNOT_BE_DISABLED = /^glm-5\.[34]/;
+
+/**
+ * The published effort map with the vendor's own limits applied: the vendor
+ * filter runs AFTER the enum mapping, because the enum states what the catalog
+ * carries and the vendor states what it will honour.
+ * @param {string} id
+ * @param {string[]|undefined} efforts
+ * @returns {ThinkingLevelMap|null}
+ */
+function publishedEffortMap(id, efforts) {
+	const map = thinkingLevelMapFor(efforts);
+	if (!map) {
+		return null;
+	}
+	const name = id.slice(id.lastIndexOf("/") + 1);
+	if (!THINKING_CANNOT_BE_DISABLED.test(name)) {
+		return map;
+	}
+	// Dropping `off` must not leave a map with no rung: pi reads an all-null map
+	// as "reasoning model, zero levels" and clamps every request to `off`, so the
+	// model silently never thinks. A family whose only published value was the
+	// disabling one keeps NO map here rather than an invented rung — this folder
+	// has no ladder fallback, and "no source" is the state the callers already
+	// render (docs/d280).
+	const withoutOff = { ...map, off: null };
+	return Object.values(withoutOff).some((effort) => effort !== null)
+		? withoutOff
+		: null;
+}
+
+/**
  * Shape one listing row. Returns the model record, or undefined when the row
  * cannot be driven by pi at all (the modality gate) or carries no id.
  * @param {ListingRow} row
@@ -302,6 +352,16 @@ export function shapeRow(row) {
 	}
 	const pricing = row.pricing ?? {};
 	const target = aliasTarget(row);
+	const efforts = effortsOf(row);
+	const thinkingLevelMap = publishedEffortMap(row.id, efforts);
+	// An enum we cannot map is a control we cannot honour, and the capability goes
+	// with it: keeping `reasoning: true` over a null map leaves pi's fabricated
+	// ladder in the selector, and the first level a session defaults to would be
+	// one this row never named. Refusing costs a true capability claim; assuming
+	// one costs a request the vendor did not document (docs/d280). A row that
+	// publishes NO enum keeps its capability — silence is not an error, and no
+	// effort member rides without a map.
+	const unmappable = (efforts?.length ?? 0) > 0 && thinkingLevelMap === null;
 	return {
 		id: row.id,
 		...(target ? { pointsAt: target } : {}),
@@ -315,10 +375,11 @@ export function shapeRow(row) {
 		contextWindow: num(row.context_length),
 		maxTokens: num(row.max_output_length),
 		reasoning:
-			(strings(row.supported_features)?.includes("reasoning") ?? false) ||
-			Boolean(effortsOf(row)?.some((e) => e !== "none")),
-		efforts: effortsOf(row),
-		thinkingLevelMap: thinkingLevelMapFor(effortsOf(row)),
+			!unmappable &&
+			((strings(row.supported_features)?.includes("reasoning") ?? false) ||
+				Boolean(efforts?.some((effort) => effort !== "none"))),
+		efforts,
+		thinkingLevelMap,
 		cost: piCost({
 			input: perMillion(pricing.prompt),
 			output: perMillion(pricing.completion),
@@ -381,8 +442,12 @@ export function toExtensionModel(model) {
 		reasoning: model.reasoning,
 		input: model.input,
 		cost: model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		// The flag follows the MAP, never the raw enum: pi sends the requested
+		// level verbatim when no map exists, so an enum whose values all miss pi's
+		// vocabulary would put a literal the provider never published on the wire
+		// (docs/d280's rule, the same one pi-neuralwatt-provider applies).
 		compat: {
-			supportsReasoningEffort: (model.efforts?.length ?? 0) > 0,
+			supportsReasoningEffort: model.thinkingLevelMap !== null,
 		},
 	};
 	if (model.reasoning && model.thinkingLevelMap) {

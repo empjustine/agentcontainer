@@ -38,13 +38,13 @@ dependency half unstated.
 the ordinary copy-unit shape (d113): its own `lib/log.sh` copy, its own build
 entry, its own tests, no reach into a sibling.
 
-| owns             | file                           | contract                                                                                                          |
-| ---------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| the loader       | `vault/environment.sh`         | one `infisical run`, then `exec` the target with the vault as plain env (d046). Exit 91 = bad target, 95 = no CLI |
-| the CLI          | `vault/provision-infisical.sh` | clone/pull + `go build` with the Android link flags, or `pkg` for the device's `node`/`jq`; idempotent, no flags  |
-| the build entry  | `vault/build.mjs`              | target `infisical`, registered on Termux only; exit 91 where the host has no work, 94 for an unknown target       |
-| the identity     | in `environment.sh`            | routing pins, NOT secrets (`INFISICAL_API_URL`, `INFISICAL_PROJECT_ID`, `/inference`)                             |
-| the sealed store | planned                        | see "What is not built"                                                                                           |
+| owns             | file                           | contract                                                                                                                                                       |
+| ---------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the loader       | `vault/environment.sh`         | one `infisical run`, then `exec` the target with the vault as plain env (d046). Exit 91 = bad target, 95 = no CLI                                              |
+| the CLI          | `vault/provision-infisical.sh` | clone/pull + `go build` with the Android link flags, or `pkg` for the device's `node`/`jq`; idempotent, no flags                                               |
+| the build entry  | `vault/build.mjs`              | target `infisical`, registered on Termux only; exit 91 where the host has no work, 94 for an unknown target                                                    |
+| the identity     | in `environment.sh`            | routing pins, NOT secrets (`INFISICAL_API_URL`, `INFISICAL_PROJECT_ID`; fetch folder defaults to `/inference`, overridden by a host's `INFISICAL_SECRET_PATH`) |
+| the sealed store | planned                        | see "What is not built"                                                                                                                                        |
 
 Consumers do not change: they are exec'd through the loader, read plain env and
 never load a secret themselves. What changes is that a second acquisition path

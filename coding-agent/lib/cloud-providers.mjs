@@ -119,10 +119,9 @@ export function providerFacts(providers, id) {
 
 /**
  * The pi-native cloud providers: providers pi-coding-agent ships natively,
- * where a layer is only ever an override ("swap only baseUrl"). cline-pass is
- * deliberately absent (pi does NOT ship it natively — the authoritative
- * full-block layer is generate-pi-coding-agent.mjs's full rows, docs/d022), and
- * so are hyper, inferx and verboo (same reasoning, model-016..model-018).
+ * where a layer is only ever an override ("swap only baseUrl"). Every pi it
+ * does NOT ship natively is deliberately absent — cline-pass, hyper, verboo,
+ * synthetic and inferx because their own extensions own them (docs/d280).
  * `nvidia` is pi-native against the cloud NIM endpoint (docs/d028), and
  * `google` gains a route because pi speaks its native dialect (docs/d027).
  *

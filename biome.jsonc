@@ -10,12 +10,10 @@
 //   - .pi/, .vscode/ and .thinkrail/ are tool-owned dirs, not repo source.
 //   - the vendored models.dev catalog, the VRAM-fit data file and the HF
 //     manifests are fetched/derived data, not hand-maintained source.
-//   - coding-agent/models.json, model-*.json and coding-agent/opencode.jsonc
-//     are WRITTEN by their generators (JSON.stringify(…, null, 2)) —
-//     formatting them here would only be undone by the next generate run, and
-//     would show up as churn in the artifact a regeneration is supposed to be
-//     reviewed by. A pi-* unit carries no generated file: its `generate`
-//     script is a stub and its data is read live (docs/d190).
+//   - no generated artifact is excluded any more: no unit commits one
+//     (docs/d278 retired coding-agent's model layers, models.json and
+//     opencode.jsonc), so a `coding-agent/models.json` these globs once named
+//     would now be a hand-written file that the gate SHOULD see.
 {
 	"files": {
 		"includes": [
@@ -33,12 +31,7 @@
 			// and jars are not source and must not be walked by a source gate.
 			"!**/target",
 			"!**/gguf-vram-fit-estimates.data.json",
-			"!**/lib/hf-manifests",
-			"!coding-agent/models.json",
-			"!coding-agent/model-*.json",
-			// same reasoning, .jsonc extension: written by
-			// generate-opencode.mjs
-			"!coding-agent/opencode.jsonc"
+			"!**/lib/hf-manifests"
 		]
 	},
 	"assist": {

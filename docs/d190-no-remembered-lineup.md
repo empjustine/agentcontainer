@@ -98,10 +98,12 @@ and it retires d064's stale-preserve in both of its forms:
   unreachable funnel now writes an empty block instead of leaving the file
   alone (leaving it alone let the merge republish the old lineup).
 
-What stays is the committed artifact itself: the layers and `models.json` are
-the freshness gate's subject (docs/d122) and the review surface, so a
-regeneration's diff still states what the run saw. They are a record of a run,
-not an input to the next one.
+What stays is the generated artifact itself: the layers and `models.json` are
+a record of what the run saw, never an input to the next one. _Amended by
+d278:_ the artifact is no longer committed, so the review surface this step
+named has moved to the fact table and the generator; the rule it states — a
+regeneration reads its live sources and nothing it wrote last time — is what
+the retirement made structural.
 
 ## Consequences
 

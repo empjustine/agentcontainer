@@ -13,7 +13,22 @@ depends-on: [coding-agent]
 
 ## Status
 
-The reachability rule survives in `coding-agent/route-probe.mjs`; the generator names and invocation in this body are historical (d232).
+The reachability rule survives in `coding-agent/route-probe.mjs`; the generator
+names and invocation in this body are historical (d232).
+
+The full rows this body describes went further than that: all five are served
+by extensions of their own, so the generator emits none at all. Cline-pass
+(`model-015`), hyper (`model-016`), verboo (`model-018`) and synthetic
+(`model-019`) became `pi-cline-pass-provider`, `pi-hyper-provider`,
+`pi-verboo-provider` and `pi-synthetic-provider` — a provider that reads a live
+listing ships the reader — and inferx (`model-017`), the last one, became
+`pi-inferx-provider` ([d239](d239-generator-extension-parity.md),
+[d281](d281-inferx-lineup-comes-from-its-catalog-page.md)). Everything this body
+says about a provider-specific compat mirror and about full-row emission is
+therefore history: the extension owns the former, and the reasoning half of it
+is [d280](d280-reasoning-control-comes-from-the-wire.md)'s. The cascade the
+body describes for the OVERRIDE rows — probe, catalog slice, catwalk union,
+layered merge — is unchanged, and it is all that is left.
 
 The three `coding-agent/` model generators
 (`generate-local-llama-swap.mjs`, `generate-cloud-providers.mjs` —
@@ -221,7 +236,9 @@ Provider-specific mirrors:
   `charmbracelet/pi-hyper-provider` `src/models.ts`:
   `supportsStore: false`, `maxTokensField: "max_tokens"`,
   `thinkingFormat: "deepseek"`, `supportsReasoningEffort: <bool>` (true only
-  when the model exposes a reasoning-effort enum). Effort-less reasoning
+  when the model's effort enum built a usable map — an enum whose values all
+  miss pi's vocabulary must not send a level string nobody published,
+  [d280](d280-reasoning-control-comes-from-the-wire.md)). Effort-less reasoning
   models (`glm-5`, `kimi-k2-thinking`, …) get the extension's
   `ON_OFF_THINKING_LEVEL_MAP` (`off: "off"`, `max: "max"`, rest null — pi
   "max" is the single representative "on" state), which only makes sense with

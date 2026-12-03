@@ -25,7 +25,7 @@ This note is the contract for the service the example carries beside the order t
 
 ## Status
 
-Active. The inventory was extracted from `browse-daemon.py`, `agent-warehouse-daemon.mjs`, the unit's README and its HTTP-level test suites, and the browse-facing slices plus the session route are implemented in `sbex-lakehouse/`. The unit's own suite passes against the Java service (see Conformance), with the Python canonicaliser assertion replaced by `CanonicalUrlTest`'s golden pairs and the process-specific wide-bind check reported as the external start-up contract. The groundwork already enforced the append-only and security rules the port must not regress (see What the groundwork already guarantees); the port is a rewrite of the mechanism, not a licence to reopen the gaps. Retention, erasure and admission control stay pending (see Deferred and dropped), and the cold tier stays unimplemented in both the daemon and the port.
+Active. The inventory was extracted from `browse-daemon.py`, `agent-warehouse-daemon.mjs`, the unit's README and its HTTP-level test suites, and the browse-facing slices plus the session route are implemented in `sbex-lakehouse/`. The unit's own suite passes against the Java service (see Conformance), with the Python canonicaliser assertion replaced by `CanonicalUrlTest`'s golden pairs and the process-specific wide-bind check reported as the external start-up contract. The groundwork already enforced the append-only and security rules the port must not regress (see What the groundwork already guarantees); the port is a rewrite of the mechanism, not a licence to reopen the gaps. Retention, erasure and admission control stay pending (see Deferred and dropped), and the cold tier stays unimplemented in both the daemon and the port. That is the port's sequencing rule, not a gap in it: the daemons' interfaces are still moving under it — the local store's tier split is d203's pending task and the browse store's cold generations are d173's — so the port follows the shape once it settles instead of freezing a guess and re-porting it twice.
 
 ## What the port keeps and what it replaces
 
@@ -192,7 +192,7 @@ The unit's Node suite for the extension stays the producer fixture, including it
 
 ## Deferred and dropped
 
-- **Cold generations** (the Parquet writer and demotion job) and the **MotherDuck fold** beyond the spool; the hot side's half of that contract is stated in The cold boundary, and [sbex-cold-persistence](cold-persistence.md) owns the tier's constraints and open decisions.
+- **Cold generations** (the Parquet writer and demotion job) and the **MotherDuck fold** beyond the spool; the hot side's half of that contract is stated in The cold boundary, and [sbex-cold-persistence](cold-persistence.md) owns the tier's constraints and open decisions. This is where the port waits by design: the local store's tier split is d203's pending task and the browse store's cold generations are d173's, so the shape a port would freeze is still moving — "unimplemented" here means _sequenced behind a design_, not overlooked.
 - **Erasure and retention**: tombstones mark, and the SMR generation that would scrub them is a pending decision of the unit.
 - **`/api/facets` and `/api/versions`**: the routes answer `501` until a retention rule exists, which is the honest answer rather than a guessed model.
 - **A reader for another hister server's storage**: the import wire exists and preserves a stored row, but reading that server's own files (a Bolt/Bleve store) is a separate job with its own dependency question.

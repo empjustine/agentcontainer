@@ -22,11 +22,11 @@ tags:
 
 # d203 — session payload storage
 
-This record measures where the `md:agent` warehouse spends its bytes and tests the two storage changes the session leg could make: split `message.content[]` into typed columns, or move the payload to zstd Parquet. It covers the measured byte breakdown, MotherDuck's billing unit, the first-write-wins upsert that is now in force, and the pending cold Parquet archive; it does not migrate rows. The reader is whoever owns the session sync or the warehouse budget. The finding is that most of the 5.6 GB is failsafe from repeated upserts, splitting the JSON does not reduce MotherDuck's native storage, and zstd Parquet is roughly five to eight times smaller than the live table.
+This record measures where the `md:agent` warehouse spends its bytes and tests the two storage changes the session leg could make: split `message.content[]` into typed columns, or move the payload to zstd Parquet. It covers the measured byte breakdown, MotherDuck's billing unit, the first-write-wins upsert that is now in force, and the pending local cold tier; it does not migrate rows. The reader is whoever owns the session sync or the warehouse budget. The finding is that most of the 5.6 GB is failsafe from repeated upserts, splitting the JSON does not reduce MotherDuck's native storage, and zstd Parquet is roughly five to eight times smaller than the live table — the encoding d275's snapshot now uses.
 
 ## Status
 
-Active — the entry and session upserts now use first-write-wins (`ON CONFLICT DO NOTHING`), so the failsafe growth described here stops. The cold Parquet archive is a pending task; no migration or export has run. The measured snapshot is `md:agent` on 2026-11-15.
+Active — the entry and session upserts now use first-write-wins (`ON CONFLICT DO NOTHING`), so the failsafe growth described here stops. The **local** cold tier is a pending task (below); the cloud-side copy is d275's snapshot, shipped as `./datalakehouse/cold-export.sh`, so the archive half of this record is no longer open. The measured snapshot is `md:agent` on 2026-11-15.
 
 ## The measured shape
 
@@ -96,16 +96,16 @@ The compression lever is zstd, not shredding. Parquet at level 9 is 6.3 times sm
 
 ## Offline zstd Parquet
 
-Parquet keeps the cold archive outside MotherDuck's managed storage, so its bytes are billed by the object store or the local disk, not by MotherDuck. MotherDuck can query S3 Parquet in place with `read_parquet`, and DuckLake's bring-your-own-bucket mode keeps the catalog in MotherDuck while the Parquet data stays in the bucket. OCI compatibility is not documented in the sources read for this record, so an OCI archive is read by a local DuckDB rather than by MotherDuck unless that is verified.
+Parquet keeps a cold copy outside MotherDuck's managed storage, so its bytes are billed by the object store or the local disk, not by MotherDuck. MotherDuck can query S3 Parquet in place with `read_parquet`, and DuckLake's bring-your-own-bucket mode keeps the catalog in MotherDuck while the Parquet data stays in the bucket. OCI compatibility is not documented in the sources read for this record, so an OCI archive is read by a local DuckDB rather than by MotherDuck unless that is verified.
 
-For this table, a full Parquet export at level 3 is 118 MB, and a split export is 113 MB. At level 19 the whole table is 73 MB. The session leg has no hot read (d179), so a cold archive that takes seconds to open is a legitimate fit. The tier split is d173's; the search-shaped use of the same media is d177's.
+For this table, a full Parquet export at level 3 is 118 MB, and a split export is 113 MB. At level 19 the whole table is 73 MB. These numbers are the input to d275's encoding choice (level 3, the per-run setting) and to the local tier's layout below; they are measurements, not a second pending archive. The tier split is d173's; the search-shaped use of the same media is d177's.
 
 ## The change the numbers support
 
 1. **Applied** — stop rewriting unchanged rows. `agent-warehouse-sync.sh` and `agent-warehouse-spool-send.sh` use `INSERT ... ON CONFLICT DO NOTHING` for `mdw.pi.session` and `mdw.pi.entry`; the entry key is `(session_id, id)` and d167's no-revision rule makes first-write-wins the correct audit semantics. A repair is an explicit delete plus insert, not an every-run update.
 2. Remove `session_file` from the entry row, or accept the first-seen path. The README already states that the path is a location attribute, never the key; leaving it on every entry makes the row differ across hosts.
 3. Let failsafe decay. The 5.0 GB of old versions expires after seven days once the churn stops. A transient database shortens that to one day. Recreating the database sheds it immediately, but loses the archive.
-4. Archive cold rows to zstd Parquet if active storage still matters. Level 9 is the practical middle ground; level 19 is an offline export, not a per-run step. Keep the hot/recent window in MotherDuck, or query the archive through DuckLake and the external-file path.
+4. Keep the cloud copy cheap, not fast. d275's snapshot is that half, and it ships: one zstd Parquet file per table, ordered for compression, verified by its own manifest. What it is **not** is a local tier — a snapshot that has to be restored before it can be read is a backup, and this record's remaining task is the local half (below).
 5. Treat the content-array split as a query decision, not a storage decision. It needs its own record because it departs from d167's no-shredding decision, and it must pin the part-type set and the `toolCall.arguments` irregularity before it lands.
 
 ## Open questions
@@ -115,21 +115,45 @@ For this table, a full Parquet export at level 3 is 118 MB, and a split export i
 - Is a transient `md:agent` acceptable? It shortens failsafe recovery to one day and conflicts with an archive that is meant to be recoverable.
 - Does the migration rewrite the table once more? That creates one more failsafe generation, so it belongs in a maintenance window with the churn stopped first.
 
-## Pending task: cold Parquet archive
+## Pending task: the local cold tier
 
-Owner: `datalakehouse`. Status: pending. The trigger is a hot window that keeps the live table small; the archive is the cold half.
+Owner: `datalakehouse` (the daemon's store). Status: pending. The shape today is a
+host-side spool that is drained to `md:agent` as fast as it fills: the local box
+holds a staging window, the cloud holds the only complete copy, and a session
+nobody reads again is paid for in MotherDuck for the whole of its life. The
+local tier is the missing middle.
 
-Scope: export session rows outside the hot window to zstd Parquet, partition by month and session, keep the hot window in MotherDuck, and verify the archive before pruning anything. The archive is queried by the local DuckDB CLI, or by MotherDuck through `read_parquet`/DuckLake when the bucket is reachable.
+Scope: give the local store tiers. The spool stays the hot/staging end; a cold
+end holds everything already acknowledged by the cloud, in a DuckDB-managed
+layout ordered by the key a reader sorts by (`session_id, ts, id`, the order
+d275 records), so a local query reads a sorted row group instead of a scattered
+one. The cloud copy stays the backup; it stops being the only complete copy.
+
+What "cold" means here is **IO, not bytes**: the tier exists so a local reader
+(harness replay, `./datalakehouse/browse-daemon.py`, an operator's query) keeps a
+usable latency over sessions too old for the spool and too expensive to pull back
+from MotherDuck. Compression is d275's half of the problem; this tier carries the
+same encoding on disk because re-inventing a second one buys nothing.
 
 Acceptance criteria:
 
-- a Parquet export of a stated cold range, at a stated zstd level, with a row count and payload checksum that match the source;
-- a manifest that names the export, its time range, row count, checksum, and creation time;
-- a documented hot window and a prune step that runs only after the export verifies;
-- a measured archive size and a restore test that reads the range back through DuckDB;
-- a documented failure path when the archive is absent or corrupt.
+- a demotion step that moves cloud-acknowledged rows out of the spool into the
+  cold store without leaving a second copy and without losing the dedupe key a
+  replay depends on;
+- a measured read: a stated query over a stated cold row count inside a stated
+  latency target — that number is the reason the tier exists;
+- a documented hot window (how long a row stays in the spool) and the rule that
+  chooses it;
+- a rebuild path from `md:agent` plus the d275 snapshot, so the local tier is
+  never the only copy of anything;
+- a documented failure path for a cold store that is absent, locked or
+  half-written, which must not weaken the daemon's append-then-ack ordering.
 
-Open inputs: hot-window size, medium (local SMR, OCI, or an S3-compatible bucket), zstd level, partition key, deletion and retention policy, and whether MotherDuck or only the local DuckDB CLI queries the archive.
+Open inputs: the hot window and its rule; one DuckDB file per month or one
+catalog with partitioned tables; whether the tier is authoritative for `--rm` (a
+session the local tier holds and the cloud has not acknowledged yet must not be
+removed); the latency target and the row count it is measured over; where the
+tier lives on a box with the sandbox's disk budget.
 
 ## Verification
 

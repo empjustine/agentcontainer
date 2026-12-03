@@ -16,7 +16,10 @@ survive the account: one zstd parquet file per table, ordered for compression,
 published with a manifest that carries the row count, the byte size, the hash and
 the write order. It covers the measured sizes, what the sort buys and costs, what
 a restore can and cannot reproduce, and why nothing is dropped to save bytes. It
-is not the retention rule and it is not a second archive.
+is not the retention rule and it is not a second archive: the local store a
+reader queries in place is d203's pending task, and it is optimized for the
+opposite — this file is the smallest copy that survives the account, restored
+before it is read.
 
 ## Status
 

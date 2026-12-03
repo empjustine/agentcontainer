@@ -1,15 +1,17 @@
 /**
- * @fileoverview check-canonical-artifacts.mjs — the URL-form verifier for the
- * artifacts this repo installs and commits: every provider URL must be the
- * fact-table upstream for its provider id (docs/d070), never a client route.
+ * @fileoverview check-canonical-artifacts.mjs — the URL-form verifier for an
+ * installed artifact: every provider URL must be the fact-table upstream for
+ * its provider id (docs/d070), never a client route. The unit commits no
+ * artifact to run it over (docs/d278), so its subject is the file an operator
+ * or a test points at by path.
  *
  * WHY one direction is enough: the reverse proxy that made "installed form
  * differs from committed form" possible is deprecated as insecure
  * (docs/d108), so artifacts carry the real upstream and reachability is the
  * environment proxy's job (NODE_USE_ENV_PROXY + HTTP(S)_PROXY, docs/d074).
  * A route-form URL left behind by an older generation is now a dead endpoint
- * — which is exactly what this check catches: in tests over the committed
- * snapshots. It is deliberately NOT a launch gate any more (docs/d227): the
+ * — which is exactly what this check catches when it is run over a file. It is
+ * deliberately NOT a launch gate any more (docs/d227): the
  * agent dir is host state pi tolerates, and a verifier that refused startup
  * over a hand-edited copy blocked launches for files pi itself accepts.
  *

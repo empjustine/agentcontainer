@@ -54,6 +54,8 @@ const FACT_BASE_URL = "https://tlalocayotl.coelacanth-barb.ts.net/v1";
  * @property {string[]} [outputModalities]
  * @property {boolean} [reasoning]
  * @property {string} [status]
+ * @property {Record<string, unknown>} [llamaswap] extra members merged into
+ *   the gateway's metadata block, as the operator's config would publish them
  */
 
 /**
@@ -82,6 +84,7 @@ const row = (over = {}) => {
 				maxTokens: over.maxTokens ?? contextWindow,
 				reasoning: over.reasoning ?? true,
 				type: "model",
+				...over.llamaswap,
 			},
 			n_ctx: contextWindow,
 		},
@@ -455,19 +458,130 @@ test("the compat block is the host's llama.cpp transcription, thinkingFormat con
 });
 
 test("a reasoning model carries the template switch, not an invented effort ladder", () => {
+	// Two wire states, and `max` is the representative "on": `medium` is pi's
+	// default level, so a mid-ladder representative would send the same
+	// enable_thinking:true behind a selector claiming a gradient the template
+	// switch cannot express (docs/d280).
 	assert.deepEqual(entry({ reasoning: true }).thinkingLevelMap, {
 		off: "off",
 		minimal: null,
 		low: null,
-		medium: "medium",
+		medium: null,
 		high: null,
 		xhigh: null,
+		max: "max",
 	});
 	assert.equal(
 		"thinkingLevelMap" in entry({ reasoning: false }),
 		false,
 		"a non-reasoning model advertises no level at all",
 	);
+});
+
+test("a published family table wins over the built-in two-state one", () => {
+	// Which members a template reads is the FAMILY's fact, published with the
+	// model by llm-local-inference (docs/d280). This folder cannot know it, so
+	// the published map and compat are copied, not re-derived.
+	const published = entry({
+		llamaswap: {
+			reasoning: true,
+			thinkingLevelMap: {
+				off: "off",
+				minimal: null,
+				low: null,
+				medium: "medium",
+				high: null,
+				xhigh: "xhigh",
+				max: null,
+			},
+			compat: {
+				thinkingFormat: "chat-template",
+				chatTemplateKwargs: {
+					enable_thinking: { $var: "thinking.enabled" },
+					reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+				},
+			},
+		},
+	});
+	// pi types the compat block as one of its wire dialects; this test reads the
+	// openai-completions members, which is the arm the extension always emits.
+	const compat = /** @type {any} */ (published.compat);
+	assert.equal(compat.thinkingFormat, "chat-template");
+	assert.deepEqual(compat.chatTemplateKwargs, {
+		enable_thinking: { $var: "thinking.enabled" },
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+	});
+	// The transcribed llama.cpp facts stay: the published block only adds or
+	// overrides the reasoning members.
+	assert.equal(compat.supportsReasoningEffort, false);
+	assert.equal(compat.maxTokensField, "max_tokens");
+	assert.equal(published.thinkingLevelMap?.xhigh, "xhigh");
+});
+
+test("a published compat member this folder cannot honour is dropped", () => {
+	// The compat block itself is OPEN — pi ignores a member it does not know —
+	// but a `chatTemplateKwargs` value is not: pi's schema takes a literal or a
+	// resolver object whose `$var` names one of three values, and a bare
+	// `{omitWhenOff: true}` fails validation for the WHOLE installed
+	// models.json, taking every provider with it. So names are filtered and
+	// values are checked (docs/d280).
+	const shaped = shapeRow(
+		row({
+			llamaswap: {
+				reasoning: true,
+				compat: {
+					thinkingFormat: "chat-template",
+					chatTemplateKwargs: {
+						enable_thinking: { $var: "thinking.enabled" },
+						reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+						preserve_thinking: true,
+						bare_omit: { omitWhenOff: true },
+						unknown_var: { $var: "thinking.something" },
+						junk: "fine",
+					},
+				},
+			},
+		}),
+	);
+	assert.deepEqual(shaped?.compat?.chatTemplateKwargs, {
+		enable_thinking: { $var: "thinking.enabled" },
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+		preserve_thinking: true,
+		junk: "fine",
+	});
+});
+
+test("a published block that names no format adds no format", () => {
+	// A family whose template takes no kwarg this tree can drive publishes an
+	// EMPTY compat block: "here is the control, and it names no format". Falling
+	// back to the transcribed `qwen-chat-template` would send `enable_thinking`
+	// to a template that never reads it (docs/d280).
+	const fixed = entry({
+		llamaswap: {
+			reasoning: true,
+			thinkingLevelMap: {
+				off: null,
+				minimal: null,
+				low: null,
+				medium: null,
+				high: null,
+				xhigh: null,
+				max: "max",
+			},
+			compat: {},
+		},
+	});
+	const compat = /** @type {any} */ (fixed.compat);
+	assert.equal(compat.thinkingFormat, undefined);
+	assert.equal("chatTemplateKwargs" in compat, false);
+	// The transcribed wire facts are still there — it is only the thinking
+	// member the published block decides.
+	assert.equal(compat.maxTokensField, "max_tokens");
+
+	// A row with NO published block still gets the two-state default: an
+	// unpublishable row is llama.cpp's own shape.
+	const bare = entry({ llamaswap: { reasoning: true } });
+	assert.equal(/** @type {any} */ (bare.compat).thinkingFormat, "qwen-chat-template");
 });
 
 test("models are emitted in canonical id order (docs/d050)", () => {

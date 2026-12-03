@@ -9,8 +9,13 @@
  * bills the quota, not the token, so the honest block is zero.
  *
  * Deliberately absent: alias tiers (ClinePass publishes no rotating tier ids)
- * and a thinking-level map (no source publishes an effort enum, so
- * `reasoning` stays false and pi sends no thinking parameter).
+ * and any reasoning claim. The ids are reasoning models, but pi has TWO states
+ * and neither describes "reasons, and pi must never ask it to" (docs/d280):
+ * `reasoning: true` without a map still puts pi's fabricated ladder in the
+ * selector — every level sends nothing, or worse, `reasoning_effort` reaches a
+ * gateway that publishes no enum. `reasoning: false` is the state that sends
+ * nothing on every wired path, so the gateway's own default applies; the
+ * capability is under-claimed, the wire is never wrong.
  */
 
 import { CLINE_PASS_ID_PREFIX } from "./sources.mjs";
@@ -58,6 +63,13 @@ export function shapeCatalog(lineup) {
  * The extension projection: pi's schema requires the fields a lineup entry
  * does not carry, so they carry its documented defaults and the zero cost
  * block (docs/models-configuration.md).
+ *
+ * `reasoning: false` while the models do reason: pi's selector is a promise
+ * that a level reaches the wire, and no source publishes the levels this
+ * gateway accepts, so the honest state is the one that never sends a thinking
+ * member and never offers a level that does nothing. The capability is
+ * under-claimed on purpose, and the generated layer's ClinePass spec says the
+ * same, so the extension and the installed layer cannot disagree (docs/d280).
  * @param {MergedModel} model
  * @returns {ProviderModelConfig}
  */

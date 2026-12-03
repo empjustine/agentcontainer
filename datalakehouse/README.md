@@ -148,9 +148,11 @@ harness's authoritative private state, and the sweep exists to preserve what it
 could lose. `AGENT_WAREHOUSE_NODE` names the reader's interpreter when
 `./node-run.sh` is not the one to use (a test under `env -i`, or a host without
 mise).
-Cold Parquet archiving of session rows is a pending task of this unit (d203):
-export rows outside the hot window to zstd Parquet, keep the hot window in
-MotherDuck, and verify the archive before pruning.
+The local cold tier is a pending task of this unit (d203): the spool is the hot
+end, a DuckDB store ordered for the reader's key is the cold end, and the cloud
+keeps the backup. It is optimized for IO, so a session too old for the spool is
+still cheap to query here. The cloud-side copy is not that task — it is the
+snapshot below (d275), and it ships.
 
 The daemon is the host-side, write-only `POST /ingest/session` sink of d181: no
 read-back and no delete, appending to the same spool the sync already reads, so a

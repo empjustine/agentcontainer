@@ -33,9 +33,9 @@
  * generator uses, so this carries no route handling of its own.
  *
  * Deliberately absent: OAuth (API-key provider), a stream wrapper (the
- * gateway speaks openai-completions natively), custom request headers (the
- * fleet's full row defines none, so none are invented — an invented header
- * is a wire-level claim this folder cannot verify), and an alias map
+ * gateway speaks openai-completions natively), custom request headers (no
+ * source defines one, so none are invented — an invented header is a
+ * wire-level claim this folder cannot verify), and an alias map
  * (ClinePass publishes no rotating tier ids).
  *
  * No model list is registered or committed (docs/d190): `refreshModels` reads
@@ -136,7 +136,7 @@ export default function piClinePass(pi) {
 		// provider unconfigured (pi hides its models from /model).
 		apiKey: `$${CLINE_PASS_API_KEY_ENV}`,
 		// The gateway authenticates with Authorization: Bearer rather than an
-		// x-api-key header (the fleet's full row carries authHeader: true).
+		// x-api-key header (measured; docs/d239).
 		authHeader: true,
 		// No `models` list on purpose (docs/d190): a list here is a lineup the
 		// provider may have stopped serving, and pi would keep publishing it.

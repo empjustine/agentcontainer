@@ -27,8 +27,11 @@ lib = Path(os.environ["TMP"]) / "lib"
 sys.path.insert(0, str(unit))
 import _serving_set as serving
 
+# The module resolves its two JSON files and the manifest cache under its own
+# folder, so the fixture folder replaces it.
+here = Path(os.environ["TMP"])
 serving.LIB = lib
-serving.HERE = tmp
+serving.HERE = here
 fails = 0
 
 
@@ -56,7 +59,7 @@ def manifest(repo, paths):
 # Rows name the weights, never a projector: the projector is a repo fact
 # (docs/d197). The sharded row names shard 1 only, so the rest comes from the
 # manifest too.
-(tmp / "07-model-entries.json").write_text(
+(here / "07-model-entries.json").write_text(
     json.dumps(
         {
             "models": [
@@ -69,7 +72,7 @@ def manifest(repo, paths):
         }
     )
 )
-(tmp / "05-repos.json").write_text(
+(here / "05-repos.json").write_text(
     json.dumps({"repos": ["acme/served-GGUF", "acme/audit-GGUF"]})
 )
 manifest(

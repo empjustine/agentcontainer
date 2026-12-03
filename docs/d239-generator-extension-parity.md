@@ -17,6 +17,20 @@ through two different mechanisms: committed artifacts on one side, a
 coverage those two must keep, closes the two provider gaps it found, and names
 the rest so a later reader does not have to reconstruct "why is this missing".
 
+## Status
+
+The parity table below is read with one change: ALL five full rows left the
+generator. `cline-pass`, `hyper`, `verboo` and `synthetic` are emitted by
+`pi-cline-pass-provider`, `pi-hyper-provider`, `pi-verboo-provider` and
+`pi-synthetic-provider` alone, and `inferx` — the fifth, and the one this record
+left open — by `pi-inferx-provider`
+([d281](d281-inferx-lineup-comes-from-its-catalog-page.md)), so the two surfaces
+this record compares for them became one — the extension. The generator now
+emits override rows only, and the full-row machinery (`emitFull`,
+`generateFullLayers`, the models.dev full slice) is gone with them. Their rows
+stay in this body as the record of the divergences that decided the retirement,
+and "inferx has no extension" is a closed gap that this Status closes.
+
 ## Problem
 
 A host that has a generated agent dir sees every fleet provider; a host that has
@@ -46,11 +60,11 @@ provider could exist in one surface and silently not in the other:
 | --------------------------------- | ---------------------------------------------------------- | -------------------------- | -------------------------- |
 | `model-010-local-default.json`    | `llama-swap`                                               | `pi-tlalocayotl-provider`  | same upstream, two ids     |
 | `model-012-cloud-pi-native.json`  | google, mistral, nvidia, opencode, opencode-go, openrouter | `pi-coding-agent-provider` | base URL only (docs/d235)  |
-| `model-015-cloud-cline-pass.json` | `cline-pass`                                               | `pi-cline-pass-provider`   | one source, one shaping    |
-| `model-016-cloud-hyper.json`      | `hyper`                                                    | `pi-hyper-provider`        | one source, one shaping    |
-| `model-017-cloud-inferx.json`     | `inferx`                                                   | none                       | **open** (see below)       |
-| `model-018-cloud-verboo.json`     | `verboo`                                                   | `pi-verboo-provider`       | one source, one shaping    |
-| `model-019-cloud-synthetic.json`  | `synthetic`                                                | `pi-synthetic-provider`    | one source, one shaping    |
+| `model-015-cloud-cline-pass.json` | `cline-pass` (retired)                                     | `pi-cline-pass-provider`   | one source, one shaping    |
+| `model-016-cloud-hyper.json`      | `hyper` (retired)                                          | `pi-hyper-provider`        | one source, one shaping    |
+| `model-017-cloud-inferx.json`     | `inferx` (retired)                                         | `pi-inferx-provider`       | one source, one shaping    |
+| `model-018-cloud-verboo.json`     | `verboo` (retired)                                         | `pi-verboo-provider`       | one source, one shaping    |
+| `model-019-cloud-synthetic.json`  | `synthetic` (retired)                                      | `pi-synthetic-provider`    | one source, one shaping    |
 | `models.json` (merged layer cake) | all of the above                                           | pi's own provider registry | not applicable             |
 | `default-model.json`              | the operator's default pair                                | none                       | generator-only (docs/d036) |
 | `opencode.jsonc`                  | opencode's own providers                                   | none                       | different harness          |
@@ -115,20 +129,23 @@ Each line here is a decision with an owner, not an omission:
 
 ### The open gaps
 
-- **InferX has no extension.** The provider's listing is at its canonical
-  upstream's `/models` with the fleet's bearer (the generator probes it and
-  recorded 11 ids, docs/d115), and it answers `401` to a keyless probe. A keyed
-  verification run from this host returned `401 invalid auth token`, so the
-  folder was not written: the family's one-source rule needs a listing this repo
-  can actually observe, and inventing the payload shape from `piModel`'s rich
-  vocabulary would be a wire claim nobody checked. Landing it needs a working
-  `INFERX_API_KEY` and follows `pi-verboo-provider`'s shape.
+- **InferX had no extension, and the API listing was never the way in.** Its
+  `/models` answers `401 no tenant context` without a key, and the host holds no
+  `INFERX_API_KEY`, so the one-source rule could not be met from the API. The
+  folder reads the provider's PUBLIC catalog page instead — 12 server-rendered
+  endpoint rows, the lineup a host needs before it has a key
+  ([d281](d281-inferx-lineup-comes-from-its-catalog-page.md)). Nothing was
+  invented from `piModel`'s vocabulary: the page names no reasoning vocabulary,
+  so every published row is `reasoning: false` with no `thinkingLevelMap` and no
+  `compat` block ([d280](d280-reasoning-control-comes-from-the-wire.md)).
 - **The synthetic compat divergence.** `pi-synthetic-provider` sets
-  `compat.supportsReasoningEffort` from the published effort enum; `model-019`'s
-  row carries no compat block, so the fleet artifact leaves that flag to pi's URL
-  auto-detection. The extension is the side with evidence (the listing publishes
-  the enum); aligning the generator is a regeneration, recorded in
-  `pi-synthetic-provider/README.md`.
+  `compat.supportsReasoningEffort` from the effort enum's **usable map** — an
+  enum whose values all miss pi's vocabulary publishes no map, and a set flag
+  would then send the requested level verbatim ([d280](d280-reasoning-control-comes-from-the-wire.md));
+  `model-019`'s row carries no compat block, so the fleet artifact leaves that
+  flag to pi's URL auto-detection. The extension is the side with evidence (the
+  listing publishes the enum); aligning the generator is a regeneration,
+  recorded in `pi-synthetic-provider/README.md`.
 - **One farm, two provider ids.** The fleet layer registers `llama-swap`, the
   extension registers `tlalocayotl` (docs/d238 keeps both names). A host with
   the agent dir AND the extension installed sees two providers for one upstream.
@@ -159,8 +176,9 @@ separate, later decision:
 
 ## Consequences
 
-- A bare host and a generated agent dir now cover the same provider SET for
-  every provider that has an extension; InferX is the one stated exception.
+- A bare host and a generated agent dir cover the same provider SET, and every
+  provider in the fact table has an extension — the exception this record stated
+  is closed.
 - The pi-native extension's row table is now the fact table's
   `PI_NATIVE_CLOUD_IDS` set, so the two move together (both lists are pinned by
   their own tests).
@@ -168,8 +186,10 @@ separate, later decision:
   renderings state pi's mandatory zeros. A price in that metadata block is no
   longer read anywhere, so re-adding one changes nothing (the producer's own
   comment says why the absence stays).
-- InferX remains missing by decision. It is the only provider with no path to a
-  bare host, and the reason is a credential this repo cannot exercise.
+- The pi generator emits no full row, so a host that never runs it still sees
+  every provider ([d281](d281-inferx-lineup-comes-from-its-catalog-page.md)).
+  What the generator keeps is the native override layer, which pi's own catalog
+  covers when the layer is absent.
 
 ## Verification
 
@@ -187,7 +207,8 @@ separate, later decision:
   listing is auth-gated, this host's key is rejected, and the family's rule is
   that the provider's own answer is the source (docs/d096/d190). A guessed
   payload shape is exactly the "invented facts" the folders' AGENTS.md files
-  forbid.
+  forbid — which is why the extension reads the provider's public catalog page
+  rather than a payload nobody could observe.
 - **Give `pi-coding-agent-provider` model data so tiers and prices match the
   layer.** A returned list replaces pi's catalog (docs/d097), which is the
   downgrade d235 rejected; the fleet artifact keeps that data.

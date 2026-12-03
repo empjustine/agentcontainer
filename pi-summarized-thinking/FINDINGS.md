@@ -150,20 +150,24 @@ command-only extension has nothing to record).
   `default_small_model_id: syn:small:text`; the listing carries both
   `syn:small:text` (alias, 196608 ctx, 0.1/0.5 per M, `can_reason: true`) and
   `hf:zai-org/GLM-4.7-Flash` (the same model by canonical id).
-- The **generated** `coding-agent/model-019-cloud-synthetic.json` emits only
-  `hf:zai-org/GLM-4.7-Flash`, with `thinkingLevelMap.off: "none"`. So the alias
-  must be tried first and skipped when `find()` misses — the reverse order would
-  make the summarizer look unavailable on the container's own generated config.
+- The **generated** `coding-agent/model-019-cloud-synthetic.json` carries the
+  `syn:*` tier rows beside the canonical ones: `generate-pi-coding-agent.mjs`
+  sets `lineupFromFacts: true` for `synthetic` (docs/d190 — the public listing IS
+  the lineup), so `syn:small:text` is emitted with 196608 ctx, 0.1/0.5 per M and
+  `thinkingLevelMap.off: "none"`. The alias therefore **resolves** on a layer
+  generated at or after that record; the canonical `hf:` row stays reachable for
+  a deployment whose layer predates it.
 - Container-local chain (previous draft): llama-swap `:18080`,
   `01b-ctx125-unsloth/LFM2.5-8B-A1B-GGUF:Q8_0` → `02b-ctx128-unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL`,
   then `opencode-go/mimo-v2.5` as the cloud emergency. The `:18080` catalogue is
   free and local, so it stays ahead of the cloud rung; `mimo-v2.5` retires in
   favour of the synthetic pair.
 - `ModelRegistry.getApiKey(model)` was **removed in the 0.62/0.63 era**; the
-  current surface is `getApiKeyAndHeaders(model) → { ok, apiKey, headers, baseUrl }`.
-  ThinkRail pins 1.5.0, so the new name is the one to code against. _(Reported by
-  upstream release notes during this recon; verify against the installed 1.5.0
-  typings before relying on a field name.)_
+  current surface is `getApiKeyAndHeaders(model): Promise<ResolvedRequestAuth>`,
+  i.e. `{ ok: true, apiKey?, headers?, baseUrl?, env? } | { ok: false, error }`.
+  Read off the installed 1.5.0 and 1.7.0 typings, identical in both
+  (`dist/core/model-registry.d.ts`). It is async, and the `ok: false` arm is the
+  caller's to handle — a missing key must degrade down the chain, not throw.
 
 ## Superseded claims in the previous draft
 
@@ -180,17 +184,18 @@ asserted things that no longer hold:
 
 ## Verified, and not
 
-| Question                                                        | Status                                                                                |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `custom` entries never enter the model context                  | verified in source (`sessionEntryToContextMessages`, `convertToLlm`)                  |
-| `custom_message` becomes a `user` message                       | verified (`convertToLlm`)                                                             |
-| `turn_end` accepts a `custom` draft and persists it             | verified (`_applyBoundaryDrafts`)                                                     |
-| Boundary commit rebuilds `agent.state.messages`                 | verified (`_refreshFinalizedContext`)                                                 |
-| Compaction reads the projection                                 | verified (`prepareCompaction` + `buildSessionProjection`)                             |
-| `appendEntry` is documented as "not sent to LLM"                | verified (types.ts doc comment)                                                       |
-| ThinkRail hides `entry_appended` payloads                       | verified (`sessionEventProjection.ts`)                                                |
-| ThinkRail's transcript includes `custom` messages               | verified (`TRANSCRIPT_MESSAGE_ROLES`)                                                 |
-| Cache invalidation semantics and price ratios                   | provider-generic; not re-measured here                                                |
-| `getApiKeyAndHeaders` shape on 1.5.0                            | reported upstream; verify on the installed typings                                    |
-| Whether pi merges consecutive `user` messages deterministically | **unverified** — matters only for the retired digest design, not for `custom` entries |
-| ThinkRail's own row for a `custom` summary                      | not built; one web change either way                                                  |
+| Question                                                        | Status                                                                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `custom` entries never enter the model context                  | verified in source (`sessionEntryToContextMessages`, `convertToLlm`)                                                     |
+| `custom_message` becomes a `user` message                       | verified (`convertToLlm`)                                                                                                |
+| `turn_end` accepts a `custom` draft and persists it             | verified (`_applyBoundaryDrafts`)                                                                                        |
+| Boundary commit rebuilds `agent.state.messages`                 | verified (`_refreshFinalizedContext`)                                                                                    |
+| Compaction reads the projection                                 | verified (`prepareCompaction` + `buildSessionProjection`)                                                                |
+| `appendEntry` is documented as "not sent to LLM"                | verified (types.ts doc comment)                                                                                          |
+| ThinkRail hides `entry_appended` payloads                       | verified (`sessionEventProjection.ts`)                                                                                   |
+| ThinkRail's transcript includes `custom` messages               | verified (`TRANSCRIPT_MESSAGE_ROLES`)                                                                                    |
+| Cache invalidation semantics and price ratios                   | provider-generic; not re-measured here                                                                                   |
+| `getApiKeyAndHeaders` shape                                     | verified on the installed 1.5.0 and 1.7.0 typings: async, `{ok:true,apiKey?,headers?,baseUrl?,env?} \| {ok:false,error}` |
+| The `syn:*` alias absent from the generated layer               | **false** — `lineupFromFacts: true` (d190) emits it; the canonical `hf:` row is the fallback, not the expectation        |
+| Whether pi merges consecutive `user` messages deterministically | **unverified** — matters only for the retired digest design, not for `custom` entries                                    |
+| ThinkRail's own row for a `custom` summary                      | not built; one web change either way                                                                                     |

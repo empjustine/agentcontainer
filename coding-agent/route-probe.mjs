@@ -149,6 +149,11 @@ export function upstreamCandidates(upstream, pathAndQuery, envOverride) {
  * @property {number} [maxTokens]
  * @property {boolean} [reasoning]
  * @property {string[]} [input]
+ * @property {Record<string, string|null>} [thinkingLevelMap] the levels the
+ *   model's template accepts, as `llm-local-inference/lib/reasoning.mjs`
+ *   states them; absent means the template's own default applies
+ * @property {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} [compat]
+ *   the pi compat members that state the control's wire shape
  */
 
 /**

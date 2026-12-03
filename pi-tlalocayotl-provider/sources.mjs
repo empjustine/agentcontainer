@@ -139,6 +139,11 @@ export function listingUrl() {
  * @property {number} [maxTokens] the output cap the operator publishes
  * @property {string[]} [input] the backend's input modalities
  * @property {boolean} [reasoning] whether the backend template reasons
+ * @property {Record<string, string|null>} [thinkingLevelMap] the levels that
+ *   template accepts — the operator's table, published with the model so the
+ *   family's wire shape is not re-derived here (docs/d280)
+ * @property {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} [compat]
+ *   the pi compat members stating HOW that control reaches the wire
  * @property {string} [type] "model", "alias" or "peer" — see above, unread
  * @property {string} [upstream] the detected backend kind ("llama-server") — unread
  * @property {string[]} [aliases] the model's configured aliases — unread

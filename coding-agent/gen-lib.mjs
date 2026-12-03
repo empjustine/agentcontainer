@@ -60,6 +60,22 @@ export const cloudProvidersPath = join(scriptDir, "lib", "cloud-providers.json")
  * @property {string} [baseUrl] per-model base URL — set together with api
  *   when the listing names one per dialect: a mixed surface lives at a path
  *   per dialect, not at one provider root (docs/d048)
+ * @property {Record<ThinkingLevel, string|null>} [thinkingLevelMap] the
+ *   levels the model's own template/service accepts, when the serving side
+ *   published them — absent means "no published ladder", never "fabricate
+ *   one" (docs/d280)
+ * @property {ModelCompat} [compat] per-model wire facts, merged OVER the
+ *   provider block: a reasoning control is a property of the model's
+ *   template, so it cannot live at provider level (docs/d280)
+ *
+ * @typedef {LlmCompat & { thinkingFormat?: string, chatTemplateKwargs?: Record<string, PiChatTemplateKwarg> }} ModelCompat
+ *
+ * @typedef {string | number | boolean | { $var: string, omitWhenOff?: boolean }} PiChatTemplateKwarg
+ */
+
+/**
+ * pi's thinking levels, in ladder order.
+ * @typedef {"off"|"minimal"|"low"|"medium"|"high"|"xhigh"|"max"} ThinkingLevel
  */
 
 /**
@@ -204,9 +220,10 @@ export function toInput(modalities) {
 }
 
 /**
- * THE "complete or absent" cost rule for pi model entries, shared by BOTH
- * price sources (llama-swap metadata through piModel, models.dev records
- * through toCost): pi's ModelCost schema
+ * THE "complete or absent" cost rule for pi model entries, applied by the
+ * price source that remains (llama-swap metadata through piModel; the
+ * models.dev path `toCost` served left with the full rows, docs/d239): pi's
+ * ModelCost schema
  * (https://pi.dev/schemas/models.schema.json) makes `cost` OPTIONAL but, the
  * moment it appears, requires all four price fields — so an empty or partial
  * block is a models.json pi refuses to load (the whole file is dropped, local
@@ -372,7 +389,7 @@ export function piModel(entry) {
 	 * and a 3+ element input array fails the strict models.json schema
 	 * (const anyOf ["text","image"]) the moment the file is re-read by
 	 * cline/other strict consumers — the shared toInput does that filtering
-	 * (d049's one projection; catalogPiModel reads through it too).
+	 * (d049's one projection).
 	 */
 	const input = toInput(
 		meta?.input ??
@@ -398,7 +415,8 @@ export function piModel(entry) {
 		meta?.reasoning ??
 		(typeof listed === "object" ? listed?.supported : listed) ??
 		true;
-	return {
+	/** @type {PiModel} */
+	const model = {
 		id: entry.id,
 		...(name ? { name } : {}),
 		reasoning,
@@ -408,6 +426,99 @@ export function piModel(entry) {
 		...(cost ? { cost } : {}),
 		...(route ? { api: route.api, baseUrl: route.baseUrl } : {}),
 	};
+	// The reasoning control a serving side published travels WITH the model: it
+	// is a property of that model's template, so re-deriving it from the id (or
+	// leaving it at provider level) is how the layer and the served truth drift
+	// apart (docs/d280). Absent stays absent — pi then sends no thinking member
+	// and the server's own default applies.
+	if (meta?.thinkingLevelMap) {
+		model.thinkingLevelMap = meta.thinkingLevelMap;
+	}
+	if (meta?.compat) {
+		model.compat = /** @type {ModelCompat} */ ({
+			...LLAMA_SWAP_COMPAT,
+			...publishedCompat(meta.compat),
+		});
+	}
+	return model;
+}
+
+/**
+ * pi's three `chatTemplateKwargs` resolver names — the only `$var` values its
+ * schema accepts.
+ * @type {ReadonlySet<string>}
+ */
+const PI_CHAT_TEMPLATE_VARS = new Set([
+	"thinking.enabled",
+	"thinking.effort",
+	"thinking.budget",
+]);
+
+/**
+ * The part of a published compat block this folder can read: operators write
+ * the same members pi does, and a member this file never looks at is the
+ * operator's business.
+ * @typedef {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} PublishedModelCompat
+ */
+
+/**
+ * One `chatTemplateKwargs` value as pi accepts it, or undefined for a shape pi
+ * would reject. `$var` is REQUIRED on a resolver object, so a bare
+ * `{omitWhenOff: true}` — which an operator editing a llama-swap config can
+ * easily write — fails validation for the WHOLE installed models.json, every
+ * provider gone, cloud included. Dropping the member keeps the model usable;
+ * forwarding it costs the file (docs/d280).
+ * @param {unknown} value
+ * @returns {PiChatTemplateKwarg|undefined}
+ */
+function piKwargValue(value) {
+	if (value === null) {
+		return;
+	}
+	const kind = typeof value;
+	if (kind === "string" || kind === "number" || kind === "boolean") {
+		return /** @type {PiChatTemplateKwarg} */ (value);
+	}
+	if (kind !== "object" || Array.isArray(value)) {
+		return;
+	}
+	const { $var, omitWhenOff } = /** @type {{$var?: unknown, omitWhenOff?: unknown}} */ (
+		value
+	);
+	if (typeof $var !== "string" || !PI_CHAT_TEMPLATE_VARS.has($var)) {
+		return;
+	}
+	return {
+		$var,
+		...(typeof omitWhenOff === "boolean" ? { omitWhenOff } : {}),
+	};
+}
+
+/**
+ * The published compat block with its `chatTemplateKwargs` values shape-checked —
+ * the one place the block can be invalid, and invalid there costs the whole
+ * installed file (docs/d280).
+ * @param {PublishedModelCompat} compat
+ * @returns {PublishedModelCompat}
+ */
+function publishedCompat(compat) {
+	if (!compat.chatTemplateKwargs) {
+		return compat;
+	}
+	/** @type {Record<string, PiChatTemplateKwarg>} */
+	const kwargs = {};
+	for (const [member, raw] of Object.entries(compat.chatTemplateKwargs)) {
+		const checked = piKwargValue(raw);
+		if (checked !== undefined) {
+			kwargs[member] = checked;
+		}
+	}
+	// Everything else the operator published travels untouched — this file checks
+	// ONE member's value shape, it does not curate the block.
+	const { chatTemplateKwargs: _published, ...rest } = compat;
+	return Object.keys(kwargs).length > 0
+		? { ...rest, chatTemplateKwargs: kwargs }
+		: rest;
 }
 
 /**

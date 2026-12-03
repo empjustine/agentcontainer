@@ -303,6 +303,39 @@ test("image limits come from the published numbers, and are absent when none are
 	assert.equal("inputLimits" in textOnly, false);
 });
 
+test("an enum nothing can map drops the capability, and its budget with it", () => {
+	// `reasoning: true` over a null map would leave pi's fabricated ladder in the
+	// selector; the budget field rides a reasoning row, so it goes too — a key pi
+	// can never send (docs/d280).
+	const shaped = lineups([
+		row("opaque", {
+			capabilities: { reasoning: true },
+			reasoning: reasoning({
+				supported_efforts: ["auto"],
+				accepted_efforts: ["auto"],
+			}),
+		}),
+	]).standard[0];
+	assert.equal(shaped?.thinkingLevelMap, undefined);
+	assert.equal(shaped?.reasoning, false);
+	assert.equal(shaped?.compat?.supportsReasoningEffort, false);
+	assert.equal(shaped?.compat?.thinkingTokenBudgetField, undefined);
+
+	// A reasoning row with NO published enum keeps its capability and its budget:
+	// nothing was discarded, and the budget field is how the control reaches the
+	// wire.
+	const silent = lineups([
+		row("silent", {
+			capabilities: { reasoning: true },
+			huggingface_id: "Qwen/Qwen3.8-27B",
+			reasoning: reasoning({ supported_efforts: [], accepted_efforts: [] }),
+		}),
+	]).standard[0];
+	assert.equal(silent?.thinkingLevelMap, undefined);
+	assert.equal(silent?.reasoning, true);
+	assert.equal(typeof silent?.compat?.thinkingTokenBudgetField, "string");
+});
+
 test("thinking levels are alias-expanded so a legacy pick keeps working", () => {
 	// qwen-3.8-27b's shape: four distinct levels, seven accepted, aliases for
 	// the rest. A user's :high pick must resolve to the served xhigh.
@@ -364,19 +397,44 @@ test("a non-reasoning model carries no thinking map, and a missing block invents
 	assert.equal("thinkingLevelMap" in declared, false);
 });
 
-test("compat is the documented four, and supportsReasoningEffort follows the per-model flag", () => {
+test("compat is the documented four, and supportsReasoningEffort follows the map", () => {
 	assert.equal(CHAT_COMPAT.supportsDeveloperRole, false);
 	assert.equal(
 		CHAT_COMPAT.requiresReasoningContentOnAssistantMessages,
 		false,
 	);
 	assert.equal(CHAT_COMPAT.maxTokensField, "max_completion_tokens");
-	const model = lineups([
-		row("m", { capabilities: { reasoning: true, reasoning_effort: true } }),
+	// The capability flag alone claims an effort is understood without naming
+	// which strings it understands, and pi sends the raw level when a map is
+	// absent — so the flag follows the map (docs/d280).
+	const mapped = lineups([
+		row("m", {
+			capabilities: { reasoning: true, reasoning_effort: true },
+			reasoning: { supported_efforts: ["low", "high"], accepted_efforts: ["low", "high"] },
+		}),
 	]).standard[0];
-	assert.equal(model.compat.supportsDeveloperRole, false);
-	assert.equal(model.compat.supportsReasoningEffort, true);
-	assert.equal(model.compat.maxTokensField, "max_completion_tokens");
+	assert.equal(mapped.compat.supportsDeveloperRole, false);
+	assert.equal(mapped.compat.supportsReasoningEffort, true);
+	assert.equal(mapped.compat.maxTokensField, "max_completion_tokens");
+	const unmapped = lineups([
+		row("n", { capabilities: { reasoning: true, reasoning_effort: true } }),
+	]).standard[0];
+	assert.equal(unmapped.compat.supportsReasoningEffort, false);
+	assert.equal("thinkingLevelMap" in unmapped, false);
+});
+
+test("an effort enum none of whose values are pi levels yields no map", () => {
+	// The all-null map is the silent failure this guards: pi reads it as a
+	// reasoning model that supports no level, clamps to "off", and never sends
+	// a thinking request at all.
+	const model = lineups([
+		row("m", {
+			capabilities: { reasoning: true, reasoning_effort: true },
+			reasoning: { supported_efforts: ["default"], accepted_efforts: ["default"] },
+		}),
+	]).standard[0];
+	assert.equal("thinkingLevelMap" in model, false);
+	assert.equal(model.compat.supportsReasoningEffort, false);
 });
 
 test("the reasoning budget field follows the vendor's per-family table", () => {

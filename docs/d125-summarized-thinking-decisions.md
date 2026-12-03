@@ -13,15 +13,22 @@ tags: ["pi-extensions", "reasoning", "cache", "sessions", "thinkrail"]
 
 ## Status
 
-Decisions taken; **nothing implemented**. The package folder exists with
-documentation only (`../pi-summarized-thinking/`), and the build order is its
-`TODO.md`. This record is the decision log for that extension: the design note
+Decisions taken; the dependency-free core is implemented
+(`../pi-summarized-thinking/summarize-turn.mjs` with its fixture tests) and
+nothing else is. The package folder carries that core plus documentation, and the
+build order is its `TODO.md`. This record is the decision log for that extension:
+the design note
 `../pi-summarized-thinking/summarized-thinking.md` holds the reasoning and the reversals,
 and this record holds the decisions a build must not quietly re-litigate.
 
-One section has since been overruled: **Placement** below is superseded by
-docs/d141, which gives every `pi-*` package a module front door and moved this
-extension's design note into its own folder. Every other decision here stands.
+Two sections have since been overruled, and neither by argument: **Placement**
+below is superseded by docs/d141, which gives every `pi-*` package a module front
+door and moved this extension's design note into its own folder; and **the in-chat
+delivery** was built, used, and abandoned — a summary card inside the
+pi-coding-agent UI reads worse than the folded thinking beside it, and the
+ThinkRail web extension it needed is experimental by its own account. The core
+decisions stand, because the tool that survives sits on them: the entry shape,
+write-once, the cache rule, the model chain, and read-only sessions.
 
 ## Problem
 
@@ -68,13 +75,32 @@ Consequence for every future addition: no `context_edit`, no system-prompt
 fragment, no injected tool result, no writer that touches anything but a new
 `custom` entry at the tail of the branch.
 
-### One call per completed turn, append-only, write-once
+### One call per turn that generated something, append-only, write-once
 
-The summarizer runs at the `turn_end` boundary for a turn whose outcome is
-`completed`, over that turn's thinking plus a truncated tool ledger, and the
-result is committed as a boundary `custom` draft. Never per round, and never as a
-rolling summary — each rolling step sees only a lossy predecessor, so decisions
-evaporate silently over a long chain.
+The summarizer runs at the `turn_end` boundary for any turn that generated
+material — thinking or tool output — over that thinking plus a truncated tool
+ledger, and the result is committed as a boundary `custom` draft. Never per round.
+
+The turn's outcome is not a filter. An earlier shape gated the call on
+`outcome === "completed"`, which read an abort as "nothing worth abridging"; it
+is the opposite of what an abort means for this feature. A turn the user cut
+short after real work carries the reasoning the reader wanted abridged, and a
+smaller summarizer may need more of its own thinking to compress that reasoning,
+not less — so the material floor is the only gate, and the reasoning input is
+passed whole.
+
+**Bounded cards are context, and they are not the rolling summary this record
+rejects.** The call is also handed the three most recent cards earlier turns
+wrote (or as many as `context_chars` pays for, 1200 by default), labelled
+`<earlier>` and instructed to place the turn in the session rather than restate
+them — a second input, not a second pass. What stays rejected is the shape where
+one successor _replaces_ its predecessor: each rolling step would then see only a
+lossy version of the last one, and decisions evaporate silently over a long chain.
+Cards are the entries themselves, so nothing is rewritten to build them and the
+chain cannot collapse;
+the price is that a decision older than the window is out of view, which the
+unit's `TODO.md` and `README.md` state rather than hide, and which is repeated
+in `Open decisions` below.
 
 The write is keyed by `coveredEntryIds` and is **immutable**: a reload, a retry, a
 toggle or a re-run must not regenerate it. Regeneration is a new entry, never an
@@ -97,12 +123,34 @@ prompt every turn.
 
 ### The summarizer is a `complete()` call, not an agent turn
 
-It runs outside the agent loop: one model call with reasoning **off**, a small
-`maxTokens`, temperature 0, an abort signal and a timeout. Nothing about it
-surfaces as the session's thinking, no tool is available to it, and a failure is a
-missing card rather than a failed turn — never a retry loop, and never a fallback
-to the session's own model (that would silently bill the reasoning model at full
-price).
+It runs outside the agent loop: one model call with temperature 0, an abort
+signal and a timeout, and **no reasoning level selected** (`reasoning` absent —
+not `"off"`, see below). Nothing about it surfaces as the session's thinking, no
+tool is available to it, and a failure is a missing card rather than a failed
+turn — never a retry loop, and never a fallback to the session's own model (that
+would silently bill the reasoning model at full price).
+
+**`off` was the first shape, and it was wrong in both directions.** The call used
+to pin `reasoning: "off"` (which reached the wire as `effort: "none"` on the
+generated GLM rung); it now sends no level at all. Forcing a small cheap model not
+to think is the wrong default for a call whose product is fidelity — it may need
+_more_ thinking than the model that wrote the turn — and naming any level instead
+would smuggle in pi-ai's own per-level token budgets (1024, 2048, 8192, 16384),
+the unmeasurable number the next paragraph refuses. Absent is not `"off"` on
+every wire, and that asymmetry is the honest statement: where thinking is opt-in
+(Anthropic messages enables it with `budget_tokens`) the summarizer does not
+think, and where the provider carries a default, the provider decides.
+
+**No token budget is requested or enforced, because nothing here can count a
+token.** pi-ai (1.7.0) ships no tokenizer and exports no estimator; its
+`maxTokens` is a request field a provider's own tokenizer applies, so any number
+would be a bound asked for and never checked. The answer is bounded by two things
+this repository can see: the prompt's "three short paragraphs at most", and the
+anti-expansion guard — `summarizeTurn` writes no card when the answer is no
+shorter than the material it would stand in for, measured in characters against
+the turn's reasoning **and** its tool ledger (the same quantity `minChars`
+measures). A card that long is a detour to text the transcript already holds, so
+the honest answer is no card rather than a copy of the turn.
 
 ### The model chain has a fixed order, and the alias rung is tried first
 
@@ -121,7 +169,16 @@ open (below) — deliberately not silently "fixed" by hand-editing a generated f
 
 ### Two deliveries over one core, and session files are read-only
 
-The core is `entries → summary text`, dependency-free, so both deliveries are
+**The in-chat delivery is deprecated.** It was the design's whole point when the
+record was written, and the point was wrong: a summary card inside the
+pi-coding-agent TUI is worse than the folded thinking it sits beside, and the
+ThinkRail web row it needed only ever existed as a proposal on an experimental
+surface. The commands below and the boundary-draft entry belong to that abandoned
+delivery. What survives is the second one — an external "think trace
+interpretability" tool that reads session files and writes its own output beside
+them — and the core stays delivery-agnostic so that tool is a thin consumer.
+
+The core is `entries → summary text`, dependency-free, so both deliveries were
 thin: an in-chat `custom` entry (TUI renderer + one ThinkRail web row) and a
 sidecar `<session>.reasoning.jsonl` for backfill, re-summarization with another
 model, and audit. The sidecar reads pi JSONL through `SessionManager.open()`,
@@ -139,7 +196,8 @@ inside a live tree.
 explicit `provider` + `model_id` replaces the candidate chain. The commands are
 `/reasoning-summary` (toggle, default on), `/reasoning-summary-test` (one call,
 prints, writes nothing) and `/reasoning-summary-model <provider/modelId>` (pin;
-empty args reset). Toggling is a _rendering_ decision — it can change what a human
+empty args reset) — the abandoned in-chat surface's, kept because they pin the
+configuration contract a reader of the core still needs. Toggling is a _rendering_ decision — it can change what a human
 sees and can stop new writes, but it can never change what the model sees, because
 nothing this extension writes is model-visible.
 
@@ -165,14 +223,14 @@ other and both point here.
 - The summary is not selectable, searchable or quotable by the model — permanently.
   That is the design, and it is also the one request a user may plausibly make
   ("let the model see it") that this extension refuses.
-- ThinkRail needs one web change to show the card: the entry arrives in
-  `getSessionMessages` (whose transcript roles include `custom`) but the live
-  `entry_appended` event carries only `{ entryType }`.
+- ThinkRail would need one web change to show the card, and does not get it: the
+  live `entry_appended` event carries only `{ entryType }`, and the row was
+  dropped with the in-chat delivery.
 - Every future feature is cheap to evaluate: "does it add anything to the model
   context?" is a yes/no gate, and the answer is no.
-- The extension is a `pi-*` package like the rest of the family, so installing,
-  trusting and removing it are the family's ordinary operations (docs/d100,
-  docs/d116).
+- The core is a folder of plain ESM with no pi import (the first item in
+  `../pi-summarized-thinking/TODO.md` is its tests running under `node --test`), so it ships as part of whatever tool consumes it rather than as an installable
+  `pi-*` package.
 
 ## Alternatives rejected
 
@@ -188,24 +246,45 @@ other and both point here.
 - **An external-only sidecar tool.** Attractive (retroactive coverage, model
   comparison, absolute no-leak guarantee) but it lives beside the chat, needs
   credentials and polling, and cannot present a card in the transcript. Kept as a
-  second delivery over the same core instead of as the architecture.
+  second delivery over the same core instead of as the architecture — and then
+  **overturned by use**: the in-chat card was tried and abandoned, so the external
+  tool is now the architecture and the core's only consumer.
 - **An in-process-only extension with the summary as thinking.** Reuses pi's own
   rendering path for free, at the cost of the entire cache argument above.
 
 ## Verification status
 
-Source-level only, and that is all that exists: the entry semantics, the boundary
-draft contract, the compaction projection and ThinkRail's event/transcript paths
-were read in pi 1.5.0 and ThinkRail source (citations in
-`../pi-summarized-thinking/FINDINGS.md`). No runtime behaviour has been observed,
-because nothing is built. Two upstream assumptions are explicitly unresolved
-there (`getApiKeyAndHeaders` field names on 1.5.0; whether `syn:small:text`
-resolves against the generated catalogue).
+Source-level only, and that is all there exists for the in-chat delivery the
+record was written for; the core has fixture tests but no model has been called
+through it. The entry semantics, the boundary draft contract, the compaction
+projection and ThinkRail's event/transcript paths were read in pi 1.5.0 and
+ThinkRail source (citations in `../pi-summarized-thinking/FINDINGS.md`). The two
+upstream assumptions this section used to leave open are settled there: the
+`syn:small:text` alias resolves against the generated layer (docs/d190), and
+`getApiKeyAndHeaders` is `Promise<ResolvedRequestAuth>` on both 1.5.0 and 1.7.0.
 
 ## Open decisions
 
-Tracked in `../pi-summarized-thinking/TODO.md`, not decided here: whether the
-generator should emit the `syn:*` alias; whether the ThinkRail row is worth the
-web change or the sidecar delivery alone suffices; and the exact schema of the
-sidecar file. None of them can break the decisions above — that is the point of
-listing them separately.
+Tracked in `../pi-summarized-thinking/TODO.md`, not decided here: the exact
+schema of the external tool's output and whether the tool re-summarizes a session
+a second model has already covered. The alias question is closed (docs/d190), the
+ThinkRail row is closed as rejected with the in-chat delivery, and the
+earlier-turn context is settled as a rolling one: the summarizer is handed the
+last few cards the branch already carries (`context_cards` / `context_chars`,
+defaults 3 and 1200, plus `options.context` for a caller whose cards live in a
+file) rather than a digest of its own — a second store would have to be kept
+honest, and these cards cannot drift because they are the entries under the
+transcript. The price is part of the settled answer, not a caveat to find later:
+a decision older than the last few cards is out of view, and a caller whose cards
+live in a file must hand them over itself (`options.context`) or its turns are
+summarized without that context.
+
+The token-budget question left open above is closed: there is no
+`maxSummaryTokens`. It was a request field the provider's tokenizer applies, so it
+bounded a completion this side could not measure — and on a reasoning summarizer
+it silently bounded the reasoning too, which is the one cap the no-cap rule
+forbids. What survives as a bound is the anti-expansion guard, in characters, on
+the output. `grounding_chars` and `tool_result_chars` are unrelated to it: they
+bound the grounding snippet and the tool ledger, not the reasoning the summary
+exists to abridge. None of them can break the decisions above — that is the point
+of listing them separately.

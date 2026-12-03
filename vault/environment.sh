@@ -33,7 +33,8 @@
 #
 # Env: INFISICAL_BIN (explicit binary) · INFISICAL_API_URL /
 # INFISICAL_PROJECT_ID (identity overrides) · INFISICAL_ENV (vault env,
-# default prod) · everything else passes through untouched.
+# default prod) · INFISICAL_SECRET_PATH (fetch folder, default /inference) ·
+# everything else passes through untouched.
 
 set -eu
 
@@ -117,12 +118,19 @@ _vault_exec() {
 log_info "loading environment (infisical run)" target="$target" \
 	api="$INFISICAL_API_URL" project="$INFISICAL_PROJECT_ID"
 
+# The fetch folder: the host's INFISICAL_SECRET_PATH overrides the pinned
+# /inference when set (empty counts as unset). Routing like the identity
+# above, not a secret. One folder — the env var carries one value, so a host
+# can move the chain but cannot merge; several folders need --path repeated,
+# which is a change to this loader, not an env change.
+INFISICAL_SECRET_PATH="${INFISICAL_SECRET_PATH:-/inference}"
+
 # --expand=false keeps secret values literal — the old hand-rolled parser never
 # re-expanded, and "infisical run"'s default WOULD shell-expand them.
 # --projectId stays for machine-identity auth (no .infisical.json is checked in
 # on purpose: it only ever helped commands launched from inside the repo root,
 # and every consumer here is cwd-independent by design).
 _vault_exec run \
-	--env="${INFISICAL_ENV:-prod}" --path=/inference \
+	--env="${INFISICAL_ENV:-prod}" --path="$INFISICAL_SECRET_PATH" \
 	--projectId="$INFISICAL_PROJECT_ID" \
 	--expand=false --silent -- "$target" "$@"

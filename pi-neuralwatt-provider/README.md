@@ -253,8 +253,11 @@ every collapsed rung. That is defensible, but it breaks picks users already type
 so this folder rejects it.
 
 A model that reports `reasoning: true` without a `metadata.reasoning` block
-gets no map: pi's own fallback then applies, rather than a wire value invented
-here.
+gets no map: pi then sends no effort at all, rather than a wire value invented
+here. A block that publishes efforts none of which map to a pi level is the
+other case — there the capability goes with the control (`reasoning: false`),
+because a null map beside `reasoning: true` leaves pi's fabricated ladder in the
+selector ([d280](../docs/d280-reasoning-control-comes-from-the-wire.md)).
 
 ## The one request-shaping step
 

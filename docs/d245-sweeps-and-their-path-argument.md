@@ -33,13 +33,14 @@ The audit, measured rather than assumed:
 | `lint.sh`                      | `[path]`      | no — cds to the argument    | yes, fixed in d243                       |
 | `check-types.sh`               | `[path]`      | no — cds to the argument    | `tsc -p tsconfig.json` (the last break)  |
 | `test.sh`                      | nothing       | yes — cds to its own folder | none                                     |
+| `unit.sh`                      | nothing       | yes — cds to its own folder | none                                     |
 | `freshness.sh`                 | `[--quiet]`   | yes — cds to its own folder | none                                     |
 | `re-chown.sh`, `re-selinux.sh` | a target path | not applicable              | the path is what gets chowned/relabelled |
 
 ## Decision
 
-**R1 — A sweep's scope is its own folder, not a caller's directory.** `test.sh`
-and `freshness.sh` already work this way and need no change: they `cd` to the
+**R1 — A sweep's scope is its own folder, not a caller's directory.** `test.sh`,
+`unit.sh` (docs/d279) and `freshness.sh` work this way and need no change: they `cd` to the
 directory that holds them, so no argument can move them. Their contract is "run
 from anywhere", and that is the contract every entry here shares.
 

@@ -82,6 +82,7 @@
 		"pi-synthetic-provider/index.mjs",
 		"pi-hyper-provider/index.mjs",
 		"pi-verboo-provider/index.mjs",
+		"pi-inferx-provider/index.mjs",
 		"pi-neuralwatt-provider/index.mjs",
 		"pi-coding-agent-provider/index.mjs",
 		"pi-tlalocayotl-provider/index.mjs",

@@ -10,13 +10,11 @@
  *
  *   1. `generateLocalLlamaSwap`  → `model-010-local-default.json`
  *      (ADDS the `llama-swap` provider for local GGUF; pi has no built-in one)
- *   2. `generateOverrideLayers` / `generateFullLayers` → `model-012-cloud-pi-native.json`
+ *   2. `generateOverrideLayers`  → `model-012-cloud-pi-native.json`
  *      (override-only: EVERY pi-native provider emitted at its canonical
  *      fact-table upstream URL (docs/d070) — the probe only picks the
  *      lineup source, live listing vs models.dev ∪ catwalk ids, docs/d063 —
- *      with docs/d064's tiering deciding whether a row is probed at all) plus
- *      `model-015/016/017/018/019-*.json` (full rows: the sole definition for
- *      providers pi does not ship; docs/d037/d033)
+ *      with docs/d064's tiering deciding whether a row is probed at all)
  *   3. `mergeModels`             → `models.json` (lexical layer order, deep
  *      merge)
  *   4. `generateDefaultModel`    → `default-model.json` (the operator's
@@ -25,18 +23,15 @@
  * THE LAYERED CAKE (the merge contract — this header is its single home; the
  * former merge-models-json.mjs header moved here): every `model-*.json` is a
  * `models.json`-shaped layer (`{ "providers": { "<id>": {...} } }`, or `{}`
- * for a no-op), and `mergeModels` reads every `model-*.json` in this script's
- * dir in **lexical filename order** — the zero-padded lexorank (`010`, `012`,
- * `015`, `016`, `017`) makes filename sort equal merge order:
+ * for a no-op), and `mergeModels` reads every `model-*.json` in the run's
+ * layer dir in **lexical filename order** — the zero-padded lexorank (`010`,
+ * `012`) makes filename sort equal merge order. The files
+ * below are this run's intermediate, not the unit's committed content
+ * (docs/d278) — the names stay because they are the merge order:
  *
  * ```text
  * model-010-local-default.json
  *   + model-012-cloud-pi-native.json
- *   + model-015-cloud-cline-pass.json
- *   + model-016-cloud-hyper.json
- *   + model-017-cloud-inferx.json
- *   + model-018-cloud-verboo.json
- *   + model-019-cloud-synthetic.json
  *   + model-020-reverse-proxy-default.json   (future / drop-in)
  *   → models.json
  * ```
@@ -79,19 +74,16 @@ import { join } from "node:path";
 
 import {
 	fetchCatwalkFacts,
-	fetchProviderFacts,
 	getCatwalkModels,
 } from "./catalog-facts.mjs";
 import {
 	catalogModelLive,
 	cloudProvidersPath,
 	modalitiesEligible,
-	piCost,
 	piModel,
 	providerEntry,
 	providerReroute,
 	scriptDir,
-	toInput,
 } from "./gen-lib.mjs";
 import { writeArtifact, writeJsonArtifact } from "./lib/artifact.mjs";
 import {
@@ -188,55 +180,21 @@ const MODEL_SCOPES = {
 };
 
 /**
- * Provider spec rows for BOTH modes (docs/d037). One row = one emission
- * unit; adding a provider is a row here (full rows also need a merge-order
- * row in the layered-cake contract above — that contract lives in this file).
+ * Provider spec rows: ONE emission unit each, and every one of them an
+ * override (docs/d037). The table is deliberate and short. A provider that
+ * reads its own live listing ships an extension that reads it
+ * (pi-cline-pass-provider, pi-hyper-provider, pi-verboo-provider,
+ * pi-synthetic-provider, pi-inferx-provider), so what remains here is exactly
+ * what pi itself cannot deliver: its own native providers, whose layer is a
+ * reroute with a lineup (docs/d280, d281).
  * @typedef {object} CloudProviderSpec
  * @property {string} id models.dev provider key AND pi provider id
- * @property {'override-only'|'full'} mode emission semantic (see header)
- * @property {string} [name] display name for the pi provider block (full)
- * @property {string} [file] output layer filename (full; relative to script)
  * @property {string} envKey the provider's own key variable — read only for
- *   the probes; full rows reference it as `$<envKey>` in the emitted layer
+ *   the probes
  * @property {((id: string, record?: ModelsDevModel) => boolean)|undefined} [filter]
  *   model-id scoping (gen-lib's `filter`); the models.dev record is passed
  *   through when the source has one (name-only checks ignore it)
  *   (override-only — see MODEL_SCOPES below)
- * @property {{ supportsDeveloperRole: boolean }|null} compat provider-level
- *   compat pi cannot infer; null = no override (full)
- * @property {((m: ModelsDevModel) => Record<string, unknown>|null)|null} modelCompat
- *   builds the per-model compat mirror; null = none (full)
- * @property {boolean} onOffThinking swaps the all-null effort-less map for
- *   the ON_OFF representative map (full; see that constant)
- * @property {{ path: string, listKey?: string }|undefined} [facts] the
- *   provider's OWN rich model endpoint, relative to its base URL: refreshed
- *   and cached (catalog-facts.mjs), then read back through factsMapper. Its
- *   role follows the catalog: a lineupFromFacts row publishes exactly what it
- *   answered, a catalog-less provider's cache is the only lineup there is
- *   (docs/d057), and a plain row keeps the catalog slice enriched by it
- *   (docs/d033)
- * @property {boolean} [lineupFromFacts] the provider's own source decides
- *   WHICH ids publish and the catalog only their metadata (docs/d190): a
- *   catalog row the source does not serve is retired rather than carried, and
- *   a source that cannot answer publishes nothing instead of the last good
- *   cache. Without it the catalog slice stays the lineup (full)
- * @property {boolean} [lineupOnly] the published lineup is ALSO the only field
- *   source: the row takes no catalog records, so the table's ids and names
- *   publish over pi's schema defaults and nothing from models.dev follows a
- *   successful table read (docs/d189). Distinct from lineupFromFacts, which
- *   takes the lineup from the provider's own listing and keeps catalog metadata
- * @property {((record: ProviderFactsModel) => ModelsDevModel|null)|undefined}
- *   [factsMapper] rebuild one cached record as a models.dev-shaped record so
- *   it reuses catalogPiModel()'s full derivation, or null for a record the
- *   row must not publish at all; required whenever facts is set, and the only
- *   place a provider's own record shape is interpreted
- * @property {boolean} [catalogOptional] the models.dev catalog does not carry
- *   this provider at all, so loadProvider() must not be the lineup source and
- *   must not throw: the endpoint comes from the fact table (the same base URL
- *   the legacy install-time route is derived from, docs/d047/d108) and the
- *   lineup from the facts cache. Without it a catalog-less row throws and no
- *   layer is written
- *   (docs/d032 F1, docs/d057)
  * @property {boolean} [mixedSurface] one base URL serving several api
  *   dialects, describable only by the provider's own live listing: without
  *   one the row publishes NO models and pi's built-in records stand
@@ -246,53 +204,36 @@ const MODEL_SCOPES = {
  *   api-key parameter, not the bearer the probe sends, so every probe is a
  *   permanent 403) — no probes at all, the models.dev slice is the sole
  *   lineup source, and the catwalk union is skipped (override-only; docs/d033)
- * @property {(() => Promise<readonly LineupEntry[]>) | undefined} [lineupResolver]
- *   the provider's PUBLISHED lineup (id + display name), fetched at emit
- *   time; when present it decides which ids publish and the catalog only
- *   supplies their metadata, so it replaces modelAllowlist for that row
- *   (full; docs/d189)
- * @property {string} [modelIdPrefix] literal prefix every catalog model id
- *   must carry (full). Structural guard, not a scoping choice: models.dev
- *   intermittently mislabels `cline`-provider models under other provider
- *   keys, and the prefix is the provider's own API contract — a cline-pass
- *   id served without it bills at standard API pricing, not the subscription
- *   (docs/d040)
- * @property {Record<string, string>} [headers] provider-level request headers
  */
 
 /**
- * The ClinePass provider id — simultaneously the pi provider key, the
- * models.dev key, and the model-id namespace prefix the ClinePass API
- * requires to bill the subscription (docs/d040).
+ * The opencode-go provider id — simultaneously the pi provider key and the
+ * models.dev key (its api.json slice is keyed bare, unlike cline-pass's
+ * prefixed keys).
  */
-const CLINE_PASS_ID = "cline-pass";
+const OPENCODE_GO_ID = "opencode-go";
 
 /**
- * Cline's published clinepass.mdx: the ONE source of the called-through
- * lineup (docs/d189). The mirror farm is not consulted for this file — a
- * mirror clone is a remembered table, and a remembered table publishes ids
- * the gateway has already retired.
+ * The pi-native rows behind ONE base URL that serves a MIXED api surface —
+ * zen (opencode) and Go share the machinery. Their provider-level dialect
+ * cannot route the lineup, and the catalog carries no dialect at all (its
+ * per-model `provider.npm` cannot split the two openai shapes), so only a
+ * live listing describes them: without one, publishing id-only records would
+ * replace pi's described built-ins with stubs and route every model through
+ * the wrong shape. The row keeps the reroute and publishes no models
+ * (docs/d048).
+ * @type {ReadonlySet<string>}
  */
-const CLINE_PASS_DOCS_URL =
-	"https://raw.githubusercontent.com/cline/cline/main/docs/getting-started/clinepass.mdx";
+const MIXED_SURFACE_IDS = new Set(["opencode", OPENCODE_GO_ID]);
 
 /**
- * One row of the published `## Models` table: the id the gateway bills under
- * (already in the `cline-pass/` namespace) and the display name the table
- * gives it.
- * @typedef {object} LineupEntry
- * @property {string} id
- * @property {string} name
- */
-
-/**
- * The rows of the GFM table under one `## ` heading, as trimmed cells without
+ * The rows of a GFM table under one `## ` heading, as trimmed cells without
  * the outer pipes. Scoping to the heading is what makes a table readable at
- * all: every one of these documents carries further tables whose columns mean
- * something else, and the `| --- |` separator row is left to the caller that
- * knows which cell identifies a data row.
+ * all: every document these readers touch carries further tables whose
+ * columns mean something else, and the `| --- |` separator row is left to the
+ * caller that knows which cell identifies a data row.
  * @param {string} mdx
- * @param {string} heading section heading without the `## `, e.g. "Models"
+ * @param {string} heading section heading without the `## `, e.g. "Endpoints"
  * @returns {string[][]|null} null when the section is absent
  */
 function tableRows(mdx, heading) {
@@ -315,38 +256,33 @@ function tableRows(mdx, heading) {
 }
 
 /**
- * Parse the `## Models` GFM table from Cline's published clinepass.mdx into
- * one entry per row: the id WITH its `cline-pass/` prefix (the namespace the
- * API bills under) and the display name in the table's first column, so no
- * consumer re-derives either. Scoped to that section because the later
- * `## Reference pricing` table is a different shape (peak/off-peak and
- * token-tier rows with display-only names). Every accepted id must carry the
- * `cline-pass/` prefix — the published table doubles as the API-namespace
- * assertion. Returns null when the section is absent or carries no prefixed
- * id.
+ * Parse the `## Endpoints` GFM table from opencode's published go.mdx into
+ * bare model ids. Scoped to that section because the other tables (usage
+ * limits, privacy) carry display names only; cell layout is
+ * | Model | Model ID | Endpoint | AI SDK Package | and only the id column
+ * matters — the endpoint column is a restatement of the route each LIVE
+ * listing entry already declares per model (docs/d048). Returns null when
+ * the section is absent, which is not an error: the table is a reference,
+ * never a lineup source.
  * @param {string} mdx
- * @returns {LineupEntry[]|null}
+ * @returns {Set<string>|null}
  */
-function parseClinePassDocs(mdx) {
-	const rows = tableRows(mdx, "Models");
+function parseDocsModelIds(mdx) {
+	const rows = tableRows(mdx, "Endpoints");
 	if (!rows) {
 		return null;
 	}
-	/** @type {LineupEntry[]} */
-	const lineup = [];
+	/** @type {Set<string>} */
+	const ids = new Set();
 	for (const cells of rows) {
 		const id = cells[1]?.replace(/`/g, "");
-		if (!id?.startsWith(`${CLINE_PASS_ID}/`)) {
-			continue;
+		// The GFM separator row (`| --- | --- | ...`) sits in the same table
+		// and its second cell is a dash run; the header cell is the label.
+		if (id && id !== "Model ID" && !/^-+$/.test(id)) {
+			ids.add(id);
 		}
-		// A repeated row is one model: the docs file has carried duplicates
-		// before, and a lineup is a set, not an ordering to reproduce.
-		if (lineup.some((entry) => entry.id === id)) {
-			continue;
-		}
-		lineup.push({ id, name: cells[0] || id });
 	}
-	return lineup.length > 0 ? lineup : null;
+	return ids;
 }
 
 /**
@@ -395,99 +331,6 @@ function readMirrorFile(envMirror, orgRepo, refPath, warnContext) {
 		error: lastError,
 	});
 	return null;
-}
-
-/**
- * Read Cline's published clinepass.mdx: a pinned local file (CLINE_PASS_MDX)
- * when the host carries one, else the canonical raw URL. THROWS when neither
- * answers — no table means no ClinePass lineup, and a remembered one is not
- * a substitute (docs/d189).
- * @param {Record<string, string|undefined>} env the run's environment
- * @returns {Promise<string>}
- */
-async function readClinePassDocs(env) {
-	const explicit = env.CLINE_PASS_MDX;
-	if (explicit) {
-		return readFileSync(explicit, "utf-8");
-	}
-	const res = await fetch(CLINE_PASS_DOCS_URL, {
-		signal: AbortSignal.timeout(15_000),
-	});
-	if (!res.ok) {
-		throw new Error(`cline-pass docs answered ${res.status}`);
-	}
-	return res.text();
-}
-
-/**
- * ClinePass's published lineup for this run: the docs table, and nothing
- * else. models.dev carries metadata for those ids, never a lineup — its
- * cline-pass slice keeps rows the gateway has retired (docs/d189).
- * @returns {Promise<readonly LineupEntry[]>}
- * @throws {Error} when the table cannot be read or parsed: an unavailable
- *   lineup is an unavailable provider, not a reason to publish a remembered
- * @param {Record<string, string|undefined>} env the run's environment
- *   list (docs/d189)
- */
-async function resolveClinePassLineup(env) {
-	const lineup = parseClinePassDocs(await readClinePassDocs(env));
-	if (!lineup) {
-		throw new Error("clinepass.mdx carries no ## Models table");
-	}
-	logInfo("cline-pass lineup read from the published table", {
-		models: lineup.length,
-	});
-	return lineup;
-}
-
-/**
- * The opencode-go provider id — simultaneously the pi provider key and the
- * models.dev key (its api.json slice is keyed bare, unlike cline-pass's
- * prefixed keys).
- */
-const OPENCODE_GO_ID = "opencode-go";
-
-/**
- * The pi-native rows behind ONE base URL that serves a MIXED api surface —
- * zen (opencode) and Go share the machinery. Their provider-level dialect
- * cannot route the lineup, and the catalog carries no dialect at all (its
- * per-model `provider.npm` cannot split the two openai shapes), so only a
- * live listing describes them: without one, publishing id-only records would
- * replace pi's described built-ins with stubs and route every model through
- * the wrong shape. The row keeps the reroute and publishes no models
- * (docs/d048).
- * @type {ReadonlySet<string>}
- */
-const MIXED_SURFACE_IDS = new Set(["opencode", OPENCODE_GO_ID]);
-
-/**
- * Parse the `## Endpoints` GFM table from opencode's published go.mdx into
- * bare model ids. Scoped to that section because the other tables (usage
- * limits, privacy) carry display names only; cell layout is
- * | Model | Model ID | Endpoint | AI SDK Package | and only the id column
- * matters — the endpoint column is a restatement of the route each LIVE
- * listing entry already declares per model (docs/d048). Returns null when
- * the section is absent, which is not an error: the table is a reference,
- * never a lineup source.
- * @param {string} mdx
- * @returns {Set<string>|null}
- */
-function parseDocsModelIds(mdx) {
-	const rows = tableRows(mdx, "Endpoints");
-	if (!rows) {
-		return null;
-	}
-	/** @type {Set<string>} */
-	const ids = new Set();
-	for (const cells of rows) {
-		const id = cells[1]?.replace(/`/g, "");
-		// The GFM separator row (`| --- | --- | ...`) sits in the same table
-		// and its second cell is a dash run; the header cell is the label.
-		if (id && id !== "Model ID" && !/^-+$/.test(id)) {
-			ids.add(id);
-		}
-	}
-	return ids;
 }
 
 /**
@@ -591,17 +434,14 @@ function rowBaseUrl(facts, env) {
  * function of the fact table and the environment, called by main — it is DATA
  * about the run, not module state.
  * @param {Readonly<Record<string, import("./lib/cloud-providers.mjs").CloudProviderFacts>>} cloudProviders
- * @param {Record<string, string|undefined>} env the run's environment
  * @returns {CloudProviderSpec[]}
  */
-function providerSpecs(cloudProviders, env) {
-	return [
-	// --- override-only: the pi-native set (fact table owns the base URL) ---
-	...PI_NATIVE_CLOUD_IDS.map(
+function providerSpecs(cloudProviders) {
+	// The pi-native set, one row each (the fact table owns the base URL).
+	return PI_NATIVE_CLOUD_IDS.map(
 		(id) =>
 			/** @type {CloudProviderSpec} */ ({
 				id,
-				mode: "override-only",
 				envKey: providerFacts(cloudProviders, id).apiKeyEnv,
 				filter: MODEL_SCOPES[id],
 				// A mixed surface is only describable by its own listing (d048).
@@ -612,630 +452,20 @@ function providerSpecs(cloudProviders, env) {
 				// 8s and a misleading "auth" verdict (docs/d033).
 				...(id === "google" ? { catalogOnly: true } : {}),
 			}),
-	),
-	// --- full: providers pi does not ship natively (docs/d024) ---
-	{
-		id: CLINE_PASS_ID,
-		mode: "full",
-		name: "ClinePass",
-		file: "model-015-cloud-cline-pass.json",
-		envKey: "CLINE_API_KEY",
-		// ClinePass rejects the `developer` role pi-ai emits for reasoning
-		// models: both reference extensions force it off (docs/d033).
-		compat: { supportsDeveloperRole: false },
-		modelCompat: null,
-		onOffThinking: false,
-		// The live /models listing at api.cline.bot serves the `cline`
-		// (usage-billing) provider's catalog — a different provider's data, so
-		// syncing against it would prune the real lineup and append 400+ wrong
-		// ids. The published ClinePass table is the contract instead (docs/d040).
-		modelIdPrefix: `${CLINE_PASS_ID}/`,
-		// The table decides the lineup AND is the only field source: read first, so
-		// a successful read means no models.dev metadata follows it (docs/d189).
-		lineupResolver: () => resolveClinePassLineup(env),
-		lineupOnly: true,
-	},
-	{
-		id: "hyper",
-		mode: "full",
-		name: "Charm Hyper",
-		file: "model-016-cloud-hyper.json",
-		envKey: "HYPER_API_KEY",
-		// Standard OpenAI-compatible gateway: the vendor extension accepts the
-		// default role handling, so no provider-level compat override.
-		compat: null,
-		// Per-model compat mirror of charmbracelet/pi-hyper-provider
-		// src/models.ts: the full block on EVERY model, exactly like the
-		// extension (docs/d033).
-		modelCompat: (m) => ({
-			supportsStore: false,
-			supportsReasoningEffort: effortValues(m).size > 0,
-			thinkingFormat: "deepseek",
-			maxTokensField: "max_tokens",
-		}),
-		// Pair the deepseek thinking format with the ON_OFF map for
-		// effort-less reasoning models — see ON_OFF_THINKING_LEVEL_MAP.
-		onOffThinking: true,
-		// hyper's own /provider catalog IS the lineup (docs/d190): models.dev
-		// only prices it, so a catalog id the source no longer serves is retired
-		// instead of carried (docs/d033 records the earlier enrich-and-keep
-		// shape and why it kept them: nothing dropped a row pi could still ask
-		// for while the endpoint answered).
-		facts: { path: "/provider" },
-		factsMapper: hyperFactsRecord,
-		lineupFromFacts: true,
-		headers: {
-			// Mirror of the extension's "pi-hyper-provider/<version>" UA
-			// (models.json headers are static literals; versioning is
-			// extension-only).
-			"User-Agent": "pi-hyper-models-layer/1",
-		},
-	},
-	{
-		id: "inferx",
-		mode: "full",
-		name: "InferX",
-		file: "model-017-cloud-inferx.json",
-		envKey: "INFERX_API_KEY",
-		// Plain OpenAI-compatible gateway (models.dev:
-		// @ai-sdk/openai-compatible): no developer-role quirk (unlike
-		// cline-pass), no per-model wire-compat mirror (unlike hyper) — pi's
-		// defaults are correct as-is.
-		compat: null,
-		modelCompat: null,
-		// Reasoning models expose only a `toggle` option (no effort enum), so
-		// there is nothing to map: no thinkingLevelMap, no ON_OFF fallback —
-		// pi's default on/off handling covers them.
-		onOffThinking: false,
-	},
-	{
-		id: "verboo",
-		mode: "full",
-		name: "Verboo",
-		file: "model-018-cloud-verboo.json",
-		envKey: "VERBOO_API_KEY",
-		// Plain OpenAI-compatible gateway on /router/v1: no developer-role
-		// quirk, no per-model wire-compat mirror — pi's defaults are correct
-		// as-is (the inferx shape, docs/d032 F7).
-		compat: null,
-		modelCompat: null,
-		// The listing publishes effort ENUMS, so buildThinkingLevelMap covers
-		// the reasoning models and no ON_OFF fallback applies. Note the gap
-		// this leaves: only `qwen3.8-27b` lists a disable value ("none"), so
-		// for the other four the map has off=null and pi offers no way to
-		// disable thinking. Synthesizing one would mean inventing a wire value
-		// the listing never advertises, so it stays absent until verb oo
-		// publishes one (docs/d057).
-		onOffThinking: false,
-		// models.dev carries no verboo row and the catalog is replaced
-		// wholesale on refresh, so the lineup cannot come from it
-		// (catalogOptional) and the endpoint comes from the fact table
-		// instead of a catalog `api`.
-		catalogOptional: true,
-		facts: { path: "/models", listKey: "data" },
-		factsMapper: verbooFactsRecord,
-	},
-	{
-		id: "synthetic",
-		mode: "full",
-		name: "Synthetic",
-		file: "model-019-cloud-synthetic.json",
-		envKey: "SYNTHETIC_API_KEY",
-		// Plain OpenAI-compatible gateway (models.dev:
-		// @ai-sdk/openai-compatible), the inferx shape: no developer-role
-		// quirk, no per-model wire-compat mirror. Every reasoning model
-		// publishes an effort enum, so buildThinkingLevelMap covers them and no
-		// ON_OFF fallback applies (docs/d033, d032 F7).
-		compat: null,
-		modelCompat: null,
-		onOffThinking: false,
-		// The public listing IS the lineup (docs/d190): the catalog slice kept
-		// `hf:` ids the provider had already rotated away, and the `syn:*` tier
-		// rows exist only on the wire.
-		facts: { path: "/models", listKey: "data" },
-		factsMapper: syntheticFactsRecord,
-		lineupFromFacts: true,
-	},
-	];
+	);
 }
 
 /**
- * Map models.dev `reasoning_options` effort values onto pi thinking levels
- * (off, minimal, low, medium, high, xhigh, max). ClinePass exposes enums like
- * ["none","low","medium","high","xhigh"] and Hyper (e.g. inkling) like
- * ["none","minimal","low","medium","high","xhigh"]; "none" disables thinking
- * (pi "off"), the rest map 1:1. Levels absent from the provider enum are
- * marked unsupported (null) so they are hidden in /model and pi never sends
- * an out-of-enum value (docs/d033).
- * @type {Record<string, string>}
- */
-const EFFORT_TO_PI = {
-	none: "off",
-	off: "off",
-	minimal: "minimal",
-	low: "low",
-	medium: "medium",
-	high: "high",
-	xhigh: "xhigh",
-	max: "max",
-};
-const PI_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
-
-/**
- * Thinking map for reasoning models that expose NO effort enum (Hyper's
- * glm-5, kimi-k2-thinking, ...): the charmbracelet/pi-hyper-provider
- * ON_OFF_THINKING_LEVEL_MAP — pi "max" is the single representative "on"
- * state, "off" disables thinking. Only valid for providers that pair it
- * with thinkingFormat: "deepseek" + supportsReasoningEffort: false (the
- * wire translation then drops efforts entirely).
- * @type {Readonly<Record<string, string|null>>}
- */
-const ON_OFF_THINKING_LEVEL_MAP = Object.freeze({
-	off: "off",
-	minimal: null,
-	low: null,
-	medium: null,
-	high: null,
-	xhigh: null,
-	max: "max",
-});
-
-/**
- * The model's reasoning-effort enum as a lowercase set (empty when the model
- * exposes none). Accepts any record carrying `reasoning_options` (full
- * models.dev records as well as the bare shape buildThinkingLevelMap passes).
- * @param {{ reasoning_options?: Array<{ type?: string, values?: string[] }> | undefined }} m
- * @returns {Set<string>}
- */
-function effortValues(m) {
-	const values = new Set();
-	for (const opt of m?.reasoning_options ?? []) {
-		if (opt?.type === "effort" && Array.isArray(opt.values)) {
-			for (const v of opt.values) {
-				values.add(String(v).toLowerCase());
-			}
-		}
-	}
-	return values;
-}
-
-/**
- * @param {Array<{ type?: string, values?: string[] }>} [reasoningOptions]
- * @returns {Record<string, string|null>|null} the map, or null when the model
- *   exposes no effort enum (callers decide the fallback, e.g. ON_OFF thinking)
- */
-function buildThinkingLevelMap(reasoningOptions) {
-	const values = effortValues({ reasoning_options: reasoningOptions });
-	if (values.size === 0) {
-		return null;
-	}
-	/** @type {Record<string, string|null>} */
-	const map = {};
-	for (const level of PI_LEVELS) {
-		const effort = Object.keys(EFFORT_TO_PI).find(
-			(e) => EFFORT_TO_PI[e] === level,
-		);
-		map[level] = effort && values.has(effort) ? effort : null;
-	}
-	return map;
-}
-
-/**
- * @param {ModelsDevModel["cost"]} cost the catalog's price block, or `null`
- *   for a provider whose listing publishes NO prices
- * @returns {PiAlternativeModel["cost"]} undefined for `null` — the layer then
- *   omits `cost` rather than asserting pi's placeholder as if it were fact —
- *   and undefined for an all-zero block, by the shared piCost rule
- */
-function toCost(cost) {
-	if (cost === null || cost === undefined) {
-		return;
-	}
-	// Only the field names differ between the two sources (models.dev spells
-	// the cache prices cache_read/cache_write); "complete or absent" is
-	// piCost's rule, shared with the llama-swap path in gen-lib (docs/d057).
-	return piCost({
-		input: cost.input,
-		output: cost.output,
-		cacheRead: cost.cache_read,
-		cacheWrite: cost.cache_write,
-	});
-}
-
-/**
- * A models.dev model record — the subset the full mode reads.
+ * A models.dev model record, as far as this generator reads it: the override
+ * path ids the slice and reads the lifecycle stage and the modalities, nothing
+ * more. models.dev publishes a much larger record (prices, limits, reasoning
+ * options, a per-model api dialect); every reader of those left with the full
+ * rows, so they are not described here (docs/d028/d033).
  * @typedef {object} ModelsDevModel
  * @property {string} id
  * @property {string} [status] the catalog lifecycle stage (catalogModelLive reads it)
- * @property {string|undefined} [name]
- * @property {string} [family]
- * @property {boolean} [reasoning]
  * @property {{ input?: string[]|undefined, output?: string[]|undefined }} [modalities]
- * @property {{ context?: number|undefined, output?: number|undefined }} [limit]
- * @property {{ input: number, output: number, cache_read: number, cache_write: number }|null} [cost]
- *   `null` = the source publishes no prices at all (a facts-only provider's
- *   listing), which catalogPiModel() renders as an omitted cost rather than
- *   the placeholder (see toCost)
- * @property {Array<{ type?: string, values?: string[] }>|undefined} [reasoning_options]
- * @property {{ npm?: string }|null} [provider] per-model api surface override
- *   (models.dev mirrors the anomalyco fork's providers/<id>/models/*.toml
- *   `[provider] npm = ...`; the package name is the api-shape vocabulary,
- *   docs/d048)
  */
-
-/**
- * A pi-shaped model entry as the full mode publishes it. Only the first
- * three fields are guaranteed: route-served ids with no models.dev equivalent
- * are published minimal (the rest falls back to pi's defaults).
- * @typedef {object} PiAlternativeModel
- * @property {string} id
- * @property {boolean} reasoning
- * @property {string[]} input
- * @property {string} [name]
- * @property {number} [contextWindow]
- * @property {number} [maxTokens]
- * @property {{ input?: number, output?: number, cacheRead?: number, cacheWrite?: number }} [cost]
- * @property {Record<string, string|null>} [thinkingLevelMap]
- * @property {Record<string, unknown>} [compat]
- */
-
-/**
- * Build the pi-shaped model entry for one models.dev model of provider
- * `spec.id`. `id` is the fully-qualified model id to publish; the default
- * keeps the catalog's own id (ClinePass catalog ids are already
- * `cline-pass/<modelId>`; Hyper's are bare — both are published verbatim in
- * direct mode, since pi namespaces them under the provider id itself).
- * Distinct from gen-lib's `piModel` on purpose: that one
- * mirrors a RAW /models entry, this one derives from a full models.dev
- * record incl. thinkingLevelMap/compat (docs/d033).
- * @param {CloudProviderSpec} spec the provider spec row
- * @param {ModelsDevModel} m a models.dev model record
- * @param {string} [id] the id to publish (defaults to the record's own id)
- * @returns {PiAlternativeModel|null} a pi model entry, or null for an
- *   embedding model (pi cannot drive one)
- */
-function catalogPiModel(spec, m, id = m.id) {
-	// Documented name exception (d049): models.dev labels the embedding
-	// endpoints output ["text"] — the gate below trusts that label, so the
-	// family/id check is what refuses them (the visible exception set).
-	if (m.family === "text-embedding" || id.toLowerCase().includes("embedding")) {
-		return null;
-	}
-	// d049 admit-but-trim gate: refuse what the client cannot drive (input
-	// without the drivable core, output beyond text) before any projection.
-	// Unjudgeable dimensions pass — see modalitiesEligible.
-	if (!modalitiesEligible(m.modalities)) {
-		return null;
-	}
-	/** @type {PiAlternativeModel["cost"]} */
-	const cost = toCost(m.cost);
-	/** @type {PiAlternativeModel} */
-	const model = {
-		id,
-		name: m.name ?? id,
-		reasoning: m.reasoning === true,
-		input: toInput(m.modalities?.input),
-		contextWindow: m.limit?.context ?? 128_000,
-		maxTokens: m.limit?.output ?? 16_384,
-	};
-	// A record with no published prices (cost: null, docs/d057) publishes no
-	// cost block: pi falls back to its own defaults, and a committed artifact
-	// never carries invented numbers.
-	if (cost) {
-		model.cost = cost;
-	}
-	if (model.reasoning) {
-		const map = buildThinkingLevelMap(m.reasoning_options);
-		const thinking =
-			map ?? (spec.onOffThinking ? { ...ON_OFF_THINKING_LEVEL_MAP } : null);
-		if (thinking) {
-			model.thinkingLevelMap = thinking;
-		}
-	}
-	const compat = spec.modelCompat?.(m);
-	if (compat) {
-		model.compat = compat;
-	}
-	return model;
-}
-
-/**
- * The record a facts cache's mapper consumes or produces — one generic view
- * over the provider-specific shapes (HyperProviderModel, VerbooFactsRecord):
- * pi-shaped derivation runs through catalogPiModel(), so mappers emit
- * models.dev-shaped records and every catalog default still applies.
- * @typedef {import("./catalog-facts.mjs").ProviderFactsModel} ProviderFactsModel
- */
-
-/**
- * @typedef {import("./catalog-facts.mjs").ProviderFactsModel} ProviderFactsModelRaw
- */
-
-/**
- * Load one full-mode provider's slice of the (once-parsed) models.dev
- * catalog. Catwalk is NOT a fallback here: it carries none of the
- * alternative providers (docs/d028 coverage gap — hyper/cline-pass/inferx
- * are absent).
- *
- * A `catalogOptional` row returns an EMPTY lineup instead of throwing, and its
- * endpoint comes from the fact table rather than a catalog `api`: models.dev
- * does not carry the provider at all, and the vendored catalog is replaced
- * wholesale on every refresh, so a missing row is this row's normal state,
- * not a broken catalog (docs/d032 F1, docs/d057). The fact table is also the
- * base URL its client route is derived from, so the committed and installed
- * URL forms cannot disagree (docs/d047, d070). Its lineup arrives through the facts cache instead —
- * an empty `models` map is what tells emitFull the cache owns the lineup.
- * @param {CatalogDoc} catalog the run's parsed models.dev catalog
- * @param {string} layerDir the run's layer dir (the catalog sits beside it)
- * @param {CloudProviderSpec} spec the provider spec row
- * @returns {Record<string, ModelsDevModel>} the provider's per-model metadata
- */
-function loadProvider(catalog, layerDir, spec) {
-	if (spec.catalogOptional) {
-		return {};
-	}
-	const provider = catalog?.[spec.id];
-	if (!provider?.models) {
-		throw Object.assign(
-			new Error(
-				catalog
-					? "provider not found in the models.dev catalog"
-					: "models.dev catalog unreadable",
-			),
-			{ provider: spec.id, path: join(layerDir, "models.dev.api.json") },
-		);
-	}
-	return provider.models;
-}
-
-/**
- * Rebuild a raw hyper facts (live `/provider`) record as a models.dev-shaped
- * model record, so the enrichment reuses catalogPiModel()'s full derivation
- * (input, costs, effort-enum → thinkingLevelMap/compat). Fields pi models but
- * the live record lacks stay undefined → catalogPiModel()'s defaults; the
- * display name is overridden back to the models.dev one by the enricher
- * (names stay catalog — see the header whitelist note).
- * @param {HyperFactsRecord} l a raw live /provider record
- * @returns {ModelsDevModel} a models.dev-shaped record with live facts
- */
-function hyperFactsRecord(l) {
-	const levels = (l.reasoning_levels ?? []).map((v) => String(v).toLowerCase());
-	return {
-		id: l.id,
-		name: l.name ?? l.id,
-		reasoning: l.can_reason === true,
-		modalities: {
-			input: l.supports_attachments === true ? ["text", "image"] : ["text"],
-		},
-		limit: {
-			context: l.context_window,
-			output: l.default_max_tokens,
-		},
-		// Hyper's /provider prices cached INPUT and cached OUTPUT separately;
-		// models.dev files at most one of them per model — the live values win
-		// (docs-consistent: cached-in → cache_write, cached-out → cache_read).
-		cost: {
-			input: l.cost_per_1m_in ?? 0,
-			output: l.cost_per_1m_out ?? 0,
-			cache_read: l.cost_per_1m_out_cached ?? 0,
-			cache_write: l.cost_per_1m_in_cached ?? 0,
-		},
-		reasoning_options:
-			levels.length > 0 ? [{ type: "effort", values: levels }] : [],
-	};
-}
-
-/**
- * A raw Charm Hyper `/provider` model record — the subset its factsMapper
- * reads. Declared here, next to the mapper, because the record shape is the
- * mapper's input and nothing else in the generator knows it.
- * @typedef {object} HyperFactsRecord
- * @property {string} id
- * @property {string} [name]
- * @property {boolean} [can_reason]
- * @property {string[]} [reasoning_levels]
- * @property {string} [default_reasoning_effort]
- * @property {boolean} [supports_attachments]
- * @property {number} [context_window]
- * @property {number} [default_max_tokens]
- * @property {number} [cost_per_1m_in]
- * @property {number} [cost_per_1m_out]
- * @property {number} [cost_per_1m_in_cached]
- * @property {number} [cost_per_1m_out_cached]
- */
-
-/**
- * A raw verboo `/models` record — its listing is OpenAI-shaped
- * (`{object:"list",data:[…]}`) and RICH in capability fields but silent on
- * money: context_window, a boolean vision flag, and an optional reasoning
- * object carrying the effort enum. `default_effort` has no home in pi's model
- * shape (the thinkingLevelMap is a level → wire-value map, not a default), so
- * it is dropped rather than invented into one.
- * @typedef {object} VerbooFactsRecord
- * @property {string} id
- * @property {number} [context_window]
- * @property {boolean} [vision]
- * @property {{ effort_levels?: string[], default_effort?: string }} [reasoning]
- */
-
-/**
- * Rebuild a raw verboo `/models` record as a models.dev-shaped record (this is
- * the provider's factsMapper, so catalogPiModel() derives everything pi reads
- * from one shape).
- *
- * Two absences are deliberate, not oversights:
- *   - `cost: null` — the listing publishes NO prices, and toCost() would
- *     otherwise fabricate pi's 10/50/1/20 placeholder into a committed
- *     artifact. `null` is the marker for "no published price" (see toCost);
- *     the layer then omits the block rather than asserting a number.
- *   - no `limit.output` — likewise unpublished. catalogPiModel()'s default
- *     (16384) is the conservative cap to request, and inventing
- *     context_window-sized max_tokens against a 1M-context model would send
- *     max_tokens the upstream may reject.
- * @param {VerbooFactsRecord} l a raw live /models record
- * @returns {ModelsDevModel} a models.dev-shaped record with the live facts
- */
-function verbooFactsRecord(l) {
-	const levels = (l.reasoning?.effort_levels ?? []).map((v) =>
-		String(v).toLowerCase(),
-	);
-	return {
-		id: l.id,
-		reasoning: l.reasoning !== undefined,
-		modalities: { input: l.vision === true ? ["text", "image"] : ["text"] },
-		limit: { context: l.context_window },
-		cost: null,
-		reasoning_options:
-			levels.length > 0 ? [{ type: "effort", values: levels }] : [],
-	};
-}
-
-/**
- * The listing's id families this row drops: `infinite:*` is Synthetic's print/mesh
- * routing family, which the OpenAI-compatible surface these layers point at
- * does not serve (docs/d096).
- * @type {readonly string[]}
- */
-const UNSUPPORTED_SYNTHETIC_ID_PREFIXES = Object.freeze(["infinite:"]);
-
-/**
- * Synthetic's listing row as a models.dev-shaped record, so the fleet layer's
- * prices, limits, modalities and effort enums come from the provider that
- * serves the model (docs/d190). Its pricing fields are dollar-prefixed
- * per-token strings ("$0.000002"), the same units the catalog states per
- * million (docs/d033's conversion, spelled out here because this folder may
- * not import a sibling extension's shaper — docs/d113).
- *
- * null for the `infinite:` family: the listing publishes a second routing family the
- * OpenAI-compatible surface this row points at does not serve, so publishing
- * it would put ids in the layer that answer 400 (docs/d096 carries the same
- * filter in the extension).
- * @param {Record<string, any>} l one listing record
- * @returns {ModelsDevModel|null}
- */
-function syntheticFactsRecord(l) {
-	if (
-		typeof l.id === "string" &&
-		UNSUPPORTED_SYNTHETIC_ID_PREFIXES.some((p) => l.id.startsWith(p))
-	) {
-		return null;
-	}
-	const efforts = /** @type {unknown[]} */ (
-		l.reasoning_parameters?.efforts ?? []
-	).map((v) => String(v).toLowerCase());
-	const perMillion = (/** @type {unknown} */ value) => {
-		const raw = typeof value === "string" ? value.trim().replace(/^\$/, "") : value;
-		const n = Number(raw);
-		return Number.isFinite(n) ? Number((n * 1_000_000).toFixed(9)) : 0;
-	};
-	const pricing = l.pricing ?? {};
-	// A tier id says nothing about the model currently behind it, so the name
-	// renders the target — the same display the extension emits (docs/d096).
-	const pointsAt =
-		typeof l.hugging_face_id === "string" && `hf:${l.hugging_face_id}` !== l.id
-			? ` (hf:${l.hugging_face_id})`
-			: "";
-	return {
-		id: l.id,
-		name: `${l.display_name ?? l.id}${pointsAt}`,
-		reasoning: efforts.length > 0,
-		modalities: {
-			input: l.input_modalities ?? ["text"],
-			output: l.output_modalities ?? ["text"],
-		},
-		limit: { context: l.context_length, output: l.max_output_length },
-		cost: {
-			input: perMillion(pricing.prompt),
-			output: perMillion(pricing.completion),
-			cache_read: perMillion(pricing.input_cache_reads),
-			cache_write: perMillion(pricing.input_cache_writes),
-		},
-		reasoning_options:
-			efforts.length > 0 ? [{ type: "effort", values: efforts }] : [],
-	};
-}
-
-/**
- * Enrich pi-shaped models with the provider's facts cache: rebuild every model
- * whose id is in the live records through catalogPiModel() on LIVE data
- * (via the spec's factsMapper), keeping the models.dev display name (see the
- * header whitelist). Models absent from the cache pass through
- * untouched. Live-only records are NOT appended (docs/d063 removed the
- * direct mode that served them): the lineup stays on the catalog bounded by
- * the route's listing. Only the ENRICHING role reaches here — a
- * catalog-less row's cache is consumed as the whole lineup, without a
- * catalog to reconcile against (docs/d057).
- * @param {CloudProviderSpec} spec
- * @param {PiAlternativeModel[]} models the models to enrich
- * @param {ProviderFactsModelRaw[]} facts the records the provider just served
- * @returns {{ enriched: PiAlternativeModel[], untouched: PiAlternativeModel[] }}
- */
-function enrichWithFacts(spec, models, facts) {
-	const { factsMapper } = spec;
-	if (!factsMapper) {
-		return { enriched: [], untouched: [...models] };
-	}
-	const live = new Map(facts.map((l) => [l.id, l]));
-	/** @type {PiAlternativeModel[]} */
-	const enriched = [];
-	/** @type {PiAlternativeModel[]} */
-	const untouched = [];
-	for (const m of models) {
-		const l = live.get(m.id);
-		if (!l) {
-			untouched.push(m);
-			continue;
-		}
-		const mapped = factsMapper(l);
-		if (!mapped) {
-			continue;
-		}
-		const rebuilt = catalogPiModel(spec, { ...mapped, name: m.name }, m.id);
-		if (rebuilt) {
-			enriched.push(rebuilt);
-		}
-	}
-	return { enriched, untouched };
-}
-
-/**
- * The provider's own source AS the lineup (docs/d190): every record it served
- * publishes, bounded by the route's live listing and the published lineup when
- * the row has one. A catalog row the source does not mention never publishes —
- * that carried row IS the remembered lineup — and the catalog keeps the
- * display name for an id it also carries.
- * @param {CloudProviderSpec} spec
- * @param {ProviderFactsModelRaw[]} facts the records the provider just served
- * @param {PiAlternativeModel[]} catalogModels the catalog's pi-shaped rows
- * @param {{ routeIds: Set<string>|null, allow: Set<string>|null }} bounds
- * @returns {PiAlternativeModel[]}
- */
-function factsLineup(spec, facts, catalogModels, { routeIds, allow }) {
-	const { factsMapper } = spec;
-	if (!factsMapper) {
-		logWarn("facts row without a mapper — lineup unusable", {
-			provider: spec.id,
-		});
-		return [];
-	}
-	const catalogNames = new Map(catalogModels.map((m) => [m.id, m.name]));
-	const served = routeIds
-		? facts.filter((l) => routeIds.has(l.id))
-		: facts;
-	return served
-		.filter((l) => !allow || allow.has(l.id))
-		.map((l) => {
-			const record = factsMapper(l);
-			return record === null
-				? null
-				: catalogPiModel(
-						spec,
-						{ ...record, name: catalogNames.get(l.id) ?? record.name },
-						l.id,
-					);
-		})
-		.filter((m) => m !== null);
-}
 
 /**
  * The override's models for one row, from the route's live listing.
@@ -1402,190 +632,6 @@ async function emitOverrideOnly(row, tlsDisabled, catalog, catwalk) {
 }
 
 /**
- * Run the full-mode cascade for one row and write its layer file at the
- * CANONICAL fact-table upstream URL (docs/d070): the layer IS the provider
- * definition, so it is written every run — even with an empty lineup —
- * because an unwritten layer would leave a stale committed DIRECT block in
- * the merge (d063 §3). The probe only bounds the lineup: the endpoint's own
- * listing when it could be authenticated, else the catalog/facts cascade.
- * Full rows are first-class or best-effort (docs/d064), so they always get
- * the probe, and a `catalogOptional` row skips the catalog entirely — its
- * facts cache IS the lineup (docs/d057).
- * @param {ProviderRow} row the provider this stage emits
- * @param {boolean} tlsDisabled the runtime TLS state, from main
- * @param {CatalogDoc} catalog the run's parsed models.dev catalog
- * @param {string} layerDir where the `model-*.json` layers live this run
- * @returns {Promise<void>}
- */
-async function emitFull(row, tlsDisabled, catalog, layerDir) {
-	// These stages only run for a cloud row: the local row carries no spec.
-	const spec = /** @type {CloudProviderSpec} */ (row.spec);
-	const route = await probeRow(row, tlsDisabled);
-	if (!route.usable) {
-		logWarn(
-			"no usable endpoint — lineup degrades to the catalog/facts cascade (docs/d108)",
-			{ provider: spec.id },
-		);
-	}
-	// The endpoint's own listing bounds a facts-sourced lineup when the probe
-	// could authenticate it; empty entries (401/403 without a key) mean the
-	// endpoint answered but says nothing, so nothing is bounded (docs/d033).
-	const routeIds =
-		route.usable && route.entries.length > 0
-			? new Set(route.entries.map((e) => e.id))
-			: null;
-	/**
-	 * The artifact's provider URL (docs/d070 §1): the fact table's real
-	 * upstream, keyed by id — never string-derived from a configured base.
-	 * @type {string}
-	 */
-	const canonicalUrl = row.baseUrl;
-	/**
-	 * The published lineup, when this row has one: it decides WHICH ids
-	 * publish, and the catalog is then only their metadata (docs/d189).
-	 * @type {readonly LineupEntry[]|null}
-	 */
-	const lineup = spec.lineupResolver ? await spec.lineupResolver() : null;
-	/**
-	 * The bound on which catalog ids may publish: a published lineup is the
-	 * whole bound for its row, and a row without one publishes its whole
-	 * catalog slice.
-	 * @type {Set<string>|null}
-	 */
-	const allow = lineup
-		? new Set(lineup.map((entry) => entry.id))
-		: null;
-	const modelsDev = loadProvider(catalog, layerDir, spec);
-	const catalogModels = Object.entries(modelsDev)
-		.filter(
-			([id, m]) =>
-				// A retired catalog entry never publishes (docs/d048).
-				catalogModelLive(m) &&
-				// A lineup-only row takes no catalog records: its published lineup is
-				// the whole contract, so the catalog cannot enrich it (docs/d189).
-				!spec.lineupOnly &&
-				(!spec.modelIdPrefix || id.startsWith(spec.modelIdPrefix)) &&
-				(!allow || allow.has(id)),
-		)
-		.map(([, m]) => m);
-	/** @type {PiAlternativeModel[]} */
-	let models = catalogModels
-		.map((m) => catalogPiModel(spec, m))
-		.filter((m) => m !== null);
-
-	if (lineup) {
-		/**
-		 * The table owns the display name as well: models.dev has published the
-		 * raw id in that field, and a row named after its own id is worse than
-		 * the published label (docs/d189).
-		 * @type {Map<string, string>}
-		 */
-		const publishedNames = new Map(
-			lineup.map((entry) => [entry.id, entry.name]),
-		);
-		for (const model of models) {
-			const name = publishedNames.get(model.id);
-			if (name) {
-				model.name = name;
-			}
-		}
-		/**
-		 * A published id the catalog has no record for still publishes: the
-		 * table is the contract and the catalog only its metadata, so a model
-		 * models.dev has not caught up to lands with the table's display name
-		 * and pi's schema defaults rather than vanishing (docs/d189).
-		 */
-		const published = new Set(models.map((m) => m.id));
-		for (const entry of lineup) {
-			if (published.has(entry.id)) {
-				continue;
-			}
-			const model = catalogPiModel(spec, {
-				id: entry.id,
-				name: entry.name,
-			});
-			if (model) {
-				models.push(model);
-			}
-		}
-	}
-
-	if (spec.facts) {
-		// The fetch addresses the canonical upstream (docs/d108). Its ANSWER is
-		// the whole lineup contract: there is no cache behind it to fall back
-		// to, so a provider that cannot answer offers nothing (docs/d190, d191).
-		const served = await fetchProviderFacts(
-			{ id: row.facts.id, baseUrl: row.baseUrl },
-			spec.facts,
-			row.apiKey,
-			tlsDisabled,
-		);
-		if (!served && spec.lineupFromFacts) {
-			logWarn(
-				"the provider's own source did not answer — the lineup is empty (docs/d190)",
-				{ provider: spec.id },
-			);
-			models = [];
-		} else if (!served) {
-			logWarn("the provider did not answer — using catalog metadata", {
-				provider: spec.id,
-			});
-		} else if (spec.lineupFromFacts || (models.length === 0 && spec.catalogOptional)) {
-			models = factsLineup(spec, served, models, { routeIds, allow });
-			logInfo("lineup taken from the facts source", {
-				provider: spec.id,
-				served: served.length,
-				published: models.length,
-				catalogNamed: models.filter((m) => m.name !== m.id).length,
-				routeBounded: routeIds !== null,
-			});
-		} else {
-			const { enriched, untouched } = enrichWithFacts(spec, models, served);
-			models = [...enriched, ...untouched];
-			logInfo("enriched from the live listing", {
-				provider: spec.id,
-				enriched: enriched.length,
-				catalogOnlyKept: untouched.length,
-			});
-		}
-	}
-
-	if (models.length === 0) {
-		// d063 §3: still written, empty — a stale committed DIRECT block must
-		// never survive a successful regeneration.
-		logWarn("no models resolved — writing an empty lineup", {
-			provider: spec.id,
-		});
-	}
-	const written = writeJsonArtifact(
-		join(layerDir, /** @type {string} */ (spec.file)),
-		{
-			providers: {
-				[spec.id]: {
-					name: /** @type {string} */ (spec.name),
-					baseUrl: canonicalUrl,
-					api: "openai-completions",
-					// pi resolves the key from the env at request time, and every
-					// full row speaks the upstream's bearer form
-					// (openai-completions — there is no non-bearer full row).
-					apiKey: `$${spec.envKey}`,
-					authHeader: true,
-					...(spec.headers ? { headers: spec.headers } : {}),
-					...(spec.compat ? { compat: spec.compat } : {}),
-					models,
-				},
-			},
-		},
-	);
-	logInfo("provider layer written", {
-		provider: spec.id,
-		path: written,
-		baseUrl: canonicalUrl,
-		models: models.length,
-	});
-}
-
-/**
  * Run the override-only rows and return their provider entries. Catwalk is
  * fetched ONCE here, in memory, for the rows that union its view in
  * (docs/d048); it is not a cache a later run reads (docs/d191). The caller
@@ -1649,44 +695,6 @@ function writeOverrideLayer(layerDir, providers) {
 		{ providers },
 	);
 	logInfo("pi-native override layer written", { path: written });
-}
-
-/**
- * Run the full-mode rows, each writing its own layer file.
- * @param {ProviderRow[]} rows the run's full-mode rows
- * @param {CatalogDoc} catalog the run's parsed models.dev catalog
- * @param {string} layerDir where the `model-*.json` layers live this run
- * @param {boolean} tlsDisabled the runtime TLS state, from main
- * @returns {Promise<void>}
- */
-async function generateFullLayers(rows, catalog, layerDir, tlsDisabled) {
-	const results = await Promise.allSettled(
-		rows.map((row) => emitFull(row, tlsDisabled, catalog, layerDir)),
-	);
-	let failed = 0;
-	for (const [i, res] of results.entries()) {
-		const row = rows[i];
-		// results is rows.map()'s settle — the index always names a row; the
-		// guard is the type gate's form, not a reachable state.
-		if (row === undefined) {
-			continue;
-		}
-		if (res.status === "rejected") {
-			failed++;
-			logError("provider spec failed — no layer written", {
-				provider: /** @type {CloudProviderSpec} */ (row.spec).id,
-				error: res.reason,
-			});
-		}
-	}
-	// d063 §4: a rejected row means an omitted provider — and omission is how
-	// a direct URL gets back in (pi's built-in). One bad row fails the whole
-	// cloud stage, and generate.mjs treats this generator's exit as fatal.
-	if (failed) {
-		throw new Error(
-			`${failed} provider spec(s) failed — refusing to merge a partial cloud layer (docs/d063)`,
-		);
-	}
 }
 
 /**
@@ -1895,21 +903,22 @@ async function main() {
 	 * Where the `model-*.json` layers are written — and, in `mergeModels`,
 	 * where they are read from — for THIS run. generate.mjs points
 	 * $PI_LAYER_DIR at its per-run output dir; a manual run lands in the
-	 * module's own dir, which is where the committed layers live.
+	 * module's own dir.
 	 *
 	 * WHY the override exists (docs/d072): the retired d023 scratch staging
 	 * gave every run a private layer dir that was committed back only after a
-	 * fully successful generation — that is the property this preserves. It
-	 * matters twice: `mergeModels` globs the whole dir, and the committed
-	 * layers seed it before this run rewrites any (generate.mjs does that).
+	 * fully successful generation — that is the property this preserves, and
+	 * with the committed layers gone (docs/d278) it is also what keeps one run's
+	 * leftovers from merging into the next: the dir is fresh, so the layers it
+	 * merges are exactly the ones this run wrote.
 	 */
 	const layerDir = env.PI_LAYER_DIR ?? scriptDir;
 	mkdirSync(layerDir, { recursive: true });
 
 	// The catalog THIS RUN fetched, sitting in the run's layer dir beside the
-	// `model-*` layers because that dir IS the run (docs/d191). Absent ⇒
-	// override-only rows still have catwalk; full rows fail their row, exactly
-	// as before.
+	// `model-*` layers because that dir IS the run (docs/d191). Absent ⇒ a row
+	// still has catwalk and the live listing; only the catalog-backed fallback
+	// is lost, exactly as before.
 	const apiJson = join(layerDir, "models.dev.api.json");
 	/** @type {CatalogDoc} */
 	let catalog = null;
@@ -1918,10 +927,10 @@ async function main() {
 			JSON.parse(readFileSync(apiJson, "utf-8"))
 		);
 	} catch (err) {
-		logWarn("models.dev catalog unreadable — full-mode rows cannot load", {
-			path: apiJson,
-			error: err,
-		});
+		logWarn(
+			"models.dev catalog unreadable — every row's lineup degrades to catwalk",
+			{ path: apiJson, error: err },
+		);
 	}
 
 	const tlsDisabled = env.NODE_TLS_REJECT_UNAUTHORIZED === "0";
@@ -1936,7 +945,7 @@ async function main() {
 	// another provider's facts.
 	const cloudProviders = readCloudProviders(cloudProvidersPath);
 	/** @type {ProviderRow[]} */
-	const rows = providerSpecs(cloudProviders, env).map((spec) => {
+	const rows = providerSpecs(cloudProviders).map((spec) => {
 		const facts = providerFacts(cloudProviders, spec.id);
 		return {
 			spec,
@@ -1970,14 +979,7 @@ async function main() {
 	// NOT via runStage: a failed cloud stage must fail the generator — the
 	// merge after it would otherwise install the committed artifact, and an
 	// omitted provider is exactly the direct-routing fallback d063 forbids.
-	const overrideRows = rows.filter(
-		(row) => /** @type {CloudProviderSpec} */ (row.spec).mode !== "full",
-	);
-	const overrides = await generateOverrideLayers(
-		overrideRows,
-		catalog,
-		tlsDisabled,
-	);
+	const overrides = await generateOverrideLayers(rows, catalog, tlsDisabled);
 	writeOverrideLayer(layerDir, overrides);
 	// The opencode-go docs table is a REFERENCE the listing is compared
 	// against (docs/d048); one read per run, and only when the row published.
@@ -1985,14 +987,6 @@ async function main() {
 	if (opencodeGo) {
 		reportOpencodeGoDocsDrift(opencodeGo.models ?? [], docsModelIds(env));
 	}
-	await generateFullLayers(
-		rows.filter(
-			(row) => /** @type {CloudProviderSpec} */ (row.spec).mode === "full",
-		),
-		catalog,
-		layerDir,
-		tlsDisabled,
-	);
 	await runStage("merge-models", () => mergeModels(layerDir, modelsOut));
 	await runStage("default-model", () =>
 		generateDefaultModel(settingsPath, defaultOut),

@@ -9,8 +9,8 @@ documentation lives. The family rules bind it unchanged (docs/d100, docs/d097):
 - **No model data, ever.** `/v1/models` answers keyless with 444 rows on this
   gateway, but that list is the _caller's_ view of it — grants and profiles
   decide which rows appear — so a copy here could only be a downgrade of what pi
-  already resolves (docs/d100). The fleet's lineup is
-  `../coding-agent/models.json`.
+  already resolves (docs/d100). The fleet's lineup is generated per host —
+  `../coding-agent/generate-pi-coding-agent.mjs` is its source (docs/d278).
 - **No credentials, and no assumption that the endpoint is public.** The name
   `ai.coelacanth-barb.ts.net` resolves through MagicDNS inside this tailnet and
   answers `NXDOMAIN` on public DNS; the endpoint authenticates by tailnet
