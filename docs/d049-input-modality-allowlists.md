@@ -32,10 +32,11 @@ admit-but-trim.
 - **`generate-pi-coding-agent.mjs`** composes the gate **first** at every
   record-backed eligibility site — `catalogModelIds`' catalog slice,
   `emitMinimalCatalogOverride`'s catalog slice, `listingModels` on the typed
-  input surface — and inside `catalogPiModel`, the full-mode choke. What
-  stays in `PEER_MODEL_FILTERS` are the annotated exceptions and access
-  scopes: google's `/embedding/` and `catalogPiModel`'s embedding
-  family/id check (the documented name exception above), mistral's
+  input surface — and, while they existed, inside `catalogPiModel`, the
+  full-mode choke. What stays in `PEER_MODEL_FILTERS` are the annotated
+  exceptions and access scopes: google's `/embedding/` and the embedding
+  family/id check `catalogPiModel` used to carry (the documented name
+  exception above), mistral's
   `/embed|tts/` (kept as the reviewed exception set), openrouter's `:free`
   (access, runs after the gate). Google keeps its full modality predicate
   so the filter stays correct when called without the gate composition.

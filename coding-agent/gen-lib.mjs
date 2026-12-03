@@ -220,9 +220,10 @@ export function toInput(modalities) {
 }
 
 /**
- * THE "complete or absent" cost rule for pi model entries, shared by BOTH
- * price sources (llama-swap metadata through piModel, models.dev records
- * through toCost): pi's ModelCost schema
+ * THE "complete or absent" cost rule for pi model entries, applied by the
+ * price source that remains (llama-swap metadata through piModel; the
+ * models.dev path `toCost` served left with the full rows, docs/d239): pi's
+ * ModelCost schema
  * (https://pi.dev/schemas/models.schema.json) makes `cost` OPTIONAL but, the
  * moment it appears, requires all four price fields — so an empty or partial
  * block is a models.json pi refuses to load (the whole file is dropped, local
@@ -388,7 +389,7 @@ export function piModel(entry) {
 	 * and a 3+ element input array fails the strict models.json schema
 	 * (const anyOf ["text","image"]) the moment the file is re-read by
 	 * cline/other strict consumers — the shared toInput does that filtering
-	 * (d049's one projection; catalogPiModel reads through it too).
+	 * (d049's one projection).
 	 */
 	const input = toInput(
 		meta?.input ??

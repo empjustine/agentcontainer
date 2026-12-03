@@ -79,10 +79,11 @@ second candidate, so a later move costs the reference, not the read.
    by the shared `toInput`, d049), and `cost.text` → the four prices plus
    `cost.tiers` for each `when.context.gt` override. The block stays
    complete-or-absent (d057): an unpriced model publishes no `cost`.
-3. **Retired catalog entries never publish.** Where models.dev is the lineup
-   source (`nvidia`'s superficial slice and every full-mode row), `status
-   === "deprecated"` is filtered out (`catalogModelLive`); `beta` and
-   `alpha` are availability stages of live models and stay.
+3. **Retired catalog entries never publish.** Everywhere the catalog is read
+   (`nvidia`'s superficial slice, the mixed-surface rows' fallback, and the
+   full-mode rows while they existed), `status === "deprecated"` is filtered
+   out (`catalogModelLive`); `beta` and `alpha` are availability stages of live
+   models and stay.
 4. **A docs source carries candidate paths.** `readMirrorFile` takes an
    ordered path list, so the moved document degrades to "no reference" — one
    warning — instead of losing the read.
