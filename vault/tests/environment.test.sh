@@ -105,6 +105,22 @@ case "$(cat "$tmp/argv4" 2>/dev/null || echo)" in
 	*) check "INFISICAL_ENV picks the vault env" no yes ;;
 esac
 
+# --- 4b. INFISICAL_SECRET_PATH moves the fetch folder ---------------------
+INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv6" INFISICAL_SECRET_PATH=/custom \
+	sh "$UNIT/environment.sh" "$tmp/target.sh" >/dev/null 2>&1 || true
+case "$(cat "$tmp/argv6" 2>/dev/null || echo)" in
+	*"--path=/custom"*) check "INFISICAL_SECRET_PATH moves the fetch folder" yes yes ;;
+	*) check "INFISICAL_SECRET_PATH moves the fetch folder" no yes ;;
+esac
+
+# --- 4c. an empty INFISICAL_SECRET_PATH counts as unset -------------------
+INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv7" INFISICAL_SECRET_PATH= \
+	sh "$UNIT/environment.sh" "$tmp/target.sh" >/dev/null 2>&1 || true
+case "$(cat "$tmp/argv7" 2>/dev/null || echo)" in
+	*"--path=/inference"*) check "an empty INFISICAL_SECRET_PATH is unset" yes yes ;;
+	*) check "an empty INFISICAL_SECRET_PATH is unset" no yes ;;
+esac
+
 # --- 5. the target's status is the chain's --------------------------------
 set +e
 INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv5" \
