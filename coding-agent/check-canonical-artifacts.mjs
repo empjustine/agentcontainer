@@ -2,7 +2,7 @@
  * @fileoverview check-canonical-artifacts.mjs — the URL-form verifier for an
  * installed artifact: every provider URL must be the fact-table upstream for
  * its provider id (docs/d070), never a client route. The unit commits no
- * artifact to run it over (docs/d282), so its subject is the file an operator
+ * artifact to run it over (docs/d278), so its subject is the file an operator
  * or a test points at by path.
  *
  * WHY one direction is enough: the reverse proxy that made "installed form

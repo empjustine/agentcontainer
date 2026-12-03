@@ -19,7 +19,7 @@ endpoint without a credential, the vendor's documentation table, and the reason
 no provider extension registers from here. It owns neither the gateway's own
 configuration (the operator's Aperture config), nor the fleet's model lineup
 (generated per host by `../coding-agent/generate-pi-coding-agent.mjs`,
-docs/d282), nor the install of the MCP entry in a client
+docs/d278), nor the install of the MCP entry in a client
 (`../coding-agent/mcp.json`).
 
 ## What a keyless probe measures

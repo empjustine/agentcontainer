@@ -75,7 +75,7 @@ removed for pi, for the same reasons:
 3. **The committed `opencode.jsonc` stays, with a changed job.** It is no
    longer the runtime input `run.sh` copies; it is the reviewed git diff —
    so unlike pi's committed snapshot it refreshes on EVERY host that runs the
-   stage, Termux included. _Superseded by d282:_ there is no committed
+   stage, Termux included. _Superseded by d278:_ there is no committed
    `opencode.jsonc` any more, so the contrast this step drew is moot — the
    host's install is the only copy either way.
    There is deliberately **no SKIP_GEN install path** for opencode (pi's

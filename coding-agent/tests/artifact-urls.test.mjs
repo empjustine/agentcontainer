@@ -6,7 +6,7 @@
  *
  * The subject is a file an operator points at (`node
  * check-canonical-artifacts.mjs <file>`), not a committed artifact: the unit
- * ships none (docs/d282), so the fixtures below are the whole regression set
+ * ships none (docs/d278), so the fixtures below are the whole regression set
  * and each one names the shape it stands for.
  *
  * Run: node --test   (discovers tests/*.test.mjs from the repo root)

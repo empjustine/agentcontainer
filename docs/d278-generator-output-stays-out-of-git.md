@@ -1,15 +1,15 @@
 ---
-id: d282
+id: d278
 type: module-design
 status: active
-title: "d282 — a generator's output stays out of git: coding-agent ships no committed layer, models.json or opencode overlay"
+title: "d278 — a generator's output stays out of git: coding-agent ships no committed layer, models.json or opencode overlay"
 parent: coding-agent
 depends-on: [coding-agent]
 references: [d050, d065, d070, d072, d108, d190, d191, d227, d228, d254, d273]
 tags: ["generators", "artifacts", "git", "review", "opencode", "models.json"]
 ---
 
-# d282 — a generator's output stays out of git
+# d278 — a generator's output stays out of git
 
 ## Status
 

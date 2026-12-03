@@ -27,7 +27,7 @@
  *   from, and generate.mjs points it at its per-run output dir before
  *   installing to the host config dir (the sandbox's mount source, docs/d065).
  *   There is no default path on purpose — a default beside these sources would
- *   recreate the committed `opencode.jsonc` that docs/d282 retired. Nothing
+ *   recreate the committed `opencode.jsonc` that docs/d278 retired. Nothing
  *   reads the previous state back through out (docs/d190 retired the d064
  *   local stale-preserve), so a fresh output dir is enough.
  */
