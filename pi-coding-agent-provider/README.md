@@ -128,11 +128,11 @@ What to reach for instead, in the provider's own order:
   model's pool call shows a flex endpoint **and** the input/output comparison
   favours it.
 
-**Where the file is.** `models.json` in pi's agent directory. Inside a
-containerized agent dir that file is a **generator artifact** — installed from
-the committed `coding-agent/models.json` and rebuilt by `generate.sh`
-(docs/d054) — so a fleet-durable entry belongs in a `coding-agent/model-*.json`
-layer, never in a hand edit to the installed copy.
+**Where the file is.** `models.json` in pi's agent directory. That file is
+host state the generator writes per run and installs (docs/d278) — a hand
+edit to the installed copy is lost on the next regeneration, so a durable
+entry belongs in the generator's source (the fact table and its shapers) or
+in this folder's code, never in the installed file.
 
 **Verified** against `pi-coding-agent@1.6.1`: the entry above put
 `service_tier: "flex"` in the captured body of an `openai-completions`

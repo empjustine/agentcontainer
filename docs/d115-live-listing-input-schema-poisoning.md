@@ -98,11 +98,12 @@ raw `input_modalities`) now yields **0 schema-invalid outputs**.
 
 ## Operational note
 
-- The WSL2 box's already-generated `~/.pi/agent/models.json` (and the
-  committed snapshot it wrote back to that host) still carry the invalid
-  arrays for that one run — **re-run `./generate.sh` (via
-  `./vault/environment.sh ./generate.sh`) with the fixed generator**; the
-  next generation emits only `["text"]`/`["text","image"]`.
+- Historical at write time: the WSL2 box's already-generated
+  `~/.pi/agent/models.json` carried the invalid arrays for that one run —
+  re-running the generator (`./npm-run.sh coding-agent generate` today) with
+  the fixed generator emitted only `["text"]`/`["text","image"]`. The
+  committed snapshot and `./generate.sh` spellings are as this record wrote
+  them (d113 removed the root shim, d278 the committed snapshot).
 - The `uploads/logs.txt` file is the WSL2 run's structured log — it pins
   the `models.json installed ... providers 7` + `committed snapshot
   refreshed` lines.

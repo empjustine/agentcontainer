@@ -13,6 +13,15 @@ tags: [coding-agent, credentials, tombstone, documentation]
 
 **Status:** standing rule — `auth.json` staging does not exist in this tree.
 
+> **Amendment (post-simplification audit).** The staging invariant below has
+> expired twice over, and the tombstone stands: there is no staging step left
+> to subvert — the launcher mounts the harness dirs at their own paths
+> (d216), generation installs its output per run and commits nothing back
+> (d278), and nothing reads a credentials file on those mounts any more
+> (d227's amendment retired the `auth.json` abort). The rule this record
+> owns — no staged credentials file, ever; the vault chain is the only
+> acquisition path — is unchanged.
+
 Long after the tree stopped having one, several live docs and two decision
 records still described a staged `auth.json` (pi's credentials file, copied by
 `coding-agent/run.sh`). The file was never committed, never tracked, and

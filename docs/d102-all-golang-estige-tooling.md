@@ -90,11 +90,9 @@ docs/d082 split-time question, same as the workload API itself.
   toolchain building it needs. `estige/CI.md`'s drift gate is go-only
   (`cd estige && go run . generate` + `git diff --exit-code estige/`).
 - The unit's remaining node@24 surface shrinks to the root builder the shim
-  runs and the canonicity guard (`coding-agent/tests/committed-manifests.test.mjs`
-  since docs/d113; docs/d050's canonicalizer still
-  governs the node generators — the Go generator implements the same
-  ordering natively). The per-change CI-critical path is plain
-  `go build` + `go test ./...`.
+  runs; docs/d050's canonicalizer still governs the node generators (the Go
+  generator implements the same ordering natively). The per-change
+  CI-critical path is plain `go build` + `go test ./...`.
 - One fact table, two readers: a projection copy of the provider facts can
   no longer drift from the deployed allowlist, and `LIB_DIR` remains the
   unit's single injected directory — its generation-related content is now

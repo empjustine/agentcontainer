@@ -111,12 +111,13 @@ So there is no llama-swap here at all: the host serves the tunnel only, via a
 ### wsl2 (nonfree-world, funnel-only usage)
 
 No fixed hostname (dynamic). Kernel: `6.18.33.2-microsoft-standard-WSL2`. WSL2 under rootful docker with **no direct cloud access**, so the coding agent
-only ever talks through the funnel. `coding-agent/` covers this via static
-config (no Infisical-backed generation; a static pi `settings.json` +
-`models.json`/`opencode.jsonc` that override the built-in providers with
-their canonical fact-table upstreams, written verbatim — docs/d070/d108 — and
-cloud providers carry their own key env references, which pi resolves from the
-env at request time).
+only ever talks through the funnel. `coding-agent/` covers this the way it
+covers every host: the per-run generator installs pi's `models.json` and the
+opencode overlay into the host dirs (docs/d278), a static pi `settings.json`
+carries the operator default (docs/d036), and the `pi-*-provider` extensions
+register the cloud providers at their canonical fact-table upstreams
+(docs/d070/d108) with key env references pi resolves from the env at request
+time.
 
 - **Environment** — `TLALOCAYOTL_API_KEY` (the local farm row's own key) and
   the per-provider keys (`OPENROUTER_API_KEY`, `OPENCODE_API_KEY`,

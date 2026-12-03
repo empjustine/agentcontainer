@@ -23,6 +23,18 @@ tags:
 
 # d100 — the pi provider extension family
 
+> **Amendment (post-simplification audit).** The watchdog half of this record
+> is retired: d235 replaces the pi-native provider folders (pi-mistral,
+> pi-opencode, the planned pi-openrouter) with ONE base-URL-only extension,
+> `pi-coding-agent-provider`, covering no model data — the pi-mistral /
+> pi-opencode / pi-llama-swap plans below died with the watchdogs, and
+> d235 is where the native-provider rule lives now. What stands is the
+> catalog-carrying rule: a provider pi does not build in ships its own
+> extension that reads the vendor's live listing (d191's per-run shape),
+> which is the `pi-*-provider` family this tree actually carries. Readers of
+> the family start at d235 for the native providers and d239 for the
+> generator/extension parity table.
+
 ## Problem
 
 Three extension folders existed (pi-synthetic-provider, pi-cline-pass-provider, pi-opencode-go)

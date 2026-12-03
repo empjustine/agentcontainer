@@ -76,8 +76,9 @@ Notes:
   command is the image's default bash (docs/d216, docs/d067).
 - **Init seeding**: the launcher seeds nothing per run for pi or OpenCode anymore —
   the generator installs pi's config into `$HOME/.pi/agent` (docs/d054) and
-  opencode's `opencode.json` into the host config dir, refreshing the
-  committed `coding-agent/opencode.jsonc` alongside (docs/d065). Launch
+  opencode's `opencode.json` into the host config dir (`$OPENCODE_CONFIG_DIR`) —
+  the committed `coding-agent/opencode.jsonc` it used to refresh alongside is
+  retired (docs/d278; d065's mount contract stands). Launch
   tolerates partial config from both: a missing opencode overlay is warned
   about, and a missing or hand-edited pi artifact is not even read — the
   artifact gate and its exit 94 retired (docs/d227). A populated

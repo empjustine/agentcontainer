@@ -268,7 +268,7 @@ anonymous `chunked`.
 - **Gain 2 — boredom as camouflage.** The surface reads as a live-feed
   subscription on a legitimate LE-certified `*.ts.net` endpoint — the 404
   policy's "nothing distinctive" extended to the streaming direction
-  (llm-reverse-proxy/DESIGN.md).
+  (estige/DESIGN.md).
 - **Gain 3 — a standardized resume contract.** `id:`/`Last-Event-ID` is SSE's
   built-in reconnect semantics; mapping `trace-id` → stream, `span-id` →
   event id gives the h1.1-POST tunnel's stateful continuation for free, with bearer re-auth

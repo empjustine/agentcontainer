@@ -24,6 +24,17 @@ retired: pi's sessions are `<agentDir>/sessions`, inside the host agent-dir
 mount, and `PI_CODING_AGENT_SESSION_DIR` is no longer exported. The agent-dir
 mount and the `auth.json` gate stand; the config/session split does not.
 
+**Superseded in part by docs/d227's amendment.** The `auth.json` abort
+(decision 3, exit 93) is retired: these mounts make the file readable either
+way and the launch forwards the keys it holds, so the refusal only refused a
+host whose harness had logged in. Nothing reads `auth.json` now (d216's
+amendment); the Cline/ThinkRail credential warnings stand as the launcher's
+whole answer to a credential file on these mounts. The generate-time
+spellings below (`/opt/coding-agent/generate.sh`, `run.sh` stages) are as
+this record wrote them: the launcher is `run.mjs`, the harness dirs are
+mounted at their own paths (d216), and generation installs to the host dir
+per run (d278).
+
 ## Problem
 
 pi state was staged per run into `~/workspace/$container_name/pi/agent`: a

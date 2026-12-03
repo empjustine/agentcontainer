@@ -1,7 +1,7 @@
 ---
 id: d170
 type: module-design
-status: draft
+status: done
 title: "d170 — llm-local-inference static pass: the audit and the first-pass removals"
 parent: llm-local-inference
 depends-on: [d018, d029, d041, d053, d055, d138]
@@ -59,6 +59,15 @@ because the repos are not cached on any audited host:
 cached host (their manifests carry the 1M native limit; the raise is
 capped at 256k regardless). The committed `10-local` layer does not yet
 reflect the new ids/rules — it regenerates on the serving host.
+
+> **Closed (post-simplification audit).** The pass this record ordered has
+> landed past its own narration: the config surfaces are numbered and the
+> generator reworked (d254), the fetch fold is `10-fetch-hf-manifests.py`,
+> the staleness owner is `refresh-llm-local-inference-manifest.md` under
+> d122's gate, and the committed-layer sentences above (a committed
+> `10-local`, the coding-agent `models.json`/`opencode.jsonc` id-strip) are
+> history — d278 retired the committed artifacts. The record stays as the
+> audit of why the static pass removed what it removed.
 
 **Decision 8 is reversed: the unit carries no `pyproject.toml`.** uv
 materializes a project's environment at `<project>/.venv`, so the first tool
