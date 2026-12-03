@@ -5,7 +5,7 @@ status: active
 title: "d050 — deterministic (canonical) generated artifacts: stable ordering for manifests and caches"
 parent: coding-agent
 depends-on: [coding-agent, workload-api]
-references: [d023, d024, d033, d037, d040, d041, d048, d278]
+references: [d023, d024, d033, d037, d040, d041, d048, d282]
 tags: ["generators", "artifacts", "canonical-json", "determinism", "models.json"]
 ---
 
@@ -14,7 +14,7 @@ tags: ["generators", "artifacts", "canonical-json", "determinism", "models.json"
 ## Status
 
 Implemented 2026-09-23; the decisions are recorded below. The half that assumed
-the artifacts are **committed** is superseded by d278: the canonicalizer and
+the artifacts are **committed** is superseded by d282: the canonicalizer and
 `writeJsonArtifact` are unchanged, and there is no committed manifest left to
 guard the ordering of. The review-noise argument below therefore stands as the
 record of why ordering was fixed, not as a live claim about a git diff.

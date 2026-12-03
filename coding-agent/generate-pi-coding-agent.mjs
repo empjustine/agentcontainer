@@ -27,7 +27,7 @@
  * layer dir in **lexical filename order** — the zero-padded lexorank (`010`,
  * `012`) makes filename sort equal merge order. The files
  * below are this run's intermediate, not the unit's committed content
- * (docs/d278) — the names stay because they are the merge order:
+ * (docs/d282) — the names stay because they are the merge order:
  *
  * ```text
  * model-010-local-default.json
@@ -908,7 +908,7 @@ async function main() {
 	 * WHY the override exists (docs/d072): the retired d023 scratch staging
 	 * gave every run a private layer dir that was committed back only after a
 	 * fully successful generation — that is the property this preserves, and
-	 * with the committed layers gone (docs/d278) it is also what keeps one run's
+	 * with the committed layers gone (docs/d282) it is also what keeps one run's
 	 * leftovers from merging into the next: the dir is fresh, so the layers it
 	 * merges are exactly the ones this run wrote.
 	 */

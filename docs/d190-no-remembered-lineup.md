@@ -100,7 +100,7 @@ and it retires d064's stale-preserve in both of its forms:
 
 What stays is the generated artifact itself: the layers and `models.json` are
 a record of what the run saw, never an input to the next one. _Amended by
-d278:_ the artifact is no longer committed, so the review surface this step
+d282:_ the artifact is no longer committed, so the review surface this step
 named has moved to the fact table and the generator; the rule it states — a
 regeneration reads its live sources and nothing it wrote last time — is what
 the retirement made structural.

@@ -11,7 +11,7 @@
 //   - the vendored models.dev catalog, the VRAM-fit data file and the HF
 //     manifests are fetched/derived data, not hand-maintained source.
 //   - no generated artifact is excluded any more: no unit commits one
-//     (docs/d278 retired coding-agent's model layers, models.json and
+//     (docs/d282 retired coding-agent's model layers, models.json and
 //     opencode.jsonc), so a `coding-agent/models.json` these globs once named
 //     would now be a hand-written file that the gate SHOULD see.
 {

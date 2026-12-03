@@ -51,7 +51,7 @@ includes it. A gate that fails on an absent secret teaches people to ignore it.
 when upstream is unreachable — the tailnet API, an auth-gated listing, the
 opencode docs mirror — so byte-equality against a previous run's output is a
 property of the host, not of the data. (There is no committed copy to compare
-against at all since d278.) A check that fails on every box without
+against at all since d282.) A check that fails on every box without
 a tailnet is not a freshness check. Its offline guarantees stay in
 `./check-types.sh` and `coding-agent/tests/`, and a _refresh_ stays a deliberate
 maintainer act.

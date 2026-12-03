@@ -273,7 +273,7 @@ function installModels(modelsText, agentDir) {
 /**
  * Install opencode's config into the host config dir — the sandbox's mount
  * source (docs/d065) — and nowhere else. The unit ships no snapshot of it
- * (docs/d278): the file this run generated IS the overlay, so a copy beside the
+ * (docs/d282): the file this run generated IS the overlay, so a copy beside the
  * sources could only be a stale second opinion about what the host mounts.
  * @param {string} generated the generator's output file
  * @param {string} hostDir opencode's config dir on this host
@@ -475,7 +475,7 @@ async function main() {
 		// mounts rw into the sandbox). Nothing is read back as a seed — the
 		// generator builds every row from the fact table (docs/d190 retired the
 		// d064 local stale-preserve), and the unit keeps no copy of the overlay
-		// (docs/d278). Termux skips the stage entirely (pi-only path) unless
+		// (docs/d282). Termux skips the stage entirely (pi-only path) unless
 		// OPENCODE_CONFIG_DIR is set.
 		const ocHostDir =
 			env.OPENCODE_CONFIG_DIR ??
