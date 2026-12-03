@@ -109,12 +109,13 @@ generation needs the key like every other key-gated row.
   mappers.
 - `coding-agent/generate.mjs` no longer discovers anything by a naming rule:
   there are no cache files to discover (docs/d191).
-- the canonicity guard (`coding-agent/tests/committed-manifests.test.mjs`, d113) covers
-  `model-018-cloud-verboo.json` like
-  every other committed layer.
 - `refresh-models-dev.mjs`'s `REQUIRED_PROVIDERS` deliberately does NOT list
   catalog-less providers: it validates what the generators read from the
   catalog.
+- The canonicity guard bullet that used to sit here named
+  `tests/committed-manifests.test.mjs` and a committed verboo layer; both
+  retired with the committed artifacts (d278), and the verboo row is emitted
+  by `pi-verboo-provider` alone (d239).
 - The rest of the provider checklist is unchanged from d032: fact-table row
   (proxy route, zero proxy code), `coding-agent/run.sh`'s key allowlist (the
   silent one), layer numbering + header/table/doc sync, committed manifests.

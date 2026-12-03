@@ -31,6 +31,14 @@ references:
 **Date:** 2026-09-16
 **Owner:** pi-coding-agent fleet
 
+> **Amendment.** The `llm-reverse-proxy` exemption below is closed: the unit
+> is estige, it no longer serves HTTP traffic whose logs would read like an
+> httpd access log, and it writes structured journald entries with
+> `PRIORITY`/`SEVERITY_NUMBER` fields (d155) plus the logfmt access line
+> (d269). Every unit in the tree now logs structured records, each through
+> its own sink — `lib/log.*` for the node/python units, the journald
+> protocol for estige.
+
 ## Summary
 
 Four principles governing logging and error construction across the entire

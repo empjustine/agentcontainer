@@ -1,13 +1,21 @@
 ---
 id: d029
 type: module-design
-status: active
+status: deprecated
 title: "d029 — the in-container `launch-gguf.sh` path: complexity audit and options"
 parent: llm-local-inference
 references: [d018, d025, termux-build-audit]
 ---
 
 # d029 — the in-container `launch-gguf.sh` path: complexity audit and options
+
+> **Deprecated.** The script this record audits is retired: generation bakes
+> the snapshot paths into `config.d/*.yaml` and `80-generate-config.mjs`
+> removes any stale `launch-gguf.sh` it finds — no shell lives in `config.d/`
+> any more (`llm-local-inference/DESIGN.md`, which owns the current mechanism;
+> the config surfaces are d254's). Option B's law — bake paths at generation
+> time — is restated there and in `docs/architecture.md`; the complexity
+> findings below describe a script that no longer exists.
 
 ## Status
 

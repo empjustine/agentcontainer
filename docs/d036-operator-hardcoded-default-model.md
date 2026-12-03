@@ -13,6 +13,15 @@ depends-on: [coding-agent]
 **Status:** implemented (supersedes the _selection_ mechanism of d035; d035's
 provider facts remain valid)
 
+> **Amendment (post-simplification audit).** The `generate-default-model.mjs`
+> file below is gone; the settings overlay that returns the operator's
+> hardcoded `defaultProvider`/`defaultModel` lives in
+> `generate-pi-coding-agent.mjs`, and `coding-agent/settings.json` is still
+> the one source (verified in code). The `generate.sh` / `run.sh` spellings
+> are as this record wrote them: the entry points are `./npm-run.sh
+> coding-agent generate` and `run.mjs` (d138), and `run.mjs` stages nothing —
+> the agent dir is mounted (d216).
+
 ## Problem
 
 The dynamic picker (`generate-default-model.mjs`, d035) reads the generated

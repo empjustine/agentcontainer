@@ -22,6 +22,16 @@ ladder was deleted' records why the ladder went. The seam into
 `coding-agent/generate-pi-coding-agent.mjs` is still deliberately open (see
 'Not decided here — the open seam').
 
+> **Amendment (post-simplification audit).** Two things below have moved on:
+> the open seam closed when the generator stopped emitting synthetic —
+> `model-019` and the whole row are gone, and this extension is the one
+> source the provider has (d78c6bb, d239's Status). And the `generate.mjs` /
+> `generate.sh` entries and the `--check` gate below are gone: a `pi-*`
+> package's entrypoint table is its `package.json` (d118) and its listing is
+> fetched at request time (d191), so nothing here regenerates an artifact.
+> The one-fetch rule and the failure-throws rule stand, now enforced by the
+> extension's own request path.
+
 ## Problem
 
 `docs/d092` promoted synthetic to a first-class fleet provider: a

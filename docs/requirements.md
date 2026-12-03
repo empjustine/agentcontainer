@@ -49,8 +49,9 @@ left answering nothing that generation asks (docs/d072).
   tsnet `tailscale serve` hostname (FR-S3). Port 8080 belongs to estige's
   tunnel, which fronts nothing else (docs/d108).
 - **Usage** — `coding-agent/` (see `coding-agent`): the pi coding-agent's
-  container image, generated `models.json`/`opencode.jsonc` layers, static
-  settings, and credential handling.
+  container image, the per-run generated `models.json` and opencode overlay
+  installed to the host dirs (never committed — docs/d278), static settings,
+  and credential handling.
 - **Per-unit infrastructure** — each folder's own `lib/` (see `workload-api`):
   backend-agnostic workload runner, structured logging, the provider/model
   fact tables, pruned to what that folder serves (docs/d113).

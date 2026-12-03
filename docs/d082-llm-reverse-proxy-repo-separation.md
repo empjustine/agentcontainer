@@ -12,6 +12,16 @@ references: [d015, d027, d114, d031, d032, d038, d047, d070, d073, d077, d078, d
 
 The logic-only boundary landed with this record; the git split is deferred.
 
+> **Amendment (post-simplification audit).** The split is still deferred, but
+> the travel set below is not what would travel today: the POSIX launchers,
+> `generate.sh`/`generate.mjs`, `vpn-exit.sh`/`vpn-relay.sh` and the
+> shell+jq workload library are deleted (d101 renamed the unit, d102 made
+> the tooling all-Go, d108 deleted the router, d120 ships the binary as
+> deb/rpm packages with its own `packaging/` tree). A split of the current
+> unit travels `estige/**` plus its docs and packaging inputs; `LIB_DIR` is
+> gone, so the injectable-boundary phase needs no counterpart. The §4
+> mechanics below are the checklist as this record wrote it.
+
 ## Decision
 
 `./llm-reverse-proxy/` separates into its own git repository — in two

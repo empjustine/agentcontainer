@@ -13,6 +13,13 @@ tags: [providers, support-tiers, generators, reverse-proxy, policy]
 
 **Status:** implemented
 
+> **Amendment (post-simplification audit).** The serving-side bullet below is
+> history: the tunnel-only edge (d108) deleted the allowlist reverse proxy,
+> so nothing serves providers at request time any more. The tiers bind the
+> GENERATION-time surfaces only — the per-run generator (d278) and the
+> `pi-*-provider` extensions (d100, d235, d239) — and a tier's liveness
+> probes are the generators' route probes, not a serving-side feature.
+
 ## Problem
 
 Ten providers sit in the fleet fact table and every one of them is treated

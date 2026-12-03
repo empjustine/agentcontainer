@@ -69,7 +69,8 @@ Three separate seams had accumulated in the runner:
 session stage, the other harness state dirs, and `lib/log.sh` for the launch
 chain's logger. The `/opt/coding-agent` tree and the `/opt/lib` module list
 are removed. An in-container session works against the host-generated config;
-regeneration is host-side (`./generate.sh` / the root `./generate.sh`). The
+regeneration is host-side (`./npm-run.sh coding-agent generate` — d138's
+trampolines, d278's per-run install). The
 docs/d041 "no retry loop" message stays: a missing installed artifact is a
 loud failure pointing at the generator, never an implicit regeneration. The
 `PEER_BASE_URL` / `PEERS_ONLY` forwards are removed with the generator — pi

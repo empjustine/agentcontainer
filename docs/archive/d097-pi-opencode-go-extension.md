@@ -1,7 +1,7 @@
 ---
 id: d097
 type: module-design
-status: active
+status: deprecated
 title: "d097 — the pi-opencode-go extension: for a provider pi builds in, the extension is a catalog freshness watchdog, not a catalog"
 parent: coding-agent
 depends-on: [d048, d070, d074, d096]
@@ -10,6 +10,14 @@ tags: ["providers", "pi", "extensions", "coding-agent", "opencode"]
 ---
 
 # d097 — the pi-opencode-go extension
+
+> **Deprecated.** The watchdog extension this record decides for is retired:
+> d235 replaces the pi-native provider folders with one base-URL-only
+> extension (`pi-coding-agent-provider`) that covers no model data, and names
+> this record its history. The folder went pi-opencode-go → `pi-opencode`
+> (d100's unification amendment) → out of the tree. d235 owns the current
+> rule; the watchdog rationale below is why the fetch machinery existed and
+> why retiring it was cheap.
 
 ## Problem
 

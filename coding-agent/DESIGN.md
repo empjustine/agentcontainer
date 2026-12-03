@@ -280,7 +280,9 @@ arrives as a value from the entry point, and every listing is fetched per run
 sibling.
 
 Nothing copies this tree anywhere at generate time (docs/d072): the generators
-run from their own dir, output goes to the per-run `RUN_DIR` dir, and the
-commit-backs to `model-*.json` / `opencode.jsonc` are the only writes that
-touch the source tree — warn-only when it is read-only (docs/d056 removed the
-container mounts, so the tree a generate runs from is a host checkout).
+run from their own dir, output goes to the per-run `RUN_DIR` dir and is
+removed with it, and the only write outside that dir is the opencode overlay
+installed to `$OPENCODE_CONFIG_DIR` (docs/d278 retired the committed
+`model-*.json` / `models.json` / `opencode.jsonc` and the commit-backs with
+them; docs/d056 removed the container mounts, so the tree a generate runs
+from is a host checkout).

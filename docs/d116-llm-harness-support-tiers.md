@@ -15,6 +15,14 @@ tags: [harnesses, support-tiers, generators, policy]
 
 Policy; enforced at each generator/client change that touches a tiered surface.
 
+> **Amendment (post-simplification audit).** Two premises of the tier table
+> below moved: the serving side is gone (d108 deleted the allowlist reverse
+> proxy, so the superficial tier has no proxy-level surface — it has no
+> surface), and the committed surfaces are gone (d278: the generator emits
+> per run into the host dirs, and d78c6bb moved four of the five full rows
+> to their extensions, d239). A tier's "generated surface" is the per-run
+> install plus the extension set; the contracts below bind at that level.
+
 ## Problem
 
 The fleet's generated client surfaces serve four harness products, and no

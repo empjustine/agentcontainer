@@ -102,11 +102,9 @@ decides — read it as a tier request, not as the flex lineup:
   standard rate for a request that asked for the cheaper tier. Both suffix rules
   stay here, in `merge.mjs`.
 
-**Where the file is.** pi's agent directory. In a containerized agent dir that
-file is a **generator artifact**, installed from the committed
-`coding-agent/models.json` and rebuilt by `generate.sh` (docs/d054) — a durable
-entry belongs in a `coding-agent/model-*.json` layer, not in a hand edit to the
-installed copy.
+**Where the file is.** pi's agent directory. That file is host state the
+generator writes per run and installs (docs/d278) — a durable entry belongs
+in this folder's `merge.mjs`, not in a hand edit to the installed copy.
 
 **Verified** against `pi-coding-agent@1.6.1`: a `modelOverrides` entry reached a
 model registered by an extension and merged into its existing `samplingParams`
