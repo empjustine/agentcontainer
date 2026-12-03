@@ -52,13 +52,14 @@ flag is always passed, so this unit's parameter is the one that decides.
 
 One folder answers every consumer, and the loader passes it as
 `--path=/inference`. The CLI can take that flag more than once: repeated
-`--path` values merge their folders into one child environment, and a name that
-exists in several resolves to the **last** `--path`. `INFISICAL_SECRET_PATH` is
-the same input supplied by the environment, and it holds a single folder — it
-cannot express a merge, because that needs the flag repeated. `--recursive`
-is the other way to widen a single path, and it pulls every subfolder of it.
-The loader names the flag explicitly, so a host's `INFISICAL_SECRET_PATH` has no
-effect on this chain.
+`--path` values merge their folders into one child environment — one fetch per
+folder, and a name that exists in several resolves to the **last** `--path`.
+A folder that cannot be read aborts the run before the target starts, so a
+consumer never sees a half-vault. `INFISICAL_SECRET_PATH` is the same input
+supplied by the environment, and it holds a single folder — it cannot express a
+merge, because that needs the flag repeated. `--recursive` is the other way to
+widen a single path, and it pulls every subfolder of it. The loader names the
+flag explicitly, so a host's `INFISICAL_SECRET_PATH` has no effect on this chain.
 
 ## Upstream reference
 
