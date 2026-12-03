@@ -64,9 +64,10 @@ Four properties make it the right shape rather than a nicer grep:
   whether a record's prose is still true, whether a `## Status` qualifier is
   honest — those stay reading work, and the tool says so.
 
-The audit's rulings are now part of the contract (the standard's _Rulings_
-section): `status` is required; the legal-parent roster is **derived** from the
-graph (roots, module front doors, submodule nodes) rather than listed; a module
+The audit's rulings are now part of the contract (the standard's _Settled
+points_ section): `status` is required; the legal-parent roster is **derived**
+from the graph (roots, module front doors, submodule nodes) rather than listed;
+a module
 node is identified by `type` + `parent` + `id` = folder name at the folder root,
 not by filename; a half node (`id` without `type`, or the reverse) is a finding;
 `parent` is required except for the root and the vendored spec; a node-less
