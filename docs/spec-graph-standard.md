@@ -5,7 +5,7 @@ status: active
 title: "Spec frontmatter: the shape a node must have, five types, five statuses"
 parent: architecture
 depends-on: [d042]
-references: [d111, d072, d112, d278]
+references: [d111, d072, d112, d282]
 tags: ["docs", "spec-graph", "contract", "taxonomy"]
 ---
 
@@ -26,7 +26,7 @@ reader can write one — or repair one — without the tooling at hand.
 **Which rules are whose.** This repository owns this file and the gate that
 enforces it, `docs/spec-check.mjs` (run by `./lint.sh`'s `spec graph` leg). It
 does not own the spec-graph tooling, so what that tooling requires, writes,
-indexes or reports is not described here (d278). Read every rule in this file as
+indexes or reports is not described here (d282). Read every rule in this file as
 "this tree requires it": the gate decides whether the contract holds, and a
 green run of the base tool is evidence about the base tool.
 
@@ -233,7 +233,7 @@ both are load-bearing rather than incidental:
   `parent: architecture` because the session that started them wrote it; no
   archive of the tree depends on that edge. Landing the work retires a
   task-spec with `status: done` and leaves the file in place: it is the account
-  of what the work did, so it is never deleted (d278). A checkout without the
+  of what the work did, so it is never deleted (d282). A checkout without the
   tooling has no such folder: skip it rather than treating those files as docs,
   which is why the checks below exclude it.
 - **`.agents/skills/SPEC.md`** is the one vendored node. It keeps `id` + `type`

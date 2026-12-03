@@ -1,5 +1,5 @@
 ---
-id: d278
+id: d282
 type: architecture-design
 status: active
 title: "The spec-graph standard owns this tree's contract and its gate, not the tooling's behaviour"

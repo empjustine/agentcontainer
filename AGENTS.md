@@ -145,7 +145,7 @@ five types (`goal-and-requirements`, `architecture-design`, `module-design`,
 `## Status` section rather than inside the status value.
 
 That file states this tree's own conventions — the tooling has its own
-contract, which it keeps (d278) — so read it before adding, retyping, or
+contract, which it keeps (d282) — so read it before adding, retyping, or
 retitling a doc, and run the gate it names when a docs change touches more than
 one file. The base tooling (and d111, the record that adopted this shape) is the
 faster path when it is available; it is not a prerequisite.
