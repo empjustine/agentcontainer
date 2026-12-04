@@ -1,0 +1,16 @@
+{
+  "repo": "unsloth/Inkling-2-Mini-GGUF",
+  "manifestCommit": "8078d149286eec7193795413b9e0643da6d11fa1",
+  "entries": [
+    "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL",
+    "unsloth/Inkling-2-Mini-GGUF:UD-Q8_K_XL"
+  ],
+  "files": [
+    "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+    "Inkling-2-Mini-UD-Q8_K_XL.gguf",
+    "dspark-Inkling-2-Mini-Q8_0.gguf",
+    "mmproj-BF16.gguf"
+  ],
+  "optional": [],
+  "bytes": 41642909344
+}

@@ -17,6 +17,8 @@
  *  - a Qwen3.6/3.8 repo publishes the effort member as pi's `thinking.effort`
  *    resolver with `omitWhenOff`, so the level `off` is SELECTABLE without the
  *    string "off" reaching the wire;
+ *  - Qwen4 publishes its four documented rungs (`off`/`low`/`high`/`xhigh`)
+ *    through the same two members;
  *  - every published member is a shape pi's schema ACCEPTS: a resolver value
  *    carries `$var`, because a bare `{omitWhenOff: true}` makes pi drop the
  *    whole installed models.json, every provider with it;
@@ -85,6 +87,28 @@ test("a family with a real switch keeps off selectable without sending it", () =
 	assert.equal(facts.thinkingLevelMap?.max, null);
 });
 
+test("Qwen4 publishes the four rungs its template takes", () => {
+	// The template's effort is a string with an `off` value of its own, so the
+	// selector keeps all four documented rungs and the switch travels in
+	// `enable_thinking`; `medium` and `minimal` are not rungs this model has.
+	const facts = reasoningFacts("unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K");
+	assert.equal(facts.compat?.thinkingFormat, "chat-template");
+	assert.deepEqual(facts.compat?.chatTemplateKwargs, {
+		enable_thinking: { $var: "thinking.enabled" },
+		preserve_thinking: true,
+		reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+	});
+	assert.deepEqual(facts.thinkingLevelMap, {
+		off: "off",
+		minimal: null,
+		low: "low",
+		medium: null,
+		high: "high",
+		xhigh: "xhigh",
+		max: null,
+	});
+});
+
 test("a numeric-effort template publishes one state and no format", () => {
 	const facts = reasoningFacts("ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF");
 	// Present but EMPTY: the block says the control was published and names no
@@ -112,6 +136,7 @@ test("every published member is a shape pi's schema accepts", () => {
 	for (const repo of [
 		"unsloth/Qwen3.8-27B-GGUF:Q6_K",
 		"ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
+		"unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K",
 		"unsloth/gemma-4-12b-it-GGUF:Q6_K",
 	]) {
 		const kwargs = reasoningFacts(repo).compat?.chatTemplateKwargs ?? {};

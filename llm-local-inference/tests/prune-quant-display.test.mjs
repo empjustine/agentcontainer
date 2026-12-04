@@ -584,6 +584,14 @@ test("spec: each variant's span policy lives in its own macro", () => {
 	const core = JSON.parse(readFileSync(join(unitRoot, "03-llama-swap-core.json"), "utf-8"));
 	assert.equal(core.macros.SPEC_DFLASH, "--spec-draft-n-max 3 --spec-draft-p-min 0.8");
 	assert.equal(core.macros.SPEC_MTP, "--spec-draft-n-max 16 --spec-draft-p-min 0.8");
+	// Qwen4's own head drafts two tokens: the vendor measures depths 3-4 slower
+	// everywhere, and the confidence gate still stops a span early (docs/d206's
+	// amendment).
+	assert.equal(core.macros.SPEC_MTP2, "--spec-draft-n-max 2 --spec-draft-p-min 0.8");
+	// Two DSpark spans, one per drafter layout: the mainline conversion keeps a
+	// three-token block, the padded-vocab upload the vendor measured at two.
+	assert.equal(core.macros.SPEC_DSPARK, "--spec-draft-n-max 3 --n-gpu-layers-draft 99");
+	assert.equal(core.macros.SPEC_DSPARK2, "--spec-draft-n-max 2 --n-gpu-layers-draft 99");
 	// The macro is the artifact's fact (asserted above); which row carries it is
 	// the operator's catalog, so a catalog that no longer ships a dflash row is
 	// reported, not failed — pinning it made curating the manifest a build break
@@ -723,6 +731,44 @@ test("the committed catalog wires the drafters it ships and nothing more", () =>
 	// A type emitted twice is the shape the macro used to add (docs/d206).
 	for (const [, model] of Object.entries(committedLayer)) {
 		assert.ok(flagValues(model.cmd, "--spec-type").length <= 1, model.cmd);
+	}
+});
+
+test("the committed catalog places the per-layer table and both DSpark layouts", () => {
+	/** @param {string} needle @returns {string[]} */
+	const cmds = (needle) =>
+		Object.entries(committedLayer)
+			.filter(([id]) => id.includes(needle))
+			.map(([, model]) => model.cmd);
+
+	// Qwen4's table is a fifth of the download and one tensor of its own shard, so
+	// every row names the host buffer; no other row carries the flag at all.
+	for (const cmd of cmds("unsloth/Qwen4-35B-A3B-GGUF:")) {
+		assert.deepEqual(flagValues(cmd, "-ot"), ["per_layer_token_embd=CPU"]);
+		assert.deepEqual(flagValues(cmd, "--spec-type"), ["draft-mtp"]);
+		assert.match(cmd, /\$\{SPEC_MTP2\}/);
+	}
+	for (const [id, model] of Object.entries(committedLayer)) {
+		if (id.includes("Qwen4")) {
+			continue;
+		}
+		assert.deepEqual(flagValues(model.cmd, "-ot"), [], id);
+	}
+
+	// Both Inkling repos ship a DSpark sidecar; each row names the type once, and
+	// the drafter's layout decides which span macro the row carries.
+	for (const cmd of cmds("ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF")) {
+		assert.match(cmd, /\$\{SPEC_DSPARK\}/);
+	}
+	for (const cmd of cmds("unsloth/Inkling-2-Mini-GGUF:")) {
+		assert.match(cmd, /\$\{SPEC_DSPARK2\}/);
+	}
+	for (const cmd of cmds("Inkling")) {
+		assert.deepEqual(flagValues(cmd, "--spec-type"), ["draft-dspark"]);
+		assert.deepEqual(
+			flagValues(cmd, "--model-draft").map((p) => p.split("/").pop()),
+			["dspark-Inkling-2-Mini-Q8_0.gguf"],
+		);
 	}
 });
 
