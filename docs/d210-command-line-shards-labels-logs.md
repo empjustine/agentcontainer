@@ -83,6 +83,18 @@ nothing else is preloaded either, and the behaviour no longer rides a size
 heuristic a llama.cpp bump can move. The macro's other pins are unchanged, and
 `--load-mode mmap` remains the precondition either way.
 
+### Amendment: the table gets its own buffer
+
+`-ot per_layer_token_embd=CPU` names the buffer for the per-layer token table,
+and it is a per-ENTRY key (`override-tensor`) rather than a macro flag: the
+table is a property of the repo's files, not of the host. In
+`unsloth/Qwen4-35B-A3B-GGUF`'s quants it is the whole second shard — one tensor,
+20.27 GiB — and a 16 GiB card cannot hold it beside the weights. The `--shard`
+naming above is still what loads the file; `-ot` decides where its rows live, and
+`--lazy-mode on` (the amendment above) is what reads them on demand. A row
+without the key keeps llama.cpp's placement, so a repo whose table does fit pays
+nothing for this rule.
+
 ## Consequences
 
 The layer keeps 356 ids; ten of them lose their `:quant` suffix, so a saved chat
