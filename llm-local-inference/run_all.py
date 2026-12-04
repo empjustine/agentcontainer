@@ -82,10 +82,17 @@ def numbered():
 
 
 def argv_for(name):
-    """The interpreter a step's extension asks for; generation shares build.mjs's probes (d041)."""
+    """The interpreter a step's extension asks for; generation shares build.mjs's probes (d041).
+
+    The script path is ABSOLUTE because run() sets cwd to this folder: a
+    repo-relative "llm-local-inference/<name>" resolved against that cwd and
+    asked node for llm-local-inference/llm-local-inference/<name>, so no .mjs
+    step ever started.
+    """
+    script = str(HERE / name)
     if name.endswith(".mjs"):
-        return [str(REPO_ROOT / "node-run.sh"), f"llm-local-inference/{name}"]
-    return ["uv", "run", "--quiet", "--script", name]
+        return [str(REPO_ROOT / "node-run.sh"), script]
+    return ["uv", "run", "--quiet", "--script", script]
 
 
 def main() -> int:
@@ -114,7 +121,7 @@ def main() -> int:
         run(found[number], argv_for(found[number]))
 
     # The side task: not part of the chain, so d213 leaves it unnumbered.
-    run("upkeep.py", ["uv", "run", "--quiet", "--script", "upkeep.py"])
+    run("upkeep.py", ["uv", "run", "--quiet", "--script", str(HERE / "upkeep.py")])
     log.info("all done")
     return 0
 
