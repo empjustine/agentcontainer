@@ -27,7 +27,7 @@ func testChannelMaterial(t *testing.T, priv ed25519.PrivateKey) (tls.Certificate
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: priv}, cert
 }
 
-func channelHandshake(t *testing.T, clientCfg, serverCfg *tls.Config) error {
+func channelHandshake(t *testing.T, clientCfg, serverCfg *tls.Config) (tls.ConnectionState, tls.ConnectionState, error) {
 	t.Helper()
 	clientSide, serverSide := net.Pipe()
 	defer clientSide.Close()
@@ -46,13 +46,13 @@ func channelHandshake(t *testing.T, clientCfg, serverCfg *tls.Config) error {
 		select {
 		case err := <-errs:
 			if err != nil {
-				return err
+				return tls.ConnectionState{}, tls.ConnectionState{}, err
 			}
 		case <-time.After(5 * time.Second):
-			return errors.New("handshake timed out")
+			return tls.ConnectionState{}, tls.ConnectionState{}, errors.New("handshake timed out")
 		}
 	}
-	return nil
+	return client.ConnectionState(), server.ConnectionState(), nil
 }
 
 func TestChannelTLSConfigs(t *testing.T) {
@@ -72,6 +72,9 @@ func TestChannelTLSConfigs(t *testing.T) {
 		if cfg.MinVersion != tls.VersionTLS13 || !cfg.SessionTicketsDisabled {
 			t.Fatal("TLS floor or ticket policy drifted")
 		}
+		if len(cfg.CurvePreferences) != 1 || cfg.CurvePreferences[0] != tls.X25519MLKEM768 {
+			t.Fatal("key exchange is not pinned to the hybrid group")
+		}
 		if cfg.InsecureSkipVerify || cfg.VerifyPeerCertificate != nil || cfg.VerifyConnection != nil {
 			t.Fatal("verification was handed to a callback or skipped")
 		}
@@ -82,15 +85,19 @@ func TestChannelTLSConfigs(t *testing.T) {
 	if serverCfg.ClientAuth != tls.RequireAndVerifyClientCert || serverCfg.ClientCAs == nil {
 		t.Fatal("server did not require and pin a certificate pool")
 	}
-	if err := channelHandshake(t, clientCfg, serverCfg); err != nil {
+	clientState, serverState, err := channelHandshake(t, clientCfg, serverCfg)
+	if err != nil {
 		t.Fatalf("pinned handshake: %v", err)
+	}
+	if clientState.CurveID != tls.X25519MLKEM768 || serverState.CurveID != tls.X25519MLKEM768 {
+		t.Fatalf("inner session negotiated %v/%v", clientState.CurveID, serverState.CurveID)
 	}
 
 	wrongCfg, err := clientChannelTLSConfig(relayLocal, []*x509.Certificate{otherCert})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := channelHandshake(t, wrongCfg, serverCfg); err == nil {
+	if _, _, err := channelHandshake(t, wrongCfg, serverCfg); err == nil {
 		t.Fatal("unpinned client certificate was accepted")
 	}
 	if _, err := clientChannelTLSConfig(relayLocal, nil); err == nil {
@@ -328,10 +335,33 @@ func TestChannelRefusesCertificatesOutsideTheValidityWindow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := channelHandshake(t, pinned, serverCfg); err == nil {
+			if _, _, err := channelHandshake(t, pinned, serverCfg); err == nil {
 				t.Fatal("a channel certificate outside its validity window was accepted")
 			}
 		})
+	}
+}
+
+// d169's key-exchange law: the inner session runs the hybrid group or no
+// session at all. The refusal is the load-bearing half — inheriting the
+// toolchain's defaults negotiated classical X25519 against an older peer and
+// said nothing, which is the case NIST IR 8547 retires.
+func TestChannelRefusesClassicalKeyExchange(t *testing.T) {
+	relayLocal, relayCert := testChannelMaterial(t, testHostKey(t))
+	exitLocal, exitCert := testChannelMaterial(t, testHostKey(t))
+	clientCfg, err := clientChannelTLSConfig(relayLocal, []*x509.Certificate{exitCert})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverCfg, err := serverChannelTLSConfig(exitLocal, []*x509.Certificate{relayCert})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	classical := clientCfg.Clone()
+	classical.CurvePreferences = []tls.CurveID{tls.X25519}
+	if _, _, err := channelHandshake(t, classical, serverCfg); err == nil {
+		t.Fatal("a classical-only client completed the inner handshake")
 	}
 }
 

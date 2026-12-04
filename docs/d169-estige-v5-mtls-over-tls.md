@@ -313,6 +313,15 @@ its keep.
   secrecy and the X25519 key schedule arrive without a design decision, and
   the pinned toolchain's client offers a post-quantum-hybrid key share by
   default.
+
+  **Amended 2026-12-04 — the inner configs pin the hybrid group.** Inheritance
+  let a peer without X25519MLKEM768 negotiate classical X25519 without a word,
+  and NIST IR 8547 deprecates X25519 by itself after 2030 and disallows it
+  after 2035. `channel.go` sets `CurvePreferences` to X25519MLKEM768 alone, so
+  an incapable peer fails the handshake instead. The outer leg to the Funnel
+  edge keeps the inherited order: that endpoint is not this tree's, and
+  pinning it would refuse an edge that does not offer the group.
+
 - **Failure posture is one vocabulary** — a handshake error or a record
   error tears the session down in the existing shapes: camouflage 404 at
   admission, session death in relay. A "decrypt failed" signal with its own
