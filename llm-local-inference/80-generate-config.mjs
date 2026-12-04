@@ -474,6 +474,19 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		if (m.__argv) {
 			cmd += ` ${m.__argv}`;
 		}
+		// A tensor the repo publishes in its own shard and that must not land on the
+		// card (Qwen4's per-layer token table is a fifth of the download) names its
+		// buffer here. The value is llama.cpp's own pattern=buffer spelling, so the
+		// entry stays the only place the placement is decided and a row without the
+		// key keeps the server's default.
+		if (m["override-tensor"]) {
+			if (!String(m["override-tensor"]).includes("=")) {
+				throw new Error(
+					`model ${m["hf-repo"]} needs override-tensor as <pattern>=<buffer>, got ${JSON.stringify(m["override-tensor"])}`,
+				);
+			}
+			cmd += ` -ot ${m["override-tensor"]}`;
+		}
 		// Keys are never quantized: the key cache is the KLD-bearing half of the
 		// trade, so it stays at llama.cpp's f16 default with no flag at all.
 		cmd += ` --cache-type-v ${m["cache-type-v"]}`;

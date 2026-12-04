@@ -6,8 +6,9 @@
   ],
   "files": [
     "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
+    "dspark-Inkling-2-Mini-Q8_0.gguf",
     "mmproj-Inkling-2-Mini-BF16.gguf"
   ],
   "optional": [],
-  "bytes": 12067065824
+  "bytes": 12471194400
 }

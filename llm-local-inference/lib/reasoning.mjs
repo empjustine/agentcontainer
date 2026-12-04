@@ -151,6 +151,36 @@ const FAMILIES = [
 		},
 	},
 	{
+		// Qwen4's template takes the effort as a string (`xhigh`, `high`, `low`,
+		// `off`) and turns thinking off with `enable_thinking`, so the selector can
+		// carry the four documented rungs without inventing one; `high` is the
+		// template's own default. `preserve_thinking` is what the qwen4 launch macro
+		// already asks the template for, and the same member is published here so a
+		// consumer copying the block cannot drop it
+		// (unsloth.ai/docs/models/qwen4, "Recommended Settings").
+		match: /\/Qwen4-/,
+		facts: {
+			reasoning: true,
+			compat: {
+				thinkingFormat: "chat-template",
+				chatTemplateKwargs: {
+					enable_thinking: { $var: "thinking.enabled" },
+					preserve_thinking: true,
+					reasoning_effort: { $var: "thinking.effort", omitWhenOff: true },
+				},
+			},
+			thinkingLevelMap: {
+				off: "off",
+				minimal: null,
+				low: "low",
+				medium: null,
+				high: "high",
+				xhigh: "xhigh",
+				max: null,
+			},
+		},
+	},
+	{
 		// The dsv41 macro already pins the numeric effort
 		// (`--chat-template-kwargs '{"reasoning_effort":50}'`); the template's
 		// effort is a NUMBER, and pi drops a non-string map value, so a
