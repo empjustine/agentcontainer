@@ -18,13 +18,16 @@ import (
 	"time"
 )
 
-// innerChannelCurves is the only key-exchange group the inner session accepts.
+// innerChannelCurves returns the only key-exchange group the inner session
+// accepts, fresh per config: tls.Config.Clone copies the slice header, so a
+// shared value would let one end's tuning rewrite the other's law.
+//
 // d169 first inherited the toolchain's defaults, and those offer the hybrid
 // first but fall back to classical X25519 without a word; NIST IR 8547
 // deprecates X25519 by itself after 2030 and disallows it after 2035 (docs/d169).
 // Pinning makes a peer that cannot do the hybrid fail the handshake rather than
 // silently negotiate a quantum-vulnerable exchange.
-var innerChannelCurves = []tls.CurveID{tls.X25519MLKEM768}
+func innerChannelCurves() []tls.CurveID { return []tls.CurveID{tls.X25519MLKEM768} }
 
 // clientChannelTLSConfig pins the peer's certificate set for the relay side:
 // one exit may carry two rows during a staged rotation, and either verifies.
@@ -38,7 +41,7 @@ func clientChannelTLSConfig(local tls.Certificate, peers []*x509.Certificate) (*
 	}
 	return &tls.Config{
 		MinVersion:             tls.VersionTLS13,
-		CurvePreferences:       innerChannelCurves,
+		CurvePreferences:       innerChannelCurves(),
 		SessionTicketsDisabled: true,
 		Certificates:           []tls.Certificate{local},
 		RootCAs:                pool,
@@ -57,7 +60,7 @@ func serverChannelTLSConfig(local tls.Certificate, peers []*x509.Certificate) (*
 	}
 	return &tls.Config{
 		MinVersion:             tls.VersionTLS13,
-		CurvePreferences:       innerChannelCurves,
+		CurvePreferences:       innerChannelCurves(),
 		SessionTicketsDisabled: true,
 		Certificates:           []tls.Certificate{local},
 		ClientCAs:              pool,
