@@ -120,6 +120,26 @@ Acceptance is measurable on the serving host — llama-server logs draft accepta
 per request at the log level the `LLAMA_SERVER` macro sets — and dropping the
 `model-draft` key from a row reverts it to self-speculation.
 
+## Amendment: Qwen4's two-token ceiling, and the type's one home
+
+Qwen4-35B-A3B's embedded head (`nextn_predict_layers = 1`) drafts against
+`--spec-draft-n-max 2`: the vendor measures depths 3 and 4 slower than 2 in
+every configuration it reports, and the row keeps `--spec-draft-p-min 0.8`, so
+the confidence gate still ends a span early. This is the record's first case of
+a ceiling shorter than the fleet's 16, and it is a per-family macro
+(`SPEC_MTP2`) rather than a new knob: 16 stays the bound for the heads it was
+measured on, and the vendor's depth answers for this one.
+
+The same change moved `--spec-type draft-dspark` out of `${SPEC_DSPARK}` and
+into each row's `spec-type`, where this record's Decision already put the type.
+The macro had carried it since DSpark landed, which put the type on every sidecar
+row twice — the exact shape the Problem describes.
+
+The padded-vocab DSpark upload and the mainline conversion are two span shapes,
+not one: the vendor's depth table puts the mainline drafter at 3 and its older
+padded-vocab drafter at 2, so `${SPEC_DSPARK}` and `${SPEC_DSPARK2}` sit beside
+`${SPEC_MTP}`/`${SPEC_MTP2}` as the fleet's third and fourth spans.
+
 ## Alternatives rejected
 
 - **Keep `--spec-type` in the macro.** Two homes for one fact, a duplicated flag

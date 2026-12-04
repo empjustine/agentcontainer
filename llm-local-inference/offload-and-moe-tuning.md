@@ -104,11 +104,14 @@ The hot set is therefore:
 bytes_resident = n_layers_offloaded × experts_per_token × bytes_per_expert_block
 ```
 
-and the cache wants to hold it with a margin. For the fleet's MoE rows
-(`gemma-4-26B-A4B` ≈ 4B active, `Qwen3.6-35B-A3B` ≈ 3B active,
-`LFM2.5-24B-A2B` ≈ 2B active) that is a few hundred MiB to ~2 GiB — but the
-inputs (`n_experts`, bytes per expert) are header facts the manifests do not
-carry, which is why the plan is a sweep, not a formula.
+and the cache wants to hold it with a margin. The inputs are header facts, and
+the two rows whose offload this document weighs carry them:
+`Qwen4-35B-A3B` has 256 experts over 41 blocks at 816 MiB of expert tensors per
+block (32.67 GiB), so one token's 8 experts read 25.5 MiB per block;
+`Inkling-2-Mini` has 128 experts over 24 physical blocks at 217.7–460.7 MiB per
+block (8.87 GiB), 13.6–28.8 MiB per token. A cache sized for `N` offloaded
+layers wants `N` times those numbers with a margin, and the sweep below still
+decides whether the bus pays for it.
 
 **Sweep** (only after `--n-cpu-moe N` is set for the row, with `N` large enough
 that experts actually sit on the CPU):

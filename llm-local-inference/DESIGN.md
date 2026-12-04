@@ -97,15 +97,23 @@ endpoint.
   used to catch it at launch is retired (d170), and its offline re-verify is
   an open follow-up on `upkeep.py`.
 - **Speculation is baked per row, tuned per fleet** (d206): the row owns the
-  spec type (`draft-mtp` by default, `draft-dflash` for a dflash sidecar, and a
-  model with built-in nextn heads names a type and passes no sidecar at all),
-  while the macro owns the span policy — `${SPEC_MTP}` (`--spec-draft-n-max 16`,
-  one token at a time) and `${SPEC_DFLASH}` (`--spec-draft-n-max 3`, a
-  four-token block per forward pass), both with `--spec-draft-p-min 0.8`: draft
-  while the drafter stays confident, stop when it does not, with the ceiling only
-  bounding a run that never loses confidence. The KV cache follows the same
-  split: values may be quantized and the drafter's cache quantizes with them,
-  keys never are (KLD).
+  spec type (`draft-mtp` by default, `draft-dflash` for a dflash sidecar,
+  `draft-dspark` for a DSpark sidecar, and a model with built-in nextn heads
+  names a type and passes no sidecar at all), while the macro owns the span
+  policy — `${SPEC_MTP}` (`--spec-draft-n-max 16`, one token at a time),
+  `${SPEC_MTP2}` (`2`, Qwen4's measured depth), `${SPEC_DFLASH}` (`3`, a
+  four-token block per forward pass) and the two DSpark spans (3 for the
+  mainline drafter, 2 for the padded-vocab upload). The MTP and dflash spans
+  also carry `--spec-draft-p-min 0.8`: draft while the drafter stays confident,
+  stop when it does not, with the ceiling only bounding a run that never loses
+  confidence; a DSpark drafter whose head has no confidence output takes no
+  gate. The KV cache follows the same split: values may be quantized and the
+  drafter's cache quantizes with them, keys never are (KLD).
+- **A repo's own table names its buffer** (d210's amendment): a row may carry
+  `override-tensor`, emitted as `-ot <pattern>=<buffer>`. Qwen4-35B-A3B keeps
+  `per_layer_token_embd` in host memory that way — the tensor is the whole second
+  shard of its quants (20.27 GiB of the 56 GB pair), and the table cannot share
+  the card with the weights.
 - **The hub must be visible** (d207): generation verifies every baked path
   against `$HF_HUB_CACHE` (else `$XDG_CACHE_HOME`/`~`), so an absent, non-directory
   or unreadable root stops it with exit 95 instead of emitting a layer whose
