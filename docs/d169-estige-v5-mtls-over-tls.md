@@ -63,6 +63,7 @@ current state is:
 | v4         | the same transports under mutual single-use Ed25519 proofs | decision records only, implementation pending |
 | v5         | v4 plus the channel layer this record designs              | proposed here                                 |
 | v6         | front-door mTLS instead of proofs and the inner channel    | proposed in d211                              |
+| v7         | v5 plus an ML-DSA-65 identity in place of Ed25519          | proposed in d284                              |
 
 The bearer v3 carries is the static shared key this design exists to outlive;
 v4 already replaces it with mutual named-key proofs, and this record adds the

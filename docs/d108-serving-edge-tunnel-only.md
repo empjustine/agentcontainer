@@ -67,6 +67,7 @@ retired — see the history note below).
 | **v4**     | the same tunnel transports                                      | d104's mutual single-use nonce-bound Ed25519 proofs, with key material in files under `~/.local/share/estige/` rather than env    | skipped — v5 folds its credential into the shipped store (d236)        |
 | **v5**     | three tunnel transports, with an inner TLS 1.3 session (d169)   | the blind `e-relay-auth`/`e-exit-auth` proof pair plus a self-signed store-key certificate; the store is the whole config surface | implemented in `estige/` (d236/d241)                                   |
 | **v6**     | front-door TLS 1.3 mTLS at the Funnel edge (d211)               | the pinned store-key certificate only; no admission proofs                                                                        | design on record                                                       |
+| **v7**     | the v5 edge, proofs and inner session, unchanged                | ML-DSA-65 store-key certificates pinned in the JSON store and named on the wire by key id; `v3` proofs beside `v2` (d284)         | design on record (d284) — branch `estige-v7`                           |
 
 Two things this table settles that were previously scattered or ambiguous:
 
@@ -84,6 +85,9 @@ Two things this table settles that were previously scattered or ambiguous:
   (d169, d211). v5 ships on `h2-post-unbounded`, `websocket` and
   `h2-post-windowed`; the h1.1 windowed floor retired because its window
   cannot carry a handshake through a buffering gateway (d241).
+- **v7 changes the identity, not the shape.** It keeps v5's transports, proofs
+  and channel, and swaps the store key from Ed25519 to ML-DSA-65, so a v5 node
+  and a v7 node cannot admit each other (d284).
 
 A third vocabulary exists and must still not be read across: d073/d077 number
 **delivery** generations, where their v2 bundles the allowlist relay _and_ the
@@ -97,7 +101,8 @@ because a tunnel carries a `CONNECT`/SOCKS5 stream and the client validates
 the upstream's real certificate end to end. It does _not_ fix the operator
 credential — a long-lived shared bearer that any compromised relay or exit can
 replay. That is d104's work (v4). d169's v5 adds the channel. d211's v6
-folds both into one front-door TLS session. Mode A's deprecation does not
+folds both into one front-door TLS session. d284's v7 keeps v5's session and
+makes the identity behind it quantum-safe. Mode A's deprecation does not
 wait for any of them: no credential scheme can make a TLS-terminating proxy
 stop seeing plaintext provider keys.
 
@@ -252,7 +257,7 @@ implementing changes (see _Open items_); this record changes no code.
   and d085 keep their text as history; the file-side veto/assert is not a
   live contract.
 - ~~Where the v2/v3/v4 generation vocabulary lives.~~ **Closed by this record's
-  own generation table**: it now spans v1–v6 and is the one vocabulary, with
+  own generation table**: it now spans v1–v7 and is the one vocabulary, with
   d104's credential numbering renumbered onto it. d105 owns transport _names_,
   not generations.
 - What, if anything, serves local models after the llama-swap pause.
