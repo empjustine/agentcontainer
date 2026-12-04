@@ -1,28 +1,23 @@
 [tools]
-fd = "latest"
-jq = "latest"
-ripgrep = "latest"
-uv = "latest"
+# fd, jq, ripgrep, uv — and now the RUNTIMES — moved to the Containerfile's
+# dnf layer (docs/d283): both current-LTS node streams co-installed
+# (nodejs24 the repo runs + nodejs26, each with its bundled-pair npm as an
+# explicit rpm because the weak deps are off), python3.14 (the version the
+# repo gate pins in .python-version), and pnpm12 (the Termux-bundled
+# version). This is the Termux shape: the host package manager owns the
+# runtimes, so their binaries carry dependency metadata and update through
+# dnf rather than re-resolving on every image build. mise's shims lead
+# PATH, so a mise node/python entry returning here would shadow /usr/bin —
+# the two-owners trap d283 names.
+#
+# What stays in mise is what Fedora cannot ship at the pinned version: the
+# harness recipes (github:/aqua:/pipx: backends) and four gate tools (below)
+# — d283. Everything else migrated: the dnf runtimes (both node streams with
+# their bundled-pair npms, python3.14, pnpm12 — the Termux-bundled version,
+# bare pnpm via update-alternatives) and the dnf gate tools (ruff, shellcheck,
+# ty, patch). The runner rule still applies to what remains: the pipx backend
+# reaches uv and the --python interpreter as PATH commands, all dnf-owned.
 
-# The fedora base ships no node, so node comes from mise here — node 24,
-# matching the pin node-run.sh execs (docs/d051) and the node the retired
-# node:24-trixie base used to bake. 24 stays installed because ./node-run.sh
-# (repo root) deliberately pins node@24 for repo scripts (docs/d051).
-# mise resolves a multi-version array in order, so the FIRST entry is the
-# default `node` on PATH (shims).
-node = ["24"]
-
-# 3.14, not the newest release: the pipx install below runs against this
-# interpreter, and a brand-new CPython has no wheels for the compiled deps those
-# harnesses pull (zstandard and friends), so they would build from source and
-# need a C toolchain this image deliberately does not carry. The repo gate pins
-# the same version in .python-version for the same reason.
-python = ["3.14"]
-
-# mistral-vibe is a best-effort harness (docs/d116) whose home the launcher
-# already persists at $VIBE_HOME (coding-harness-persistence.md). The uvx args
-# keep the interpreter installed above — uvx would otherwise fetch its own — and
-# --python names it, since --no-python-downloads forbids a download.
 "pipx:mistral-vibe" = { version = "latest", uvx_args = "--no-python-downloads --python 3.14" }
 # "pipx:huggingface-hub" = { version = "latest", uvx_args = "--no-python-downloads --python 3.14" }
 # "pipx:oci-cli" = { version = "latest", uvx_args = "--no-python-downloads --python 3.12" }
@@ -30,6 +25,16 @@ python = ["3.14"]
 # ThinkRail's release carries a bare `thinkrail-linux-x64` asset, which is what
 # mise's github: backend installs; the repository is public, so the build needs
 # no token.
+# The four gate tools with no Fedora rpm, at the exact versions the pin
+# table (dev-tools.sh, docs/d243) carries — not latest. When dnf gains an
+# rpm for one of them, its line moves to the Containerfile's dnf layer and
+# this entry goes; when a gate needs absolute locking beyond these, the
+# project's own lockfile owns it (d243's R4 for the JS pair).
+biome = "2.6.9"    # the @biomejs/biome lockfile version
+oxfmt = "0.79.0"   # mise's ceiling; Termux 0.80.0 (d243)
+oxlint = "1.95.0"  # the lockfile version (d243's R4)
+shfmt = "3.14.1"   # Termux's is a (devel) build with no version (d243)
+
 "github:JetBrains/thinkrail" = "latest"
 # "npm:cline" = "latest"
 

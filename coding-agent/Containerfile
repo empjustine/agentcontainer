@@ -6,19 +6,61 @@ ARG UID=1000
 ARG GID=1000
 ARG USER=dev
 
-# Build-time output is captured line-orientation by build.mjs (docs/d045);
-# every tool in a RUN layer must stay line-appendable in non-tty stdout.
-# dnf5 renders append-only progress lines on its own, and its copr plugin is
-# built in, so mise arrives in one install — no extrepo/keyring dance, no
-# Dpkg::Use-Pty drop-in, and no node userdel guard: the fedora base ships no
-# node user to collide with the forwarded UID (the node:24-trixie base baked
-# user/group `node` at 1000:1000 and needed them removed first).
-# mise is also the ONLY node provider: the base ships none, so config.toml
-# installs node@24 (the pin ./node-run.sh execs, docs/d051).
-RUN dnf copr enable -y jdxcode/mise && \
-dnf install -y --setopt=install_weak_deps=False \
-mise git curl ca-certificates findutils && \
+# THE package layer splits by what needs a lock (docs/d283):
+#
+# - THE base tools AND the runtimes come from dnf, the Fedora Project's
+#   own build: git, curl, findutils, and the four the harnesses shell
+#   out to (fd-find, ripgrep, jq, uv), plus BOTH current-LTS node streams
+#   co-installed — nodejs24 (the one the repo runs, npm its bundled pair)
+#   and nodejs26 — and python 3.14, the version the repo gate pins in
+#   .python-version. npm is a separate rpm and the weak deps are off, so
+#   each stream's npm must be named. pnpm12 is the parallel-stream rpm
+#   (pnpm / pnpm11 / pnpm12) at the version the Termux host bundles, and
+#   its update-alternatives registration provides the bare `pnpm`. This
+#   is the Termux shape: the host package manager owns the runtimes and
+#   their dependency metadata (libatomic is named beside them because no
+#   rpm declares it and an upstream tarball never did — d283's original
+#   fix). See docs/d283.
+# - THE gate tools dnf can ship join them: ruff (0.17.6 — the exact
+#   version dev-tools.sh pins), shellcheck (0.11.0 — same), ty (0.0.107 —
+#   one patch behind the dev pin, the accepted dnf-first cost), plus
+#   patch. biome, oxfmt, oxlint and shfmt have no Fedora rpm and stay
+#   mise installables in config.toml at their locked versions; `just` is
+#   deliberately absent — no justfile exists anywhere in the tree.
+# - THE toolchains whose version the image locks — the harness recipes
+#   Fedora cannot ship (pi, ThinkRail via the github:/aqua: backends,
+#   pipx:mistral-vibe via PATH uv) and the four gate tools with no Fedora
+#   rpm (biome, oxfmt, oxlint, shfmt, exact d243 pins) — stay in mise
+#   (config.toml).
+#
+# dnf5 renders append-only progress lines on its own, and its copr plugin
+# is built in, so mise arrives in one install — no extrepo/keyring dance,
+# no Dpkg::Use-Pty drop-in, and no node userdel guard: the fedora base
+# ships no node user to collide with the forwarded UID (the node:24-trixie
+# base baked user/group `node` at 1000:1000 and needed them removed first).
+# Build-time output is captured line-orientation by build.mjs (docs/d045),
+# which is what every tool in these RUN layers must stay compatible with.
+RUN dnf install -y --setopt=install_weak_deps=False \
+git curl ca-certificates findutils libatomic \
+fd-find ripgrep jq uv \
+nodejs24 nodejs24-npm nodejs26 nodejs26-npm \
+python3.14 pnpm12 ShellCheck patch ruff ty && \
+printf '\n# both LTS streams are wanted; the bare meta would drag in a third\n# (nodejs22) and compete for /usr/bin/node — keep it out (docs/d283).\nexcludepkgs=nodejs nodejs22*\n' >> /etc/dnf/dnf.conf && \
+dnf copr enable -y jdxcode/mise && \
+dnf install -y --setopt=install_weak_deps=False mise && \
 dnf clean all
+
+# The two streams are co-installable (alternative-for(nodejs-bin), no
+# Conflicts), but the UNSUFFIXED /usr/bin/node and /usr/bin/npm are plain
+# symlinks each stream ships with its own target — no update-alternatives
+# registration exists in the rpms, so the last transaction to write the path
+# wins. Pin them to the 24 stream the repo runs (docs/d051); 26 stays
+# reachable as the versioned names node-26 / npm-26 / npx-26. The build is
+# the only writer (no sudo at runtime, d067) and this layer re-runs on every
+# build, so the pin is deterministic for the image's lifetime (docs/d283).
+RUN ln -sfn node-24 /usr/bin/node && \
+ln -sfn ../lib/node_modules_24/npm/bin/npm-cli.js /usr/bin/npm && \
+ln -sfn ../lib/node_modules_24/npm/bin/npx-cli.js /usr/bin/npx
 
 # NO sudoers entry: the image deliberately carries no root path for the
 # runtime agent. The old NOPASSWD:ALL hatch (docs/d067) paid for itself only
