@@ -153,7 +153,7 @@ func installTestV5Store() error {
 // endpoint a relay dials and the egress an exit enforces. Every construction
 // path reads exactly what production reads (d236) — no test shortcut config.
 func writeTestRoleFiles(endpoint string, egress *egressConfig) error {
-	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeEPub(testV5CertDER))
+	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeCert(testV5CertDER))
 	relayFile := fmt.Sprintf(`{"exit":[{"endpoint":%q,%s}]}`, endpoint, entry)
 	exitFile := fmt.Sprintf(`{"relays":[{%s}]%s}`, entry, egressBlock(egress))
 	if err := os.WriteFile(filepath.Join(testV5StoreRoot, "relay.json"), []byte(relayFile), 0o600); err != nil {
@@ -197,7 +197,7 @@ func writeTestRoleFile(t *testing.T, name, body string) {
 // writeTestRelayJSON sets the endpoint a relay dials for one test.
 func writeTestRelayJSON(t *testing.T, endpoint string) {
 	t.Helper()
-	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeEPub(testV5CertDER))
+	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeCert(testV5CertDER))
 	writeTestRoleFile(t, "relay.json", fmt.Sprintf(`{"exit":[{"endpoint":%q,%s}]}`, endpoint, entry))
 }
 
@@ -224,7 +224,7 @@ func writeTestRelayJSONRows(t *testing.T, rows []testRelayRow) {
 // requirement's defaults (VPN-R35..R38).
 func writeTestExitJSON(t *testing.T, egress *egressConfig) {
 	t.Helper()
-	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeEPub(testV5CertDER))
+	entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeCert(testV5CertDER))
 	writeTestRoleFile(t, "exit.json", fmt.Sprintf(`{"relays":[{%s}]%s}`, entry, egressBlock(egress)))
 }
 
@@ -423,10 +423,11 @@ func mustStoreRoot(t *testing.T) string {
 }
 
 // assertNoAdmissionMaterial fails when a log dump carries anything an
-// admitted exchange proves with: a proof header name, the pinned certificate
-// in its wire spelling, or a proof envelope. Assertions grep the SHIPPED
-// names — an earlier guard matched "e-auth", which neither header contains,
-// so it passed vacuously (d131/d236).
+// admitted exchange proves with: a proof header name, a proof envelope, or the
+// pinned certificate's store spelling. The key id is not a needle — the
+// `seen_hosts` hint is designed to log it (d236's amendment, d284) — and
+// assertions grep the SHIPPED names, because an earlier guard matched "e-auth",
+// which neither header contains, so it passed vacuously (d131/d236).
 func assertNoAdmissionMaterial(t *testing.T, dumped string) {
 	t.Helper()
 	if found := admissionMaterialIn(dumped); found != "" {
@@ -444,7 +445,7 @@ func admissionMaterialIn(dumped string) string {
 	for _, needle := range []string{
 		strings.ToLower(eRelayAuthHeader),
 		strings.ToLower(eExitAuthHeader),
-		strings.ToLower(ePubHeader),
+		strings.ToLower(eKeyHeader),
 	} {
 		if strings.Contains(lower, needle) {
 			return needle
@@ -455,8 +456,9 @@ func admissionMaterialIn(dumped string) string {
 		// accepted algorithms mint one (d284).
 		authTokenEd25519 + "." + testV5Principal,
 		authTokenMLDSA + "." + testV5Principal,
-		// The certificate material itself, as the store spells it.
-		encodeEPub(testV5CertDER),
+		// The certificate material the store pins. The key id is deliberately
+		// absent: the seen_hosts hint logs it by design.
+		encodeCert(testV5CertDER),
 	} {
 		if strings.Contains(dumped, needle) {
 			return needle

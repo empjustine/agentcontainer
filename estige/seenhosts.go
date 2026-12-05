@@ -1,8 +1,9 @@
-// seenhosts.go — the untrusted certificate hint (d236).
+// seenhosts.go — the untrusted-peer hint (d236/d284).
 //
 // WHY this is a log event and not a file: a queue on disk would need rotation
-// and would collect noise from peers that were never trusted. The line is a
-// pasteable helper element; emitting it grants no trust.
+// and would collect noise from peers that were never trusted. The line carries
+// the claimed name and a key id, so it is no longer a pasteable row: emitting
+// it grants no trust, and admission still needs the whole certificate.
 package main
 
 import (
@@ -15,15 +16,16 @@ import (
 
 const eventSeenHosts = "seen_hosts"
 
-// The hint is operator evidence, not an event log: a well-formed but
-// unpublished certificate can be minted by anyone, and the exit's path is
-// Funnel-public, so an unbounded event would cost one warn line with ~1.1 KB
-// of attacker-chosen public material per request. The budget is therefore a
-// total per window, not a per-peer one: no amount of distinguishable
-// certificates can buy more than seenHostBudget lines a minute. The trade is
-// stated in d236 — a prober can consume the budget and mute hints for the rest
-// of the window, which is strictly better than an unbounded amplifier on a
-// public path.
+// The hint is operator evidence, not an event log: a key id can be minted by
+// anyone, and the exit's path is Funnel-public, so an unbounded event would
+// cost one warn line per request. Since d284 the line carries the claimed name
+// and a 43-character id rather than a whole certificate, which is what let the
+// budget stay at 32 per window when the wire stopped carrying certificates. The
+// budget is still a total per window, not a per-peer one: no amount of
+// distinguishable key ids can buy more than seenHostBudget lines a minute. The
+// trade is stated in d236 — a prober can consume the budget and mute hints for
+// the rest of the window, which is strictly better than an unbounded amplifier
+// on a public path.
 const (
 	seenHostWindow = time.Minute
 	seenHostBudget = 32
@@ -70,7 +72,7 @@ func seenHostSuppressed(role, name, public string) bool {
 type seenHostEntry struct {
 	Endpoint string `json:"endpoint,omitempty"`
 	Name     string `json:"name"`
-	Public   string `json:"public"`
+	Key      string `json:"key"`
 }
 
 type seenHostRecord struct {
@@ -81,7 +83,7 @@ type seenHostRecord struct {
 	Entry          seenHostEntry `json:"entry"`
 }
 
-func logSeenHost(role, endpoint, name, public string) error {
+func logSeenHost(role, endpoint, name, key string) error {
 	if role != roleRelay && role != roleExit {
 		return errors.New("seen_hosts role must be relay or exit")
 	}
@@ -91,13 +93,13 @@ func logSeenHost(role, endpoint, name, public string) error {
 	if err := validPrincipal(name); err != nil {
 		return fmt.Errorf("seen_hosts name: %w", err)
 	}
-	if _, _, err := parseEPubHeader([]string{public}); err != nil {
-		return fmt.Errorf("seen_hosts public: %w", err)
+	if _, err := parseKeyIDHeader([]string{key}); err != nil {
+		return fmt.Errorf("seen_hosts key: %w", err)
 	}
 	if role == roleExit {
 		endpoint = ""
 	}
-	if seenHostSuppressed(role, name, public) {
+	if seenHostSuppressed(role, name, key) {
 		return nil
 	}
 	record := seenHostRecord{
@@ -105,7 +107,7 @@ func logSeenHost(role, endpoint, name, public string) error {
 		SeverityNumber: sevWarn.number(),
 		Msg:            eventSeenHosts,
 		Role:           role,
-		Entry:          seenHostEntry{Endpoint: endpoint, Name: name, Public: public},
+		Entry:          seenHostEntry{Endpoint: endpoint, Name: name, Key: key},
 	}
 	line, err := json.Marshal(record)
 	if err != nil {
@@ -115,7 +117,7 @@ func logSeenHost(role, endpoint, name, public string) error {
 		{fieldEvent, eventSeenHosts},
 		{fieldRole, role},
 		{"NAME", name},
-		{"PUBLIC", public},
+		{"KEY", key},
 	}
 	if endpoint != "" {
 		fields = append(fields, journalField{"ENDPOINT", endpoint})

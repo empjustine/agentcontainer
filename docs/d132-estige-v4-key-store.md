@@ -85,7 +85,12 @@ the endpoint lives now.
   32-byte pubkey)>` — encoding-independent, so the same key has one
   fingerprint however it was imported, and it can be compared over a
   second channel at provisioning (public-key substitution is the
-  residual attack; see rotation).
+  residual attack; see rotation). **Amended 2026-12-04:** the "raw pubkey"
+  spelling generalizes to the key's canonical bytes, 32 for Ed25519 and the
+  FIPS 204 encoding for ML-DSA-65 (d284), and `estige keygen` also prints the
+  certificate's key id — the value a peer's `seen_hosts` hint will show, which
+  is a certificate hash because a re-minted row can share a key with the row it
+  replaces.
 - **Permissions are enforced at load, SSH-style.** The store directory
   must be 0700; a world- or group-readable `prv/*.der` is **refused,
   not warned**; the helpers live under the 0700 boundary (their material

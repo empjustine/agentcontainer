@@ -23,7 +23,7 @@ func TestPublicDerivesEntryFromKeyFile(t *testing.T) {
 	if derived != entry {
 		t.Fatalf("derived entry = %+v, want %+v", derived, entry)
 	}
-	if _, _, err := parseEPubHeader([]string{derived.Public}); err != nil {
+	if _, _, err := parseCertField([]string{derived.Public}); err != nil {
 		t.Fatalf("derived public is not a pinned certificate: %v", err)
 	}
 }

@@ -19,9 +19,9 @@ deliberate.
 
 ## Status
 
-Draft. **Phase A is implemented on `estige-v7`** — ML-DSA-65 and Ed25519 host
-keys, `v3` proofs beside `v2`, `e-pub` unchanged. Phase B (the key id on the
-wire) is design only, and nothing deploys either phase; v5 remains what ships.
+Draft. **Both phases are implemented on `estige-v7`**: ML-DSA-65 and Ed25519
+host keys, `v3` proofs beside `v2`, and the certificate named on the wire by
+`e-key` instead of carried. Nothing deploys it; v5 remains what ships.
 
 ## Generation numbering
 
@@ -56,9 +56,9 @@ one-certificate, no-CA shape v5 uses.
   d169 — two rows under one name, either verifies — do not change.
 - **The wire names the certificate; it never carries it.** A new
   `E-Key: base64url(SHA-256(cert DER))` header replaces `E-Pub`, at 43
-  characters against 7.3 KB. It keeps the `SHA256:`-prefixed shape `estige
-  keygen` prints, though that printed fingerprint hashes the key while this id
-  hashes the certificate (see Consequences).
+  characters against 7.3 KB. It has the printed fingerprint's shape — 43
+  unpadded base64url characters — with no `SHA256:` prefix, and it hashes the
+  certificate where the fingerprint hashes the key (see Consequences).
 - **The proof token versions the signature.** `v3` joins `v2`: ML-DSA-65 proofs
   sign `estige/v3/<direction>`, and `v2` stays accepted while an Ed25519 row is
   pinned, which is what makes a staged rotation possible.
@@ -85,16 +85,16 @@ proofs to compare — so this generation neither depends on nor blocks it.
 
 The public Funnel h2 hop was measured on 2026-12-04: it carries a total request
 header block of 63 KB and resets the stream at 64 KB, and the limit is the total,
-not one line. Phase A therefore costs about 5.5 KB of certificate plus 3.3 KB of
-proof per direction, with an order of magnitude to spare. Capacity does not
-shape this decision; wire economy and keeping attacker-chosen key material off
-the hint path do.
+not one line. Phase A cost about 5.5 KB of certificate plus 3.3 KB of proof per
+direction with an order of magnitude to spare, so capacity never shaped this
+decision; wire economy and keeping attacker-chosen key material off the hint
+path did.
 
 The exit's own servers are the lower ceiling: `main.go` caps request headers at
-16 KiB (16 704 bytes after Go's h2 adjustment), and a phase-A admission spends
-about 12.2 KB of it — 7 292 base64url characters of `e-pub` plus roughly 4 450
-of `v3` proof. That is why phase B is not optional, and why any new per-request
-field has to be a design decision rather than an increment.
+16 KiB (16 704 bytes after Go's h2 adjustment). Phase A spent about 12.2 KB of
+it; phase B spends about 4.5 KB — a 43-character key id plus a 4 412-character
+`v3` proof — which is the whole point of the second phase. A new per-request
+field is still a design decision rather than an increment.
 
 ## Consequences
 
@@ -109,12 +109,14 @@ field has to be a design decision rather than an increment.
 - A store row grows to roughly 5.5 KB per peer, and `seen_hosts` stops being a
   pasteable helper fragment: admission needs the whole certificate, which the
   operator obtains from the peer's `estige keygen` output out of band.
-- Phase A leaves the hint expensive before phase B: an unknown ML-DSA peer's
-  `seen_hosts` line carries its certificate, so the 32-events-per-window budget
-  bounds roughly 7.3 KB per event instead of d236's ~1.1 KB. The budget still
-  bounds the amplifier; phase B restores the cheap entry.
-- Phase A's certificate on the wire is the one part of this design that gets
-  cheaper later; phase B is not optional, or the 7.3 KB stays on every exchange.
+- The hint costs 43 characters: `seen_hosts` carries the claimed name and the
+  key id, so the 32-events-per-window budget bounds a few dozen bytes rather
+  than a certificate. A key id is free to mint, which is what the budget is
+  for.
+- The wire shrank from about 12 KB to about 4.5 KB per direction, and an
+  unauthenticated probe costs a decode plus a lookup instead of a certificate
+  parse plus a self-signature check; only a key id that matches a pin reaches
+  a signature verify.
 
 ## Alternatives rejected
 
@@ -147,11 +149,18 @@ field has to be a design decision rather than an increment.
   proofs round-trip while a token/key-type mismatch, a tampered signature and an
   Ed25519-sized `v3` signature are refused; ML-DSA-44 and ECDSA certificates
   are refused at parse.
+- Phase B is covered: the exchange names the pinned certificate and carries no
+  certificate bytes (a retired `e-pub` value is refused by absence), each of two
+  staged rows admits by its own key id while a third identity claiming the same
+  name does not, and `seen_hosts` records `{name, key}` for a well-formed id no
+  row pins.
 
 ## Implementation order
 
 Phase A ships first and is built: certificate parsing for both algorithms,
 `estige keygen -key mldsa65`, and `v3` proofs accepted beside `v2`. Phase B is
-next: `E-Key`, the `E-Pub` retirement, and the `seen_hosts` entry shape. Each
-phase is independently shippable and leaves a deployment that fails closed
-against the phase it does not have.
+built too: `e-key` replaces `e-pub`, and the `seen_hosts` entry is `{name,
+key}`. A node in one phase refuses a node in the other by absence — the
+retired header is simply not there — which is the same camouflage 404 every
+generation mismatch takes. Phase B is the cut-over, so it lands only after
+every node runs phase A.

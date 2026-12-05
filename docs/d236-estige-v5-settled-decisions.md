@@ -120,20 +120,37 @@ for the other. A certificate whose key is neither, or an ML-DSA key at another
 parameter set, answers exactly this 404. `e-pub` itself is unchanged until
 phase B replaces it with a key id.
 
+**Amended 2026-12-04 — `e-pub` is retired, and the exchange carries `e-key`.**
+d284's phase B sends one canonical value: the unpadded base64url of SHA-256
+over the pinned certificate's DER, 43 characters. Zero values, two or more,
+a wrong length, or non-canonical base64url answer the same camouflage 404; a
+well-formed id that names no pinned row answers it too, and earns the hint
+below. The certificate-shape refusals listed above now run at store load,
+where every row is still checked, so nothing refused before is accepted now —
+the receiver parses only rows it already pinned.
+
 Every admission-bearing response also carries `Vary: *` and
 `Cache-Control: no-cache, private`: the proof is bound to one exchange, so an
 intermediary must never reuse or store the response for another request. The
 camouflage 404 stays byte-identical and gains nothing (VPN-R34).
 
-A valid `e-pub` that is not in the local trust set also fails the connection.
-It emits the `seen_hosts` event at most once per distinct peer per one-minute
+A well-formed key id that names no pinned row also fails the connection. It
+emits the `seen_hosts` event at most once per distinct peer per one-minute
 window, under a **total budget of 32 events per window**, whether the trusted
 set is empty or not — so an unauthenticated Funnel peer cannot turn a mandated
-hint into a warning amplifier by minting a fresh certificate per request. The
+hint into a warning amplifier by minting a fresh identity per request. The
 trade is explicit: a prober that spends the budget mutes hints for the rest of
 that window, and the alternative (an unbounded line per request on a
-Funnel-public path, each carrying ~1.1 KB of attacker-chosen material) is
-worse. That event is a hint for an operator; it never grants trust.
+Funnel-public path) is worse. That event is a hint for an operator; it never
+grants trust.
+
+**Amended 2026-12-04 — the hint carries the name and the key id.** d284's
+phase B makes the `seen_hosts` entry `{name, key}`: the principal the envelope
+claimed and the 43-character id it presented, with no certificate bytes. The
+budget is unchanged, because an id costs nothing to mint and 43 characters
+cost nothing to log; the entry stops being a pasteable helper fragment, since
+admission needs the whole certificate, which the operator collects out of
+band.
 
 The two refusals are not symmetric, and only one is terminal. The relay's own
 check of the exit's proof stops the dial at the rung it failed on. The exit's

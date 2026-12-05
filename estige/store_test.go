@@ -42,7 +42,7 @@ func newTestStore(t *testing.T) testStore {
 	if err := os.WriteFile(filepath.Join(root, "prv", "exit-home.crt"), der, storePrivPerm); err != nil {
 		t.Fatal(err)
 	}
-	return testStore{root: root, principal: "exit-home", private: priv, public: encodeEPub(der)}
+	return testStore{root: root, principal: "exit-home", private: priv, public: encodeCert(der)}
 }
 
 func (s testStore) write(t *testing.T, name, body string) {
@@ -131,7 +131,7 @@ func TestLoadRelayStoreStagedRotation(t *testing.T) {
 	// The boot line is the operator's only signal that a second pin is live, so
 	// the agreeing pair must be said out loud, not merely tolerated: a peer
 	// refusing the certificate it presents reads as a wrong pin otherwise.
-	one := testRelayRow{endpoint: "wss://example.invalid/vpn", name: testV5Principal, public: encodeEPub(testV5CertDER)}
+	one := testRelayRow{endpoint: "wss://example.invalid/vpn", name: testV5Principal, public: encodeCert(testV5CertDER)}
 	writeTestRelayJSONRows(t, []testRelayRow{one, one})
 	logBuf := captureLog(t)
 	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, false); err != nil {
@@ -267,4 +267,4 @@ func TestStagedExitRowsShareOnePolicy(t *testing.T) {
 }
 
 // testV5CertDERForTest is the suite certificate in the store's wire spelling.
-func testV5CertDERForTest() string { return encodeEPub(testV5CertDER) }
+func testV5CertDERForTest() string { return encodeCert(testV5CertDER) }

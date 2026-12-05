@@ -38,17 +38,17 @@ func TestValidateRelayAdmission(t *testing.T) {
 	relayDER := admissionMaterial(t, relayPriv)
 	exitPriv := testHostKey(t)
 	exitDER := admissionMaterial(t, exitPriv)
-	trust := admissionTrust{"relay_bazzite": {relayCertFromDER(t, relayDER)}}
+	trust := admissionTrust{"relay_bazzite": {pinCert(relayCertFromDER(t, relayDER))}}
 
 	headers, _, err := channelRequestHeaders(relayPriv, "relay_bazzite", "exit-home", relayDER)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), trust, "exit-home", newNonceRing(4))
+	result, err := validateRelayAdmission(headers.Values(eKeyHeader), headers.Values(eRelayAuthHeader), trust, "exit-home", newNonceRing(4))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Name != "relay_bazzite" || len(result.Nonce) != 16 || !result.Cert.Equal(trust["relay_bazzite"][0]) {
+	if result.Name != "relay_bazzite" || len(result.Nonce) != 16 || !result.Cert.Equal(trust["relay_bazzite"][0].Cert) {
 		t.Fatalf("result = %+v", result)
 	}
 
@@ -80,30 +80,50 @@ func TestValidateRelayAdmissionFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	trust := admissionTrust{"relay_bazzite": {relayCertFromDER(t, relayDER)}}
+	trust := admissionTrust{"relay_bazzite": {pinCert(relayCertFromDER(t, relayDER))}}
 
-	wrongCert := make(http.Header)
-	wrongCert.Set(eRelayAuthHeader, headers.Get(eRelayAuthHeader))
-	wrongCert.Set(ePubHeader, encodeEPub(otherDER))
-	_, err = validateRelayAdmission(wrongCert.Values(eRelayAuthHeader), wrongCert.Values(ePubHeader), trust, "exit-home", newNonceRing(4))
+	wrongKey := make(http.Header)
+	wrongKey.Set(eRelayAuthHeader, headers.Get(eRelayAuthHeader))
+	wrongKey.Set(eKeyHeader, keyIDForCert(otherDER))
+	_, err = validateRelayAdmission(wrongKey.Values(eKeyHeader), wrongKey.Values(eRelayAuthHeader), trust, "exit-home", newNonceRing(4))
 	var untrusted *untrustedPeerError
 	if !errors.As(err, &untrusted) || untrusted.Name != "relay_bazzite" {
-		t.Fatalf("wrong certificate: %v", err)
+		t.Fatalf("wrong key id: %v", err)
 	}
 
 	unknown, _, err := channelRequestHeaders(otherPriv, "relay_laptop", "exit-home", otherDER)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = validateRelayAdmission(unknown.Values(eRelayAuthHeader), unknown.Values(ePubHeader), trust, "exit-home", newNonceRing(4))
+	_, err = validateRelayAdmission(unknown.Values(eKeyHeader), unknown.Values(eRelayAuthHeader), trust, "exit-home", newNonceRing(4))
 	if !errors.As(err, &untrusted) || untrusted.Name != "relay_laptop" {
 		t.Fatalf("unknown principal: %v", err)
 	}
 
 	tampered := strings.Replace(headers.Get(eRelayAuthHeader), "v2.", "v3.", 1)
-	_, err = validateRelayAdmission([]string{tampered}, headers.Values(ePubHeader), trust, "exit-home", newNonceRing(4))
+	_, err = validateRelayAdmission(headers.Values(eKeyHeader), []string{tampered}, trust, "exit-home", newNonceRing(4))
 	if err == nil || errors.As(err, &untrusted) {
 		t.Fatalf("tampered token: %v", err)
+	}
+
+	// The name half of the key matters: a peer pinned as relay_alpha that
+	// signs an envelope claiming relay_beta must not be admitted under
+	// relay_beta's row, or it would run under that row's egress table. A
+	// lookup that only matched the id would admit this.
+	alphaPriv := testHostKey(t)
+	alphaDER := admissionMaterial(t, alphaPriv)
+	twoNames := admissionTrust{
+		"relay_alpha": {pinCert(relayCertFromDER(t, alphaDER))},
+		"relay_beta":  {pinCert(relayCertFromDER(t, admissionMaterial(t, testHostKey(t))))},
+	}
+	claimed, _, err := channelRequestHeaders(alphaPriv, "relay_beta", "exit-home", alphaDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = validateRelayAdmission(claimed.Values(eKeyHeader), claimed.Values(eRelayAuthHeader), twoNames, "exit-home", newNonceRing(4))
+	var claimedErr *untrustedPeerError
+	if !errors.As(err, &claimedErr) || claimedErr.Name != "relay_beta" {
+		t.Fatalf("a peer pinned under another name was admitted: %v", err)
 	}
 }
 
@@ -113,7 +133,10 @@ func TestTrustMapFromTheExitStore(t *testing.T) {
 	relayRow.Name = "relay_bazzite"
 	relayRow.Cert = cert
 	exit := &exitStore{Relays: []relayPeerEntry{relayRow}}
-	if pinnedCertificate(trustFromExitStore(exit), "relay_bazzite", cert) == nil {
+	// The row pins the certificate AND the key id its owner presents (d284),
+	// so a lookup by the id the peer sends finds the certificate again.
+	found := pinnedByKeyID(trustFromExitStore(exit), "relay_bazzite", keyIDForCert(cert.Raw))
+	if found == nil || !found.Equal(cert) {
 		t.Fatal("exit trust map lost its pinned certificate")
 	}
 }
@@ -121,15 +144,15 @@ func TestTrustMapFromTheExitStore(t *testing.T) {
 func TestMutualAdmissionAndSingleUseProofs(t *testing.T) {
 	relayPriv, exitPriv := testHostKey(t), testHostKey(t)
 	relayDER, exitDER := admissionMaterial(t, relayPriv), admissionMaterial(t, exitPriv)
-	exitTrust := admissionTrust{"relay": {relayCertFromDER(t, relayDER)}}
-	relayTrust := admissionTrust{"exit": {relayCertFromDER(t, exitDER)}}
+	exitTrust := admissionTrust{"relay": {pinCert(relayCertFromDER(t, relayDER))}}
+	relayTrust := admissionTrust{"exit": {pinCert(relayCertFromDER(t, exitDER))}}
 	exitRing, relayRing := newNonceRing(4), newNonceRing(4)
 
 	headers, nonce, err := channelRequestHeaders(relayPriv, "relay", "exit", relayDER)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), exitTrust, "exit", exitRing)
+	result, err := validateRelayAdmission(headers.Values(eKeyHeader), headers.Values(eRelayAuthHeader), exitTrust, "exit", exitRing)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,16 +160,16 @@ func TestMutualAdmissionAndSingleUseProofs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validateExitAdmission(response.Values(eExitAuthHeader), response.Values(ePubHeader), relayTrust, "exit", "relay", nonce, relayRing); err != nil {
+	if err := validateExitAdmission(response.Values(eKeyHeader), response.Values(eExitAuthHeader), relayTrust, "exit", "relay", nonce, relayRing); err != nil {
 		t.Fatal(err)
 	}
 
 	// Both halves are single-use: the same bytes cannot answer a second
 	// exchange, even though their signatures and pins are still valid.
-	if _, err := validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), exitTrust, "exit", exitRing); err == nil {
+	if _, err := validateRelayAdmission(headers.Values(eKeyHeader), headers.Values(eRelayAuthHeader), exitTrust, "exit", exitRing); err == nil {
 		t.Fatal("replayed relay proof was accepted")
 	}
-	if err := validateExitAdmission(response.Values(eExitAuthHeader), response.Values(ePubHeader), relayTrust, "exit", "relay", nonce, relayRing); err == nil {
+	if err := validateExitAdmission(response.Values(eKeyHeader), response.Values(eExitAuthHeader), relayTrust, "exit", "relay", nonce, relayRing); err == nil {
 		t.Fatal("replayed exit proof was accepted")
 	}
 
@@ -155,10 +178,10 @@ func TestMutualAdmissionAndSingleUseProofs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := validateRelayAdmission(fresh.Values(eRelayAuthHeader), fresh.Values(ePubHeader), exitTrust, "exit", exitRing); err != nil {
+	if _, err := validateRelayAdmission(fresh.Values(eKeyHeader), fresh.Values(eRelayAuthHeader), exitTrust, "exit", exitRing); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateExitAdmission(response.Values(eExitAuthHeader), response.Values(ePubHeader), relayTrust, "exit", "relay", freshNonce, relayRing); err == nil {
+	if err := validateExitAdmission(response.Values(eKeyHeader), response.Values(eExitAuthHeader), relayTrust, "exit", "relay", freshNonce, relayRing); err == nil {
 		t.Fatal("exit proof from another exchange verified")
 	}
 }
@@ -173,7 +196,7 @@ func TestExitAdmissionRefusesWrongPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), admissionTrust{"relay": {relayCertFromDER(t, relayDER)}}, "exit", newNonceRing(4))
+	result, err := validateRelayAdmission(headers.Values(eKeyHeader), headers.Values(eRelayAuthHeader), admissionTrust{"relay": {pinCert(relayCertFromDER(t, relayDER))}}, "exit", newNonceRing(4))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +204,7 @@ func TestExitAdmissionRefusesWrongPin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validateExitAdmission(response.Values(eExitAuthHeader), response.Values(ePubHeader), admissionTrust{"exit": {relayCertFromDER(t, otherDER)}}, "exit", "relay", nonce, newNonceRing(4)); err == nil {
+	if err := validateExitAdmission(response.Values(eKeyHeader), response.Values(eExitAuthHeader), admissionTrust{"exit": {pinCert(relayCertFromDER(t, otherDER))}}, "exit", "relay", nonce, newNonceRing(4)); err == nil {
 		t.Fatal("exit proof verified against the wrong pin")
 	}
 }
@@ -195,7 +218,7 @@ func TestEmptyAdmissionTrustRefusesEveryPeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = validateRelayAdmission(headers.Values(eRelayAuthHeader), headers.Values(ePubHeader), admissionTrust{}, "exit", newNonceRing(4))
+	_, err = validateRelayAdmission(headers.Values(eKeyHeader), headers.Values(eRelayAuthHeader), admissionTrust{}, "exit", newNonceRing(4))
 	untrusted, ok := errors.AsType[*untrustedPeerError](err)
 	if !ok {
 		t.Fatalf("admission against an empty trust set = %v, want an untrusted peer", err)
@@ -232,7 +255,7 @@ func TestWrongExitPinStopsTheLadder(t *testing.T) {
 		t.Fatal(err)
 	}
 	relayFile := fmt.Sprintf(`{"exit":[{"endpoint":"wss://%s%s","name":%q,"public":%q}]}`,
-		exitAddr, tunnelPath, testV5Principal, encodeEPub(foreignDER))
+		exitAddr, tunnelPath, testV5Principal, encodeCert(foreignDER))
 	writeTestRoleFile(t, "relay.json", relayFile)
 	logBuf := captureLog(t)
 	// The hint's dedupe window is process-global, so a repeat run
@@ -261,11 +284,13 @@ func TestWrongExitPinStopsTheLadder(t *testing.T) {
 		t.Fatalf("the impostor exit served the session: %q", strings.TrimSpace(status))
 	}
 	// The refusal is terminal, and the relay still hands the operator the
-	// hint the certificate earned: one seen_hosts event, no next rung.
+	// hint the key id earned: one seen_hosts event, no next rung. The hint may
+	// carry the name and id (d284) but never the pinned certificate or a proof.
 	waitForLog(t, logBuf, `"msg":"seen_hosts"`)
 	if dumped := logBuf.String(); strings.Contains(dumped, "trying h2-post-windowed") {
 		t.Fatalf("a refused exit proof demoted the ladder:\n%s", dumped)
 	}
+	assertNoAdmissionMaterial(t, logBuf.String())
 	req, err := http.NewRequestWithContext(runCtx, http.MethodGet, "http://"+httpAddr+healthPath, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +322,7 @@ func TestInnerHandshakeFailureRefusesAndSurvives(t *testing.T) {
 	// key, so the relay's carrier admission passes exactly as in production.
 	srv := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{1}})
 	brokenExit := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		result, err := validateRelayAdmission(r.Header.Values(eRelayAuthHeader), r.Header.Values(ePubHeader), srv.vpn.admission, srv.vpn.principal, srv.vpn.replay)
+		result, err := validateRelayAdmission(r.Header.Values(eKeyHeader), r.Header.Values(eRelayAuthHeader), srv.vpn.admission, srv.vpn.principal, srv.vpn.replay)
 		if err != nil {
 			writeFunnel404(w, r)
 			return
@@ -402,8 +427,8 @@ func TestStagedExitRotationPinsEveryRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	relayFile := fmt.Sprintf(`{"exit":[{"endpoint":"wss://%s%s","name":%q,"public":%q},{"endpoint":"wss://%s%s","name":%q,"public":%q}]}`,
-		exitAddr, tunnelPath, testV5Principal, encodeEPub(foreignDER),
-		exitAddr, tunnelPath, testV5Principal, encodeEPub(testV5CertDER))
+		exitAddr, tunnelPath, testV5Principal, encodeCert(foreignDER),
+		exitAddr, tunnelPath, testV5Principal, encodeCert(testV5CertDER))
 	writeTestRoleFile(t, "relay.json", relayFile)
 	httpAddr := freeLoopbackAddr(t)
 	cfg, err := relayConfigFromEnv(httpAddr, freeLoopbackAddr(t), "", false, false)
@@ -453,8 +478,8 @@ func TestRelaySelectionNamesTheExit(t *testing.T) {
 	// Two peers at two endpoints: the dial follows the selected row, and the
 	// other row is never a fallback (d268).
 	writeTestRelayJSONRows(t, []testRelayRow{
-		{endpoint: "https://exit-a.example:8443/vpn", name: testV5Principal, public: encodeEPub(testV5CertDER)},
-		{endpoint: "wss://exit-b.example/vpn", name: "exit-far", public: encodeEPub(testV5CertDER)},
+		{endpoint: "https://exit-a.example:8443/vpn", name: testV5Principal, public: encodeCert(testV5CertDER)},
+		{endpoint: "wss://exit-b.example/vpn", name: "exit-far", public: encodeCert(testV5CertDER)},
 	})
 	t.Setenv(envClientLabel, "selection")
 	cfg, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, true)
@@ -477,13 +502,85 @@ func TestRelaySelectionNamesTheExit(t *testing.T) {
 
 	// The degraded switch reads the row being dialed, not the rows left alone.
 	writeTestRelayJSONRows(t, []testRelayRow{
-		{endpoint: "wss://exit-a.example/vpn", name: testV5Principal, public: encodeEPub(testV5CertDER)},
-		{endpoint: "ws://exit-b.example/vpn", name: "exit-far", public: encodeEPub(testV5CertDER)},
+		{endpoint: "wss://exit-a.example/vpn", name: testV5Principal, public: encodeCert(testV5CertDER)},
+		{endpoint: "ws://exit-b.example/vpn", name: "exit-far", public: encodeCert(testV5CertDER)},
 	})
 	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "exit-far", false, false); err == nil {
 		t.Fatal("a cleartext row reached the dial without -insecure-exit")
 	}
 	if _, err := relayConfigFromEnv(freeLoopbackAddr(t), freeLoopbackAddr(t), "", false, false); err != nil {
 		t.Fatalf("an unselected cleartext row refused the dial: %v", err)
+	}
+}
+
+// d284's phase B wire: the exchange names the pinned certificate and never
+// carries it, so the retired e-pub spelling must not reappear.
+func TestWireCarriesTheKeyIDNotTheCertificate(t *testing.T) {
+	priv := testHostKey(t)
+	der := admissionMaterial(t, priv)
+	hdr, _, err := channelRequestHeaders(priv, "relay_bazzite", "exit-home", der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hdr.Get(eKeyHeader); got != keyIDForCert(der) {
+		t.Fatalf("key id = %q, want %q", got, keyIDForCert(der))
+	}
+	if values := hdr.Values(eKeyHeader); len(values) != 1 {
+		t.Fatalf("key id cardinality = %d", len(values))
+	}
+	if got := hdr.Get("E-Pub"); got != "" {
+		t.Fatalf("the retired e-pub header reappeared: %q", got)
+	}
+	certWire := encodeCert(der)
+	for name, values := range hdr {
+		for _, value := range values {
+			if strings.Contains(value, certWire) {
+				t.Fatalf("header %s carried the certificate", name)
+			}
+		}
+	}
+	response, err := channelResponseHeaders(priv, "exit-home", "relay_bazzite", bytesOf(7), der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := response.Get(eKeyHeader); got != keyIDForCert(der) {
+		t.Fatalf("response key id = %q", got)
+	}
+	if got := response.Get("E-Pub"); got != "" {
+		t.Fatalf("the retired e-pub header reappeared on a response: %q", got)
+	}
+}
+
+// A staged rotation pins two certificates under one name (d133); each row's
+// key id admits, and a third identity claiming the same name does not.
+func TestStagedRotationAdmitsEitherKeyID(t *testing.T) {
+	privA, privB, privC := testHostKey(t), testHostKey(t), testHostKey(t)
+	derA, derB, derC := admissionMaterial(t, privA), admissionMaterial(t, privB), admissionMaterial(t, privC)
+	trust := admissionTrust{"relay_bazzite": {
+		pinCert(relayCertFromDER(t, derA)),
+		pinCert(relayCertFromDER(t, derB)),
+	}}
+	for name, row := range map[string]struct {
+		priv ed25519.PrivateKey
+		der  []byte
+	}{"first row": {privA, derA}, "second row": {privB, derB}} {
+		t.Run(name, func(t *testing.T) {
+			hdr, _, err := channelRequestHeaders(row.priv, "relay_bazzite", "exit-home", row.der)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := validateRelayAdmission(hdr.Values(eKeyHeader), hdr.Values(eRelayAuthHeader), trust, "exit-home", newNonceRing(4)); err != nil {
+				t.Fatalf("pinned row refused: %v", err)
+			}
+		})
+	}
+	hdr, _, err := channelRequestHeaders(privC, "relay_bazzite", "exit-home", derC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = validateRelayAdmission(hdr.Values(eKeyHeader), hdr.Values(eRelayAuthHeader), trust, "exit-home", newNonceRing(4))
+	var untrusted *untrustedPeerError
+	if !errors.As(err, &untrusted) || untrusted.Key != keyIDForCert(derC) {
+		t.Fatalf("unpinned third identity: %v", err)
 	}
 }

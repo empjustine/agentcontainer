@@ -23,7 +23,7 @@ func writeRelayRowEgress(t *testing.T, egress *egressConfig) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := fmt.Sprintf(`"name":%q,"public":%q,"egress":%s`, testV5Principal, encodeEPub(testV5CertDER), raw)
+	entry := fmt.Sprintf(`"name":%q,"public":%q,"egress":%s`, testV5Principal, encodeCert(testV5CertDER), raw)
 	writeTestRoleFile(t, "exit.json", fmt.Sprintf(`{"relays":[{%s}]}`, entry))
 }
 

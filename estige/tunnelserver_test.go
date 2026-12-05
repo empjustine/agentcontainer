@@ -52,7 +52,7 @@ func TestExitStoreEgressGrammar(t *testing.T) {
 		`not json`,
 	} {
 		t.Run("refused: "+block, func(t *testing.T) {
-			entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeEPub(testV5CertDER))
+			entry := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeCert(testV5CertDER))
 			writeTestRoleFile(t, "exit.json", fmt.Sprintf(`{"relays":[{%s}],"egress":%s}`, entry, block))
 			if _, err := loadExitStore(mustStoreRoot(t)); err == nil {
 				t.Fatalf("exit.json egress %s = nil error, want refusal", block)
@@ -517,8 +517,8 @@ func TestSessionResponsesCarryExitProofAndForbidCaching(t *testing.T) {
 		if got := hdr.Get("Vary"); got != "*" {
 			t.Fatalf("Vary = %q, want *", got)
 		}
-		if len(hdr.Values(eExitAuthHeader)) != 1 || len(hdr.Values(ePubHeader)) != 1 {
-			t.Fatalf("exit proof cardinality: auth=%v pub=%v", hdr.Values(eExitAuthHeader), hdr.Values(ePubHeader))
+		if len(hdr.Values(eExitAuthHeader)) != 1 || len(hdr.Values(eKeyHeader)) != 1 {
+			t.Fatalf("exit proof cardinality: auth=%v pub=%v", hdr.Values(eExitAuthHeader), hdr.Values(eKeyHeader))
 		}
 	}
 
@@ -534,8 +534,8 @@ func TestSessionResponsesCarryExitProofAndForbidCaching(t *testing.T) {
 		defer ws.Close()
 		assertUncacheable(t, ws.respHeader)
 		if err := validateExitAdmission(
-			ws.respHeader.Values(eExitAuthHeader), ws.respHeader.Values(ePubHeader),
-			admissionTrust{store.Exits[0].Name: {store.Exits[0].Cert}},
+			ws.respHeader.Values(eKeyHeader), ws.respHeader.Values(eExitAuthHeader),
+			admissionTrust{store.Exits[0].Name: {pinCert(store.Exits[0].Cert)}},
 			store.Exits[0].Name, store.Principal, nonce, newNonceRing(4),
 		); err != nil {
 			t.Fatalf("101 proof: %v", err)
@@ -566,8 +566,8 @@ func TestSessionResponsesCarryExitProofAndForbidCaching(t *testing.T) {
 		}
 		assertUncacheable(t, resp.Header)
 		if err := validateExitAdmission(
-			resp.Header.Values(eExitAuthHeader), resp.Header.Values(ePubHeader),
-			admissionTrust{store.Exits[0].Name: {store.Exits[0].Cert}},
+			resp.Header.Values(eKeyHeader), resp.Header.Values(eExitAuthHeader),
+			admissionTrust{store.Exits[0].Name: {pinCert(store.Exits[0].Cert)}},
 			store.Exits[0].Name, store.Principal, nonce, newNonceRing(4),
 		); err != nil {
 			t.Fatalf("h2-post-unbounded proof: %v", err)

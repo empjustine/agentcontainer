@@ -86,6 +86,13 @@ v5 (d108's table states what shipped). Read `X-Relay-Proof` below as
 `e-relay-auth` and `X-Exit-Proof` as `e-exit-auth`; the signed labels stay
 `estige/v2/…` because they version the envelope, not the deployment.
 
+**Amended 2026-12-04 — the exchange no longer carries a certificate.** d284's
+phase B replaces `e-pub` with `e-key`, the 43-character id of the pinned
+certificate, so the accompanying value below is a name into the local pin set
+and the receiver parses nothing it did not already have. Seen at the receiver:
+the key id is decoded and looked up, and only a pinned row reaches a signature
+check.
+
 One sentence below is unachievable as written: "a credential the exit refused
 does not demote the transport ladder". In v5 the exit's refusal is the
 camouflage 404, byte-identical to a missing path and to a carrier failure by
@@ -307,6 +314,13 @@ constant cost:
   cost. d169's "one verify per unauthenticated request" keeps its shape at
   that multiplier; a sizing that uses the numbers above for a `v3` exit
   understates its CPU by about three and a half times.
+
+  **Amended 2026-12-04 — this bullet describes the `e-pub` shape, which phase B
+  retired.** With `e-key` the presented value is a 32-byte id, so an
+  unauthenticated request pays one base64url decode and a scan of the pinned
+  rows instead of a certificate parse; only a request whose key id matches a
+  pin reaches a signature check. The figure that survives is the verify cost
+  above; the parse moved to store load, where every row is checked once.
 
 - **Each replay cache costs one map probe per _verified_ proof** — forged
   and unknown-name proofs never reach either — and its memory is the cap,

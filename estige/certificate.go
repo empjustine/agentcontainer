@@ -1,8 +1,10 @@
-// certificate.go — the v5 host certificate and its wire spelling (d236).
+// certificate.go — the host certificate, its store spelling and its wire name
+// (d236/d284).
 //
-// WHY the certificate travels in its own header: d236 keeps the blind token's
-// four-segment grammar fixed, and a truncated token blob would deny service to
-// every peer behind a size-capped reverse proxy.
+// WHY the wire names the pin in its own header: d236 keeps the blind token's
+// four-segment grammar fixed, so the exchange sends the certificate's key id
+// beside the proof rather than inside it, and a truncated value cannot deny
+// service to every peer behind a size-capped reverse proxy.
 package main
 
 import (
@@ -10,6 +12,7 @@ import (
 	"crypto/ed25519"
 	"crypto/mldsa"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
@@ -23,10 +26,16 @@ const (
 	channelName       = "estige"
 	channelBackdate   = 24 * time.Hour
 	channelValidYears = 15
-	ePubHeader        = "E-Pub"
+	// eKeyHeader names a pinned certificate by its key id (d284). It replaces
+	// v5's e-pub, which carried the whole certificate on every exchange.
+	eKeyHeader = "E-Key"
+	keyIDSize  = sha256.Size
 )
 
-var errEPubCardinality = errors.New(ePubHeader + " must appear exactly once")
+var (
+	errCertCardinality = errors.New("the certificate field must appear exactly once")
+	errKeyCardinality  = errors.New(eKeyHeader + " must appear exactly once")
+)
 
 // validateHostKey is the one place the accepted identity algorithms are named:
 // Ed25519, kept for the rotation window v5 stores still carry, and ML-DSA-65,
@@ -139,26 +148,60 @@ func hasEKU(cert *x509.Certificate, want x509.ExtKeyUsage) bool {
 	return slices.Contains(cert.ExtKeyUsage, want)
 }
 
-// parseEPubHeader enforces one canonical header value per HTTP exchange.
-func parseEPubHeader(values []string) (*x509.Certificate, string, error) {
+// parseCertField enforces one canonical certificate value, which is how a
+// store row spells its pin. The certificate still travels inside relay.json
+// and exit.json; only the exchange stopped carrying it (d284).
+func parseCertField(values []string) (*x509.Certificate, string, error) {
 	if len(values) != 1 {
-		return nil, "", fmt.Errorf("%w: got %d", errEPubCardinality, len(values))
+		return nil, "", fmt.Errorf("%w: got %d", errCertCardinality, len(values))
 	}
 	encoded := values[0]
 	der, err := base64.RawURLEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil, "", fmt.Errorf("decode "+ePubHeader+": %w", err)
+		return nil, "", fmt.Errorf("decode certificate: %w", err)
 	}
 	if got := base64.RawURLEncoding.EncodeToString(der); got != encoded {
-		return nil, "", errors.New(ePubHeader + " is not canonical base64url")
+		return nil, "", errors.New("certificate is not canonical base64url")
 	}
 	cert, err := parsePrincipalCertificate(der)
 	if err != nil {
-		return nil, "", fmt.Errorf("invalid "+ePubHeader+": %w", err)
+		return nil, "", fmt.Errorf("invalid certificate: %w", err)
 	}
 	return cert, encoded, nil
 }
 
-func encodeEPub(der []byte) string {
+// encodeCert is the store's one spelling for a peer certificate: unpadded
+// base64url of its DER, one scalar line, so no wrapping can hide a break.
+func encodeCert(der []byte) string {
 	return base64.RawURLEncoding.EncodeToString(der)
+}
+
+// keyIDForCert names a pinned certificate on the wire (d284): unpadded
+// base64url of SHA-256 over its DER. It hashes the certificate rather than the
+// key because a re-minted row can share a key with the row it replaces, and
+// only the certificate separates the two.
+func keyIDForCert(der []byte) string {
+	sum := sha256.Sum256(der)
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// parseKeyIDHeader enforces one canonical key id per HTTP exchange. A value of
+// the wrong length is refused before any lookup, so a store row is never
+// scanned for a spelling that could not match it.
+func parseKeyIDHeader(values []string) (string, error) {
+	if len(values) != 1 {
+		return "", fmt.Errorf("%w: got %d", errKeyCardinality, len(values))
+	}
+	value := values[0]
+	if len(value) != base64.RawURLEncoding.EncodedLen(keyIDSize) {
+		return "", errors.New(eKeyHeader + " is not a key id")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil {
+		return "", fmt.Errorf("decode "+eKeyHeader+": %w", err)
+	}
+	if len(raw) != keyIDSize || base64.RawURLEncoding.EncodeToString(raw) != value {
+		return "", errors.New(eKeyHeader + " is not canonical base64url")
+	}
+	return value, nil
 }

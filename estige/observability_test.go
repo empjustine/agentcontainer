@@ -336,11 +336,10 @@ func TestAdmissionLeakGuardCatchesEachNeedle(t *testing.T) {
 	for _, leaked := range []string{
 		"calling with " + eRelayAuthHeader + ": " + proof,
 		"response " + strings.ToLower(eExitAuthHeader) + ": " + proof,
-		"certificate " + strings.ToLower(ePubHeader) + ": " + encodeEPub(testV5CertDER),
 		"envelope " + proof,
 		// d284's second token: an ML-DSA exchange's proof must be caught too.
 		"envelope " + mldsaProof,
-		"store row public=" + encodeEPub(testV5CertDER),
+		"store row public=" + encodeCert(testV5CertDER),
 	} {
 		if admissionMaterialIn(leaked) == "" {
 			t.Fatalf("the leak guard did not recognise %q", leaked)

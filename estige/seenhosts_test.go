@@ -29,18 +29,18 @@ func captureSeen(t *testing.T) *seenCapture {
 	return capture
 }
 
-func seenCert(t *testing.T) string {
+func seenKeyID(t *testing.T) string {
 	t.Helper()
 	der, err := mintPrincipalCertificate(testHostKey(t), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return encodeEPub(der)
+	return keyIDForCert(der)
 }
 
 func TestSeenHostRelayEvent(t *testing.T) {
 	capture := captureSeen(t)
-	public := seenCert(t)
+	public := seenKeyID(t)
 	if err := logSeenHost(roleRelay, "https://exit.example:8443/vpn", "exit-home", public); err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +51,14 @@ func TestSeenHostRelayEvent(t *testing.T) {
 	if record.Msg != eventSeenHosts || record.Role != roleRelay || record.SeverityNumber != sevWarn.number() {
 		t.Fatalf("record header = %+v", record)
 	}
-	if record.Entry.Endpoint != "https://exit.example:8443/vpn" || record.Entry.Name != "exit-home" || record.Entry.Public != public {
+	if record.Entry.Endpoint != "https://exit.example:8443/vpn" || record.Entry.Name != "exit-home" || record.Entry.Key != public {
 		t.Fatalf("entry = %+v", record.Entry)
+	}
+	// The JSON spelling is the contract an operator's jq filter reads (d236's
+	// amendment), so it is asserted on the raw text rather than on the struct
+	// that just produced it.
+	if !strings.Contains(capture.text, `"name":"exit-home","key":"`+public+`"`) {
+		t.Fatalf("emitted entry is not the {name, key} spelling: %s", capture.text)
 	}
 	if capture.severity != sevWarn {
 		t.Fatal("event did not carry warning severity")
@@ -63,7 +69,7 @@ func TestSeenHostRelayEvent(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"EVENT": eventSeenHosts, "ROLE": roleRelay, "NAME": "exit-home",
-		"PUBLIC": public, "ENDPOINT": "https://exit.example:8443/vpn",
+		"KEY": public, "ENDPOINT": "https://exit.example:8443/vpn",
 	} {
 		if got[key] != want {
 			t.Fatalf("field %s = %q, want %q", key, got[key], want)
@@ -73,7 +79,7 @@ func TestSeenHostRelayEvent(t *testing.T) {
 
 func TestSeenHostExitEvent(t *testing.T) {
 	capture := captureSeen(t)
-	public := seenCert(t)
+	public := seenKeyID(t)
 	if err := logSeenHost(roleExit, "ignored", "relay_bazzite", public); err != nil {
 		t.Fatal(err)
 	}
@@ -89,22 +95,22 @@ func TestSeenHostExitEvent(t *testing.T) {
 
 func TestSeenHostRejects(t *testing.T) {
 	captureSeen(t)
-	public := seenCert(t)
+	public := seenKeyID(t)
 	cases := []struct {
 		name      string
 		role      string
 		endpoint  string
 		principal string
-		public    string
+		key       string
 	}{
 		{"role", "witness", "url", "exit-home", public},
 		{"endpoint", roleRelay, "", "exit-home", public},
 		{"principal", roleExit, "", "bad name", public},
-		{"public", roleExit, "", "exit-home", "not-a-cert"},
+		{"key", roleExit, "", "exit-home", "not-a-key-id"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := logSeenHost(tc.role, tc.endpoint, tc.principal, tc.public); err == nil {
+			if err := logSeenHost(tc.role, tc.endpoint, tc.principal, tc.key); err == nil {
 				t.Fatal("invalid seen_hosts input accepted")
 			}
 		})
@@ -116,7 +122,7 @@ func TestSeenHostRejects(t *testing.T) {
 // logs, and the dedupe window expires so a genuine later attempt is visible.
 func TestSeenHostIsThrottled(t *testing.T) {
 	capture := captureSeen(t)
-	public := seenCert(t)
+	public := seenKeyID(t)
 	first := time.Now()
 	if err := logSeenHost(roleExit, "", "relay_bazzite", public); err != nil {
 		t.Fatal(err)
@@ -131,7 +137,7 @@ func TestSeenHostIsThrottled(t *testing.T) {
 	if capture.text != emitted {
 		t.Fatal("a repeated hint inside the window was emitted again")
 	}
-	other := seenCert(t)
+	other := seenKeyID(t)
 	if err := logSeenHost(roleExit, "", "relay_laptop", other); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +165,7 @@ func TestSeenHostEmissionIsBudgeted(t *testing.T) {
 	capture := captureSeen(t)
 	for i := range seenHostBudget {
 		capture.text = ""
-		if err := logSeenHost(roleExit, "", "relay_filler", seenCert(t)); err != nil {
+		if err := logSeenHost(roleExit, "", "relay_filler", seenKeyID(t)); err != nil {
 			t.Fatal(err)
 		}
 		if capture.text == "" {
@@ -167,7 +173,7 @@ func TestSeenHostEmissionIsBudgeted(t *testing.T) {
 		}
 	}
 	capture.text = ""
-	if err := logSeenHost(roleExit, "", "relay_genuine", seenCert(t)); err != nil {
+	if err := logSeenHost(roleExit, "", "relay_genuine", seenKeyID(t)); err != nil {
 		t.Fatal(err)
 	}
 	if capture.text != "" {
@@ -178,7 +184,7 @@ func TestSeenHostEmissionIsBudgeted(t *testing.T) {
 	seenHostRecent.mu.Lock()
 	seenHostRecent.windowStart = time.Now().Add(-2 * seenHostWindow)
 	seenHostRecent.mu.Unlock()
-	if err := logSeenHost(roleExit, "", "relay_genuine", seenCert(t)); err != nil {
+	if err := logSeenHost(roleExit, "", "relay_genuine", seenKeyID(t)); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(capture.text, "relay_genuine") {

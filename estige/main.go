@@ -547,10 +547,11 @@ func main() {
 			// left unlimited: LLM streams can legitimately run for minutes.
 			ReadHeaderTimeout: 30 * time.Second,
 			// 16 KiB, not Go's 1 MiB default: this is a public face, and the
-			// generation's worst admission request is ~12.2 KB of headers — an
-			// ML-DSA-65 certificate in e-pub (7 292 base64url characters) plus
-			// its v3 proof (4 412) (d284). A new per-request field that does not
-			// fit is a design decision, not an increment.
+			// generation's worst admission request is ~4.5 KB of headers — a
+			// 43-character key id plus a 4 412-character v3 proof (d284) — so
+			// the cap keeps an allocation budget with room to spare. A new
+			// per-request field that does not fit is a design decision, not an
+			// increment.
 			MaxHeaderBytes: 1 << 14,
 			// IdleTimeout is the one terminator that is safe to enable: it
 			// bounds how long a connection may sit with NO request in flight,

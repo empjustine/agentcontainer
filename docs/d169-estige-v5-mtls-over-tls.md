@@ -48,7 +48,10 @@ front-door alternative that drops this whole channel layer.
 d236 closes the audit of this proposal. It supplies the settled certificate
 shape, the `e-relay-auth`/`e-exit-auth` and `e-pub` admission pair, the log-only `seen_hosts` event
 and the per-window channel rule. Where this draft disagrees with d236, d236
-binds.
+binds. **Amended 2026-12-04:** d284's phase B replaces `e-pub` with `e-key`,
+the 43-character id of the pinned certificate, so the exchange names the
+certificate instead of carrying it; the certificate still travels in the
+inner TLS handshake and in the store rows.
 
 ## Generation numbering
 

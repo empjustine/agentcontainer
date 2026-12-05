@@ -74,7 +74,13 @@ func runKeygen(args []string) {
 	if err != nil {
 		log.Fatalf("[estige] keygen: %v", err)
 	}
-	log.Printf("[estige] keygen: wrote %s (fingerprint %s)", privPath, fingerprint)
+	// The key id is what a peer's `seen_hosts` hint will show for an
+	// unprovisioned identity, so an operator needs it from the mint (d284).
+	certDER, err := base64.RawURLEncoding.DecodeString(entry.Public)
+	if err != nil {
+		log.Fatalf("[estige] keygen: %v", err)
+	}
+	log.Printf("[estige] keygen: wrote %s (fingerprint %s, key id %s)", privPath, fingerprint, keyIDForCert(certDER))
 	writePrincipalEntry(entry)
 }
 
@@ -149,7 +155,7 @@ func generateHostKey(keySpec string) (crypto.Signer, error) {
 // certificate, so public is its DER in one line of unpadded base64url — no
 // PEM armor and no wrapping, which would hide a scalar line break in JSON.
 func principalEntryForCert(name string, certDER []byte) principalEntry {
-	return principalEntry{Name: name, Public: encodeEPub(certDER)}
+	return principalEntry{Name: name, Public: encodeCert(certDER)}
 }
 
 // writePrincipalEntry prints the entry as indented JSON, which is what the

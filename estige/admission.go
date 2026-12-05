@@ -1,5 +1,4 @@
-// admission.go — the blind proof pair and the untrusted certificate hint
-// (d236/d131).
+// admission.go — the blind proof pair and the untrusted-peer hint (d236/d131).
 //
 // WHY each direction has its own header: a single `E-Auth` made the reader
 // decode a direction from the payload, and an auditor could not tell which
@@ -25,10 +24,10 @@ import (
 
 const (
 	// eRelayAuthHeader rides the relay's request, eExitAuthHeader the exit's
-	// response, and ePubHeader carries either sender's certificate. The
-	// values are canonical MIME case because Go's http.Header stores that
-	// form; the wire spelling is case-insensitive (HTTP/2 lowercases it), and
-	// prose names them e-relay-auth / e-exit-auth / e-pub.
+	// response, and eKeyHeader names the sender's pinned certificate by key id
+	// (d284). The values are canonical MIME case because Go's http.Header
+	// stores that form; the wire spelling is case-insensitive (HTTP/2
+	// lowercases it), and prose names them e-relay-auth / e-exit-auth / e-key.
 	eRelayAuthHeader = "E-Relay-Auth"
 	eExitAuthHeader  = "E-Exit-Auth"
 	// The token versions the signature grammar, and each one is bound to one

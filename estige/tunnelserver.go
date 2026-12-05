@@ -165,15 +165,15 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 	}
 	// Factor 1 first: an unknown credential must not even learn whether
 	// /<prefix>/vpn exists as a route (VPN-R12: rejected before any 101).
-	result, err := validateRelayAdmission(r.Header.Values(eRelayAuthHeader), r.Header.Values(ePubHeader), t.admission, t.principal, t.replay)
+	result, err := validateRelayAdmission(r.Header.Values(eKeyHeader), r.Header.Values(eRelayAuthHeader), t.admission, t.principal, t.replay)
 	if err != nil {
 		if untrusted, ok := errors.AsType[*untrustedPeerError](err); ok {
 			// The hint is an operator aid, never part of the refusal: its
-			// inputs come from an already-parsed certificate, so a write
-			// failure here says the hint is missing, not that the peer was
-			// admitted. It still has to reach the log, or the peer the
-			// operator is chasing leaves no trace at all.
-			if hintErr := logSeenHost(roleExit, "", untrusted.Name, untrusted.Public); hintErr != nil {
+			// inputs are the name the envelope claimed and a well-formed key
+			// id, so a write failure here says the hint is missing, not that
+			// the peer was admitted. It still has to reach the log, or the
+			// peer the operator is chasing leaves no trace at all.
+			if hintErr := logSeenHost(roleExit, "", untrusted.Name, untrusted.Key); hintErr != nil {
 				logLine(sevWarn, "[estige] seen_hosts: %v", hintErr)
 			}
 		}

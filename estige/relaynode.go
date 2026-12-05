@@ -153,7 +153,7 @@ func relayConfigFromEnv(proxyAddr, socksAddr, exitName string, refuseIPTargets, 
 	cfg.tunnelURL = endpoint
 	cfg.peerName = peerName
 	cfg.peerCerts = peerCerts
-	cfg.admission = admissionTrust{peerName: peerCerts}
+	cfg.admission = admissionTrust{peerName: pinCerts(peerCerts)}
 	cfg.selfDER = store.SelfDER
 	cfg.replay = newNonceRing(replayRingSize)
 	cfg.label = os.Getenv(envClientLabel)

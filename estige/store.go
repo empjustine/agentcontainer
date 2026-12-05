@@ -121,7 +121,7 @@ func loadRelayStore(root string) (*relayStore, error) {
 			return nil, fmt.Errorf("relay.json exit[%d]: %w", i, err)
 		}
 		entry.Endpoint = endpoint.String()
-		cert, _, err := parseEPubHeader([]string{entry.Public})
+		cert, _, err := parseCertField([]string{entry.Public})
 		if err != nil {
 			return nil, fmt.Errorf("relay.json exit[%d]: %w", i, err)
 		}
@@ -170,7 +170,7 @@ func loadExitStore(root string) (*exitStore, error) {
 		if err := validPrincipal(raw.Name); err != nil {
 			return nil, fmt.Errorf("exit.json relays[%d]: %w", i, err)
 		}
-		cert, _, err := parseEPubHeader([]string{raw.Public})
+		cert, _, err := parseCertField([]string{raw.Public})
 		if err != nil {
 			return nil, fmt.Errorf("exit.json relays[%d]: %w", i, err)
 		}

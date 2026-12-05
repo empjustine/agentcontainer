@@ -10,9 +10,11 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"errors"
 	"math/big"
 	"net"
+	"strings"
 	"testing"
 	"time"
 )
@@ -168,27 +170,75 @@ func TestParsePrincipalCertificateRejects(t *testing.T) {
 	}
 }
 
-func TestEPubHeader(t *testing.T) {
+func TestCertField(t *testing.T) {
 	priv := testHostKey(t)
 	der, err := mintPrincipalCertificate(priv, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid := encodeEPub(der)
-	cert, encoded, err := parseEPubHeader([]string{valid})
+	valid := encodeCert(der)
+	cert, encoded, err := parseCertField([]string{valid})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if encoded != valid || cert.DNSNames[0] != channelName {
-		t.Fatal("valid header did not round-trip")
+		t.Fatal("valid store value did not round-trip")
 	}
 	for _, values := range [][]string{nil, {}, {valid, valid}} {
-		if _, _, err := parseEPubHeader(values); !errors.Is(err, errEPubCardinality) {
+		if _, _, err := parseCertField(values); !errors.Is(err, errCertCardinality) {
 			t.Fatalf("values %v: got %v", values, err)
 		}
 	}
-	if _, _, err := parseEPubHeader([]string{valid + "="}); err == nil {
+	if _, _, err := parseCertField([]string{valid + "="}); err == nil {
 		t.Fatal("padded base64url accepted")
+	}
+}
+
+// d284's wire value: 32 bytes of SHA-256 in unpadded base64url, one value per
+// exchange, refused before any store lookup when it cannot be one.
+func TestKeyIDHeader(t *testing.T) {
+	der, err := mintPrincipalCertificate(testHostKey(t), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := keyIDForCert(der)
+	if len(valid) != 43 {
+		t.Fatalf("key id is %d characters, want 43", len(valid))
+	}
+	got, err := parseKeyIDHeader([]string{valid})
+	if err != nil || got != valid {
+		t.Fatalf("key id round-trip = %q, %v", got, err)
+	}
+	for _, values := range [][]string{nil, {}, {valid, valid}} {
+		if _, err := parseKeyIDHeader(values); !errors.Is(err, errKeyCardinality) {
+			t.Fatalf("values %v: got %v", values, err)
+		}
+	}
+	for _, value := range []string{"", "not-a-key-id", valid + "=", valid[:len(valid)-1], valid + "A"} {
+		if _, err := parseKeyIDHeader([]string{value}); err == nil {
+			t.Fatalf("key id %q accepted", value)
+		}
+	}
+	// A 43-character spelling that decodes to the same 32 bytes is refused
+	// only by the canonical-form check: the last character carries four
+	// significant bits, and Go's decoder accepts the two unused ones being
+	// non-zero. Without this case that check could be deleted unnoticed.
+	raw, err := base64.RawURLEncoding.DecodeString(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alphabet := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	last := strings.IndexByte(alphabet, valid[len(valid)-1])
+	if last < 0 {
+		t.Fatalf("unexpected key id alphabet: %q", valid)
+	}
+	nonCanonical := valid[:len(valid)-1] + string(alphabet[last^1])
+	sameBytes, err := base64.RawURLEncoding.DecodeString(nonCanonical)
+	if err != nil || !bytes.Equal(sameBytes, raw) {
+		t.Fatalf("the alternate spelling does not decode to the same id: %v", err)
+	}
+	if _, err := parseKeyIDHeader([]string{nonCanonical}); err == nil {
+		t.Fatal("non-canonical key id accepted")
 	}
 }
 

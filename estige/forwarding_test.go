@@ -124,7 +124,7 @@ func TestLocalForwardEndToEnd(t *testing.T) {
 	}
 	waitForLog(t, logBuf, "via=forward")
 	assertNoAdmissionMaterial(t, logBuf.String())
-	if strings.Contains(logBuf.String(), encodeEPub(testV5CertDER)) {
+	if strings.Contains(logBuf.String(), encodeCert(testV5CertDER)) {
 		t.Fatalf("credential leaked through the forward path:\n%s", logBuf.String())
 	}
 

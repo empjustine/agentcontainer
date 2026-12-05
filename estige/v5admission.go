@@ -1,8 +1,9 @@
-// v5admission.go — the v5 admission pair: blind proofs and pinned certificates (d236).
+// v5admission.go — the admission pair: blind proofs and a pinned certificate set
+// (d236); since d284 the wire names the pin by key id instead of carrying it.
 //
 // WHY the untrusted case carries its own error type: the handler writes one
-// camouflage 404 either way, but only a valid certificate that lacks trust
-// earns a seen_hosts line. Folding both cases into one error would either
+// camouflage 404 either way, but only a well-formed key id that names no pinned
+// row earns a seen_hosts line. Folding both cases into one error would either
 // pollute the log or lose the operator's hint.
 package main
 
@@ -15,37 +16,58 @@ import (
 	"net/http"
 )
 
+// pinnedPeer is one row of a principal's pinned set: the certificate and the
+// key id its owner presents (d284).
+type pinnedPeer struct {
+	Cert  *x509.Certificate
+	KeyID string
+}
+
 // admissionTrust is a principal's pinned certificates. It is a set, not one
 // cert: a staged rotation overlaps two entries under one name (d133) and
 // either may be presented until the old one is removed.
-type admissionTrust map[string][]*x509.Certificate
+type admissionTrust map[string][]pinnedPeer
+
+// pinCert is the only way a certificate enters the trust set, so the key id a
+// peer will present is derived from the same bytes the row pins.
+func pinCert(cert *x509.Certificate) pinnedPeer {
+	return pinnedPeer{Cert: cert, KeyID: keyIDForCert(cert.Raw)}
+}
+
+func pinCerts(certs []*x509.Certificate) []pinnedPeer {
+	pinned := make([]pinnedPeer, 0, len(certs))
+	for _, cert := range certs {
+		pinned = append(pinned, pinCert(cert))
+	}
+	return pinned
+}
 
 func trustFromExitStore(store *exitStore) admissionTrust {
 	trust := make(admissionTrust, len(store.Relays))
 	for _, entry := range store.Relays {
-		trust[entry.Name] = append(trust[entry.Name], entry.Cert)
+		trust[entry.Name] = append(trust[entry.Name], pinCert(entry.Cert))
 	}
 	return trust
 }
 
-// pinnedCertificate returns the presented certificate when the named
-// principal's set holds it — the one trust decision in v5 (d236).
-func pinnedCertificate(trust admissionTrust, name string, cert *x509.Certificate) *x509.Certificate {
+// pinnedByKeyID returns the certificate the presented key id names — the one
+// trust decision in v7 (d284). The certificate itself never arrives.
+func pinnedByKeyID(trust admissionTrust, name, keyID string) *x509.Certificate {
 	for _, pinned := range trust[name] {
-		if cert.Equal(pinned) {
-			return pinned
+		if pinned.KeyID == keyID {
+			return pinned.Cert
 		}
 	}
 	return nil
 }
 
 type untrustedPeerError struct {
-	Name   string
-	Public string
+	Name string
+	Key  string
 }
 
 func (u *untrustedPeerError) Error() string {
-	return "untrusted peer certificate for " + u.Name
+	return "untrusted peer key for " + u.Name
 }
 
 type admissionResult struct {
@@ -57,20 +79,20 @@ type admissionResult struct {
 var errAdmission = errors.New("channel admission failed")
 
 // validateRelayAdmission checks one request: a valid proof from a principal
-// whose certificate is pinned for this exit. The peer name is the local
+// whose certificate the presented key id names. The peer name is the local
 // principal the proof must bind.
-func validateRelayAdmission(eAuth, ePub []string, trust admissionTrust, peerName string, replay *nonceRing) (admissionResult, error) {
-	cert, encoded, err := parseEPubHeader(ePub)
+func validateRelayAdmission(eKey, eAuth []string, trust admissionTrust, peerName string, replay *nonceRing) (admissionResult, error) {
+	keyID, err := parseKeyIDHeader(eKey)
 	if err != nil {
-		return admissionResult{}, fmt.Errorf("%w: %s: %w", errAdmission, ePubHeader, err)
+		return admissionResult{}, fmt.Errorf("%w: %s: %w", errAdmission, eKeyHeader, err)
 	}
 	env, err := parseEAuthHeader(eAuth)
 	if err != nil {
 		return admissionResult{}, fmt.Errorf("%w: %s: %w", errAdmission, eRelayAuthHeader, err)
 	}
-	pinned := pinnedCertificate(trust, env.Name, cert)
+	pinned := pinnedByKeyID(trust, env.Name, keyID)
 	if pinned == nil {
-		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, &untrustedPeerError{Name: env.Name, Public: encoded})
+		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, &untrustedPeerError{Name: env.Name, Key: keyID})
 	}
 	if _, err := verifyRelayAuth(eAuth[0], pinned.PublicKey, env.Name, peerName); err != nil {
 		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, err)
@@ -78,26 +100,26 @@ func validateRelayAdmission(eAuth, ePub []string, trust admissionTrust, peerName
 	if !replay.consume(env.Nonce) {
 		return admissionResult{}, fmt.Errorf("%w: replayed relay proof", errAdmission)
 	}
-	return admissionResult{Name: env.Name, Cert: cert, Nonce: env.Nonce}, nil
+	return admissionResult{Name: env.Name, Cert: pinned, Nonce: env.Nonce}, nil
 }
 
 // validateExitAdmission verifies the exit's proof of the same exchange. The
 // relay's nonce is the binding: a captured exit proof cannot answer a later
-// request even if its signature and pinned certificate are genuine.
-func validateExitAdmission(eAuth, ePub []string, trust admissionTrust, exitName, relayName string, relayNonce []byte, replay *nonceRing) error {
-	cert, encoded, err := parseEPubHeader(ePub)
+// request even if its signature and pinned key are genuine.
+func validateExitAdmission(eKey, eAuth []string, trust admissionTrust, exitName, relayName string, relayNonce []byte, replay *nonceRing) error {
+	keyID, err := parseKeyIDHeader(eKey)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %w", errAdmission, ePubHeader, err)
+		return fmt.Errorf("%w: %s: %w", errAdmission, eKeyHeader, err)
 	}
 	env, err := parseEAuthHeader(eAuth)
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", errAdmission, eExitAuthHeader, err)
 	}
-	pinned := pinnedCertificate(trust, env.Name, cert)
+	pinned := pinnedByKeyID(trust, env.Name, keyID)
 	if pinned == nil {
-		// The certificate names no principal, so the hint keeps the name the
+		// The key id names no pinned row, so the hint keeps the name the
 		// envelope claimed; it grants nothing (d236).
-		return fmt.Errorf("%w: %w", errAdmission, &untrustedPeerError{Name: env.Name, Public: encoded})
+		return fmt.Errorf("%w: %w", errAdmission, &untrustedPeerError{Name: env.Name, Key: keyID})
 	}
 	if env.Name != exitName {
 		return fmt.Errorf("%w: exit proof names another principal", errAdmission)
@@ -118,20 +140,20 @@ func admissionResponse(priv crypto.Signer, principal string, selfDER []byte, res
 	return channelResponseHeaders(priv, principal, result.Name, result.Nonce, selfDER)
 }
 
-// verifyExitResponse is the relay half of one exchange, over the certificate
-// set of the exit this config selected (a staged rotation pins both rows). A
-// valid certificate that is not pinned still earns the operator hint; a
-// malformed proof does not.
+// verifyExitResponse is the relay half of one exchange, over the pinned set of
+// the exit this config selected (a staged rotation pins both rows). A well-formed
+// key id that names no pinned row still earns the operator hint; a malformed
+// one does not.
 func (c *relayConfig) verifyExitResponse(hdr http.Header, relayNonce []byte) error {
 	err := validateExitAdmission(
-		hdr.Values(eExitAuthHeader), hdr.Values(ePubHeader),
+		hdr.Values(eKeyHeader), hdr.Values(eExitAuthHeader),
 		c.admission, c.peerName, c.store.Principal, relayNonce, c.replay,
 	)
 	if err != nil {
 		if untrusted, ok := errors.AsType[*untrustedPeerError](err); ok {
 			// Same aid-not-verdict rule as the exit's hint (tunnelserver.go):
 			// a failed write costs the operator the hint, never the refusal.
-			if hintErr := logSeenHost(roleRelay, c.tunnelURL.Host, untrusted.Name, untrusted.Public); hintErr != nil {
+			if hintErr := logSeenHost(roleRelay, c.tunnelURL.Host, untrusted.Name, untrusted.Key); hintErr != nil {
 				logLine(sevWarn, "[estige] seen_hosts: %v", hintErr)
 			}
 		}
@@ -153,11 +175,12 @@ func channelRequestHeaders(priv crypto.Signer, principal, peerName string, certD
 	}
 	headers := make(http.Header)
 	headers.Set(eRelayAuthHeader, token)
-	headers.Set(ePubHeader, encodeEPub(certDER))
+	headers.Set(eKeyHeader, keyIDForCert(certDER))
 	return headers, nonce[:], nil
 }
 
-// channelResponseHeaders builds the exit's proof and its public certificate.
+// channelResponseHeaders builds the exit's proof and the key id of the
+// certificate it signs with.
 func channelResponseHeaders(priv crypto.Signer, principal, peerName string, relayNonce []byte, certDER []byte) (http.Header, error) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
@@ -169,6 +192,6 @@ func channelResponseHeaders(priv crypto.Signer, principal, peerName string, rela
 	}
 	headers := make(http.Header)
 	headers.Set(eExitAuthHeader, token)
-	headers.Set(ePubHeader, encodeEPub(certDER))
+	headers.Set(eKeyHeader, keyIDForCert(certDER))
 	return headers, nil
 }
