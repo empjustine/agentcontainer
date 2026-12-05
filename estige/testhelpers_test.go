@@ -136,7 +136,7 @@ func installTestV5Store() error {
 	}
 	root := filepath.Join(base, "estige")
 	testV5StoreRoot = root
-	if _, _, _, err := keygen(root, testV5Principal, false); err != nil {
+	if _, _, _, err := keygen(root, testV5Principal, "ed25519", false); err != nil {
 		return err
 	}
 	testV5CertDER, err = os.ReadFile(filepath.Join(root, "prv", testV5Principal+keygenCertSuffix))
@@ -451,8 +451,10 @@ func admissionMaterialIn(dumped string) string {
 		}
 	}
 	for _, needle := range []string{
-		// A logged envelope would carry the token and minter name.
-		authToken + "." + testV5Principal,
+		// A logged envelope would carry the token and minter name, and both
+		// accepted algorithms mint one (d284).
+		authTokenEd25519 + "." + testV5Principal,
+		authTokenMLDSA + "." + testV5Principal,
 		// The certificate material itself, as the store spells it.
 		encodeEPub(testV5CertDER),
 	} {

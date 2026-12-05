@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/x509"
 	"fmt"
@@ -67,9 +69,24 @@ func TestLoadRelayStore(t *testing.T) {
 	if loaded.Exits[0].Cert == nil {
 		t.Fatalf("exit entry = %+v", loaded.Exits[0])
 	}
-	if string(loaded.Private) != string(store.private) {
+	if !samePublicKey(t, loaded.Private, store.private) {
 		t.Fatal("private key did not survive the load")
 	}
+}
+
+// samePublicKey compares two signers by their SPKI encoding, which is the one
+// spelling both accepted key types share (d284).
+func samePublicKey(t *testing.T, a, b crypto.Signer) bool {
+	t.Helper()
+	aSPKI, err := x509.MarshalPKIXPublicKey(a.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bSPKI, err := x509.MarshalPKIXPublicKey(b.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Equal(aSPKI, bSPKI)
 }
 
 // d268: one relay.json pins exits that answer at different endpoints, and a

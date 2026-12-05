@@ -40,6 +40,16 @@ must not conflate them:
   re-versions the token and the prefix together, so a v3 envelope can never be
   signed under `v2` labels — and carrying two numbers is safe precisely
   because a node refuses an unknown token without computing anything.
+
+  **Amended 2026-12-04 — a second token exists.** d284's phase A adds `v3` for
+  ML-DSA-65 identities beside `v2` for Ed25519: the prefix moves with the token
+  (`estige/v2/…`, `estige/v3/…`), the grammar stays four segments, and the
+  signature length is fixed per token — 64 raw bytes for `v2`, 3309 for `v3`.
+  The rule above holds exactly: a node refuses a token it cannot size before
+  computing anything, and a proof whose token does not name the pinned key's
+  algorithm is refused. Every Ed25519 statement in the wire-shape and
+  algorithm sections describes `v2`.
+
 - **HELLO/frame version** (VPN-R15) — stays 1. No frame changed; auth runs
   before any HELLO, so a cross-generation peer dies at the credential layer
   (a bearer where a proof is expected, or the reverse) as a fail-closed
@@ -289,6 +299,15 @@ constant cost:
   negligible at handshake rates, a few percent of a core at a few hundred
   authentications per second (modes C/E), and the DoS arithmetic in d169 rests
   on exactly this number.
+
+  **Amended 2026-12-04 — these are the `v2` figures.** d284's `v3` (ML-DSA-65)
+  checks cost more: measured on the pinned toolchain, a proof verify is ~198µs
+  against ~57µs and a certificate parse plus self-signature ~213µs against
+  ~61µs, so a phase-A admitted exchange pays roughly 3.5× this section's unit
+  cost. d169's "one verify per unauthenticated request" keeps its shape at
+  that multiplier; a sizing that uses the numbers above for a `v3` exit
+  understates its CPU by about three and a half times.
+
 - **Each replay cache costs one map probe per _verified_ proof** — forged
   and unknown-name proofs never reach either — and its memory is the cap,
   independent of attack traffic: the exit's ring grows only on genuine

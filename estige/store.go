@@ -8,7 +8,8 @@
 package main
 
 import (
-	"crypto/ed25519"
+	"bytes"
+	"crypto"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -67,7 +68,7 @@ type relayPeerEntry struct {
 type relayStore struct {
 	Root      string
 	Principal string
-	Private   ed25519.PrivateKey
+	Private   crypto.Signer
 	SelfDER   []byte
 	// Exits is the pinned peer set. A row is endpoint ↔ principal ↔
 	// certificate, so the URL cannot desync from the key it was provisioned
@@ -82,7 +83,7 @@ type relayStore struct {
 type exitStore struct {
 	Root      string
 	Principal string
-	Private   ed25519.PrivateKey
+	Private   crypto.Signer
 	SelfDER   []byte
 	Relays    []relayPeerEntry
 	// Egress is the process policy (VPN-R38). Zero means the requirement's
@@ -373,7 +374,7 @@ func readStoreJSON(root, name string, out any) error {
 	return nil
 }
 
-func loadStoreIdentity(root string) (string, ed25519.PrivateKey, []byte, error) {
+func loadStoreIdentity(root string) (string, crypto.Signer, []byte, error) {
 	info, err := os.Stat(root)
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("store %s: %w", root, err)
@@ -410,13 +411,9 @@ func loadStoreIdentity(root string) (string, ed25519.PrivateKey, []byte, error) 
 	if err != nil {
 		return "", nil, nil, err
 	}
-	parsed, err := x509.ParsePKCS8PrivateKey(der)
+	priv, err := parseHostKey(der)
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("%s: %w", keyPath, err)
-	}
-	priv, ok := parsed.(ed25519.PrivateKey)
-	if !ok || len(priv) != ed25519.PrivateKeySize {
-		return "", nil, nil, fmt.Errorf("%s does not hold a PKCS#8 Ed25519 key", keyPath)
 	}
 	principal := strings.TrimSuffix(filepath.Base(keyPath), ".der")
 	if err := validPrincipal(principal); err != nil {
@@ -431,9 +428,18 @@ func loadStoreIdentity(root string) (string, ed25519.PrivateKey, []byte, error) 
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("%s: %w", certPath, err)
 	}
-	certPub, ok := cert.PublicKey.(ed25519.PublicKey)
-	wantPub, pubOK := priv.Public().(ed25519.PublicKey)
-	if !ok || !pubOK || !certPub.Equal(wantPub) {
+	// WHY SPKI bytes over a typed comparison: the key type is open (d284), so
+	// the one rule that works for both is that the certificate carries exactly
+	// the key file's public half, however that half is encoded.
+	keySPKI, err := x509.MarshalPKIXPublicKey(priv.Public())
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("%s: %w", keyPath, err)
+	}
+	certSPKI, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("%s: %w", certPath, err)
+	}
+	if !bytes.Equal(keySPKI, certSPKI) {
 		return "", nil, nil, fmt.Errorf("%s does not carry this host key", certPath)
 	}
 	return principal, priv, certDER, nil

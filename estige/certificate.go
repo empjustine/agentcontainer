@@ -6,7 +6,9 @@
 package main
 
 import (
+	"crypto"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/base64"
@@ -26,16 +28,54 @@ const (
 
 var errEPubCardinality = errors.New(ePubHeader + " must appear exactly once")
 
+// validateHostKey is the one place the accepted identity algorithms are named:
+// Ed25519, kept for the rotation window v5 stores still carry, and ML-DSA-65,
+// which d284 makes the generation's identity. Anything else is refused at mint
+// and at parse, so no store row can hold a key the proof layer cannot use.
+func validateHostKey(pub crypto.PublicKey) error {
+	switch key := pub.(type) {
+	case ed25519.PublicKey:
+		if len(key) != ed25519.PublicKeySize {
+			return fmt.Errorf("host key is a %d-byte Ed25519 public key", len(key))
+		}
+	case *mldsa.PublicKey:
+		if key.Parameters() != mldsa.MLDSA65() {
+			return fmt.Errorf("host key is %s; this generation mints and accepts ML-DSA-65", key.Parameters())
+		}
+	default:
+		return fmt.Errorf("host key is %T, not Ed25519 or ML-DSA-65", pub)
+	}
+	return nil
+}
+
+// parseHostKey reads a PKCS#8 host key and checks its algorithm. The store
+// loader and `estige public` both derive the peer-facing certificate from the
+// signed key, so the check lives here rather than in either caller.
+func parseHostKey(der []byte) (crypto.Signer, error) {
+	parsed, err := x509.ParsePKCS8PrivateKey(der)
+	if err != nil {
+		return nil, fmt.Errorf("not a PKCS#8 private key: %w", err)
+	}
+	signer, ok := parsed.(crypto.Signer)
+	if !ok {
+		return nil, fmt.Errorf("%T is not a signer", parsed)
+	}
+	if err := validateHostKey(signer.Public()); err != nil {
+		return nil, err
+	}
+	return signer, nil
+}
+
 // mintPrincipalCertificate derives a self-signed channel certificate from priv.
 // The subject is empty, the only name is the fixed SAN, and the private key
 // never leaves the caller.
-func mintPrincipalCertificate(priv ed25519.PrivateKey, now time.Time) ([]byte, error) {
-	if len(priv) != ed25519.PrivateKeySize {
-		return nil, fmt.Errorf("host key must be %d-byte Ed25519", ed25519.PrivateKeySize)
+func mintPrincipalCertificate(priv crypto.Signer, now time.Time) ([]byte, error) {
+	if priv == nil {
+		return nil, errors.New("host key is missing")
 	}
-	pub, ok := priv.Public().(ed25519.PublicKey)
-	if !ok || len(pub) != ed25519.PublicKeySize {
-		return nil, errors.New("host key does not yield an Ed25519 public key")
+	pub := priv.Public()
+	if err := validateHostKey(pub); err != nil {
+		return nil, err
 	}
 	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
 	if err != nil {
@@ -77,9 +117,8 @@ func parsePrincipalCertificate(der []byte) (*x509.Certificate, error) {
 	if len(cert.EmailAddresses) != 0 || len(cert.IPAddresses) != 0 || len(cert.URIs) != 0 {
 		return nil, errors.New("certificate carries a SAN outside DNS")
 	}
-	pub, ok := cert.PublicKey.(ed25519.PublicKey)
-	if !ok || len(pub) != ed25519.PublicKeySize {
-		return nil, errors.New("certificate key is not Ed25519")
+	if err := validateHostKey(cert.PublicKey); err != nil {
+		return nil, fmt.Errorf("certificate key: %w", err)
 	}
 	if cert.IsCA || cert.KeyUsage&x509.KeyUsageCertSign != 0 {
 		return nil, errors.New("certificate is a CA")

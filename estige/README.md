@@ -42,10 +42,11 @@ end to end and never trust the node in the middle.
 > session — one per window on h2-post-windowed. The front-door mTLS of d211
 > (v6) remains a design on record.
 
-> **Key store (docs/d236).** `estige keygen -principal <name>` mints the
-> Ed25519 key and its self-signed certificate in `prv/<principal>.der` and
-> `<principal>.crt`, printing the `{name, public}` row to paste into the peer's
-> `relay.json`/`exit.json`. `estige public -f <key>` reprints that row from an
+> **Key store (docs/d236).** `estige keygen -principal <name>` mints the host
+> key — Ed25519 by default, `-key mldsa65` for the generation's ML-DSA-65
+> identity (d284) — and its self-signed certificate in `prv/<principal>.der`
+> and `<principal>.crt`, printing the `{name, public}` row to paste into the
+> peer's `relay.json`/`exit.json`. `estige public -f <key>` reprints that row from an
 > existing key; `estige key check` loads the role stores with the same strict
 > parser boot uses _and_ compiles their egress tables the way boot does, so the
 > pre-enable gate cannot answer "ok" for a store the node then refuses.
@@ -172,7 +173,7 @@ $XDG_DATA_HOME/estige/          0700
 ├── relay.json                  relay role: the pinned exit certificate(s), each with the endpoint it answers at
 ├── exit.json                   exit role: admitted relays (+ per-relay egress) + the process egress table
 └── prv/
-    ├── <principal>.der         0600   this host's Ed25519 key (PKCS#8 DER)
+    ├── <principal>.der         0600   this host's key (PKCS#8 DER: Ed25519 or ML-DSA-65)
     └── <principal>.crt         0600   its self-signed certificate — derived, pinned by peers
 ```
 

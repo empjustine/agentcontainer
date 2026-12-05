@@ -3,7 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
+	"crypto"
+	"crypto/mldsa"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -14,7 +15,7 @@ import (
 	"time"
 )
 
-func testChannelMaterial(t *testing.T, priv ed25519.PrivateKey) (tls.Certificate, *x509.Certificate) {
+func testChannelMaterial(t *testing.T, priv crypto.Signer) (tls.Certificate, *x509.Certificate) {
 	t.Helper()
 	der, err := mintPrincipalCertificate(priv, time.Now())
 	if err != nil {
@@ -362,6 +363,32 @@ func TestChannelRefusesClassicalKeyExchange(t *testing.T) {
 	classical.CurvePreferences = []tls.CurveID{tls.X25519}
 	if _, _, err := channelHandshake(t, classical, serverCfg); err == nil {
 		t.Fatal("a classical-only client completed the inner handshake")
+	}
+}
+
+// d284's phase A, end to end at the channel layer: both ends present ML-DSA
+// certificates, the library verifies the pinned pool, and the hybrid group
+// still carries the session.
+func TestChannelHandshakeWithMLDSAIdentities(t *testing.T) {
+	relayLocal, relayCert := testChannelMaterial(t, testMLDSAKey(t))
+	exitLocal, exitCert := testChannelMaterial(t, testMLDSAKey(t))
+	if _, ok := relayCert.PublicKey.(*mldsa.PublicKey); !ok {
+		t.Fatalf("relay certificate key = %T, want ML-DSA", relayCert.PublicKey)
+	}
+	clientCfg, err := clientChannelTLSConfig(relayLocal, []*x509.Certificate{exitCert})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverCfg, err := serverChannelTLSConfig(exitLocal, []*x509.Certificate{relayCert})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientState, serverState, err := channelHandshake(t, clientCfg, serverCfg)
+	if err != nil {
+		t.Fatalf("ML-DSA channel handshake: %v", err)
+	}
+	if clientState.CurveID != tls.X25519MLKEM768 || serverState.CurveID != tls.X25519MLKEM768 {
+		t.Fatalf("inner session negotiated %v/%v", clientState.CurveID, serverState.CurveID)
 	}
 }
 

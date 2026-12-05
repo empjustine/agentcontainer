@@ -113,6 +113,13 @@ certificate shape, wrong SAN, non-empty subject, non-Ed25519 key, CA marking,
 bad validity or a bad self-signature all answer the camouflage 404 with no log
 line.
 
+**Amended 2026-12-04 — the key check now admits ML-DSA-65.** d284's phase A
+accepts a certificate keyed by Ed25519 or ML-DSA-65, and pairs the proof's
+token with the algorithm (`v2` Ed25519, `v3` ML-DSA-65) so neither can stand in
+for the other. A certificate whose key is neither, or an ML-DSA key at another
+parameter set, answers exactly this 404. `e-pub` itself is unchanged until
+phase B replaces it with a key id.
+
 Every admission-bearing response also carries `Vary: *` and
 `Cache-Control: no-cache, private`: the proof is bound to one exchange, so an
 intermediary must never reuse or store the response for another request. The

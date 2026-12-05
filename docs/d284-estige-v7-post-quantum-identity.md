@@ -19,8 +19,9 @@ deliberate.
 
 ## Status
 
-Draft — a proposal with its branch open (`estige-v7`). Nothing deploys it; v5
-remains what ships.
+Draft. **Phase A is implemented on `estige-v7`** — ML-DSA-65 and Ed25519 host
+keys, `v3` proofs beside `v2`, `e-pub` unchanged. Phase B (the key id on the
+wire) is design only, and nothing deploys either phase; v5 remains what ships.
 
 ## Generation numbering
 
@@ -55,8 +56,9 @@ one-certificate, no-CA shape v5 uses.
   d169 — two rows under one name, either verifies — do not change.
 - **The wire names the certificate; it never carries it.** A new
   `E-Key: base64url(SHA-256(cert DER))` header replaces `E-Pub`, at 43
-  characters against 7.3 KB. The fingerprint keeps the shape `estige keygen`
-  already prints, so an operator reads one value on both sides.
+  characters against 7.3 KB. It keeps the `SHA256:`-prefixed shape `estige
+  keygen` prints, though that printed fingerprint hashes the key while this id
+  hashes the certificate (see Consequences).
 - **The proof token versions the signature.** `v3` joins `v2`: ML-DSA-65 proofs
   sign `estige/v3/<direction>`, and `v2` stays accepted while an Ed25519 row is
   pinned, which is what makes a staged rotation possible.
@@ -88,15 +90,29 @@ proof per direction, with an order of magnitude to spare. Capacity does not
 shape this decision; wire economy and keeping attacker-chosen key material off
 the hint path do.
 
+The exit's own servers are the lower ceiling: `main.go` caps request headers at
+16 KiB (16 704 bytes after Go's h2 adjustment), and a phase-A admission spends
+about 12.2 KB of it — 7 292 base64url characters of `e-pub` plus roughly 4 450
+of `v3` proof. That is why phase B is not optional, and why any new per-request
+field has to be a design decision rather than an increment.
+
 ## Consequences
 
 - The inner session carries ML-DSA CertificateVerify. TLS 1.3 is already the
   floor, which is the only condition ML-DSA certificates impose.
 - The pinned pools, the empty-subject certificate shape, the 15-year window and
   the EKU rules stay exactly as d169 states them; only the key type moves.
+- The printed fingerprint stays a key hash, which is d132's rule: one key has
+  one fingerprint however it was imported. The wire key id names the
+  certificate instead, because a re-minted row can share a key with the row it
+  replaces and only the certificate separates the two.
 - A store row grows to roughly 5.5 KB per peer, and `seen_hosts` stops being a
   pasteable helper fragment: admission needs the whole certificate, which the
   operator obtains from the peer's `estige keygen` output out of band.
+- Phase A leaves the hint expensive before phase B: an unknown ML-DSA peer's
+  `seen_hosts` line carries its certificate, so the 32-events-per-window budget
+  bounds roughly 7.3 KB per event instead of d236's ~1.1 KB. The budget still
+  bounds the amplifier; phase B restores the cheap entry.
 - Phase A's certificate on the wire is the one part of this design that gets
   cheaper later; phase B is not optional, or the 7.3 KB stays on every exchange.
 
@@ -125,11 +141,17 @@ the hint path do.
   schemes, so a server certificate needs no configuration.
 - The edge's header ceiling was measured rather than inferred; the probe and its
   numbers are in the Header weight section above.
-- Nothing of the identity swap itself is built yet.
+- Phase A is covered by tests in `estige/`: an ML-DSA-65 certificate mints,
+  parses and completes the inner channel handshake; `keygen -key mldsa65`
+  writes an identity the store loader and `estige public` both accept; `v3`
+  proofs round-trip while a token/key-type mismatch, a tampered signature and an
+  Ed25519-sized `v3` signature are refused; ML-DSA-44 and ECDSA certificates
+  are refused at parse.
 
 ## Implementation order
 
-Phase A first: certificate parsing, `estige keygen -key mldsa65`, `v3` proofs
-accepted beside `v2`. Phase B second: `E-Key`, the `E-Pub` retirement, and the
-`seen_hosts` entry shape. Each phase is independently shippable and leaves a
-deployment that fails closed against the phase it does not have.
+Phase A ships first and is built: certificate parsing for both algorithms,
+`estige keygen -key mldsa65`, and `v3` proofs accepted beside `v2`. Phase B is
+next: `E-Key`, the `E-Pub` retirement, and the `seen_hosts` entry shape. Each
+phase is independently shippable and leaves a deployment that fails closed
+against the phase it does not have.

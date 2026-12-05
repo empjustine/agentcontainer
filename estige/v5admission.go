@@ -7,7 +7,7 @@
 package main
 
 import (
-	"crypto/ed25519"
+	"crypto"
 	"crypto/rand"
 	"crypto/x509"
 	"errors"
@@ -72,11 +72,7 @@ func validateRelayAdmission(eAuth, ePub []string, trust admissionTrust, peerName
 	if pinned == nil {
 		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, &untrustedPeerError{Name: env.Name, Public: encoded})
 	}
-	pub, ok := pinned.PublicKey.(ed25519.PublicKey)
-	if !ok {
-		return admissionResult{}, fmt.Errorf("%w: pinned key is not Ed25519", errAdmission)
-	}
-	if _, err := verifyRelayAuth(eAuth[0], pub, env.Name, peerName); err != nil {
+	if _, err := verifyRelayAuth(eAuth[0], pinned.PublicKey, env.Name, peerName); err != nil {
 		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, err)
 	}
 	if !replay.consume(env.Nonce) {
@@ -106,11 +102,7 @@ func validateExitAdmission(eAuth, ePub []string, trust admissionTrust, exitName,
 	if env.Name != exitName {
 		return fmt.Errorf("%w: exit proof names another principal", errAdmission)
 	}
-	pub, ok := pinned.PublicKey.(ed25519.PublicKey)
-	if !ok {
-		return fmt.Errorf("%w: pinned key is not Ed25519", errAdmission)
-	}
-	nonce, err := verifyExitAuth(eAuth[0], pub, exitName, relayName, relayNonce)
+	nonce, err := verifyExitAuth(eAuth[0], pinned.PublicKey, exitName, relayName, relayNonce)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errAdmission, err)
 	}
@@ -122,7 +114,7 @@ func validateExitAdmission(eAuth, ePub []string, trust admissionTrust, exitName,
 
 // admissionResponse is the exit half of the blind exchange, carried on every
 // authenticated response: one proof bound to this request's relay nonce.
-func admissionResponse(priv ed25519.PrivateKey, principal string, selfDER []byte, result *admissionResult) (http.Header, error) {
+func admissionResponse(priv crypto.Signer, principal string, selfDER []byte, result *admissionResult) (http.Header, error) {
 	return channelResponseHeaders(priv, principal, result.Name, result.Nonce, selfDER)
 }
 
@@ -150,7 +142,7 @@ func (c *relayConfig) verifyExitResponse(hdr http.Header, relayNonce []byte) err
 
 // channelRequestHeaders builds the relay's admission headers. A fresh nonce
 // must be drawn for every exchange; reusing one is a replay, not a retry.
-func channelRequestHeaders(priv ed25519.PrivateKey, principal, peerName string, certDER []byte) (http.Header, []byte, error) {
+func channelRequestHeaders(priv crypto.Signer, principal, peerName string, certDER []byte) (http.Header, []byte, error) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return nil, nil, fmt.Errorf("draw relay nonce: %w", err)
@@ -166,7 +158,7 @@ func channelRequestHeaders(priv ed25519.PrivateKey, principal, peerName string, 
 }
 
 // channelResponseHeaders builds the exit's proof and its public certificate.
-func channelResponseHeaders(priv ed25519.PrivateKey, principal, peerName string, relayNonce []byte, certDER []byte) (http.Header, error) {
+func channelResponseHeaders(priv crypto.Signer, principal, peerName string, relayNonce []byte, certDER []byte) (http.Header, error) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return nil, fmt.Errorf("draw exit nonce: %w", err)

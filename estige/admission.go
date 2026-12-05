@@ -12,7 +12,10 @@
 package main
 
 import (
+	"crypto"
 	"crypto/ed25519"
+	"crypto/mldsa"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -28,7 +31,13 @@ const (
 	// prose names them e-relay-auth / e-exit-auth / e-pub.
 	eRelayAuthHeader = "E-Relay-Auth"
 	eExitAuthHeader  = "E-Exit-Auth"
-	authToken        = "v2"
+	// The token versions the signature grammar, and each one is bound to one
+	// algorithm: v2 filled 64 bytes of Ed25519 (d131), v3 fills ML-DSA-65's
+	// 3309 (d284). A node refuses a token it cannot size before computing
+	// anything, which is what keeps a re-versioned envelope from being
+	// half-understood.
+	authTokenEd25519 = "v2"
+	authTokenMLDSA   = "v3"
 	// replayRingSize is d131's 64 Ki-entry single-use ring. It is consumed
 	// only by proofs that already verified, so only a peer holding a
 	// principal key can fill it; eviction after 64 Ki genuine exchanges is
@@ -37,13 +46,61 @@ const (
 )
 
 const (
-	dirRelayToExit = "estige/v2/relay-to-exit"
-	dirExitToRelay = "estige/v2/exit-to-relay"
+	dirRelayToExit = "relay-to-exit"
+	dirExitToRelay = "exit-to-relay"
 )
+
+// proofLabel binds one direction to one envelope token. The token and the
+// signed prefix move together (d131), so a v2 signature can never be replayed
+// as a v3 one or the reverse, whatever the key type.
+func proofLabel(token, direction string) string {
+	return "estige/" + token + "/" + direction
+}
+
+// proofToken names the envelope grammar a public key's signature fills. An
+// unaccepted key type answers the empty token, which no parsed envelope can
+// carry.
+func proofToken(pub crypto.PublicKey) string {
+	switch key := pub.(type) {
+	case ed25519.PublicKey:
+		if len(key) == ed25519.PublicKeySize {
+			return authTokenEd25519
+		}
+	case *mldsa.PublicKey:
+		if key.Parameters() == mldsa.MLDSA65() {
+			return authTokenMLDSA
+		}
+	}
+	return ""
+}
+
+// proofSignatureSize is the one length rule per token: a proof whose signature
+// cannot be the size its token promises is malformed, not merely unverified.
+func proofSignatureSize(token string) (int, bool) {
+	switch token {
+	case authTokenEd25519:
+		return ed25519.SignatureSize, true
+	case authTokenMLDSA:
+		return mldsa.MLDSA65().SignatureSize(), true
+	}
+	return 0, false
+}
+
+// verifyProof runs the algorithm the pinned key names.
+func verifyProof(pub crypto.PublicKey, msg, sig []byte) bool {
+	switch key := pub.(type) {
+	case ed25519.PublicKey:
+		return ed25519.Verify(key, msg, sig)
+	case *mldsa.PublicKey:
+		return mldsa.Verify(key, msg, sig, nil) == nil
+	}
+	return false
+}
 
 var errAuthCardinality = errors.New("the auth header must appear exactly once")
 
 type authEnvelope struct {
+	Token string
 	Name  string
 	Nonce []byte
 	Sig   []byte
@@ -54,7 +111,11 @@ func parseEAuthHeader(values []string) (authEnvelope, error) {
 		return authEnvelope{}, fmt.Errorf("%w: got %d", errAuthCardinality, len(values))
 	}
 	parts := strings.Split(values[0], ".")
-	if len(parts) != 4 || parts[0] != authToken {
+	if len(parts) != 4 {
+		return authEnvelope{}, errors.New("malformed auth envelope")
+	}
+	sigSize, known := proofSignatureSize(parts[0])
+	if !known {
 		return authEnvelope{}, errors.New("malformed auth envelope")
 	}
 	if err := validPrincipal(parts[1]); err != nil {
@@ -64,11 +125,11 @@ func parseEAuthHeader(values []string) (authEnvelope, error) {
 	if err != nil {
 		return authEnvelope{}, err
 	}
-	sig, err := decodeAuthField(parts[3], ed25519.SignatureSize, "signature")
+	sig, err := decodeAuthField(parts[3], sigSize, "signature")
 	if err != nil {
 		return authEnvelope{}, err
 	}
-	return authEnvelope{Name: parts[1], Nonce: nonce, Sig: sig}, nil
+	return authEnvelope{Token: parts[0], Name: parts[1], Nonce: nonce, Sig: sig}, nil
 }
 
 func decodeAuthField(value string, want int, what string) ([]byte, error) {
@@ -88,9 +149,9 @@ func decodeAuthField(value string, want int, what string) ([]byte, error) {
 	return decoded, nil
 }
 
-func encodeEAuth(name string, nonce, sig []byte) string {
+func encodeEAuth(token, name string, nonce, sig []byte) string {
 	return strings.Join([]string{
-		authToken,
+		token,
 		name,
 		base64.RawURLEncoding.EncodeToString(nonce),
 		base64.RawURLEncoding.EncodeToString(sig),
@@ -106,15 +167,23 @@ func authMessage(label string, fields ...[]byte) []byte {
 	return msg
 }
 
-func mintRelayAuth(priv ed25519.PrivateKey, relayName, exitName string, nonce []byte) (string, error) {
+func mintRelayAuth(priv crypto.Signer, relayName, exitName string, nonce []byte) (string, error) {
 	if len(nonce) != 16 {
 		return "", errors.New("relay nonce must be 16 bytes")
 	}
-	msg := authMessage(dirRelayToExit, nonce, []byte(relayName), []byte(exitName))
-	return encodeEAuth(relayName, nonce, ed25519.Sign(priv, msg)), nil
+	token := proofToken(priv.Public())
+	if token == "" {
+		return "", errors.New("relay key is not an accepted identity algorithm")
+	}
+	msg := authMessage(proofLabel(token, dirRelayToExit), nonce, []byte(relayName), []byte(exitName))
+	sig, err := priv.Sign(rand.Reader, msg, crypto.Hash(0))
+	if err != nil {
+		return "", fmt.Errorf("sign relay proof: %w", err)
+	}
+	return encodeEAuth(token, relayName, nonce, sig), nil
 }
 
-func verifyRelayAuth(value string, pub ed25519.PublicKey, relayName, exitName string) ([]byte, error) {
+func verifyRelayAuth(value string, pub crypto.PublicKey, relayName, exitName string) ([]byte, error) {
 	env, err := parseEAuthHeader([]string{value})
 	if err != nil {
 		return nil, err
@@ -122,22 +191,33 @@ func verifyRelayAuth(value string, pub ed25519.PublicKey, relayName, exitName st
 	if env.Name != relayName {
 		return nil, errors.New("relay proof names another principal")
 	}
-	msg := authMessage(dirRelayToExit, env.Nonce, []byte(relayName), []byte(exitName))
-	if !ed25519.Verify(pub, msg, env.Sig) {
+	if env.Token != proofToken(pub) {
+		return nil, errors.New("relay proof token does not match the pinned key")
+	}
+	msg := authMessage(proofLabel(env.Token, dirRelayToExit), env.Nonce, []byte(relayName), []byte(exitName))
+	if !verifyProof(pub, msg, env.Sig) {
 		return nil, errors.New("relay proof signature failed")
 	}
 	return env.Nonce, nil
 }
 
-func mintExitAuth(priv ed25519.PrivateKey, exitName, relayName string, nonce, relayNonce []byte) (string, error) {
+func mintExitAuth(priv crypto.Signer, exitName, relayName string, nonce, relayNonce []byte) (string, error) {
 	if len(nonce) != 16 || len(relayNonce) != 16 {
 		return "", errors.New("exit and relay nonces must be 16 bytes")
 	}
-	msg := authMessage(dirExitToRelay, nonce, relayNonce, []byte(exitName), []byte(relayName))
-	return encodeEAuth(exitName, nonce, ed25519.Sign(priv, msg)), nil
+	token := proofToken(priv.Public())
+	if token == "" {
+		return "", errors.New("exit key is not an accepted identity algorithm")
+	}
+	msg := authMessage(proofLabel(token, dirExitToRelay), nonce, relayNonce, []byte(exitName), []byte(relayName))
+	sig, err := priv.Sign(rand.Reader, msg, crypto.Hash(0))
+	if err != nil {
+		return "", fmt.Errorf("sign exit proof: %w", err)
+	}
+	return encodeEAuth(token, exitName, nonce, sig), nil
 }
 
-func verifyExitAuth(value string, pub ed25519.PublicKey, exitName, relayName string, relayNonce []byte) ([]byte, error) {
+func verifyExitAuth(value string, pub crypto.PublicKey, exitName, relayName string, relayNonce []byte) ([]byte, error) {
 	if len(relayNonce) != 16 {
 		return nil, errors.New("relay nonce must be 16 bytes")
 	}
@@ -148,8 +228,11 @@ func verifyExitAuth(value string, pub ed25519.PublicKey, exitName, relayName str
 	if env.Name != exitName {
 		return nil, errors.New("exit proof names another principal")
 	}
-	msg := authMessage(dirExitToRelay, env.Nonce, relayNonce, []byte(exitName), []byte(relayName))
-	if !ed25519.Verify(pub, msg, env.Sig) {
+	if env.Token != proofToken(pub) {
+		return nil, errors.New("exit proof token does not match the pinned key")
+	}
+	msg := authMessage(proofLabel(env.Token, dirExitToRelay), env.Nonce, relayNonce, []byte(exitName), []byte(relayName))
+	if !verifyProof(pub, msg, env.Sig) {
 		return nil, errors.New("exit proof signature failed")
 	}
 	return env.Nonce, nil

@@ -2,7 +2,11 @@ package main
 
 import (
 	"bytes"
+	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -22,6 +26,61 @@ func testHostKey(t *testing.T) ed25519.PrivateKey {
 	return priv
 }
 
+func testMLDSAKey(t *testing.T) *mldsa.PrivateKey {
+	t.Helper()
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return priv
+}
+
+// d284's identity: one ML-DSA-65 key, the same empty-subject self-signed
+// certificate shape, and the certificate carries that key back out.
+func TestCertificateMintsMLDSAIdentity(t *testing.T) {
+	priv := testMLDSAKey(t)
+	der, err := mintPrincipalCertificate(priv, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := parsePrincipalCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, ok := cert.PublicKey.(*mldsa.PublicKey)
+	if !ok || key.Parameters() != mldsa.MLDSA65() {
+		t.Fatalf("certificate key = %T, want ML-DSA-65", cert.PublicKey)
+	}
+	if cert.SignatureAlgorithm != x509.MLDSA65 {
+		t.Fatalf("signature algorithm = %v, want ML-DSA-65", cert.SignatureAlgorithm)
+	}
+}
+
+// Only the two accepted algorithms pass the shape check: ML-DSA at another
+// parameter set is a different identity, and anything else is not a host key.
+func TestCertificateRefusesUnacceptedKeyTypes(t *testing.T) {
+	now := time.Now()
+	priv44, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, priv := range map[string]crypto.Signer{
+		"ML-DSA-44":   priv44,
+		"ECDSA P-256": ecKey,
+	} {
+		t.Run(name, func(t *testing.T) {
+			der := mintTestCert(t, testCertTemplate(now), priv)
+			if _, err := parsePrincipalCertificate(der); err == nil {
+				t.Fatal("certificate with an unaccepted key type was accepted")
+			}
+		})
+	}
+}
+
 func testCertTemplate(now time.Time) *x509.Certificate {
 	return &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
@@ -34,13 +93,9 @@ func testCertTemplate(now time.Time) *x509.Certificate {
 	}
 }
 
-func mintTestCert(t *testing.T, tmpl *x509.Certificate, priv ed25519.PrivateKey) []byte {
+func mintTestCert(t *testing.T, tmpl *x509.Certificate, priv crypto.Signer) []byte {
 	t.Helper()
-	pub, ok := priv.Public().(ed25519.PublicKey)
-	if !ok {
-		t.Fatal("test key is not Ed25519")
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, pub, priv)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, priv.Public(), priv)
 	if err != nil {
 		t.Fatal(err)
 	}

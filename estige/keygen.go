@@ -12,7 +12,9 @@
 package main
 
 import (
+	"crypto"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -55,6 +57,7 @@ func runKeygen(args []string) {
 	fs := flag.NewFlagSet("keygen", flag.ExitOnError)
 	dir := fs.String("dir", "", "store root (default $XDG_DATA_HOME/estige or ~/.local/share/estige)")
 	principal := fs.String("principal", "", "this host's security principal (default the OS hostname)")
+	keySpec := fs.String("key", "ed25519", "identity key type: ed25519 or mldsa65")
 	force := fs.Bool("force", false, "overwrite the existing private key")
 	_ = fs.Parse(args)
 
@@ -67,7 +70,7 @@ func runKeygen(args []string) {
 		log.Fatalf("[estige] keygen: %v", err)
 	}
 
-	privPath, entry, fingerprint, err := keygen(resolvedDir, resolvedPrincipal, *force)
+	privPath, entry, fingerprint, err := keygen(resolvedDir, resolvedPrincipal, *keySpec, *force)
 	if err != nil {
 		log.Fatalf("[estige] keygen: %v", err)
 	}
@@ -75,9 +78,9 @@ func runKeygen(args []string) {
 	writePrincipalEntry(entry)
 }
 
-// keygen mints one Ed25519 identity and returns the private path plus the
-// config entry the caller prints.
-func keygen(dir, principal string, force bool) (privPath string, entry principalEntry, fingerprint string, err error) {
+// keygen mints one host identity of the requested algorithm and returns the
+// private path plus the config entry the caller prints.
+func keygen(dir, principal, keySpec string, force bool) (privPath string, entry principalEntry, fingerprint string, err error) {
 	if err := validPrincipal(principal); err != nil {
 		return "", principalEntry{}, "", err
 	}
@@ -95,7 +98,7 @@ func keygen(dir, principal string, force bool) (privPath string, entry principal
 
 	privPath = filepath.Join(prvDir, principal+keygenPrivSuffix)
 
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	priv, err := generateHostKey(keySpec)
 	if err != nil {
 		return "", principalEntry{}, "", err
 	}
@@ -117,11 +120,29 @@ func keygen(dir, principal string, force bool) (privPath string, entry principal
 	if err := os.WriteFile(certPath, certDER, keygenPrivPerm); err != nil {
 		return "", principalEntry{}, "", err
 	}
-	pub, ok := priv.Public().(ed25519.PublicKey)
-	if !ok {
-		return "", principalEntry{}, "", errors.New("host key does not yield an Ed25519 public key")
+	return privPath, entry, principalFingerprint(priv.Public()), nil
+}
+
+// generateHostKey mints the identity one -key spelling asks for. Ed25519 stays
+// the default while v5 peers hold Ed25519 pins; ML-DSA-65 is the generation's
+// identity (d284) and the only parameter set this tree accepts.
+func generateHostKey(keySpec string) (crypto.Signer, error) {
+	switch keySpec {
+	case "ed25519":
+		_, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, fmt.Errorf("generate Ed25519 key: %w", err)
+		}
+		return priv, nil
+	case "mldsa65":
+		priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
+		if err != nil {
+			return nil, fmt.Errorf("generate ML-DSA-65 key: %w", err)
+		}
+		return priv, nil
+	default:
+		return nil, fmt.Errorf("unknown key type %q: use ed25519 or mldsa65", keySpec)
 	}
-	return privPath, entry, principalFingerprint(pub), nil
 }
 
 // principalEntryForCert builds the {name, public} row. d236 pins the host
@@ -142,10 +163,21 @@ func writePrincipalEntry(entry principalEntry) {
 }
 
 // principalFingerprint is d132's out-of-band check: SHA256: plus base64url of
-// SHA-256 over the raw 32-byte public key, encoding-independent so the same
-// key has one fingerprint however it was imported.
-func principalFingerprint(pub ed25519.PublicKey) string {
-	sum := sha256.Sum256(pub)
+// SHA-256 over the public key's canonical bytes — 32 for Ed25519, the FIPS 204
+// encoding for ML-DSA-65 — so a key has one fingerprint however it was
+// imported. The wire's key id in phase B of d284 names the certificate
+// instead, because two pinned rows may share one key after a re-mint.
+func principalFingerprint(pub crypto.PublicKey) string {
+	var raw []byte
+	switch key := pub.(type) {
+	case ed25519.PublicKey:
+		raw = key
+	case *mldsa.PublicKey:
+		raw = key.Bytes()
+	default:
+		return ""
+	}
+	sum := sha256.Sum256(raw)
 	return "SHA256:" + base64.RawURLEncoding.EncodeToString(sum[:])
 }
 

@@ -7,6 +7,7 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -21,7 +22,7 @@ const keygenTestPrincipal = "tlalocayotl"
 
 func TestKeygenWritesHostIdentity(t *testing.T) {
 	dir := t.TempDir()
-	privPath, entry, fingerprint, err := keygen(dir, keygenTestPrincipal, false)
+	privPath, entry, fingerprint, err := keygen(dir, keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatalf("keygen: %v", err)
 	}
@@ -88,7 +89,7 @@ func TestKeygenWritesHostIdentity(t *testing.T) {
 
 func TestKeygenRefusesExistingPrivateKey(t *testing.T) {
 	dir := t.TempDir()
-	privPath, _, _, err := keygen(dir, keygenTestPrincipal, false)
+	privPath, _, _, err := keygen(dir, keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatalf("first keygen: %v", err)
 	}
@@ -97,7 +98,7 @@ func TestKeygenRefusesExistingPrivateKey(t *testing.T) {
 		t.Fatalf("read private: %v", err)
 	}
 
-	if _, _, _, err := keygen(dir, keygenTestPrincipal, false); err == nil {
+	if _, _, _, err := keygen(dir, keygenTestPrincipal, "ed25519", false); err == nil {
 		t.Fatalf("second keygen without -force succeeded, want refusal")
 	} else if !strings.Contains(err.Error(), "exists") {
 		t.Fatalf("refusal %q does not name the existing file", err)
@@ -114,7 +115,7 @@ func TestKeygenRefusesExistingPrivateKey(t *testing.T) {
 
 func TestKeygenForceReplacesPrivateKey(t *testing.T) {
 	dir := t.TempDir()
-	privPath, _, _, err := keygen(dir, keygenTestPrincipal, false)
+	privPath, _, _, err := keygen(dir, keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatalf("first keygen: %v", err)
 	}
@@ -122,7 +123,7 @@ func TestKeygenForceReplacesPrivateKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read private: %v", err)
 	}
-	if _, _, _, err := keygen(dir, keygenTestPrincipal, true); err != nil {
+	if _, _, _, err := keygen(dir, keygenTestPrincipal, "ed25519", true); err != nil {
 		t.Fatalf("forced keygen: %v", err)
 	}
 	after, err := os.ReadFile(privPath)
@@ -135,9 +136,80 @@ func TestKeygenForceReplacesPrivateKey(t *testing.T) {
 	assertPerm(t, privPath, 0o600)
 }
 
+// d284's identity spelling: -key mldsa65 mints a PKCS#8 ML-DSA-65 key, its
+// certificate carries that key, and the store loader and `estige public` hand
+// back the same row Ed25519 identities produce.
+func TestKeygenMintsMLDSAIdentity(t *testing.T) {
+	dir := t.TempDir()
+	// WHY the chmod: the store contract is 0700 on the root (d132), and
+	// t.TempDir() yields 0755 under a normal umask.
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	privPath, entry, fingerprint, err := keygen(dir, keygenTestPrincipal, "mldsa65", false)
+	if err != nil {
+		t.Fatalf("keygen: %v", err)
+	}
+	if !strings.HasPrefix(fingerprint, "SHA256:") {
+		t.Fatalf("fingerprint = %q", fingerprint)
+	}
+	privDER, err := os.ReadFile(privPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := x509.ParsePKCS8PrivateKey(privDER)
+	if err != nil {
+		t.Fatalf("private is not PKCS#8: %v", err)
+	}
+	key, ok := parsed.(*mldsa.PrivateKey)
+	if !ok {
+		t.Fatalf("private key is %T, want *mldsa.PrivateKey", parsed)
+	}
+	pub, ok := key.Public().(*mldsa.PublicKey)
+	if !ok || pub.Parameters() != mldsa.MLDSA65() {
+		t.Fatal("key is not ML-DSA-65")
+	}
+
+	certDER, err := os.ReadFile(strings.TrimSuffix(privPath, keygenPrivSuffix) + keygenCertSuffix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := parsePrincipalCertificate(certDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := cert.PublicKey.(*mldsa.PublicKey); !ok {
+		t.Fatalf("certificate key = %T, want ML-DSA", cert.PublicKey)
+	}
+
+	principal, loaded, selfDER, err := loadStoreIdentity(dir)
+	if err != nil {
+		t.Fatalf("the store refuses the identity keygen just wrote: %v", err)
+	}
+	if principal != keygenTestPrincipal || !bytes.Equal(selfDER, certDER) {
+		t.Fatalf("store identity = %q, %d certificate bytes", principal, len(selfDER))
+	}
+	if _, ok := loaded.Public().(*mldsa.PublicKey); !ok {
+		t.Fatalf("loaded key = %T, want ML-DSA", loaded.Public())
+	}
+	derived, err := publicEntryFromKeyFile(privPath)
+	if err != nil {
+		t.Fatalf("publicEntryFromKeyFile: %v", err)
+	}
+	if derived != entry {
+		t.Fatal("estige public did not reproduce the keygen row")
+	}
+}
+
+func TestKeygenRejectsUnknownKeyType(t *testing.T) {
+	if _, _, _, err := keygen(t.TempDir(), keygenTestPrincipal, "rsa2048", false); err == nil {
+		t.Fatal("keygen accepted an unknown key type")
+	}
+}
+
 func TestKeygenRejectsUnsafePrincipal(t *testing.T) {
 	for _, principal := range []string{"", "a/b", "..", "a.b", "bad name", "café", strings.Repeat("a", principalMaxLen+1)} {
-		if _, _, _, err := keygen(t.TempDir(), principal, false); err == nil {
+		if _, _, _, err := keygen(t.TempDir(), principal, "ed25519", false); err == nil {
 			t.Fatalf("keygen accepted principal %q", principal)
 		}
 	}

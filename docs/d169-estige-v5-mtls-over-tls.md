@@ -187,6 +187,13 @@ pairing row. No CA
 certificate and no ephemeral leaf exist; the same bytes are the trust anchor
 in the peer's pool and the certificate sent in the handshake.
 
+**Amended 2026-12-04 — the key type is no longer fixed to Ed25519.** d284's
+phase A mints and accepts ML-DSA-65 host keys beside Ed25519, so a `keygen
+-key mldsa65` identity is the same single certificate under the same rules; a
+certificate whose key is neither algorithm is still refused. Everything below
+— the empty subject, the pinned pools, the validity window, the EKUs and the
+staged rotation — is untouched by the key type.
+
 - **No CA fields.** The certificate is not marked `IsCA` and carries no
   `KeyUsageCertSign`. Go's verifier exempts trust anchors from the CA and
   key-usage checks it applies to intermediates, so a self-signed non-CA

@@ -331,12 +331,15 @@ func TestAccessURIStripsAForwardQuery(t *testing.T) {
 // The earlier guard grepped "e-auth", which the shipped headers
 // (`E-Relay-Auth`/`E-Exit-Auth`) do not contain, and passed vacuously.
 func TestAdmissionLeakGuardCatchesEachNeedle(t *testing.T) {
-	proof := authToken + "." + testV5Principal + ".AAAA.BBBB"
+	proof := authTokenEd25519 + "." + testV5Principal + ".AAAA.BBBB"
+	mldsaProof := authTokenMLDSA + "." + testV5Principal + ".AAAA.BBBB"
 	for _, leaked := range []string{
 		"calling with " + eRelayAuthHeader + ": " + proof,
 		"response " + strings.ToLower(eExitAuthHeader) + ": " + proof,
 		"certificate " + strings.ToLower(ePubHeader) + ": " + encodeEPub(testV5CertDER),
 		"envelope " + proof,
+		// d284's second token: an ML-DSA exchange's proof must be caught too.
+		"envelope " + mldsaProof,
 		"store row public=" + encodeEPub(testV5CertDER),
 	} {
 		if admissionMaterialIn(leaked) == "" {

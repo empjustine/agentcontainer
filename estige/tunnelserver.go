@@ -19,7 +19,7 @@ package main
 
 import (
 	"context"
-	"crypto/ed25519"
+	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -76,7 +76,7 @@ type tunnelServer struct {
 	replay    *nonceRing
 	principal string
 	selfDER   []byte
-	private   ed25519.PrivateKey
+	private   crypto.Signer
 	egress    *egressPolicy
 	// sessions is the per-trace-id registry the two windowed POST carriers
 	// share (d077 §3/§4, d081's amendment, docs/d222): minted by span-1

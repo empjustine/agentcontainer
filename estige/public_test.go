@@ -12,7 +12,7 @@ import (
 
 func TestPublicDerivesEntryFromKeyFile(t *testing.T) {
 	dir := t.TempDir()
-	privPath, entry, _, err := keygen(dir, keygenTestPrincipal, false)
+	privPath, entry, _, err := keygen(dir, keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatalf("keygen: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestPublicDerivesEntryFromKeyFile(t *testing.T) {
 
 func TestPublicRefusesMissingOrWrongCertificate(t *testing.T) {
 	dir := t.TempDir()
-	privPath, _, _, err := keygen(dir, keygenTestPrincipal, false)
+	privPath, _, _, err := keygen(dir, keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestPublicRefusesMissingOrWrongCertificate(t *testing.T) {
 	if _, err := publicEntryFromKeyFile(privPath); err == nil {
 		t.Fatal("public accepted a key without its certificate")
 	}
-	otherPath, _, _, err := keygen(t.TempDir(), keygenTestPrincipal, false)
+	otherPath, _, _, err := keygen(t.TempDir(), keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestPublicRefusesMissingOrWrongCertificate(t *testing.T) {
 
 func TestPublicRejectsNonPrincipalFileName(t *testing.T) {
 	dir := t.TempDir()
-	privPath, _, _, err := keygen(dir, keygenTestPrincipal, false)
+	privPath, _, _, err := keygen(dir, keygenTestPrincipal, "ed25519", false)
 	if err != nil {
 		t.Fatalf("keygen: %v", err)
 	}

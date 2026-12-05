@@ -546,8 +546,11 @@ func main() {
 			// Only guard against slowloris-style clients. Everything else is
 			// left unlimited: LLM streams can legitimately run for minutes.
 			ReadHeaderTimeout: 30 * time.Second,
-			// The tunnel's own headers are a handful of short fields. Go's
-			// 1 MiB default is an unnecessary public-face allocation budget.
+			// 16 KiB, not Go's 1 MiB default: this is a public face, and the
+			// generation's worst admission request is ~12.2 KB of headers — an
+			// ML-DSA-65 certificate in e-pub (7 292 base64url characters) plus
+			// its v3 proof (4 412) (d284). A new per-request field that does not
+			// fit is a design decision, not an increment.
 			MaxHeaderBytes: 1 << 14,
 			// IdleTimeout is the one terminator that is safe to enable: it
 			// bounds how long a connection may sit with NO request in flight,

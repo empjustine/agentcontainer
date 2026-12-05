@@ -8,7 +8,7 @@
 package main
 
 import (
-	"crypto/ed25519"
+	"bytes"
 	"crypto/x509"
 	"flag"
 	"fmt"
@@ -21,7 +21,7 @@ import (
 func runPublic(args []string) {
 	log.SetFlags(0)
 	fs := flag.NewFlagSet("public", flag.ExitOnError)
-	keyFile := fs.String("f", "", "private key file (PKCS#8 Ed25519 DER)")
+	keyFile := fs.String("f", "", "private key file (PKCS#8 DER: Ed25519 or ML-DSA-65)")
 	_ = fs.Parse(args)
 	if *keyFile == "" {
 		log.Fatalf("[estige] public: pass -f <private-key-file>")
@@ -33,30 +33,22 @@ func runPublic(args []string) {
 	writePrincipalEntry(entry)
 }
 
-// publicEntryFromKeyFile reads one PKCS#8 Ed25519 private key and derives its
-// {name, public} entry. The principal is the file's basename minus .der, the
-// same rule keygen names by (docs/d132), so deriving never needs a second
-// field to say whose key it is.
+// publicEntryFromKeyFile reads one PKCS#8 host key and derives its {name,
+// public} entry. The principal is the file's basename minus .der, the same rule
+// keygen names by (docs/d132), so deriving never needs a second field to say
+// whose key it is.
 func publicEntryFromKeyFile(path string) (principalEntry, error) {
 	der, err := os.ReadFile(path)
 	if err != nil {
 		return principalEntry{}, err
 	}
-	parsed, err := x509.ParsePKCS8PrivateKey(der)
+	priv, err := parseHostKey(der)
 	if err != nil {
-		return principalEntry{}, fmt.Errorf("%s is not a PKCS#8 private key: %w", path, err)
-	}
-	priv, ok := parsed.(ed25519.PrivateKey)
-	if !ok {
-		return principalEntry{}, fmt.Errorf("%s does not hold an Ed25519 private key", path)
+		return principalEntry{}, fmt.Errorf("%s: %w", path, err)
 	}
 	name := strings.TrimSuffix(filepath.Base(path), keygenPrivSuffix)
 	if err := validPrincipal(name); err != nil {
 		return principalEntry{}, fmt.Errorf("%s: %w", path, err)
-	}
-	pub, ok := priv.Public().(ed25519.PublicKey)
-	if !ok {
-		return principalEntry{}, fmt.Errorf("%s does not yield an Ed25519 public key", path)
 	}
 	certDER, err := os.ReadFile(strings.TrimSuffix(path, keygenPrivSuffix) + keygenCertSuffix)
 	if err != nil {
@@ -66,8 +58,15 @@ func publicEntryFromKeyFile(path string) (principalEntry, error) {
 	if err != nil {
 		return principalEntry{}, fmt.Errorf("%s: %w", path, err)
 	}
-	certPub, ok := cert.PublicKey.(ed25519.PublicKey)
-	if !ok || !certPub.Equal(pub) {
+	keySPKI, err := x509.MarshalPKIXPublicKey(priv.Public())
+	if err != nil {
+		return principalEntry{}, fmt.Errorf("%s: %w", path, err)
+	}
+	certSPKI, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
+	if err != nil {
+		return principalEntry{}, fmt.Errorf("%s: %w", path, err)
+	}
+	if !bytes.Equal(keySPKI, certSPKI) {
 		return principalEntry{}, fmt.Errorf("%s does not carry this host key", path)
 	}
 	return principalEntryForCert(name, certDER), nil
