@@ -56,10 +56,14 @@ rejected. Nothing downstream has to guess how firm a number is.
 tensor's dims — the element count is the product of a tensor's shape, which needs
 no `GGMLQuantizationType`, so the reader still opens an artifact carrying a quant
 newer than the PyPI enum — and `40-provision-models.py` records it in
-`lib/gguf-facts.json` summed over a split model's shard group. This is exact, it
-costs no network, and it describes the bytes that actually serve. A missing shard
-leaves the count out and is reported: a short count must not read as a smaller
-model.
+`lib/gguf-facts.json` summed over a split model's weight shards. This is exact,
+it costs no network, and it describes the bytes that actually serve. A missing
+shard leaves the count out and is reported: a short count must not read as a
+smaller model. The bytes that serve but are not weights stay out of it — a
+trailing shard a repo publishes as its Engram table, and a small-first-shard's
+metadata-only shard, which holds no tensor at all. That table is read from
+storage, and this count sizes VRAM and RAM, so its rows cost disk rather than
+the card.
 
 **Otherwise the repo's own quant ladder votes, outliers excluded.** Each main
 GGUF contributes `bytes × 8 ÷ bpw`. Three rates, in descending weight:

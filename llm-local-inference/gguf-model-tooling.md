@@ -118,8 +118,12 @@ per-file map under `files` (d197). Only a split's FIRST shard states
 `general.architecture` and the context — llama.cpp writes the model's KV block
 there and leaves the rest with the `split.no`/`split.count`/`split.tensors.count`
 keys — so a later shard is data-only: it contributes its own tensor table to
-`params` and is not a missing file. A shard the cache does not carry leaves
-`params` out and is reported, so a short count never reads as a smaller model.
+`params` and is not a missing file. A split whose trailing shard the repo
+publishes under another name is served from that file and the count skips it
+(the DeepSeek Coder's Engram table is shard 6 of 6, and not a resident weight);
+a small-first-shard's metadata-only shard holds no tensor and adds zero. A shard
+the cache does not carry leaves `params` out and is reported, so a short count
+never reads as a smaller model.
 `params` appears for a repo once its bytes have been provisioned — the artifact
 is a measurement, never a hand estimate — and until then the size estimate
 answers from the quant ladder and the Hub's parse (d276).

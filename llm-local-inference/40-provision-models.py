@@ -35,11 +35,12 @@ the oids come from the repo manifests rather than a sum of file sizes.
 
 After the download pass the same run records lib/gguf-facts.json from the
 provisioned bytes — every served file's architecture, header context_length and
-parameter count (summed over a split model's shards), pruned to the served set
-and normalized (sorted keys, ints, no timestamp) so a rerun rewrites the same
-bytes and the diff shows only facts that MOVED (docs/d197). The count is the
-measurement behind the size estimate (docs/d276): it is read here because here
-is where the bytes are. WHY here and not in its own step (docs/d254): the fact writer's only
+parameter count (summed over a split model's weight shards, so a trailing table a
+repo publishes as its Engram GGUF is served without being counted), pruned to the
+served set and normalized (sorted keys, ints, no timestamp) so a rerun rewrites
+the same bytes and the diff shows only facts that MOVED (docs/d197). The count is
+the measurement behind the size estimate (docs/d276): it is read here because
+here is where the bytes are. WHY here and not in its own step (docs/d254): the fact writer's only
 failure mode is "served file not cached", which is this step's postcondition
 re-checked by a second tool — an ordering no code could enforce.
 
@@ -176,10 +177,49 @@ def served_files():
     return served
 
 
+def weight_shards(repo, filename):
+    """The files holding this model's WEIGHTS, in serving order.
+
+    One trailing shard is sometimes published under another name: the DeepSeek
+    Coder uploads shard 6 of 6 as `<model>-Engram-IQ4_NL.gguf`, and that file's
+    own header says so. lib/curation.mjs's entryShards applies the same fallback
+    to the serving argv — this is its second home because it is a second
+    language, like SHARD_RE's three — and the committed manifest is what proves
+    it, so a trailing shard that simply vanished is still reported.
+
+    The substitute never enters the group: an Engram is a lookup table read from
+    storage, not a resident weight, and the `params` this artifact carries sizes
+    VRAM and RAM (docs/d276). Its rows cost disk, not the card.
+    """
+    declared = gguf_header.shard_group(filename)
+    if len(declared) < 2:
+        return declared
+    shipped = repo_manifest(repo)
+    absent = [path for path in declared if path not in shipped]
+    if not absent:
+        return declared
+    engrams = [
+        path
+        for path in shipped
+        if path.endswith(".gguf") and "engram" in os.path.basename(path).lower()
+    ]
+    if absent != [declared[-1]] or len(engrams) != 1:
+        return declared
+    log.info(
+        "trailing shard is published as the repo's Engram table — served, not counted",
+        repo=repo,
+        missing=absent[0],
+        engram=engrams[0],
+    )
+    return declared[:-1]
+
+
 def build_facts():
     """Header facts keyed by repo; a repo whose served files disagree drops to a
     per-file map. Files missing from the cache are left out and REPORTED — the
-    artifact is then incomplete, never silently short."""
+    artifact is then incomplete, never silently short. The group is the model's
+    weight shards (see weight_shards), and a shard that holds no tensor adds zero
+    rather than voiding the count."""
     facts, missing = {}, []
     for repo, filenames in sorted(served_files().items()):
         per_file = {}
@@ -187,7 +227,7 @@ def build_facts():
             # A split model's count is the sum over its shards: llama.cpp splits by
             # tensor, so shard 1 alone holds a slice of the weights (lib/gguf_header.py
             # shard_group). A missing shard leaves the count out rather than short.
-            group = gguf_header.shard_group(filename)
+            group = weight_shards(repo, filename)
             headers = {}
             for shard in group:
                 path = gguf_header.cached_file(repo, shard)
@@ -204,8 +244,16 @@ def build_facts():
             if head is None or "arch" not in head:
                 continue
             fact = {"arch": head["arch"], "ctx-native": head["ctx-native"]}
-            if len(headers) == len(group) and all("params" in h for h in headers.values()):
-                fact["params"] = sum(h["params"] for h in headers.values())
+            if len(headers) == len(group):
+                # A readable shard that states no tensor is the small-first-shard
+                # layout (the DeepSeek Coder's shard 1): it holds no weight, so it
+                # adds zero. `len(headers) == len(group)` vouches for completeness,
+                # not a per-shard count.
+                params = sum(h.get("params", 0) for h in headers.values())
+                # A zero is not a count: it would read downstream as "no
+                # parameters" instead of "not measured" (docs/d170).
+                if params:
+                    fact["params"] = params
             per_file[filename] = fact
         if not per_file:
             continue
