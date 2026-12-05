@@ -167,11 +167,23 @@ def cached_file(repo, filename):
 
 
 def header_facts(path):
+    """What one open of a header states: arch and context when THIS shard carries
+    them, and the parameter count its tensor table holds, always.
+
+    A split's later shards are DATA-ONLY: llama.cpp writes the model's KV block
+    into shard 1 and leaves the rest with split.no/split.count and their own
+    tensor table (gguf-py's GGUFWriter.add_shard_kv_data is the same rule), so an
+    absent arch here means "not the shard that states them", never "not there".
+    Only the caller's own failed cache lookup yields None; a file that is not a
+    GGUF raises from GGUFReader's magic check. The later shard still holds its
+    slice of the weights, so its shapes count toward the model's total.
+    """
     facts = header(path)
+    out = {}
     ctx = facts["ctx-native"]
-    if not ctx:
-        return None
-    out = {"arch": str(facts["arch"]), "ctx-native": int(ctx)}
+    if facts["arch"] and ctx:
+        out["arch"] = str(facts["arch"])
+        out["ctx-native"] = int(ctx)
     # A header with no tensors is not weights; a missing key reads as "no count"
     # and sends the caller to its estimate rather than to a zero (docs/d170).
     if facts["params"] > 0:

@@ -4,12 +4,16 @@
 #
 # The measurement is the one input the size estimate cannot derive: a repo whose
 # quants are all it publishes has no full-precision file to double, while its
-# tensor table states the count exactly. These cases are about the two places it
-# can go wrong silently:
+# tensor table states the count exactly. These cases are about the three places
+# it can go wrong silently:
 #   - a split model counts as the SUM of its shards (llama.cpp splits by tensor,
 #     so shard 1 alone is a slice of the weights, not the model);
-#   - a header this reader cannot fully walk leaves the count OUT, so callers
-#     fall back to their estimate instead of reading a short number.
+#   - a shard past the first is DATA-ONLY — the model's KV block lives in shard 1
+#     and the rest carry the three split.* keys — so an absent architecture
+#     there is not a missing file (it cost a 226 GiB provisioning run its exit
+#     code, and every split repo its count, while the reader called them absent);
+#   - a shard the cache does not carry leaves the count OUT, so callers fall back
+#     to their estimate instead of reading a short number.
 # The synthetic GGUF keeps the test at kilobytes: no download, no hub, no
 # committed artifact. It needs the `gguf` package, so a host without uv (or
 # without the pinned env) skips loudly rather than failing the sweep.
@@ -42,11 +46,16 @@ import gguf_header  # noqa: E402
 # --- the header measurement -------------------------------------------------
 
 
-def write_gguf(path, tensors, name="tiny"):
+def writer_for(path, name="tiny", **split):
     path.parent.mkdir(parents=True, exist_ok=True)
-    writer = GGUFWriter(str(path), "llama")
+    writer = GGUFWriter(str(path), "llama", **split)
     writer.add_context_length(4096)
     writer.add_name(name)
+    return writer
+
+
+def write_gguf(path, tensors, name="tiny"):
+    writer = writer_for(path, name)
     for tensor_name, dims in tensors:
         writer.add_tensor(tensor_name, np.zeros(dims, dtype=np.float32))
     writer.write_header_to_file()
@@ -55,6 +64,23 @@ def write_gguf(path, tensors, name="tiny"):
     writer.close()
     return path
 
+
+def write_split_gguf(path, tensors, split_max_tensors, name="tiny"):
+    """A split model as gguf-py's own writer emits it: shard 1 carries the KV
+    block, every later shard only split.no/split.count/split.tensors.count.
+
+    That asymmetry is the library's contract (GGUFWriter.add_shard_kv_data), not
+    a fixture shortcut, so a synthetic shard with metadata everywhere would test
+    a shape no hub ships.
+    """
+    writer = writer_for(path, name, split_max_tensors=split_max_tensors)
+    for tensor_name, dims in tensors:
+        writer.add_tensor(tensor_name, np.zeros(dims, dtype=np.float32))
+    writer.write_header_to_file()
+    writer.write_kv_data_to_file()
+    writer.write_tensors_to_file()
+    writer.close()
+    return path
 
 # 4 tensors: 100x10 + 10x50 + 8x8 + 1 = 1565 parameters, at any quant.
 whole = write_gguf(tmp / "whole-BF16.gguf", [
@@ -90,17 +116,22 @@ assert gguf_header.shard_group("IQ2_XXS/tiny-BF16-00002-of-00003.gguf") == [
 
 cache = tmp / "cache"
 snapshot = cache / "models--acme--tiny-GGUF" / "snapshots" / "deadbeef"
-# Filed under the quant's own directory, which is how the two real split models
-# in 07-model-entries.json are laid out: the group must keep that prefix.
+# Filed under the quant's own directory, which is how the real split models in
+# 07-model-entries.json are laid out: the group must keep that prefix.
 split_dir = snapshot / "IQ2_XXS"
-write_gguf(split_dir / "tiny-BF16-00001-of-00002.gguf", [
+write_split_gguf(split_dir / "tiny-BF16.gguf", [
     ("blk.0.attn_q.weight", (100, 10)),
     ("blk.0.attn_k.weight", (10, 50)),
-])
-write_gguf(split_dir / "tiny-BF16-00002-of-00002.gguf", [
     ("blk.0.norm.weight", (8, 8)),
     ("output_norm.weight", (1,)),
-])
+], split_max_tensors=2)
+shard1 = split_dir / "tiny-BF16-00001-of-00002.gguf"
+shard2 = split_dir / "tiny-BF16-00002-of-00002.gguf"
+assert shard1.is_file() and shard2.is_file(), list(split_dir.iterdir())
+# The premise, pinned: shard 2 states no architecture and still states its slice
+# of the count. If gguf-py ever writes the KV block into every shard, this fails
+# and the case below stops proving anything.
+assert gguf_header.header_facts(shard2) == {"params": 65}, gguf_header.header_facts(shard2)
 os.environ["HF_HUB_CACHE"] = str(cache)
 
 # 40-provision-models.py reads its inputs from module constants, so the test
@@ -122,6 +153,7 @@ print("facts", facts, "missing", missing)
 assert missing == [], missing
 assert facts["acme/tiny-GGUF"]["params"] == 1565, facts
 assert facts["acme/tiny-GGUF"]["arch"] == "llama"
+assert facts["acme/tiny-GGUF"]["ctx-native"] == 4096, facts
 
 # A missing shard leaves the count out and is REPORTED: a short number would be
 # indistinguishable from a smaller model downstream.
@@ -130,6 +162,17 @@ facts, missing = provision.build_facts()
 print("missing-shard", facts, "missing", missing)
 assert facts["acme/tiny-GGUF"] == {"arch": "llama", "ctx-native": 4096}, facts
 assert missing == [("acme/tiny-GGUF", "IQ2_XXS/tiny-BF16-00002-of-00002.gguf")], missing
+# Shard 1 gone is the other half: no shard states the metadata, so the file
+# leaves the artifact instead of being recorded with a guessed architecture.
+# (Shard 2 is still gone from the case above, and both are reported.)
+shard1.unlink()
+facts, missing = provision.build_facts()
+print("missing-first-shard", facts, "missing", missing)
+assert facts == {}, facts
+assert missing == [
+    ("acme/tiny-GGUF", "IQ2_XXS/tiny-BF16-00001-of-00002.gguf"),
+    ("acme/tiny-GGUF", "IQ2_XXS/tiny-BF16-00002-of-00002.gguf"),
+], missing
 
 # --- the Hub block kept in the manifest -------------------------------------
 

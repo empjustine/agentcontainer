@@ -196,9 +196,13 @@ def build_facts():
                     missing.append((repo, shard))
                     continue
                 headers[shard] = got
-            if not headers:
+            # The model's metadata lives in the group's FIRST shard alone; every
+            # later shard is data-only and states just its slice of the count
+            # (see gguf_header.header_facts), so reading arch from a later one is
+            # not a fallback — a group without its first shard states nothing.
+            head = headers.get(group[0])
+            if head is None or "arch" not in head:
                 continue
-            head = headers[group[0]] if group[0] in headers else next(iter(headers.values()))
             fact = {"arch": head["arch"], "ctx-native": head["ctx-native"]}
             if len(headers) == len(group) and all("params" in h for h in headers.values()):
                 fact["params"] = sum(h["params"] for h in headers.values())
