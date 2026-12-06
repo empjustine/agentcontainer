@@ -41,6 +41,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const unitRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const { exitCodeOf } = await import("../lib/failure.mjs");
+const { CTX_CAP, KV_BOUND_CTX, KV_BOUND_WEIGHT_SHARE, DEFAULTS, bytesVramShare, servedWeightBytes } =
+	await import("../lib/curation.mjs");
 
 /**
  * The host answers the fixture supplies — the injection seam that replaced
@@ -563,13 +565,26 @@ test("server: the macro pins the logging, lazy-loading and precision defaults", 
 		// on, not auto: the served Coder uploads keep their lookup table in a
 		// separate shard that must stay memory-mapped (docs/d210's amendment).
 		"--lazy-mode on",
-		// Precision over speed (docs/d220): one ubatch for every row, and the
-		// projector is never offloaded, so the retired presets have nothing to trade.
-		"--ubatch-size 2048",
+		// Upstream's own pair, written down (docs/d210, d285): the physical batch is
+		// what sizes the compute buffer, and the fleet's earlier 2048 was a workaround
+		// for a projector bug rather than a tuning choice.
+		"--batch-size 2048",
+		"--ubatch-size 512",
 		"--no-mmproj-offload",
+		// The reservation (d285): upstream's default margin is not one, and the
+		// floor keeps a shortened window from ever reaching agentically useless sizes.
+		"--fit-target 2048",
+		"--fit-ctx 65536",
+		// Written down on purpose (d210): a build that drops either default then
+		// shows up as a behaviour change, and tool use dies silently without jinja.
+		"--jinja",
+		"--metrics",
 	]) {
 		assert.ok(server.includes(flag), `${flag} missing from LLAMA_SERVER`);
 	}
+	// Warmup is the one real forward pass before a client waits: it is what turns
+	// a mis-fit into a failed health check instead of a 502 on the first request.
+	assert.ok(!server.includes("--no-warmup"), "--no-warmup disables the load-time decode");
 	assert.ok(!server.includes("--log-colors"), "log-jsonl already disables colour");
 	// The one per-mode macro left: a text-only row names it. The two retired
 	// presets are DELETED, not left behind as dead strings a later edit revives.
@@ -580,10 +595,11 @@ test("server: the macro pins the logging, lazy-loading and precision defaults", 
 
 test("spec: each variant's span policy lives in its own macro", () => {
 	// A dflash draft is a BLOCK of n-max + 1 tokens in one forward pass, so the
-	// ceiling is the block size there, while MTP drafts one token at a time.
+	// ceiling is the block size there, while MTP drafts one token at a time; the
+	// fleet runs both at seven (d285).
 	const core = JSON.parse(readFileSync(join(unitRoot, "03-llama-swap-core.json"), "utf-8"));
-	assert.equal(core.macros.SPEC_DFLASH, "--spec-draft-n-max 3 --spec-draft-p-min 0.8");
-	assert.equal(core.macros.SPEC_MTP, "--spec-draft-n-max 16 --spec-draft-p-min 0.8");
+	assert.equal(core.macros.SPEC_DFLASH, "--spec-draft-n-max 7 --spec-draft-p-min 0.8");
+	assert.equal(core.macros.SPEC_MTP, "--spec-draft-n-max 7 --spec-draft-p-min 0.8");
 	// Qwen4's own head drafts two tokens: the vendor measures depths 3-4 slower
 	// everywhere, and the confidence gate still stops a span early (docs/d206's
 	// amendment).
@@ -600,6 +616,63 @@ test("spec: each variant's span policy lives in its own macro", () => {
 	if (!/\$\{SPEC_DFLASH\}/.test(blend)) {
 		// biome-ignore lint/suspicious/noTemplateCurlyInString: llama-swap expands ${SPEC_DFLASH}, not JS.
 		console.warn("no served dflash row in the committed catalog: ${SPEC_DFLASH} is unexercised");
+	}
+});
+
+test("window: the advertised context is the served one, and the card has the last word", () => {
+	// The window is decided at generation time because `--fit` cannot: it only
+	// adjusts n_ctx when `--ctx-size` is 0, which this layer never emits, so a
+	// pinned 262144 on a 16 GiB card is paid for in CPU-spilled layers (d285).
+	for (const [id, model] of Object.entries(committedLayer)) {
+		const emitted = Number(flagValues(model.cmd, "--ctx-size")[0]);
+		assert.ok(emitted > 0, `${id} emits no --ctx-size`);
+		assert.ok(emitted <= CTX_CAP, `${id} serves ${emitted}, past the fleet ceiling`);
+		// One number reaches the caller: the flag and every advertised mirror of it.
+		assert.equal(model.capabilities.context, emitted, `${id} advertises another window`);
+		assert.equal(model.metadata.contextWindow, emitted, `${id} metadata disagrees`);
+		assert.equal(model.metadata.maxTokens, emitted, `${id} maxTokens disagrees`);
+		// Upstream's `-1` already means "until the window is full"; a second home for
+		// the same number is a value that can drift from the one beside it.
+		assert.deepEqual(flagValues(model.cmd, "--n-predict"), [], `${id} pins --n-predict`);
+	}
+	/**
+	 * @param {string} id a served model id
+	 * @returns {number} the window its cmd emits
+	 */
+	const ctx = (id) => Number(flagValues(committedLayer[id]?.cmd ?? "", "--ctx-size")[0]);
+	// Weights claiming more than half the card: the KV cache names the window.
+	for (const heavy of [
+		"byteshape/Qwen3.8-27B-GGUF",
+		"byteshape/Qwen3.6-35B-A3B-GGUF",
+		"ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF",
+	]) {
+		assert.equal(ctx(heavy), KV_BOUND_CTX, `${heavy} should serve the fleet window`);
+	}
+	// The reverse direction, computed rather than pinned to ids: a row that serves
+	// MORE than the fleet window must be one whose weights leave room for it. Ids
+	// are not asserted here on purpose — curation retires rows, and a test that
+	// names a row the table drops fails on the next lineup edit.
+	const table = JSON.parse(
+		readFileSync(join(unitRoot, "07-model-entries.json"), "utf-8"),
+	);
+	const manifests = new Map();
+	for (const id of Object.keys(committedLayer)) {
+		if (ctx(id) <= KV_BOUND_CTX) {
+			continue;
+		}
+		const entry = /** @type {any[]} */ (table.models).find(
+			(/** @type {Record<string, string>} */ row) => row["hf-repo"] === id,
+		);
+		// A served id the table no longer carries is the pre-existing drift, not a
+		// window decision: it cannot be re-rendered either, so skip it here.
+		if (!entry) { continue; }
+		const claim = bytesVramShare(
+			servedWeightBytes({ ...DEFAULTS, ...entry }, manifests, join(unitRoot, "lib")),
+		);
+		assert.ok(
+			claim <= KV_BOUND_WEIGHT_SHARE,
+			`${id} serves ${ctx(id)} with weights claiming ${claim.toFixed(2)} of the card`,
+		);
 	}
 });
 

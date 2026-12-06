@@ -2,13 +2,15 @@
 license: apache-2.0
 pipeline_tag: image-text-to-text
 base_model:
-- Qwen/Qwen4-35B-A3B
+  - Qwen/Qwen4-35B-A3B
 tags:
-- unsloth
-- qwen
-- qwen4_moe
+  - unsloth
+  - qwen
+  - qwen4_moe
 ---
+
 # Read our How to [Run Qwen4-35B-A3B Guide!](https://unsloth.ai/docs/models/qwen4)
+
 <div>
   <p style="margin: 0 0 0px 0; margin-top: 0px;">
     <em><a href="https://unsloth.ai/docs/basics/dynamic-3.0-ggufs">Unsloth Dynamic GGUFs</a> achieve superior accuracy for local inference.</em>
@@ -42,9 +44,8 @@ Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 ar
 Meanwhile, we've been pushing hard to unlock the full potential of this next-generation architecture, culminating in [Qwen4-Max](https://qwen.ai/blog?id=qwen4-max), the flagship of the Qwen4 series: an ultra-sparse model designed for long-horizon agentic applications, with cost-effectiveness optimized across the board.
 
 Building on the same architecture and training techniques, the Qwen4 open model series is now on its way, making the latest advances in Qwen's frontier AI available to an ever-wider community.
- 
-## Qwen4 Highlights
 
+## Qwen4 Highlights
 
 Qwen4 features the following enhancement:
 
@@ -54,7 +55,6 @@ Qwen4 features the following enhancement:
 
 - **Improved token efficiency**: Qwen4 substantially lowers the overall cost of task completion. Tasks require fewer interaction rounds, and within each round, thinking is markedly more concise across all effort levels, with the levels now clearly better separated. Paired with the architectural gains in inference efficiency, tasks complete faster and at lower cost.
 
-
 For more details, please refer to our blog post [Qwen4-35B-A3B](https://qwen.ai/blog?id=qwen4-35b-a3b).
 
 ## Model Overview
@@ -62,44 +62,43 @@ For more details, please refer to our blog post [Qwen4-35B-A3B](https://qwen.ai/
 - Type: Causal Language Model with Vision Encoder
 - Training Stage: Pre-training & Post-training
 - Language Model
-    - Number of Parameters: 35B with 3B activated, plus 20B n-gram embedding and 2B MTP
-    - Hidden Dimension: 2048
-    - Token Embedding: 248320 (Padded)
-    - N-gram Embedding: 10,000,000 (bigrams/trigrams at layer 2)
-    - Number of Layers: 40
-    - Hidden Layout: 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE))
-    - Gated DeltaNet:
-        - Number of Linear Attention Heads: 32 for V and 16 for QK
-        - Head Dimension: 128
-    - Qwen Sparse Attention:
-        - Number of Attention Heads: 16 for Q and 2 for KV
-        - Head Dimension: 256
-        - Rotary Position Embedding Dimension: 64
-        - Indexer Structure: MQA with 4 Query Heads and 1 Shared Key Head
-        - Indexer Head Dimension: 128
-        - Budget: 512 blocks or 2048 tokens
-    - Mixture Of Experts
-        - Number of Experts: 256
-        - Number of Activated Experts: 8 Routed + 1 Shared
-        - Expert Intermediate Dimension: 512
-    - Gated Residual:
-        - Number of Branches: 4
-        - Bottleneck Rank: 256
-    - LM Output: 248320 (Padded)
-    - MTP: 1 layer, trained with multi-steps
+  - Number of Parameters: 35B with 3B activated, plus 20B n-gram embedding and 2B MTP
+  - Hidden Dimension: 2048
+  - Token Embedding: 248320 (Padded)
+  - N-gram Embedding: 10,000,000 (bigrams/trigrams at layer 2)
+  - Number of Layers: 40
+  - Hidden Layout: 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE))
+  - Gated DeltaNet:
+    - Number of Linear Attention Heads: 32 for V and 16 for QK
+    - Head Dimension: 128
+  - Qwen Sparse Attention:
+    - Number of Attention Heads: 16 for Q and 2 for KV
+    - Head Dimension: 256
+    - Rotary Position Embedding Dimension: 64
+    - Indexer Structure: MQA with 4 Query Heads and 1 Shared Key Head
+    - Indexer Head Dimension: 128
+    - Budget: 512 blocks or 2048 tokens
+  - Mixture Of Experts
+    - Number of Experts: 256
+    - Number of Activated Experts: 8 Routed + 1 Shared
+    - Expert Intermediate Dimension: 512
+  - Gated Residual:
+    - Number of Branches: 4
+    - Bottleneck Rank: 256
+  - LM Output: 248320 (Padded)
+  - MTP: 1 layer, trained with multi-steps
 - Context Length: 1,048,576 natively.
-
 
 ## Benchmark Results
 
 > [!Note]
 > Benchmark results for Qwen4-35B-A3B are being finalized and will be updated in this section.
 
-
 ## Quickstart
 
 > [!Tip]
 > We recommend using the following sets of sampling parameters for generation:
+>
 > - Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`
 > - Non-thinking Mode: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`
 >
@@ -110,6 +109,7 @@ For more details, please refer to our blog post [Qwen4-35B-A3B](https://qwen.ai/
 Qwen4 supports controlling thinking behavior via `reasoning_effort` and `preserve_thinking`. By default, Qwen4 operates in thinking mode `reasoning_effort=high` and `preserve_thinking` enabled.
 
 The supported reasoning effort levels are:
+
 - `xhigh`: for complex tasks where quality matters most
 - `high`: for common tasks (default)
 - `low`: for fast responses with minimal thinking
@@ -120,7 +120,6 @@ The `enable_thinking` switch can still be used and `enable_thinking=False` is eq
 > [!Tip]
 > In multi-turn agentic tasks, lower reasoning effort does not always reduce overall task completion time. Although it may produce faster per-turn responses, it can also lead to insufficient analysis, more failures, and repeated retries, which may increase total latency and token consumption.
 
-
 #### Chat Completions API
 
 The Chat Completions API is available in most inference frameworks, as well as on [Qwen Cloud](https://www.qwencloud.com/). You can call the API directly from your application, or connect it to agentic tools such as Qoder CLI and Qwen Code.
@@ -130,6 +129,7 @@ Below we show an example of calling the API directly. For connecting agentic app
 ---
 
 Before starting, make sure it is installed and the API key and the API base URL is configured, e.g.:
+
 ```shell
 pip install -U openai
 
@@ -234,48 +234,47 @@ messages.append({
 })
 ```
 
-
 ## Best Practices
 
 To achieve optimal performance, we recommend the following settings:
 
-1. **Sampling Parameters**: We suggest using the following sets of sampling parameters:  
-    
-    - Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`
-    - Non-thinking Mode: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`
-    
-    For supported frameworks, you can adjust the `presence_penalty` parameter between 0 and 2 to reduce endless repetition. However, using a higher value may occasionally result in language mixing and a slight decrease in model performance.
+1. **Sampling Parameters**: We suggest using the following sets of sampling parameters:
+
+   - Thinking Mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`
+   - Non-thinking Mode: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`
+
+   For supported frameworks, you can adjust the `presence_penalty` parameter between 0 and 2 to reduce endless repetition. However, using a higher value may occasionally result in language mixing and a slight decrease in model performance.
 
 2. **Adequate Output Length**: To optimize performance on agentic tasks, we recommend allocating sufficient output length to allow the model to generate detailed and comprehensive responses. For frameworks that support separate token limits for internal reasoning and final outputs, we suggest the following configuration within the 1M context length:
-    
-    - Reasoning Content: Set the maximum output length to 262,144 tokens.
-    - Final Response: Set the maximum output length to 131,072 tokens.
 
-    These settings provide the necessary capacity for complex reasoning while ensuring ample space for high-quality final deliverables.
+   - Reasoning Content: Set the maximum output length to 262,144 tokens.
+   - Final Response: Set the maximum output length to 131,072 tokens.
+
+   These settings provide the necessary capacity for complex reasoning while ensuring ample space for high-quality final deliverables.
 
 3. **Long Video Understanding**: To optimize inference efficiency for plain text and images, the `size` parameter in the released `video_preprocessor_config.json` is conservatively configured. It is recommended to set the `longest_edge` parameter in the video_preprocessor_config file to 469,762,048 (corresponding to 224k video tokens) to enable higher frame-rate sampling for hour-scale videos and thereby achieve superior performance. For example,
-    ```json
-    {"longest_edge": 469762048, "shortest_edge": 4096}
-    ```
 
-    Alternatively, override the default values via engine startup parameters. For implementation details, refer to: [vLLM](https://github.com/vllm-project/vllm/pull/34330) / [SGLang](https://github.com/sgl-project/sglang/pull/18467).
+   ```json
+   { "longest_edge": 469762048, "shortest_edge": 4096 }
+   ```
+
+   Alternatively, override the default values via engine startup parameters. For implementation details, refer to: [vLLM](https://github.com/vllm-project/vllm/pull/34330) / [SGLang](https://github.com/sgl-project/sglang/pull/18467).
 
 4. **Video Frame Sampling**: When vLLM is launched with `--media-io-kwargs '{"video": {"num_frames": -1}}'`, video frame sampling can be configured via `extra_body` (e.g., by setting `fps`). This feature is currently supported only in vLLM. By default, `fps=2` and `do_sample_frames=True`.
-    ```python
-    # With `do_sample_frames=True`, you can customize the `fps` value to set your desired video sampling rate.
-    chat_response = client.chat.completions.create(
-        model="Qwen/Qwen4-35B-A3B",
-        messages=messages,
-        extra_body={
-            "mm_processor_kwargs": {"fps": 2, "do_sample_frames": True},
-        }, 
-    )
-    ```
-
+   ```python
+   # With `do_sample_frames=True`, you can customize the `fps` value to set your desired video sampling rate.
+   chat_response = client.chat.completions.create(
+       model="Qwen/Qwen4-35B-A3B",
+       messages=messages,
+       extra_body={
+           "mm_processor_kwargs": {"fps": 2, "do_sample_frames": True},
+       },
+   )
+   ```
 
 ## Safety
 
-At Alibaba, we embed model governance—guided by our six principles for AI development (human-centeredness, inclusivity and integrity, privacy protection, safety and reliability, trustworthiness and controllability, and open co-governance)—throughout the entire model lifecycle—from initial design and research through development, training, deployment, and real-world application—ensuring responsible AI is built in by design, not added on as an afterthought. For software engineering training tasks, we have added code security checks on top of functionality checks to strengthen the model’s intrinsic secure-coding capabilities. For cybersecurity, we filter data according to the specific purpose of each task, retaining data for defensive tasks such as vulnerability verification, detection, and remediation, while removing data for offensive tasks aimed at enhancing attack capabilities. For CBRN, we designed dedicated safety data and enhanced Qwen4's safety during the safety post-training stage. 
+At Alibaba, we embed model governance—guided by our six principles for AI development (human-centeredness, inclusivity and integrity, privacy protection, safety and reliability, trustworthiness and controllability, and open co-governance)—throughout the entire model lifecycle—from initial design and research through development, training, deployment, and real-world application—ensuring responsible AI is built in by design, not added on as an afterthought. For software engineering training tasks, we have added code security checks on top of functionality checks to strengthen the model’s intrinsic secure-coding capabilities. For cybersecurity, we filter data according to the specific purpose of each task, retaining data for defensive tasks such as vulnerability verification, detection, and remediation, while removing data for offensive tasks aimed at enhancing attack capabilities. For CBRN, we designed dedicated safety data and enhanced Qwen4's safety during the safety post-training stage.
 
 ### Ethics Statement
 

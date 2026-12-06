@@ -30,10 +30,10 @@
   "selectors": {},
   "routing": {},
   "macros": {
-    "LLAMA_SERVER": "llama-server --port ${PORT} --log-verbosity 4 --threads-http 6 --log-jsonl --no-log-timestamps --no-ui --no-warmup --load-mode mmap --lazy-mode on --cache-idle-slots --kv-unified --cache-ram 8192 --flash-attn on --fit on --fit-target 1024 --no-context-shift --reasoning-preserve --ubatch-size 2048 --no-mmproj-offload",
-    "SPEC_MTP": "--spec-draft-n-max 16 --spec-draft-p-min 0.8",
+    "LLAMA_SERVER": "llama-server --port ${PORT} --jinja --metrics --log-verbosity 5 --threads-http 6 --log-jsonl --no-log-timestamps --no-ui --load-mode mmap --lazy-mode on --cache-idle-slots --kv-unified --cache-ram 8192 --flash-attn on --fit on --fit-target 2048 --fit-ctx 65536 --no-context-shift --reasoning-preserve --batch-size 2048 --ubatch-size 512 --no-mmproj-offload",
+    "SPEC_MTP": "--spec-draft-n-max 7 --spec-draft-p-min 0.8",
     "SPEC_MTP2": "--spec-draft-n-max 2 --spec-draft-p-min 0.8",
-    "SPEC_DFLASH": "--spec-draft-n-max 3 --spec-draft-p-min 0.8",
+    "SPEC_DFLASH": "--spec-draft-n-max 7 --spec-draft-p-min 0.8",
     "SPEC_DSPARK": "--spec-draft-n-max 3 --n-gpu-layers-draft 99",
     "SPEC_DSPARK2": "--spec-draft-n-max 2 --n-gpu-layers-draft 99",
     "0text": "--no-mmproj",

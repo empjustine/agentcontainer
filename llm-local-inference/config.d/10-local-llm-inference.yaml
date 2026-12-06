@@ -1,7 +1,7 @@
 {
   "models": {
     "byteshape/Qwen3.6-35B-A3B-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.6-35B-A3B-GGUF/snapshots/57f6dec8727b4c3f5498ff2564a0333ac1f6624a/Qwen3.6-35B-A3B-Q4_K_S-4.22bpw.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.6-35B-A3B-GGUF/snapshots/57f6dec8727b4c3f5498ff2564a0333ac1f6624a/mmproj-bf16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.6-35B-A3B-GGUF/snapshots/57f6dec8727b4c3f5498ff2564a0333ac1f6624a/Qwen3.6-35B-A3B-Q4_K_S-4.22bpw.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.6-35B-A3B-GGUF/snapshots/57f6dec8727b4c3f5498ff2564a0333ac1f6624a/mmproj-bf16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -10,7 +10,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "byteshape/Qwen3.6-35B-A3B-GGUF",
@@ -19,8 +19,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -46,7 +46,7 @@
       }
     },
     "byteshape/Qwen3.8-27B-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.8-27B-GGUF/snapshots/3fdfbd9b4a618303ad36edb151e95d134ece8c18/Qwen3.8-27B-IQ4_XS-3.84bpw.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.8-27B-GGUF/snapshots/3fdfbd9b4a618303ad36edb151e95d134ece8c18/mmproj-bf16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.8-27B-GGUF/snapshots/3fdfbd9b4a618303ad36edb151e95d134ece8c18/Qwen3.8-27B-IQ4_XS-3.84bpw.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--byteshape--Qwen3.8-27B-GGUF/snapshots/3fdfbd9b4a618303ad36edb151e95d134ece8c18/mmproj-bf16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -55,7 +55,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "byteshape/Qwen3.8-27B-GGUF",
@@ -64,8 +64,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -91,7 +91,7 @@
       }
     },
     "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${dsv41} ${SPEC_MTP} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00001-of-00006.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00002-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00003-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00004-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00005-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/mmproj-DeepSeek-V4.1-Flash-1017-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${dsv41} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00001-of-00006.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00002-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00003-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00004-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/IQ2_XXS/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-IQ2_XXS-00005-of-00006.gguf,/home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF/snapshots/54229d38d588a66d1c6cff08af7b281b9326c656/mmproj-DeepSeek-V4.1-Flash-1017-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -100,7 +100,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF",
@@ -109,8 +109,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {},
         "thinkingLevelMap": {
           "off": null,
@@ -124,7 +124,7 @@
       }
     },
     "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/mmproj-Inkling-2-Mini-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/dspark-Inkling-2-Mini-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK} --cache-type-v f16 --ctx-size 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/mmproj-Inkling-2-Mini-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/dspark-Inkling-2-Mini-Q8_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -133,7 +133,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
@@ -142,8 +142,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -165,7 +165,7 @@
       }
     },
     "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/snapshots/bba88856f8c3c0c9e40e45f82d05e228b814ac43/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/snapshots/bba88856f8c3c0c9e40e45f82d05e228b814ac43/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/snapshots/bba88856f8c3c0c9e40e45f82d05e228b814ac43/mmproj-Qwen3.8-Flash-Next-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/snapshots/bba88856f8c3c0c9e40e45f82d05e228b814ac43/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/snapshots/bba88856f8c3c0c9e40e45f82d05e228b814ac43/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/snapshots/bba88856f8c3c0c9e40e45f82d05e228b814ac43/mmproj-Qwen3.8-Flash-Next-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -174,7 +174,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
@@ -183,8 +183,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -210,7 +210,7 @@
       }
     },
     "unsloth/gemma-4-12b-it-GGUF:Q6_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -219,7 +219,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-12b-it-GGUF:Q6_K_XL",
@@ -228,8 +228,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -245,7 +245,7 @@
       }
     },
     "unsloth/gemma-4-12b-it-GGUF:Q6_K": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q6_K.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/MTP/mtp-gemma-4-12b-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q6_K.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/MTP/mtp-gemma-4-12b-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -254,7 +254,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-12b-it-GGUF:Q6_K",
@@ -263,8 +263,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -280,7 +280,7 @@
       }
     },
     "unsloth/gemma-4-12b-it-GGUF:Q8_0": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/MTP/mtp-gemma-4-12b-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/MTP/mtp-gemma-4-12b-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -289,7 +289,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-12b-it-GGUF:Q8_0",
@@ -298,8 +298,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -315,7 +315,7 @@
       }
     },
     "unsloth/gemma-4-12b-it-GGUF:Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12b-it-GGUF/snapshots/fc034cfff751157913579611efad8462ac1be606/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -324,7 +324,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-12b-it-GGUF:Q8_K_XL",
@@ -333,8 +333,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -350,7 +350,7 @@
       }
     },
     "unsloth/gemma-4-12B-it-qat-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12B-it-qat-GGUF/snapshots/980b060c40a8539ac159e0501a3e0f66a6365af3/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12B-it-qat-GGUF/snapshots/980b060c40a8539ac159e0501a3e0f66a6365af3/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12B-it-qat-GGUF/snapshots/980b060c40a8539ac159e0501a3e0f66a6365af3/MTP/mtp-gemma-4-12B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12B-it-qat-GGUF/snapshots/980b060c40a8539ac159e0501a3e0f66a6365af3/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12B-it-qat-GGUF/snapshots/980b060c40a8539ac159e0501a3e0f66a6365af3/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-12B-it-qat-GGUF/snapshots/980b060c40a8539ac159e0501a3e0f66a6365af3/MTP/mtp-gemma-4-12B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -385,7 +385,7 @@
       }
     },
     "unsloth/gemma-4-26B-A4B-it-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-GGUF/snapshots/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-GGUF/snapshots/c099eb48e663fd284577b04978a94ffccb261841/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-GGUF/snapshots/c099eb48e663fd284577b04978a94ffccb261841/MTP/mtp-gemma-4-26B-A4B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-GGUF/snapshots/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-GGUF/snapshots/c099eb48e663fd284577b04978a94ffccb261841/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-GGUF/snapshots/c099eb48e663fd284577b04978a94ffccb261841/MTP/mtp-gemma-4-26B-A4B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -394,7 +394,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-26B-A4B-it-GGUF",
@@ -403,8 +403,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -420,7 +420,7 @@
       }
     },
     "unsloth/gemma-4-26B-A4B-it-qat-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-qat-GGUF/snapshots/7b92b5b28818151e8669af2e45e88d6086f490dd/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-qat-GGUF/snapshots/7b92b5b28818151e8669af2e45e88d6086f490dd/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-qat-GGUF/snapshots/7b92b5b28818151e8669af2e45e88d6086f490dd/MTP/mtp-gemma-4-26B-A4B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-qat-GGUF/snapshots/7b92b5b28818151e8669af2e45e88d6086f490dd/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-qat-GGUF/snapshots/7b92b5b28818151e8669af2e45e88d6086f490dd/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-26B-A4B-it-qat-GGUF/snapshots/7b92b5b28818151e8669af2e45e88d6086f490dd/MTP/mtp-gemma-4-26B-A4B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -429,7 +429,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-26B-A4B-it-qat-GGUF",
@@ -438,8 +438,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -455,7 +455,7 @@
       }
     },
     "unsloth/gemma-4-31B-it-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-GGUF/snapshots/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-GGUF/snapshots/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-GGUF/snapshots/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/MTP/mtp-gemma-4-31B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-GGUF/snapshots/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-GGUF/snapshots/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-GGUF/snapshots/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/MTP/mtp-gemma-4-31B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -464,7 +464,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-31B-it-GGUF",
@@ -473,8 +473,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -490,7 +490,7 @@
       }
     },
     "unsloth/gemma-4-31B-it-qat-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-qat-GGUF/snapshots/43cc1aeb31adf47ec06a854507ce552cd9862e6f/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-qat-GGUF/snapshots/43cc1aeb31adf47ec06a854507ce552cd9862e6f/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-qat-GGUF/snapshots/43cc1aeb31adf47ec06a854507ce552cd9862e6f/MTP/mtp-gemma-4-31B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-qat-GGUF/snapshots/43cc1aeb31adf47ec06a854507ce552cd9862e6f/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-qat-GGUF/snapshots/43cc1aeb31adf47ec06a854507ce552cd9862e6f/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-31B-it-qat-GGUF/snapshots/43cc1aeb31adf47ec06a854507ce552cd9862e6f/MTP/mtp-gemma-4-31B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -499,7 +499,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-31B-it-qat-GGUF",
@@ -508,8 +508,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -525,7 +525,7 @@
       }
     },
     "unsloth/gemma-4-E4B-it-GGUF:Q8_0": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 131072 --n-predict 131072 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/MTP/mtp-gemma-4-E4B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/MTP/mtp-gemma-4-E4B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -534,7 +534,7 @@
         "out": [
           "text"
         ],
-        "context": 131072
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-E4B-it-GGUF:Q8_0",
@@ -543,8 +543,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 131072,
-        "maxTokens": 131072,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -560,7 +560,7 @@
       }
     },
     "unsloth/gemma-4-E4B-it-GGUF:UD-Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 131072 --n-predict 131072 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/MTP/mtp-gemma-4-E4B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-GGUF/snapshots/bfc15c382204943c3a8fff0c750b94ae2364d7a3/MTP/mtp-gemma-4-E4B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -569,7 +569,7 @@
         "out": [
           "text"
         ],
-        "context": 131072
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/gemma-4-E4B-it-GGUF:UD-Q8_K_XL",
@@ -578,8 +578,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 131072,
-        "maxTokens": 131072,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -595,7 +595,7 @@
       }
     },
     "unsloth/gemma-4-E4B-it-qat-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 131072 --n-predict 131072 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-qat-GGUF/snapshots/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-qat-GGUF/snapshots/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-qat-GGUF/snapshots/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/MTP/mtp-gemma-4-E4B-it-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1120 --image-max-tokens 1120 ${gemma4} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 131072 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-qat-GGUF/snapshots/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-qat-GGUF/snapshots/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--gemma-4-E4B-it-qat-GGUF/snapshots/8c5a9e4fd5482e2be20fe0bf013b4c262a8f4265/MTP/mtp-gemma-4-E4B-it-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -630,7 +630,7 @@
       }
     },
     "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK2} --cache-type-v f16 --ctx-size 65536 --n-predict 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK2} --cache-type-v f16 --ctx-size 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -671,7 +671,7 @@
       }
     },
     "unsloth/Inkling-2-Mini-GGUF:UD-Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK2} --cache-type-v f16 --ctx-size 65536 --n-predict 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK2} --cache-type-v f16 --ctx-size 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -712,7 +712,7 @@
       }
     },
     "unsloth/LFM2.5-24B-A2B-GGUF": {
-      "cmd": "${LLAMA_SERVER} ${0text} ${lfm25a2b} --cache-type-v f16 --ctx-size 131072 --n-predict 131072 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-24B-A2B-GGUF/snapshots/aacc77834f6aa568c93b4dbd6d295059736be98c/LFM2.5-24B-A2B-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} ${0text} ${lfm25a2b} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-24B-A2B-GGUF/snapshots/aacc77834f6aa568c93b4dbd6d295059736be98c/LFM2.5-24B-A2B-Q8_0.gguf",
       "capabilities": {
         "in": [
           "text"
@@ -720,7 +720,7 @@
         "out": [
           "text"
         ],
-        "context": 131072
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/LFM2.5-24B-A2B-GGUF",
@@ -728,8 +728,8 @@
         "input": [
           "text"
         ],
-        "contextWindow": 131072,
-        "maxTokens": 131072,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -745,7 +745,7 @@
       }
     },
     "unsloth/LFM2.5-8B-A1B-GGUF": {
-      "cmd": "${LLAMA_SERVER} ${0text} ${lfm25} --cache-type-v f16 --ctx-size 128000 --n-predict 128000 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-8B-A1B-GGUF/snapshots/37563684c4a625e9958906fd924e15095cf9c896/LFM2.5-8B-A1B-UD-Q8_K_XL.gguf",
+      "cmd": "${LLAMA_SERVER} ${0text} ${lfm25} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-8B-A1B-GGUF/snapshots/37563684c4a625e9958906fd924e15095cf9c896/LFM2.5-8B-A1B-UD-Q8_K_XL.gguf",
       "capabilities": {
         "in": [
           "text"
@@ -753,7 +753,7 @@
         "out": [
           "text"
         ],
-        "context": 128000
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/LFM2.5-8B-A1B-GGUF",
@@ -761,8 +761,8 @@
         "input": [
           "text"
         ],
-        "contextWindow": 128000,
-        "maxTokens": 128000,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -778,7 +778,7 @@
       }
     },
     "unsloth/LFM2.5-VL-3B-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${lfm25vl} --cache-type-v f16 --ctx-size 128000 --n-predict 128000 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-VL-3B-GGUF/snapshots/22f063714556bd4daa81c40dc1ff15ca37ae92ea/LFM2.5-VL-3B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-VL-3B-GGUF/snapshots/22f063714556bd4daa81c40dc1ff15ca37ae92ea/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${lfm25vl} --cache-type-v f16 --ctx-size 128000 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-VL-3B-GGUF/snapshots/22f063714556bd4daa81c40dc1ff15ca37ae92ea/LFM2.5-VL-3B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--LFM2.5-VL-3B-GGUF/snapshots/22f063714556bd4daa81c40dc1ff15ca37ae92ea/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -813,7 +813,7 @@
       }
     },
     "unsloth/Muse-Glimmer-30B-GGUF:Q8_0": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 131072 --n-predict 131072 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -822,7 +822,7 @@
         "out": [
           "text"
         ],
-        "context": 131072
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Muse-Glimmer-30B-GGUF:Q8_0",
@@ -831,8 +831,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 131072,
-        "maxTokens": 131072,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -848,7 +848,7 @@
       }
     },
     "unsloth/Muse-Glimmer-30B-GGUF:UD-Q6_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 131072 --n-predict 131072 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -857,7 +857,7 @@
         "out": [
           "text"
         ],
-        "context": 131072
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Muse-Glimmer-30B-GGUF:UD-Q6_K_XL",
@@ -866,8 +866,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 131072,
-        "maxTokens": 131072,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -883,7 +883,7 @@
       }
     },
     "unsloth/Muse-Glimmer-30B-GGUF:UD-Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 131072 --n-predict 131072 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -892,7 +892,7 @@
         "out": [
           "text"
         ],
-        "context": 131072
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Muse-Glimmer-30B-GGUF:UD-Q8_K_XL",
@@ -901,8 +901,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 131072,
-        "maxTokens": 131072,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "qwen-chat-template"
         },
@@ -918,7 +918,7 @@
       }
     },
     "unsloth/Qwen3.6-27B-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-27B-GGUF/snapshots/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-27B-GGUF/snapshots/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-27B-GGUF/snapshots/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-27B-GGUF/snapshots/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -927,7 +927,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.6-27B-GGUF",
@@ -936,8 +936,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -963,7 +963,7 @@
       }
     },
     "unsloth/Qwen3.6-35B-A3B-GGUF:Q8_0": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -972,7 +972,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.6-35B-A3B-GGUF:Q8_0",
@@ -981,8 +981,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1008,7 +1008,7 @@
       }
     },
     "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q6_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1017,7 +1017,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q6_K_XL",
@@ -1026,8 +1026,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1053,7 +1053,7 @@
       }
     },
     "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen36} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1062,7 +1062,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q8_K_XL",
@@ -1071,8 +1071,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1098,7 +1098,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q6_K_L": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K_L.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K_L.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1107,7 +1107,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q6_K_L",
@@ -1116,8 +1116,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1143,7 +1143,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q6_K_M": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K_M.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K_M.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1152,7 +1152,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q6_K_M",
@@ -1161,8 +1161,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1188,7 +1188,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q6_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1197,7 +1197,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q6_K_XL",
@@ -1206,8 +1206,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1233,7 +1233,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q6_K": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q6_K.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1242,7 +1242,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q6_K",
@@ -1251,8 +1251,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1278,7 +1278,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q8_0": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-Q8_0.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1287,7 +1287,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q8_0",
@@ -1296,8 +1296,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1323,7 +1323,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q8_K_L": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q8_K_L.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q8_K_L.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1332,7 +1332,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q8_K_L",
@@ -1341,8 +1341,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1368,7 +1368,7 @@
       }
     },
     "unsloth/Qwen3.8-27B-GGUF:Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen38} ${SPEC_MTP} --cache-type-v q8_0 --ctx-size 65536 --spec-type draft-mtp --spec-draft-type-v q8_0 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-GGUF/snapshots/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1377,7 +1377,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen3.8-27B-GGUF:Q8_K_XL",
@@ -1386,8 +1386,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1413,7 +1413,7 @@
       }
     },
     "unsloth/Qwen4-35B-A3B-GGUF:Q8_0": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1422,7 +1422,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen4-35B-A3B-GGUF:Q8_0",
@@ -1431,8 +1431,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1458,7 +1458,7 @@
       }
     },
     "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1467,7 +1467,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL",
@@ -1476,8 +1476,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1503,7 +1503,7 @@
       }
     },
     "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1512,7 +1512,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K",
@@ -1521,8 +1521,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {
@@ -1548,7 +1548,7 @@
       }
     },
     "unsloth/Qwen4-35B-A3B-GGUF:UD-Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 262144 --n-predict 262144 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${qwen4} ${SPEC_MTP2} -ot per_layer_token_embd=CPU --cache-type-v f16 --ctx-size 65536 --spec-type draft-mtp --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf --shard /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/baa46a43ed24a6d0a8f058087cab2cae7f4e84cd/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -1557,7 +1557,7 @@
         "out": [
           "text"
         ],
-        "context": 262144
+        "context": 65536
       },
       "metadata": {
         "id": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q8_K_XL",
@@ -1566,8 +1566,8 @@
           "text",
           "image"
         ],
-        "contextWindow": 262144,
-        "maxTokens": 262144,
+        "contextWindow": 65536,
+        "maxTokens": 65536,
         "compat": {
           "thinkingFormat": "chat-template",
           "chatTemplateKwargs": {

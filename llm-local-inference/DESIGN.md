@@ -78,8 +78,8 @@ endpoint.
 
 ## Decisions & invariants
 
-- **Generation-time, not runtime**: context windows are embedded into each
-  model's `cmd` as `--ctx-size/--n-predict` at generation time from
+- **Generation-time, not runtime**: the context window is embedded into each
+  model's `cmd` as `--ctx-size` at generation time from
   `07-model-entries.json` — the unit's own copy, whose _content_ it also owns (`docs/d113`, `CACHE-DESIGN.md`); model ids are just the hf-repo
   (quant lives in it; the active-b and ctx slug prefixes were retired with
   their tables, d170 — a second id spelling of the same entry only invites
@@ -100,15 +100,17 @@ endpoint.
   spec type (`draft-mtp` by default, `draft-dflash` for a dflash sidecar,
   `draft-dspark` for a DSpark sidecar, and a model with built-in nextn heads
   names a type and passes no sidecar at all), while the macro owns the span
-  policy — `${SPEC_MTP}` (`--spec-draft-n-max 16`, one token at a time),
-  `${SPEC_MTP2}` (`2`, Qwen4's measured depth), `${SPEC_DFLASH}` (`3`, a
-  four-token block per forward pass) and the two DSpark spans (3 for the
+  policy — `${SPEC_MTP}` (`--spec-draft-n-max 7`, one token at a time),
+  `${SPEC_MTP2}` (`2`, Qwen4's measured depth), `${SPEC_DFLASH}` (`7`, an
+  eight-token block per forward pass) and the two DSpark spans (3 for the
   mainline drafter, 2 for the padded-vocab upload). The MTP and dflash spans
   also carry `--spec-draft-p-min 0.8`: draft while the drafter stays confident,
   stop when it does not, with the ceiling only bounding a run that never loses
   confidence; a DSpark drafter whose head has no confidence output takes no
   gate. The KV cache follows the same split: values may be quantized and the
-  drafter's cache quantizes with them, keys never are (KLD).
+  drafter's cache quantizes with them, keys never are (KLD). The two spans the
+  cards argue about are seven each (d285); the three that encode a measurement of
+  a specific head keep it.
 - **A repo's own table names its buffer** (d210's amendment): a row may carry
   `override-tensor`, emitted as `-ot <pattern>=<buffer>`. Qwen4-35B-A3B keeps
   `per_layer_token_embd` in host memory that way — the tensor is the whole second
@@ -130,12 +132,14 @@ endpoint.
   table stays the full record. A row's projector decides its one serving mode
   (d220): a repo that ships one serves vision (`--mmproj`, image modality), one
   that ships none serves text-only (`--no-mmproj`), and both carry the same
-  `--ubatch-size 2048`/`--no-mmproj-offload` from `LLAMA_SERVER`. Thresholds are
+  `--no-mmproj-offload` from `LLAMA_SERVER`. Thresholds are
   shares of `FLEET_VRAM_GIB` (16 GiB), never parameter counts, so each one
   states how much of the card it is talking about (d199); the 4B/8B equivalents
   are ~25%/50%. Context comes from the model's own GGUF header via
-  `lib/gguf-facts.json` for every entry, capped at 262144 (d197), and
-  `--fit on` reconciles a host too small for the window. The parameter count
+  `lib/gguf-facts.json` for every entry, capped at 262144 (d197); a row whose
+  served weights claim more than half the card serves 65536 instead, because the
+  KV cache — not the header — is what fills the card there, and `--fit on`
+  reconciles nothing once `--ctx-size` is a number (d285). The parameter count
   excludes the sidecars some repos ship beside the main quants (mmproj, MTP,
   dflash/dspark, the `imatrix` matrix, and the n-gram/`engram` lookup table —
   one dflash bf16 once read a 27B blend as 1.9B, and the DeepSeek Coder's Engram
