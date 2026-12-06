@@ -1,0 +1,117 @@
+{
+	"repo": "unsloth/medgemma-2-26B-A4B-it-GGUF",
+	"commit": "355d36e82e0e1758b3c956f283d9352ea75d6d15",
+	"gguf": {
+		"total": 25233142046,
+		"totalFileSize": 10014755392,
+		"architecture": "gemma4"
+	},
+	"fetched_at": "2026-12-06T02:53:06+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "b08f2ad78d53dba16126e0784e7f3c8412c74aae",
+			"size": 3994
+		},
+		{
+			"path": "BF16/medgemma-2-26B-A4B-it-BF16-00001-of-00002.gguf",
+			"oid": "20d6223ab1f24f9a9cf6ceb9b68ec28c480a4f15da89090af97e84e2f7e40f81",
+			"size": 49923215648
+		},
+		{
+			"path": "BF16/medgemma-2-26B-A4B-it-BF16-00002-of-00002.gguf",
+			"oid": "cb85054eeee103f1c42dd5d15da390c70c0b8001acece361ca8f244abd150fcc",
+			"size": 581922272
+		},
+		{
+			"path": "README.md",
+			"oid": "04bc2a5bb000eea1dc27733a3dc1e7fc68d9b7c5",
+			"size": 64953
+		},
+		{
+			"path": "assets/size_vs_kld.png",
+			"oid": "950bf1358e9b9b27c02f91dd1181015cd6de95f286c09c37e5e49c50b446bf02",
+			"size": 301859
+		},
+		{
+			"path": "assets/size_vs_kld_medical.png",
+			"oid": "9f583d7fea04d98a1335de68b61d1cd36efd0aba5c8e1294ce47721d5fd3c047",
+			"size": 296289
+		},
+		{
+			"path": "imatrix_unsloth.gguf_file",
+			"oid": "e8ecf72db62949cc5f00357e08ca9f7f46571cab9559b0af2b25b45d167e0739",
+			"size": 56941536
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-IQ2_M.gguf",
+			"oid": "f0f176736a0661c31683d5756dd7524d2286d8bdb90da03d5f97950e690db184",
+			"size": 10014755392
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-IQ2_XXS.gguf",
+			"oid": "acf4f740b5da696fe5068e75e0c3ab035afbdd6626961820808ab223a76f5fab",
+			"size": 9922307520
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-IQ3_S.gguf",
+			"oid": "735ea8899231591bddc47b57dae141989c83c3c05cadeda733a8ff4deefcabc9",
+			"size": 11416419392
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-IQ3_XXS.gguf",
+			"oid": "1d7422fa4aa77eb15c635ae0985ea17fa111467f63f2be803c0161c41056eaaa",
+			"size": 11289541696
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q2_K_XL.gguf",
+			"oid": "9c9dd364c7919eb8bf53dd7e104890d6d9c6d3e1af9b790a6b5049e252f21dcd",
+			"size": 10546818880
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q3_K_M.gguf",
+			"oid": "6ae7f7cdaa2975be3a19aaa1441e84dbc0462ed2579ebcffc83393fab7d5fb2e",
+			"size": 12728374080
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q3_K_XL.gguf",
+			"oid": "1755c4258289c043cac4f07fb904ef487d3665b3166950ac073ddd7125cdfe1d",
+			"size": 12907061952
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf",
+			"oid": "9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956",
+			"size": 17010980672
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q5_K_XL.gguf",
+			"oid": "8392f4883e10945c3cf282d8c7a2c4174ecba87628eb5310521c7a671b96d365",
+			"size": 21217769280
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q6_K_XL.gguf",
+			"oid": "ead1b6be335b39d919fc61f391c83cd27b9e7b5a3968f73f0ec59dd1cc6a0857",
+			"size": 23295391552
+		},
+		{
+			"path": "medgemma-2-26B-A4B-it-UD-Q8_K_XL.gguf",
+			"oid": "52a0160b354f98625f55d68406bfb2e85a9e60c48af0c9cd5aaa2e27560c871d",
+			"size": 27636233024
+		},
+		{
+			"path": "mmproj-BF16.gguf",
+			"oid": "89e1cf2a09f39aa936ef95da3b93e1adfe300c1cbca09a89ff0f08c9ebfe111a",
+			"size": 1194828384
+		},
+		{
+			"path": "mmproj-F16.gguf",
+			"oid": "abd56fabc56a59725441f263833f77ac94a5452367f23af962868f09b25aa0bd",
+			"size": 1193058912
+		},
+		{
+			"path": "mmproj-F32.gguf",
+			"oid": "d551a164270c49b3f160d373c77389f0eb04b2dedfd1403be87aaf4dcf1037f1",
+			"size": 2291200608
+		}
+	]
+}

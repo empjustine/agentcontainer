@@ -1,0 +1,747 @@
+{
+	"repo": "bartowski/Hy4-flash-GGUF",
+	"commit": "3a28d75e940837c2f9b9bb8d50e0da77fad87455",
+	"gguf": {
+		"total": 218938353741,
+		"totalFileSize": 74985022400,
+		"architecture": "hy_v4_flash"
+	},
+	"fetched_at": "2026-12-06T02:52:46+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "a3ae7f5b2daf570221e55c3c5460368e787ce9b8",
+			"size": 10323
+		},
+		{
+			"path": "Hy4-flash-IQ1_M/Hy4-flash-IQ1_M-00001-of-00002.gguf",
+			"oid": "d4fd37ce70e6074c88931d0c7bad20547afe9183d8e9034b177e176e6e2bd0de",
+			"size": 39815556608
+		},
+		{
+			"path": "Hy4-flash-IQ1_M/Hy4-flash-IQ1_M-00002-of-00002.gguf",
+			"oid": "cd430a31f6e3c4d433bbbd218894a98126a42938251ba2fd19958fb461135078",
+			"size": 35169465792
+		},
+		{
+			"path": "Hy4-flash-IQ1_S/Hy4-flash-IQ1_S-00001-of-00002.gguf",
+			"oid": "2ea543a07182b0c6a54e3ff55ecd3954dcd4aac7ebe731a274116278b508623b",
+			"size": 39779097728
+		},
+		{
+			"path": "Hy4-flash-IQ1_S/Hy4-flash-IQ1_S-00002-of-00002.gguf",
+			"oid": "e60c9fa127c643be340eabab027b096da010695acea0d1e79645c44a36b5cab0",
+			"size": 31121138496
+		},
+		{
+			"path": "Hy4-flash-IQ2_M/Hy4-flash-IQ2_M-00001-of-00003.gguf",
+			"oid": "19b36b39d3a72d4f805c240816d378172a7d41ee206a81c12ac840addf20d07d",
+			"size": 39750993184
+		},
+		{
+			"path": "Hy4-flash-IQ2_M/Hy4-flash-IQ2_M-00002-of-00003.gguf",
+			"oid": "7eba07c75e1b9e4c3273323d10fc5d8cbd8e48c617e33a76f98dbec908600a14",
+			"size": 39693982208
+		},
+		{
+			"path": "Hy4-flash-IQ2_M/Hy4-flash-IQ2_M-00003-of-00003.gguf",
+			"oid": "36b7f0f707d824e95a18db3b6ddffd61ad6001e7179a2f9e995e9a03485f134f",
+			"size": 12687435040
+		},
+		{
+			"path": "Hy4-flash-IQ2_S/Hy4-flash-IQ2_S-00001-of-00003.gguf",
+			"oid": "00925af68174cfee5086d189ee764a46a70fda835b538c058b2b4b98830c23d0",
+			"size": 39909627328
+		},
+		{
+			"path": "Hy4-flash-IQ2_S/Hy4-flash-IQ2_S-00002-of-00003.gguf",
+			"oid": "4b49362a9e8a239e429210ddf0105d26e7644d6e33a7ca58d952e64de4702622",
+			"size": 39925482208
+		},
+		{
+			"path": "Hy4-flash-IQ2_S/Hy4-flash-IQ2_S-00003-of-00003.gguf",
+			"oid": "7fbe4d2fdb6a32e0495f6600ca2e38c1acae3622360b15e82dfb9b1e955ef16c",
+			"size": 6905252768
+		},
+		{
+			"path": "Hy4-flash-IQ2_XS/Hy4-flash-IQ2_XS-00001-of-00003.gguf",
+			"oid": "5037028aeb9264df807d2fe96161d242a8e4dd3e1f77ac790528936c21397a06",
+			"size": 39709177664
+		},
+		{
+			"path": "Hy4-flash-IQ2_XS/Hy4-flash-IQ2_XS-00002-of-00003.gguf",
+			"oid": "81145cb0925bb9af059f5858a3a43eb5b3da6ee7c5edc6ce1d269834105851a4",
+			"size": 39769974496
+		},
+		{
+			"path": "Hy4-flash-IQ2_XS/Hy4-flash-IQ2_XS-00003-of-00003.gguf",
+			"oid": "5e347c6d21e0a7d89d0f45554129791b4fd309a1e77e2f6f5ff4566feae362c5",
+			"size": 4712384032
+		},
+		{
+			"path": "Hy4-flash-IQ2_XXS/Hy4-flash-IQ2_XXS-00001-of-00003.gguf",
+			"oid": "62255285a54e109e5b7efb263cf55b4155332d477730877632f7b7ff519fc577",
+			"size": 39976503104
+		},
+		{
+			"path": "Hy4-flash-IQ2_XXS/Hy4-flash-IQ2_XXS-00002-of-00003.gguf",
+			"oid": "401c3524d03db35c227c0a30a7da9419bc82b187819cfa32592f563df992ce02",
+			"size": 39916305120
+		},
+		{
+			"path": "Hy4-flash-IQ2_XXS/Hy4-flash-IQ2_XXS-00003-of-00003.gguf",
+			"oid": "d776dca19c9e821a2fbf3e5761ed9bec07216b88cf5de3db81d44a7f138131b8",
+			"size": 1900405248
+		},
+		{
+			"path": "Hy4-flash-IQ3_M/Hy4-flash-IQ3_M-00001-of-00003.gguf",
+			"oid": "7eff6e34ddd51441e8b840f434521f16fbe8f877f47b37b9fd73c0024a1220f5",
+			"size": 39939767520
+		},
+		{
+			"path": "Hy4-flash-IQ3_M/Hy4-flash-IQ3_M-00002-of-00003.gguf",
+			"oid": "836796fef9917ab445a9819602d21681d696cdfd8081234c47298cce82b10c40",
+			"size": 39657907136
+		},
+		{
+			"path": "Hy4-flash-IQ3_M/Hy4-flash-IQ3_M-00003-of-00003.gguf",
+			"oid": "b231e7d1d12f008d3f66bc24c3b5b1f110bdf70fa79968ab64b53e8831ed9c74",
+			"size": 37183062944
+		},
+		{
+			"path": "Hy4-flash-IQ3_XS/Hy4-flash-IQ3_XS-00001-of-00003.gguf",
+			"oid": "ede027d18ff02f4359b70248f96cc3c8e430830db2042de07287195fd75b4542",
+			"size": 39545876064
+		},
+		{
+			"path": "Hy4-flash-IQ3_XS/Hy4-flash-IQ3_XS-00002-of-00003.gguf",
+			"oid": "4e7ec4ae52fafe71b4c26a06e9a560b13714ed6b3b0fbd68a165261b12a90b9c",
+			"size": 39973535488
+		},
+		{
+			"path": "Hy4-flash-IQ3_XS/Hy4-flash-IQ3_XS-00003-of-00003.gguf",
+			"oid": "6d902dc79739a6c29686c592eb23b583c2e7333aacc63e83e64961ff3b4f04f7",
+			"size": 27686909664
+		},
+		{
+			"path": "Hy4-flash-IQ3_XXS/Hy4-flash-IQ3_XXS-00001-of-00003.gguf",
+			"oid": "f7ba64d22ec2ca7ae90fcfe261a2bcd27c440c6c29d2717ec4c0d707bf58104a",
+			"size": 39726952032
+		},
+		{
+			"path": "Hy4-flash-IQ3_XXS/Hy4-flash-IQ3_XXS-00002-of-00003.gguf",
+			"oid": "0ff070c22d8b4b888e3b9dd0781dd57eac9f850d98d6fabd3bc02f2340e3b44f",
+			"size": 39714165536
+		},
+		{
+			"path": "Hy4-flash-IQ3_XXS/Hy4-flash-IQ3_XXS-00003-of-00003.gguf",
+			"oid": "d242146df1e9f907a0b31e7869a1be54376ebbaaa1d63602cd8e5059de13ac6d",
+			"size": 22815756960
+		},
+		{
+			"path": "Hy4-flash-IQ4_NL/Hy4-flash-IQ4_NL-00001-of-00004.gguf",
+			"oid": "10548ba2ead05e82bc712a979964dff2fc9afe4147f9f3713cf185a4273e1309",
+			"size": 39585578080
+		},
+		{
+			"path": "Hy4-flash-IQ4_NL/Hy4-flash-IQ4_NL-00002-of-00004.gguf",
+			"oid": "3683551924709cbac5dcf568609da14006c53f63ab4eff8b8d645a56dae80d02",
+			"size": 39993187136
+		},
+		{
+			"path": "Hy4-flash-IQ4_NL/Hy4-flash-IQ4_NL-00003-of-00004.gguf",
+			"oid": "a175264166a3fbac68f66377af1c218e6eeaf44112f5755dfa7a04bd4aba5c05",
+			"size": 39765610368
+		},
+		{
+			"path": "Hy4-flash-IQ4_NL/Hy4-flash-IQ4_NL-00004-of-00004.gguf",
+			"oid": "26250cc38b09d0d904dfe931c3fce1247823f444c106faeb0797b5d308b04fcb",
+			"size": 14523956672
+		},
+		{
+			"path": "Hy4-flash-IQ4_XS/Hy4-flash-IQ4_XS-00001-of-00004.gguf",
+			"oid": "8d34df800d879e0b77dfe3441622d04cd77437a09007b0eba4eea1d613a27b2b",
+			"size": 39496219872
+		},
+		{
+			"path": "Hy4-flash-IQ4_XS/Hy4-flash-IQ4_XS-00002-of-00004.gguf",
+			"oid": "0d01e95512771f2fa302d5d6616175b8b9b2177196b7aec144cf6febca2a4341",
+			"size": 39615931136
+		},
+		{
+			"path": "Hy4-flash-IQ4_XS/Hy4-flash-IQ4_XS-00003-of-00004.gguf",
+			"oid": "ea3646406d20e762c28ff8c0530766ce9a2ba8f316b5596e5e8268c89871c06c",
+			"size": 39662166304
+		},
+		{
+			"path": "Hy4-flash-IQ4_XS/Hy4-flash-IQ4_XS-00004-of-00004.gguf",
+			"oid": "45758563653e4980e880ef3d777ef97abab57823357c20ea5aab33e695c83df9",
+			"size": 4335625120
+		},
+		{
+			"path": "Hy4-flash-Q2_K/Hy4-flash-Q2_K-00001-of-00003.gguf",
+			"oid": "3eb7bfd06225ed6bf92bc80323df0570a41134ede16a7b6044c7525074590987",
+			"size": 39710436960
+		},
+		{
+			"path": "Hy4-flash-Q2_K/Hy4-flash-Q2_K-00002-of-00003.gguf",
+			"oid": "466b4d38162bbd870aa4de9fc4cb85c3904727ec89f593ddc346f691a4e75724",
+			"size": 39843468224
+		},
+		{
+			"path": "Hy4-flash-Q2_K/Hy4-flash-Q2_K-00003-of-00003.gguf",
+			"oid": "790b100004e12037ee36464e472a2dab8bd45c797cc338d08408de732887f281",
+			"size": 16233779744
+		},
+		{
+			"path": "Hy4-flash-Q3_K_L/Hy4-flash-Q3_K_L-00001-of-00003.gguf",
+			"oid": "8dcfd6969cc8c937bcb9d1a21f58de45a931c8965b255d11566c7682c37b10d3",
+			"size": 40002288992
+		},
+		{
+			"path": "Hy4-flash-Q3_K_L/Hy4-flash-Q3_K_L-00002-of-00003.gguf",
+			"oid": "ae3f0619c428d333b05a2ed55803207e2c3590b14286e38e278b63a97c38946f",
+			"size": 39968475232
+		},
+		{
+			"path": "Hy4-flash-Q3_K_L/Hy4-flash-Q3_K_L-00003-of-00003.gguf",
+			"oid": "66034bc895ae290f93ec33e35ab2e891cf6a522f809ffeba62c1c4059ecb24b5",
+			"size": 34784714368
+		},
+		{
+			"path": "Hy4-flash-Q3_K_M/Hy4-flash-Q3_K_M-00001-of-00003.gguf",
+			"oid": "1e28ee5c6dfb9593bf794a59c2d54e443718a61dab5a17096de93e0adcea45ca",
+			"size": 39489141984
+		},
+		{
+			"path": "Hy4-flash-Q3_K_M/Hy4-flash-Q3_K_M-00002-of-00003.gguf",
+			"oid": "7afac63ae18892daa6e27fe9fb053b628cc8a173eb8611819408ffa116c5c29f",
+			"size": 39925621632
+		},
+		{
+			"path": "Hy4-flash-Q3_K_M/Hy4-flash-Q3_K_M-00003-of-00003.gguf",
+			"oid": "39ae404f94acba338654b59642c758db34c10b255288b05066cdaea0b50c79f1",
+			"size": 31628952512
+		},
+		{
+			"path": "Hy4-flash-Q3_K_S/Hy4-flash-Q3_K_S-00001-of-00003.gguf",
+			"oid": "9db9f242271c81f7d4316acd01227fd834c65d7f94aff6958c257c4264fdb900",
+			"size": 39500791392
+		},
+		{
+			"path": "Hy4-flash-Q3_K_S/Hy4-flash-Q3_K_S-00002-of-00003.gguf",
+			"oid": "d33a0ffe15eeb7da6d4211b4659302c3781301071cbed7d61be533d1585ac025",
+			"size": 39716575648
+		},
+		{
+			"path": "Hy4-flash-Q3_K_S/Hy4-flash-Q3_K_S-00003-of-00003.gguf",
+			"oid": "78015f6fee08c2c117ce4be1cb4f4d74250ff4c4aaa845dade4c9d30540769fb",
+			"size": 27464539168
+		},
+		{
+			"path": "Hy4-flash-Q4_0/Hy4-flash-Q4_0-00001-of-00004.gguf",
+			"oid": "d8099f172fbad6b49c4d6e6493c5a99bf70836cb80bc6ada73cd0ce6af99c7da",
+			"size": 40004265504
+		},
+		{
+			"path": "Hy4-flash-Q4_0/Hy4-flash-Q4_0-00002-of-00004.gguf",
+			"oid": "9c301aa432facc2234aa8aa7e70a83f2853d963b1d0c59529ea3d16cbdb47000",
+			"size": 39364145472
+		},
+		{
+			"path": "Hy4-flash-Q4_0/Hy4-flash-Q4_0-00003-of-00004.gguf",
+			"oid": "49f9866860b8d393739c5061762287a5ecbb5ef6c2d58292f09363d1510a7620",
+			"size": 39778334272
+		},
+		{
+			"path": "Hy4-flash-Q4_0/Hy4-flash-Q4_0-00004-of-00004.gguf",
+			"oid": "d8b198573e5facc548640c2bbcb4c76a603f329be52db7bb277099ad22229728",
+			"size": 4935534336
+		},
+		{
+			"path": "Hy4-flash-Q4_1/Hy4-flash-Q4_1-00001-of-00004.gguf",
+			"oid": "45a21501d80df47f8623c4f2d50ea126837d289115c13893fb0a30f90d82b4af",
+			"size": 39910494208
+		},
+		{
+			"path": "Hy4-flash-Q4_1/Hy4-flash-Q4_1-00002-of-00004.gguf",
+			"oid": "b365b62de6d28bbe201427d7b132bb99bc784059e3595029984adc4228a3c62b",
+			"size": 39832629952
+		},
+		{
+			"path": "Hy4-flash-Q4_1/Hy4-flash-Q4_1-00003-of-00004.gguf",
+			"oid": "59191f79bebcdd7e58357d54b2a95f5011cfc9d50ab93c65c7c1263000d4f172",
+			"size": 39490180928
+		},
+		{
+			"path": "Hy4-flash-Q4_1/Hy4-flash-Q4_1-00004-of-00004.gguf",
+			"oid": "920306e7a469c7b55d2ba16eb30a2c3bd2f4aaf98f8e1d0091bced6786547017",
+			"size": 18101677824
+		},
+		{
+			"path": "Hy4-flash-Q4_K_L/Hy4-flash-Q4_K_L-00001-of-00005.gguf",
+			"oid": "25dc6944605270889c39c6ad0e2655c2242d3744e6d72eae31ebd40982c19640",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q4_K_L/Hy4-flash-Q4_K_L-00002-of-00005.gguf",
+			"oid": "f29d21fa903d6031f5542138bc4e092661fa839174e09e13cc6ebe7beffee0e6",
+			"size": 43560423648
+		},
+		{
+			"path": "Hy4-flash-Q4_K_L/Hy4-flash-Q4_K_L-00003-of-00005.gguf",
+			"oid": "3b99fe21037fdc2cc73f3f021622a87fc300cad3d24ceeb8d413ae330c2a5fc4",
+			"size": 39629877600
+		},
+		{
+			"path": "Hy4-flash-Q4_K_L/Hy4-flash-Q4_K_L-00004-of-00005.gguf",
+			"oid": "3834787e4684bf0f38706bf93246a9cb8896642c1184d3b5e718c0bc9553793e",
+			"size": 39463688416
+		},
+		{
+			"path": "Hy4-flash-Q4_K_L/Hy4-flash-Q4_K_L-00005-of-00005.gguf",
+			"oid": "6b8ee175ab1ccd2bfcd09511b71d28f80171f3ffbcdbce064373d8166d29f7bd",
+			"size": 26463514304
+		},
+		{
+			"path": "Hy4-flash-Q4_K_M/Hy4-flash-Q4_K_M-00001-of-00005.gguf",
+			"oid": "25dc6944605270889c39c6ad0e2655c2242d3744e6d72eae31ebd40982c19640",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q4_K_M/Hy4-flash-Q4_K_M-00002-of-00005.gguf",
+			"oid": "f29d21fa903d6031f5542138bc4e092661fa839174e09e13cc6ebe7beffee0e6",
+			"size": 43560423648
+		},
+		{
+			"path": "Hy4-flash-Q4_K_M/Hy4-flash-Q4_K_M-00003-of-00005.gguf",
+			"oid": "121e706e184ef64fdce4eedbeac7ab376d23d74c3687d768655ea5a2efa9d950",
+			"size": 39366088768
+		},
+		{
+			"path": "Hy4-flash-Q4_K_M/Hy4-flash-Q4_K_M-00004-of-00005.gguf",
+			"oid": "eac5be6c1c03f467161f13f7fb57a9c2f4a3e34289af57d3ce58138952179fe3",
+			"size": 39606161728
+		},
+		{
+			"path": "Hy4-flash-Q4_K_M/Hy4-flash-Q4_K_M-00005-of-00005.gguf",
+			"oid": "83d10b0285c640c1c58533796897b3eb432c2ab3c515d863754e3198a9cf4ace",
+			"size": 18969022368
+		},
+		{
+			"path": "Hy4-flash-Q4_K_S/Hy4-flash-Q4_K_S-00001-of-00005.gguf",
+			"oid": "bc44b6a8f6a459bb875e1fd54271eaea8ae7ce8dfd60a68ae0e948598271b759",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q4_K_S/Hy4-flash-Q4_K_S-00002-of-00005.gguf",
+			"oid": "f29d21fa903d6031f5542138bc4e092661fa839174e09e13cc6ebe7beffee0e6",
+			"size": 43560423648
+		},
+		{
+			"path": "Hy4-flash-Q4_K_S/Hy4-flash-Q4_K_S-00003-of-00005.gguf",
+			"oid": "d11f5f0db32e0240c82bb1625af70971e5e1064aff279d4fa2c2c3e786fddb4a",
+			"size": 39498285568
+		},
+		{
+			"path": "Hy4-flash-Q4_K_S/Hy4-flash-Q4_K_S-00004-of-00005.gguf",
+			"oid": "3c289a12c7fc45d15e1b06aa180f6c7013809da1aa8dc9344bbbebe3c9ab70d0",
+			"size": 39642024832
+		},
+		{
+			"path": "Hy4-flash-Q4_K_S/Hy4-flash-Q4_K_S-00005-of-00005.gguf",
+			"oid": "6aa1988e4b5fdb5200953923b562aa39100a3ad9b4287723b05b28bc80240b60",
+			"size": 12831943584
+		},
+		{
+			"path": "Hy4-flash-Q5_K_M/Hy4-flash-Q5_K_M-00001-of-00005.gguf",
+			"oid": "7ef5ac6ee8ff34226ea8bd08ce08ac7fc7c18b2c110e082a3df72ffaa4380024",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q5_K_M/Hy4-flash-Q5_K_M-00002-of-00005.gguf",
+			"oid": "aefb84a6e5f93db322859720c3967656221a9c64c03a25bd4e06a4430c8a92ad",
+			"size": 47520462144
+		},
+		{
+			"path": "Hy4-flash-Q5_K_M/Hy4-flash-Q5_K_M-00003-of-00005.gguf",
+			"oid": "1cc5d3f36dda00ffe74d0b14c7371ece4454db85cf70edd7c5adadb4e905aab4",
+			"size": 39867901728
+		},
+		{
+			"path": "Hy4-flash-Q5_K_M/Hy4-flash-Q5_K_M-00004-of-00005.gguf",
+			"oid": "a3bd7fa79993ef7ba511c51adc813a8688e4ecdcbfe243ab416f144f9377b055",
+			"size": 39864493984
+		},
+		{
+			"path": "Hy4-flash-Q5_K_M/Hy4-flash-Q5_K_M-00005-of-00005.gguf",
+			"oid": "9fc6149323b54fc467c2b687dc0bae32e62418b73e62c38b6cf354a578683735",
+			"size": 38498847296
+		},
+		{
+			"path": "Hy4-flash-Q5_K_S/Hy4-flash-Q5_K_S-00001-of-00005.gguf",
+			"oid": "28438eb6afdd60cccbed34f1772dccde43c24ef09b4c735921534ce2b65d9657",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q5_K_S/Hy4-flash-Q5_K_S-00002-of-00005.gguf",
+			"oid": "aefb84a6e5f93db322859720c3967656221a9c64c03a25bd4e06a4430c8a92ad",
+			"size": 47520462144
+		},
+		{
+			"path": "Hy4-flash-Q5_K_S/Hy4-flash-Q5_K_S-00003-of-00005.gguf",
+			"oid": "37b296f135418c33c58614e7eb332ee1441a625049acb6655006beb1cbb98a2f",
+			"size": 39592139104
+		},
+		{
+			"path": "Hy4-flash-Q5_K_S/Hy4-flash-Q5_K_S-00004-of-00005.gguf",
+			"oid": "3ec779478b97397900e2401e51834f0634909c438f2b3104408254ec0b7a58c6",
+			"size": 39794304800
+		},
+		{
+			"path": "Hy4-flash-Q5_K_S/Hy4-flash-Q5_K_S-00005-of-00005.gguf",
+			"oid": "77c94d75d89ff25bfd9adcbfa43b79a7b3eca1218811218e20fb110d3230a3f2",
+			"size": 31379986560
+		},
+		{
+			"path": "Hy4-flash-Q6_K/Hy4-flash-Q6_K-00001-of-00006.gguf",
+			"oid": "7da94f64e089e351128f873cfbdc1b3b1c044fdd1b384d555c25da19e370286d",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q6_K/Hy4-flash-Q6_K-00002-of-00006.gguf",
+			"oid": "c6fbf3ba54178f15d74454a2a1039031e31ab5d79be238a7208a898bfc32cc3a",
+			"size": 67320654624
+		},
+		{
+			"path": "Hy4-flash-Q6_K/Hy4-flash-Q6_K-00003-of-00006.gguf",
+			"oid": "8513264c20b0b045798cf1b4f0cfa8c4b8be27d686683f24a6778d13dc3969fb",
+			"size": 39967492064
+		},
+		{
+			"path": "Hy4-flash-Q6_K/Hy4-flash-Q6_K-00004-of-00006.gguf",
+			"oid": "7a5790584f0ca4cde853424a53f3095565f42006fd2bd68afe7915ad9ad99c7e",
+			"size": 39767813632
+		},
+		{
+			"path": "Hy4-flash-Q6_K/Hy4-flash-Q6_K-00005-of-00006.gguf",
+			"oid": "21f1202270a5b29ae22873a7f3827b4836663f65d21d10e69673d9192a8b2614",
+			"size": 39519451168
+		},
+		{
+			"path": "Hy4-flash-Q6_K/Hy4-flash-Q6_K-00006-of-00006.gguf",
+			"oid": "3d6be7240c814e099a7206d56398260a3354d5627aab5c0e0e2231b83851dc80",
+			"size": 17492364192
+		},
+		{
+			"path": "Hy4-flash-Q6_K_S/Hy4-flash-Q6_K_S-00001-of-00006.gguf",
+			"oid": "7da94f64e089e351128f873cfbdc1b3b1c044fdd1b384d555c25da19e370286d",
+			"size": 400008192
+		},
+		{
+			"path": "Hy4-flash-Q6_K_S/Hy4-flash-Q6_K_S-00002-of-00006.gguf",
+			"oid": "c6fbf3ba54178f15d74454a2a1039031e31ab5d79be238a7208a898bfc32cc3a",
+			"size": 67320654624
+		},
+		{
+			"path": "Hy4-flash-Q6_K_S/Hy4-flash-Q6_K_S-00003-of-00006.gguf",
+			"oid": "3682389745c53dbef619db02cb9e0e818cb07363661f032c50ebaefc03e8af1e",
+			"size": 39920142272
+		},
+		{
+			"path": "Hy4-flash-Q6_K_S/Hy4-flash-Q6_K_S-00004-of-00006.gguf",
+			"oid": "f776900ac94e42fe6ce1f65dbe743c2c09acb538a865732bbba92ad28c929c3a",
+			"size": 39787025696
+		},
+		{
+			"path": "Hy4-flash-Q6_K_S/Hy4-flash-Q6_K_S-00005-of-00006.gguf",
+			"oid": "26adb9f6c7a4213ad0cf42758bb5cf8dea491cc871233de6b498e845aeae3363",
+			"size": 39637711008
+		},
+		{
+			"path": "Hy4-flash-Q6_K_S/Hy4-flash-Q6_K_S-00006-of-00006.gguf",
+			"oid": "f9e65bcfbf397ba1b02f8647451d2f4f20177ce5d79438dabb076eb0cc4b8a22",
+			"size": 11258635264
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00001-of-00007.gguf",
+			"oid": "f5f236ea977d5f4307a101879cfc41d27b8d8b78a3570e559555461258c1b7c4",
+			"size": 400007968
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00002-of-00007.gguf",
+			"oid": "4055b0e47f604e11babdcadb19739acbb456f62e97e2023c5fd522f3190ba22b",
+			"size": 67320654624
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00003-of-00007.gguf",
+			"oid": "9a71a83d395843664879fe60b3bf3ed5f3d17b4e7d7ef0d3de3d8414e141c0ce",
+			"size": 39418348896
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00004-of-00007.gguf",
+			"oid": "093c41f814dd4b796014444c50b79588f35a4042337cce1f9224205e6e27f430",
+			"size": 38861530464
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00005-of-00007.gguf",
+			"oid": "20fbe81494390e144abdd9c888d1f374dd805e002eede6989bf0f846748d6f3b",
+			"size": 38810408992
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00006-of-00007.gguf",
+			"oid": "c5b89ac7985ebbd24c0ca46e508c5587c906a52f00ab05ee7c15bb084b92bcd4",
+			"size": 38732005408
+		},
+		{
+			"path": "Hy4-flash-Q8_0/Hy4-flash-Q8_0-00007-of-00007.gguf",
+			"oid": "a26425ff2fdf9efec92d999fd6b479995d062dd2afed8dc23c811e18a6a8f6c7",
+			"size": 9276450560
+		},
+		{
+			"path": "Hy4-flash-calibration-v6.txt",
+			"oid": "31ad652710f9f6625173c46e5a29a44e5e7969f9",
+			"size": 1273801
+		},
+		{
+			"path": "Hy4-flash-imatrix.gguf",
+			"oid": "d39384651f305f105df49fb521663cbba887a750d6e4e5effcb8996deb2cc3c0",
+			"size": 809740800
+		},
+		{
+			"path": "README.md",
+			"oid": "401c6fe9c08a588dc4fe7e68034be2c9d6a12da0",
+			"size": 19712
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ1_M.layout.json",
+			"oid": "ac234e3169c7aeaf360ed19a4e7c4c8bbc4177cb",
+			"size": 23974
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ1_M.tensor-types.txt",
+			"oid": "e3b7e29e31fc98ad0554d89eea8ff4cf5d389ca4",
+			"size": 28530
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ1_S.layout.json",
+			"oid": "58fcbb7ce9bb3ec86116219d44677f32fa388597",
+			"size": 23993
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ1_S.tensor-types.txt",
+			"oid": "3606767c67d4bcb72c8cff3a8bc53a75f6dfaebf",
+			"size": 28633
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_M.layout.json",
+			"oid": "b56420b3c4a54e1f8aaa944887f8fc17be0e848f",
+			"size": 23898
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_M.tensor-types.txt",
+			"oid": "3afad857b1acdadc3e6c7584c856fb4aeff78c33",
+			"size": 28430
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_S.layout.json",
+			"oid": "ab006d06b78bd1c79849df83d0cfd447b057ba97",
+			"size": 23954
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_S.tensor-types.txt",
+			"oid": "c13a49d44d04cf0f388189ff50515a6139615bf6",
+			"size": 28549
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_XS.layout.json",
+			"oid": "ce24c771dc533161a7e83dd0a727a156a81491d7",
+			"size": 23868
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_XS.tensor-types.txt",
+			"oid": "2cb50e82aeee55396b297f9cfd7d093fdd1f0998",
+			"size": 28569
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_XXS.layout.json",
+			"oid": "931ed4676d231b61f286cbc3862c773c0ab70e32",
+			"size": 23995
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ2_XXS.tensor-types.txt",
+			"oid": "a9985d6dbef30201d5cb179b9f4443e5d123a72f",
+			"size": 28666
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ3_M.layout.json",
+			"oid": "99b41d91e7d41beaf87d426a340d23a95cbb00b6",
+			"size": 23800
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ3_M.tensor-types.txt",
+			"oid": "a9dee28224e21592db6b5b4bb1339d10d6bcc8e1",
+			"size": 28333
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ3_XS.layout.json",
+			"oid": "b0ae0415d46355ab2b182d54462b41c7f82e971e",
+			"size": 23733
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ3_XS.tensor-types.txt",
+			"oid": "680c3a21e866c3b906ed52d7bc4d83a84d73e145",
+			"size": 28378
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ3_XXS.layout.json",
+			"oid": "d973338a938fbfdc891d3576366406840ceea053",
+			"size": 23854
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ3_XXS.tensor-types.txt",
+			"oid": "507112fc72915c77aa040aa7f4740a9e0a9afd9b",
+			"size": 28593
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ4_NL.layout.json",
+			"oid": "64f1845a9bdabb40d08766e46e2c4eb3e7672494",
+			"size": 23787
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ4_NL.tensor-types.txt",
+			"oid": "1a968e72dda72f410709b443fc3b2ead4dba2185",
+			"size": 28456
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ4_XS.layout.json",
+			"oid": "ddbaf337832b0f8eca7f685ab9af926f28a8d44a",
+			"size": 23736
+		},
+		{
+			"path": "layouts/Hy4-flash-IQ4_XS.tensor-types.txt",
+			"oid": "2bfd06191a7f4790efce6710e1706e9f09622474",
+			"size": 28498
+		},
+		{
+			"path": "layouts/Hy4-flash-Q2_K.layout.json",
+			"oid": "43360238579eadfe9b05abde638e158b51166929",
+			"size": 23534
+		},
+		{
+			"path": "layouts/Hy4-flash-Q2_K.tensor-types.txt",
+			"oid": "ec41cf5f76bc6913641c6b83656fd8bbfa56c590",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q3_K_L.layout.json",
+			"oid": "39d5f83ea8c07753c8af2785394ee004a828e1bf",
+			"size": 23526
+		},
+		{
+			"path": "layouts/Hy4-flash-Q3_K_L.tensor-types.txt",
+			"oid": "1ef146023d696b596a48966026da2c5a8b5abbe1",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q3_K_M.layout.json",
+			"oid": "11b0cc8760e0827abc802487772b7be0e18a992d",
+			"size": 23510
+		},
+		{
+			"path": "layouts/Hy4-flash-Q3_K_M.tensor-types.txt",
+			"oid": "a8bfa1c08d862f9065d121f4d97fd6216215b633",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q3_K_S.layout.json",
+			"oid": "67fce2f0bf4265586cb3bec3abab764cf3aa6ca1",
+			"size": 23491
+		},
+		{
+			"path": "layouts/Hy4-flash-Q3_K_S.tensor-types.txt",
+			"oid": "353f1a80bc5679294378119ccb98d36e5a62a63b",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q4_K_L.layout.json",
+			"oid": "4229445363a2aee3ef6e93068a130d6f0668f520",
+			"size": 23510
+		},
+		{
+			"path": "layouts/Hy4-flash-Q4_K_L.tensor-types.txt",
+			"oid": "266f54ab2787ea025278f8a7c371c8b8a375a840",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q4_K_M.layout.json",
+			"oid": "bfb8b2a9bbbcf9668f0a2ad4e9106a104a1cc938",
+			"size": 23508
+		},
+		{
+			"path": "layouts/Hy4-flash-Q4_K_M.tensor-types.txt",
+			"oid": "71571e1ac16199330f18ad9572bd3f9fa6eeb47b",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q4_K_S.layout.json",
+			"oid": "1303e03ae3fdf02b737fd9470b95b5ca660d19ce",
+			"size": 23441
+		},
+		{
+			"path": "layouts/Hy4-flash-Q4_K_S.tensor-types.txt",
+			"oid": "87db0502328615d204f32f85418a0001c1cdb6d2",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q5_K_M.layout.json",
+			"oid": "14a84934b9fb81895d5f8e052e5f48996dca4d13",
+			"size": 23478
+		},
+		{
+			"path": "layouts/Hy4-flash-Q5_K_M.tensor-types.txt",
+			"oid": "85ac4a8ec7ee4d4ea4c387190faf33568f9cb438",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q5_K_S.layout.json",
+			"oid": "be68bda48c2681bde5baad31142c30b4a02b2ea8",
+			"size": 23459
+		},
+		{
+			"path": "layouts/Hy4-flash-Q5_K_S.tensor-types.txt",
+			"oid": "d53344fe14d3afdd226ad6a867cb9aecd096ed3b",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q6_K.layout.json",
+			"oid": "a1bf43345bab182909f43654e8678fad1fdcf0f2",
+			"size": 23456
+		},
+		{
+			"path": "layouts/Hy4-flash-Q6_K.tensor-types.txt",
+			"oid": "bfe2e93f2f77b6fc88bb2c3a14742af87c13957e",
+			"size": 28122
+		},
+		{
+			"path": "layouts/Hy4-flash-Q6_K_S.layout.json",
+			"oid": "6dbac389370a4533bb024293d87a67ad65c7a7af",
+			"size": 23458
+		},
+		{
+			"path": "layouts/Hy4-flash-Q6_K_S.tensor-types.txt",
+			"oid": "4c78f27fc14444cec446866f4ff5215b8389f4fb",
+			"size": 28122
+		},
+		{
+			"path": "mmproj-Hy4-flash-bf16.gguf",
+			"oid": "3e257d74577d9a107ec78c4cce6ec5f267474e352a91a55cfc48f3412ffce5ba",
+			"size": 1044397760
+		},
+		{
+			"path": "mmproj-Hy4-flash-f16.gguf",
+			"oid": "5ea01799e276c874ab5e483eac67525963457f0b1cb42a5d05179626167df6a1",
+			"size": 971849408
+		}
+	]
+}

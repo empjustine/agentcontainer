@@ -1,0 +1,332 @@
+{
+	"repo": "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF",
+	"commit": "4371da10c84fb26da3592d4cf312d24aa82b7b65",
+	"gguf": {
+		"total": 8953803264,
+		"totalFileSize": 17920693440,
+		"architecture": "qwen35"
+	},
+	"fetched_at": "2026-12-06T02:52:46+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "5b18eb55e0fff6733953b561baffc6a798dee706",
+			"size": 3366
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-IQ2_M.gguf",
+			"oid": "d5f703d1bf31c2d790a20e14df1e5a118b74cbf28995f60ebf734c32e2046d82",
+			"size": 3536901664
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-IQ3_M.gguf",
+			"oid": "e2638eb0a3751b530c0b91c70292d961687d5ff993c1125a867461564d341724",
+			"size": 4846458400
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-IQ3_XS.gguf",
+			"oid": "12e213f5aab8ee66706eebc795d8c9f50acd43318538bca8411b584cad7d8132",
+			"size": 4268037664
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-IQ3_XXS.gguf",
+			"oid": "83d6383197adda49ed71fd6764f5d22c7993b5bc5554b5e8fd5151bc987ff04b",
+			"size": 4138833440
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-IQ4_NL.gguf",
+			"oid": "9b3a443818d653af7c2a0c56aebc51668a7048ef72f8c1d77d669f544c28f6a7",
+			"size": 5825058336
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-IQ4_XS.gguf",
+			"oid": "eccfbc188e71dec8350fbdd5af898d2a50691ac67e077327c52baa9da1e91d90",
+			"size": 5227304480
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q2_K.gguf",
+			"oid": "1878a8f3eec5accd93ea22c46155d51c461b463ccb816cd44084ed555c81b909",
+			"size": 3644380704
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q3_K_L.gguf",
+			"oid": "b51b85fd3bc9d060017a66ffa2d8b13ab0f743c614c06355a20bd73d03d7f627",
+			"size": 4659156512
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q3_K_M.gguf",
+			"oid": "d98e54ec9650b6554cfdeea531e2420009207d50471170d0c3640483df8e87eb",
+			"size": 4479948320
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q3_K_S.gguf",
+			"oid": "bebb948e54d473ee212eb529b5a4a47ae9645da2ae19a52bcb10ad147d09065f",
+			"size": 4260304416
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q4_0.gguf",
+			"oid": "0dadc6593e5fe790a510fcb7fcd1dc6993664db562b2e8ec7b34825e99d52f4f",
+			"size": 5482829344
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q4_1.gguf",
+			"oid": "b50ab7a1ba4b195e8d7c1ec84f4babf00207bb14c506066d3e151dd435b02b4a",
+			"size": 5944858144
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q4_K_L.gguf",
+			"oid": "db6b5e7b5d25525da87f4a3899555215693e8cf4ab1be9fff90ea5dee4ba957d",
+			"size": 6202021408
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.gguf",
+			"oid": "4bca6f18c73f72270c7a20c2ea2bea581de8246e318714277120369d34048c81",
+			"size": 5841049120
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q4_K_S.gguf",
+			"oid": "db48a409bf4c11033ab4bd24ff3b1ee028578a5acc62e0b34887edbed9708253",
+			"size": 5483255328
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q5_K_M.gguf",
+			"oid": "04cf46f2b5584ef922697d6c063f94879434fb86c467f1a09e52daf0cddaf35f",
+			"size": 6876124704
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q5_K_S.gguf",
+			"oid": "f81aa5e3e5dc6f108dd7fd37c0738976994b62929f21e2e3a3bb2ed70fb92355",
+			"size": 6496015904
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q6_K.gguf",
+			"oid": "ef96d05a2ddf2cbb450d1af1ac3860ec769d3575bafa70692ee5609bda3fad7d",
+			"size": 7793710624
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q6_K_L.gguf",
+			"oid": "556d51c9f191fc06a1fd751fdb4b4082f4add0023d9ac8b7198dcecfb772cd99",
+			"size": 8106579488
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q6_K_S.gguf",
+			"oid": "df3b6b6be2477f280a6fa89ebb5fb455523849c20dd943b416ad43e076206f06",
+			"size": 7509284384
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf",
+			"oid": "2fad0aa11bb9e7aa491ff12f768954f9dd0a6e7d4ce4a897ca73ec420f3b90ae",
+			"size": 9545979424
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-bf16.gguf",
+			"oid": "5e4a50f5e41abb867585bfddd808997bc195bdd8f0df78210cd97ba406dc328e",
+			"size": 17920693440
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-calibration-v6.txt",
+			"oid": "707cdea72dcc5e182b741270db5cc185028510a5",
+			"size": 1114791
+		},
+		{
+			"path": "MiMo-V2.6-Distill-Qwen-9B-imatrix.gguf",
+			"oid": "946b69b405f8b1efb291fe9caacf4207d7d83fc36e9901478b67edb9f95cc735",
+			"size": 5150240
+		},
+		{
+			"path": "README.md",
+			"oid": "32a389f87255f3a862e96cd60fe88da9142ee481",
+			"size": 18495
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ2_M.layout.json",
+			"oid": "e000bee7895f812acb86b4f60c5a12cdaf544d3a",
+			"size": 7598
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ2_M.tensor-types.txt",
+			"oid": "5d9bd70d4795adf1b83f7b3eff536bcda2ba369b",
+			"size": 8280
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ3_M.layout.json",
+			"oid": "4081edb5c4096e81df9fff945c5b380b4ccc3354",
+			"size": 7560
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ3_M.tensor-types.txt",
+			"oid": "fdb19ab764abbcc27ad506ccb626a40a87270f5d",
+			"size": 8140
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ3_XS.layout.json",
+			"oid": "bfe9dec154a55a951ede4d1cf2da09855a469475",
+			"size": 7493
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ3_XS.tensor-types.txt",
+			"oid": "7e726bf8a781be3de2d0c97a24902ec2d2452f4e",
+			"size": 8208
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ3_XXS.layout.json",
+			"oid": "882943efd4427e3e053bd2032685fe5401213d04",
+			"size": 7605
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ3_XXS.tensor-types.txt",
+			"oid": "399159eb78f9abfb81dfa8fb921d73eb90a65ec9",
+			"size": 8463
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ4_NL.layout.json",
+			"oid": "289c188774a26bede9578ddd2caba4b23b2e1a61",
+			"size": 7540
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ4_NL.tensor-types.txt",
+			"oid": "8ee8c85904032254eaf83ad3fa768095dd989918",
+			"size": 8304
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ4_XS.layout.json",
+			"oid": "15fab7470ab93499feb20ccc121de61302a7c9c2",
+			"size": 7471
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-IQ4_XS.tensor-types.txt",
+			"oid": "76bf2149ad61ccaff10f61241248d4131a39f9bd",
+			"size": 8376
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q2_K.layout.json",
+			"oid": "0078226650ff0304513ab9eed3e67334e45e750a",
+			"size": 7513
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q2_K.tensor-types.txt",
+			"oid": "81da39eee5a28f8b11184944f7f380c8b3efb34a",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q3_K_L.layout.json",
+			"oid": "f552765ce3c9bd791310717d91010032a3d04e36",
+			"size": 7571
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q3_K_L.tensor-types.txt",
+			"oid": "c02712f6a6cf85fa0dfc953323b5c1628c126e07",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q3_K_M.layout.json",
+			"oid": "6de6285f8f1879ab121b1058ae07d485c8bac7a3",
+			"size": 7584
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q3_K_M.tensor-types.txt",
+			"oid": "14f106e6faf57bcd6fccc3d267aa641faa40cd33",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q3_K_S.layout.json",
+			"oid": "259d11c7ab7256b1a87ce2ac87f47a7fbaabb1b2",
+			"size": 7450
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q3_K_S.tensor-types.txt",
+			"oid": "0c74387b2afd4d1c6554758692bac62ce4a3e96d",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q4_K_L.layout.json",
+			"oid": "be4db10c2920eacc1a028ca926b508823f366677",
+			"size": 7537
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q4_K_L.tensor-types.txt",
+			"oid": "a30dded57a685f884759b988e2114995cf46bbb0",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.layout.json",
+			"oid": "87b4a44a2b876ec78f455c0e80f2c15e850011cf",
+			"size": 7502
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q4_K_M.tensor-types.txt",
+			"oid": "5dd8b0556a421cfc9d7349c85cd65dd48ec5de34",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q4_K_S.layout.json",
+			"oid": "0ee72a436c2b0693c214d19b37d1166bb74a2835",
+			"size": 7468
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q4_K_S.tensor-types.txt",
+			"oid": "8a59d5ef36b38315c420ffe6edff54f309fb08c9",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q5_K_M.layout.json",
+			"oid": "e692b396ef50c4326891e60fb50b54eee930f7ab",
+			"size": 7450
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q5_K_M.tensor-types.txt",
+			"oid": "1fafc22bec025e0ac177f94ef45a65a60b892cdf",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q5_K_S.layout.json",
+			"oid": "3a38fe0cba0f45223293eaa7ca92e8b00a8cae38",
+			"size": 7419
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q5_K_S.tensor-types.txt",
+			"oid": "f012c3ed08d7f316e17cf73ec39698821464e648",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q6_K.layout.json",
+			"oid": "f325384a7e42d3868befec1abccad22594ff4d95",
+			"size": 7430
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q6_K.tensor-types.txt",
+			"oid": "04a6be459f2da9e5c95006400f102e98a2239651",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q6_K_L.layout.json",
+			"oid": "4ed019f087960a061d85fecd608d172cd599d931",
+			"size": 7436
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q6_K_L.tensor-types.txt",
+			"oid": "f95df598946cef594c55fc780c188448e3899ec7",
+			"size": 8042
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q6_K_S.layout.json",
+			"oid": "939b0c8c98929321a382c9b35fcc474dd3516d6c",
+			"size": 7416
+		},
+		{
+			"path": "layouts/MiMo-V2.6-Distill-Qwen-9B-Q6_K_S.tensor-types.txt",
+			"oid": "ae94f9ca2949e6bbf73889565b3714e5e05c6ace",
+			"size": 8042
+		},
+		{
+			"path": "mmproj-MiMo-V2.6-Distill-Qwen-9B-bf16.gguf",
+			"oid": "197656f5ea308d2e9e008c5c1cb239b0297d7d1c7b4c0769cee3b46c2b891714",
+			"size": 921704992
+		},
+		{
+			"path": "mmproj-MiMo-V2.6-Distill-Qwen-9B-f16.gguf",
+			"oid": "ff348f3180a63188aa7285db85f550fe38acb61dd013c599eb8bad08d2cc2576",
+			"size": 918166048
+		}
+	]
+}

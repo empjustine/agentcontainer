@@ -1,6 +1,6 @@
 {
   "repo": "unsloth/Qwen4-35B-A3B-GGUF",
-  "manifestCommit": "3ef64303abd0e81681d257437fc35d1ab0d49519",
+  "manifestCommit": "85a51187d937d87d799be9a10fa30732ee31432c",
   "entries": [
     "unsloth/Qwen4-35B-A3B-GGUF:Q8_0",
     "unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K",

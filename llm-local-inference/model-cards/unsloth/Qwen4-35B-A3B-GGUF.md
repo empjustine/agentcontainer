@@ -11,7 +11,7 @@ tags:
 # Read our How to [Run Qwen4-35B-A3B Guide!](https://unsloth.ai/docs/models/qwen4)
 <div>
   <p style="margin: 0 0 0px 0; margin-top: 0px;">
-    <em><a href="https://unsloth.ai/docs/basics/dynamic-3.0-ggufs">Unsloth Dynamic GGUFs</a> achieve superior accuracy for local inference.</em>
+    <em><a href="https://unsloth.ai/docs/basics/dynamic-3.0-ggufs">Unsloth Dynamic v3.1 GGUFs</a> achieve superior accuracy for local inference.</em>
   </p>
   <div style="display: flex; gap: 5px; align-items: center; margin-bottom: 0px;">
     <a href="https://github.com/unslothai/unsloth/">
@@ -25,13 +25,13 @@ tags:
     </a>
   </div>
     <ul style="margin: 0;">
-    <li>Qwen4 uses Engram reducing RAM/VRAM use by storing them on SSD. Unsloth Desktop manages this automatically, enabling 3-bit GGUF to run on 18GB RAM.<br>Swap the n-gram embedding table to trade memory for accuracy. <a href="https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram">Read engram Guide</a></li>
+    <li>Qwen4’s Engram offloads to SSD, reducing RAM/VRAM use. <a href="https://github.com/unslothai/unsloth/">Unsloth Desktop</a> automates this, enabling 3-bit GGUF run on 18GB RAM. You can swap n-grams. <a href="https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram">Engram Guide</a></li>
     <li>MTP (optional) is built into every quant for faster inference. <a href="https://unsloth.ai/docs/models/qwen4#mtp-speculative-decoding">Read MTP Guide</a></li>
     <li>To run, use <a href="https://unsloth.ai/docs/desktop">Unsloth Desktop</a> app or llama.cpp. See Qwen4-35B-A3B running in Unsloth Desktop:</li>
     </ul>
 </div>
 
-<img width="600" alt="Qwen4-35B-A3B running in Unsloth Desktop" src="https://unsloth.ai/docs/~gitbook/image?url=https%3A%2F%2F3215535692-files.gitbook.io%2F%7E%2Ffiles%2Fv0%2Fb%2Fgitbook-x-prod.appspot.com%2Fo%2Fspaces%252FxhOjnexMCB3dmuQFQ2Zq%252Fuploads%252FLMvt9omb7163dDoHqkQP%252FSnowbound_10s.gif%3Falt%3Dmedia%26token%3D67a6de43-a24c-4539-9264-3eac9d07dfd4&width=768&dpr=3&quality=100&sign=9d9c35f476aba5f28d558c242052340e&sv=3" />
+<img width="900" alt="Qwen4-35B-A3B running in Unsloth Desktop" src="https://unsloth.ai/docs/~gitbook/image?url=https%3A%2F%2F3215535692-files.gitbook.io%2F%7E%2Ffiles%2Fv0%2Fb%2Fgitbook-x-prod.appspot.com%2Fo%2Fspaces%252FxhOjnexMCB3dmuQFQ2Zq%252Fuploads%252F1BsX4t32qLOQKC736Vcu%252FAllFour_grid.gif%3Falt%3Dmedia%26token%3Df4000742-8d4e-4d9b-9cc0-e66e8334b8da&width=768&dpr=3&quality=100&sign=1e844b9172e35de6a8e8231260c5732b&sv=3" />
 
 ---
 

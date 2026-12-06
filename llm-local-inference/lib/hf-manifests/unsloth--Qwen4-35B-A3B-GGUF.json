@@ -1,12 +1,12 @@
 {
 	"repo": "unsloth/Qwen4-35B-A3B-GGUF",
-	"commit": "3ef64303abd0e81681d257437fc35d1ab0d49519",
+	"commit": "85a51187d937d87d799be9a10fa30732ee31432c",
 	"gguf": {
 		"total": 56376690560,
 		"totalFileSize": 112810988000,
 		"architecture": "qwen4exp"
 	},
-	"fetched_at": "2026-12-04T05:11:24+00:00",
+	"fetched_at": "2026-12-06T02:52:59+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
@@ -50,8 +50,8 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "8196fb391afdcad507f68ea1cb9b99b8782651d1",
-			"size": 16237
+			"oid": "aa1e49edc212316dfec815612718697baa8619f7",
+			"size": 16223
 		},
 		{
 			"path": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
