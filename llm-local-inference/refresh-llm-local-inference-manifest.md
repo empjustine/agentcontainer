@@ -40,7 +40,7 @@ files only, offline (the former `generate.sh` infisical wrapper is long gone).
 | `model-draft`  | optional drafter sidecar GGUF (unsloth ships MTP ones under the repo's `MTP/` subdir — the subdir prefix is part of the filename); must live in the SAME snapshot as `model`. Requires `--spec-type` at launch, which the generator emits — `draft-mtp` unless the entry sets `spec-type` — because a bare `--model-draft` on a local-path model enables no speculative impl and just wastes VRAM                                                                                                                                  |
 | `spec-type`    | optional; the speculative decoding kind this entry requests, default `draft-mtp`. Write `draft-dflash` for a dflash sidecar: llama.cpp refuses a type that disagrees with the drafter's head. An entry with built-in nextn heads sets `draft-mtp` and passes NO `model-draft` — llama.cpp then drafts against a second context of the target (d206)                                                                                                                                                                                |
 | `cache-type-v` | value-cache quant; optional, **default `f16`**. There is no `cache-type-k`: the key cache stays at llama.cpp's `f16` default for every entry, because quantizing keys is the half of the KV trade that moves KLD (d206). An entry that quantizes values quantizes the drafter's cache with it (the generator emits `--spec-draft-type-v` from the same key)                                                                                                                                                                        |
-| `ctx-size`     | **optional ceiling**, never a target: the generator serves the GGUF header's `context_length` (from `lib/gguf-facts.json`, capped at 262144, d197). A written value lowers it; a value above the header is clamped with a warning                                                                                                                                                                                                                                                                                                  |
+| `ctx-size`     | **optional ceiling**, never a target: the generator serves the GGUF header's `context_length` (from `lib/gguf-facts.json`, capped at 262144, d197), or the fleet window (65536) where the served weights claim more than half the card (d285). A written value lowers it; a value above the header or above the fleet window is clamped                                                                                                                                                                                            |
 | `parallel`     | **not a per-entry key.** Every entry serves one slot: the generator emits `--parallel 1` from its `DEFAULTS`, because llama.cpp's own default is `-1` (auto) and the fleet wants one deterministic slot per model. An entry that writes one is drift                                                                                                                                                                                                                                                                               |
 | `__argv`       | family sampling macro ${…} (see Step 3), or omit when the family has no macro                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
@@ -127,9 +127,12 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
   text-only automatically.
 - **`cache-type-v`**: omit (the implicit default is `f16`); set it to `q8_0` only for the models measured to tolerate it — the `Qwen3.8`-family rows and the `gemma-4` **QAT** variants, never the plain `gemma-4` rows — and expect the drafter's cache to follow in the same flag stream. Keys are not a knob: no entry can quantize them (KLD).
 - **`ctx-size`** = omit. The window is the model's native `context_length`
-  read from the GGUF header into `lib/gguf-facts.json` (d197), capped at 262144. `--fit on` in the `LLAMA_SERVER` macro reconciles a host that cannot
-  hold it. Write the key only to pin a LOWER window for a host-specific reason.
-  The header — not a model card's "256K" claim — is what the generator serves:
+  read from the GGUF header into `lib/gguf-facts.json` (d197), capped at 262144;
+  a row whose served weights claim more than half of `FLEET_VRAM_GIB` serves the
+  fleet window (65536) instead, because its KV cache, not its header, is what
+  fills the card (d285). Write the key only to pin a LOWER window for a
+  host-specific reason. The header — not a model card's "256K" claim — is what
+  the generator serves:
 
   ```sh
   uv run llm-local-inference/gguf_context_length.py --repo ORG/REPO  # one model
@@ -155,18 +158,23 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
   so `Q8_0` is a last resort, not a default.
 - **Each span shape has its macro.** `${SPEC_MTP}` / `${SPEC_DFLASH}` in
   `03-llama-swap-core.json` split the ceiling by how a drafter emits tokens: MTP
-  emits one token at a time, so its ceiling is 16; dflash emits a whole BLOCK per
-  forward pass, and the ceiling IS that block — `--spec-draft-n-max 3` for four
-  tokens, because a longer block costs a full pass whether or not the confidence
-  head fills it.
+  emits one token at a time, so its ceiling is a span; dflash emits a whole BLOCK
+  per forward pass, and the ceiling IS that block — `--spec-draft-n-max 7` for
+  eight tokens, because a longer block costs a full pass whether or not the
+  confidence head fills it. Both run at seven (d285); the Qwen4 and DSpark spans
+  are set from the vendor's own measurement of those heads instead
+  (`${SPEC_MTP2}` 2, `${SPEC_DSPARK}` 3, `${SPEC_DSPARK2}` 2).
 - **The drafter is confidence-gated, not window-gated.** Both macros carry
   `--spec-draft-p-min 0.8`: the drafter keeps emitting tokens while its own
   next-token probability stays at or above `p-min` and stops as soon as it falls
   below, so the span follows the model's certainty and `--spec-draft-n-max` is
   only a ceiling over it (llama.cpp's default is 3, which would cap an MTP span at
-  three tokens). A smaller `--spec-draft-n-max` in `__argv` buys nothing and
-  defeats the rule; a ceiling set at the ~9-token spans the fleet sees truncates
-  the rare confident run and saves nothing. `p-min` is a greedy-path threshold
+  three tokens). A per-row `--spec-draft-n-max` in `__argv` buys nothing and
+  defeats the rule; the ceiling belongs to the macro so one edit moves it. The
+  fleet's seven truncates the ~9-token runs some drafter heads do reach, and
+  that is the deliberate trade behind it: the block drafters pay a full forward
+  pass per span, and a shorter ceiling bounds both that pass and the draft
+  context (d285). `p-min` is a greedy-path threshold
   (llama.cpp warns if combined with `--spec-draft-sampling probabilistic`), and it
   caps throughput, never quality: drafted tokens are verified against the target.
 - **Three routes, and the type is the entry's.** A sidecar entry takes `draft-mtp` by
@@ -210,11 +218,15 @@ The `LLAMA_SERVER` launcher spells out every default the fleet depends on:
 own timestamps), `--lazy-mode on` (every tensor read on demand over the
 `--load-mode mmap` the macro pins, which is what keeps an Engram/n-gram table
 shard on disk instead of in memory — d210's amendment), `--load-mode mmap`,
-`--kv-unified`, `--cache-ram 8192`, `--flash-attn on`, `--fit on --fit-target
-1024`, `--no-context-shift` and `--reasoning-preserve`. A flag whose value is
-the server's default is written down on purpose: a build that changes the
-default then shows up as a behaviour change to review, not a silent shift
-(d210).
+`--kv-unified`, `--cache-ram 8192`, `--flash-attn on`, `--jinja`, `--metrics`,
+`--fit on --fit-target 2048 --fit-ctx 65536`,
+`--batch-size 2048 --ubatch-size 512`, `--no-context-shift` and
+`--reasoning-preserve`. A flag whose value is the server's default is written
+down on purpose: a build that changes the default then shows up as a behaviour
+change to review, not a silent shift (d210). The batch pair is upstream's
+because the 2048 physical batch was a projector workaround, not a tuning choice;
+and two values are not defaults at all — the `--fit-target` reservation and the
+`--fit-ctx` floor are the fleet's own numbers (d285).
 
 ## Step 4 — curate the plan, then render the layer
 
@@ -337,9 +349,11 @@ llama-swap merges `config.d/` files additively at startup. Restart the
   file llama.cpp cannot resolve by tag. The audit prints `label-only` and the
   baked `--model` path serves it; do not "fix" it by inventing a tag.
 - **`ctx-size` is a ceiling, not a target.** The generator serves the header's
-  `context_length` (capped at 262144) and clamps a written value that exceeds
-  it, with a warning. It never shrinks a window to fit VRAM — `--fit on` does
-  that at launch, so a too-large number is a host problem, not a config lie.
+  `context_length` (capped at 262144), or the fleet window (65536) where the
+  served weights claim more than half the card (d285), and clamps a written
+  value that exceeds either, with a warning. It never shrinks a window to fit
+  VRAM, and neither can the launch: `--fit` adjusts `n_ctx` only when
+  `--ctx-size` is 0, which this generator never emits (d285).
 - **Sharded GGUFs.** `model` points at shard `00001-of-NNNNN`; the loader
   expands the prefix.
 - **Last array element has no trailing comma** in `07-model-entries.json`.

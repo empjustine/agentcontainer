@@ -47,11 +47,15 @@ import {
 	DEFAULTS,
 	DEFAULT_SPEC_TYPE,
 	IMAGE_TOKENS_DEFAULT,
+	KV_BOUND_CTX,
+	KV_BOUND_WEIGHT_SHARE,
+	bytesVramShare,
 	entryShards,
 	factsCtxNative,
 	indexImageTokens,
 	repoManifest,
 	resolveEntryFiles,
+	servedWeightBytes,
 } from "./lib/curation.mjs";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import {
@@ -414,8 +418,20 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		// the header is hardware truth and a pinned value above it is a claim the
 		// model cannot serve (docs/d197). Absent facts means the model is newer
 		// than the artifact: serve the conservative default and say so.
+		//
+		// The ceiling is decided HERE because the launch cannot decide it: `--fit`
+		// only adjusts `n_ctx` when `--ctx-size` is 0, which this layer never emits,
+		// so a window the card cannot hold is paid for in CPU-spilled layers (d285).
+		// A row whose weights already claim half the card is the case that matters —
+		// its KV cache, not its header, names the window.
 		const native = factsCtxNative(ggufFacts, m);
 		let ctxSize = m["ctx-size"] ?? native ?? CTX_FALLBACK;
+		if (
+			bytesVramShare(servedWeightBytes(m, manifests, libDir)) >
+			KV_BOUND_WEIGHT_SHARE
+		) {
+			ctxSize = Math.min(ctxSize, KV_BOUND_CTX);
+		}
 		if (native === null) {
 			logWarn("no GGUF facts for this entry — serving the fallback context (run ./40-provision-models.py)", {
 				repo: m["hf-repo"],
@@ -431,7 +447,6 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 			ctxSize = native;
 		}
 		ctxSize = Math.min(ctxSize, CTX_CAP);
-		const nPredict = ctxSize;
 		/**
 		 * One snapshot resolution per ENTRY:
 		 * refs/main carries the model, its every shard, and the mmproj/drafter
@@ -462,8 +477,8 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		 */
 		let cmd = LLAMA_SERVER_MACRO;
 		// A text-only row names the one per-mode macro left (--no-mmproj): the
-		// projector must not be required, and --ubatch-size/--no-mmproj-offload are
-		// LLAMA_SERVER's now, so a vision row adds no macro at all.
+		// projector must not be required, and --no-mmproj-offload is LLAMA_SERVER's
+		// now, so a vision row adds no macro at all.
 		if (!vision) {
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: llama-swap expands ${0text}, not JS.
 			cmd += " ${0text}";
@@ -490,7 +505,7 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		// Keys are never quantized: the key cache is the KLD-bearing half of the
 		// trade, so it stays at llama.cpp's f16 default with no flag at all.
 		cmd += ` --cache-type-v ${m["cache-type-v"]}`;
-		cmd += ` --ctx-size ${ctxSize} --n-predict ${nPredict}`;
+		cmd += ` --ctx-size ${ctxSize}`;
 		// The spec type is a per-ENTRY fact (docs/d206): a sidecar names its own
 		// kind (`draft-mtp` for the MTP sidecars, `draft-dflash` for a dflash
 		// one), and a model whose speculator is built into the weights carries
@@ -567,7 +582,7 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 				reasoning: reasoning.reasoning,
 				input: modalities,
 				contextWindow: ctxSize,
-				maxTokens: Math.min(ctxSize, nPredict),
+				maxTokens: ctxSize,
 				// Presence, not truthiness: an empty block says "published, no
 				// format", which is how a consumer knows not to add one.
 				...(reasoning.compat === undefined

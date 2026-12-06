@@ -28,7 +28,8 @@ import {
 /**
  * Implicit entry defaults: keys an entry may omit because the generator owns
  * them. `ctx-size` is NOT one of them — the window comes from the model's own
- * GGUF header via lib/gguf-facts.json (docs/d197).
+ * GGUF header via lib/gguf-facts.json, capped by the fleet's window policy
+ * (CTX_CAP, KV_BOUND_WEIGHT_SHARE; docs/d197, d285).
  *
  * There is no `cache-type-k` on purpose: the KEY cache stays at llama.cpp's f16
  * default for every entry, because quantizing keys is the half of the KV-cache
@@ -346,15 +347,35 @@ export const CHEAP_QUANT_DROP_MAX = 3;
 export const CHEAP_QUANT_KEEP_MIN = 3;
 
 /**
- * Fleet context ceiling. Every entry serves its model's NATIVE context up to
- * this line: the fleet's priority is correct behaviour — the widest window the
- * weights and the KV cache can honestly claim — over fast execution, so the
- * old small-model-only raise and the 65k default are gone (docs/d197).
- * `--fit on` in the LLAMA_SERVER macro still reconciles a host too small for
- * the window at launch.
+ * Fleet context ceiling. A row serves the window its own GGUF header states up
+ * to this line, unless its weights are too large to hold that window (see
+ * KV_BOUND_WEIGHT_SHARE).
+ *
+ * The ceiling is enforced at generation time because `--fit` cannot do it: that
+ * flag adjusts `n_ctx` only when the user left `--ctx-size` at 0, and this
+ * generator always emits a number (d285). A pinned window is therefore never
+ * reconciled at launch — a host too small for it spills layers to the CPU, or
+ * fails the fit, which llama.cpp reports as a WARNING and then loads anyway.
  * @type {number}
  */
 export const CTX_CAP = 262_144;
+
+/**
+ * Share of `FLEET_VRAM_GIB` a row's served weights may claim and still serve the
+ * window its header states. Past this line the card is the constraint, not the
+ * header: the KV cache is what fills it (the 27B families pay ~48 KiB per token,
+ * i.e. 12 GiB at 262144), and nothing in the launch halves the window.
+ * @type {number}
+ */
+export const KV_BOUND_WEIGHT_SHARE = 0.5;
+
+/**
+ * The window a row serves once its weights cross KV_BOUND_WEIGHT_SHARE — the
+ * fleet's practical serving window, and small enough that the KV cache for it
+ * (3 GiB on the 27B families) sits beside the weights on the card.
+ * @type {number}
+ */
+export const KV_BOUND_CTX = 65_536;
 
 /**
  * Context used only when neither the entry pins one nor lib/gguf-facts.json
@@ -441,6 +462,29 @@ export function repoManifest(manifests, libDir, repo) {
 				" (" + manifestPath + "): " + /** @type {Error} */ (err).message,
 		);
 	}
+}
+
+/**
+ * Bytes one row's served weights claim on the card — the same shard sums the
+ * quant-display rules measure a repo with, resolved for THIS entry's file (a
+ * repo's posteriors are not what competes with the KV cache). Sidecars are
+ * excluded by `mainGgufSizes`, so a projector or drafter is not counted twice.
+ * @param {Record<string, any>} m one entry (with DEFAULTS applied)
+ * @param {ManifestCache} manifests the run's manifest cache
+ * @param {string} libDir this folder's own lib/
+ * @returns {number} bytes
+ */
+export function servedWeightBytes(m, manifests, libDir) {
+	const sizes = repoGgufSizes(
+		manifests,
+		libDir,
+		m["hf-repo"].split(":")[0],
+	);
+	let bytes = 0;
+	for (const file of entryShards(m, manifests, libDir)) {
+		bytes += sizes.get(file.replace(GGUF_SHARD_RE, ".gguf")) ?? 0;
+	}
+	return bytes;
 }
 
 /**

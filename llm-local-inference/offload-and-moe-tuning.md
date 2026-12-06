@@ -40,14 +40,21 @@ config passes no `--n-cpu-moe`, so a cache size alone is inert.
 The drafter is small enough that "all on GPU" looks free, and on the fleet card
 it usually is — but not always, because the draft context takes the TARGET's
 context length (`common/speculative.cpp`: `cparams.n_ctx = llama_n_ctx(ctx_tgt)`)
-and our entries serve up to 262144 tokens.
+and a row serves up to 262144 tokens.
 
 ```
 pin "all" when
     drafter_weights + draft_kv(type_k, type_v, n_ctx) + target_resident + target_kv
-  + activation headroom (≈1 GiB, see --fit-target 1024)
+  + the reserve kept free (--fit-target 2048, d285) + the compute buffer
   ≤ FLEET_VRAM_GIB
 ```
+
+The two last terms are not the same thing. Activations are the `compute` row of
+llama.cpp's own measurement, which `--fit` takes when it builds the context;
+`--fit-target` is the free device memory the fit leaves BEHIND for what nothing
+measures — the driver's own allocations, another process on a shared card, and
+whatever grows after load (d285). Offload plans that spent the margin on
+activations were reading the flag as one thing when it is the other.
 
 Drafter weights are in the committed manifests, so that term needs no probing:
 
