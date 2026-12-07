@@ -79,8 +79,9 @@ function files(spec) {
  * @param {string} repo
  * @param {string} quant
  * @param {string} model
- * @param {Record<string, string>} [extra] `__argv`, `model-draft`, `spec-type`
- * @returns {Record<string, string>}
+ * @param {Record<string, string|boolean>} [extra] `__argv`, `model-draft`,
+ *   `spec-type`, `speculation`
+ * @returns {Record<string, string|boolean>}
  */
 function row(repo, quant, model, extra = {}) {
 	return { "hf-repo": `${repo}:${quant}`, model, ...extra };
@@ -90,7 +91,7 @@ function row(repo, quant, model, extra = {}) {
  * Generate the local-inference layer in a throwaway copy of the unit and return
  * the emitted model ids. With no `fixtures`, the unit's own committed table and
  * manifests are the input.
- * @param {{table?: {models: Record<string, string>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean, allowFailure?: boolean}} [fixtures]
+ * @param {{table?: {models: Record<string, string|boolean>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean, allowFailure?: boolean}} [fixtures]
  * @returns {Promise<any>} the emitted layer, or the failing run when `hubMissing`
  *   or `allowFailure` is set (the second for a rule whose verdict IS a stop)
  */
@@ -129,7 +130,7 @@ async function generate(fixtures = {}) {
 				JSON.stringify({
 					repos: [
 						...new Set(
-							table.models.map((m) => (m["hf-repo"] ?? "").split(":")[0]),
+							table.models.map((m) => String(m["hf-repo"] ?? "").split(":")[0]),
 						),
 					],
 				}),
@@ -328,7 +329,7 @@ const FIXTURE_MANIFESTS = {
 	}),
 };
 
-/** @type {{models: Record<string, string>[]}} */
+/** @type {{models: Record<string, string|boolean>[]}} */
 const FIXTURE_TABLE = {
 	models: [
 		row("known/mtp-gguf", "Q4_K_M", "known-mtp-Q4_K_M.gguf"),
@@ -544,7 +545,9 @@ test("spec: a row may declare its drafter and keep it out of the launch", () => 
 test("spec: the off switch takes only false", async () => {
 	// `true` restates the default and hides which rows differ; a typo'd value must
 	// not be the reason a row nobody expected to draft keeps drafting.
-	for (const speculation of [true, "false"]) {
+	/** @type {(string|boolean)[]} */
+	const offSwitchValues = [true, "false"];
+	for (const speculation of offSwitchValues) {
 		const table = {
 			models: [
 				row("spec/typo-repo", "Q4_K_M", "spec-typo-Q4_K_M.gguf", {
