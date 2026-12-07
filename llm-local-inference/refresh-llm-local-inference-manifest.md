@@ -362,7 +362,11 @@ llama-swap merges `config.d/` files additively at startup. Restart the
   VRAM, and neither can the launch: `--fit` adjusts `n_ctx` only when
   `--ctx-size` is 0, which this generator never emits (d285).
 - **Sharded GGUFs.** `model` points at shard `00001-of-NNNNN`; the loader
-  expands the prefix.
+  expands the prefix. A trailing shard the repo publishes under another name is
+  served from that file, so an upload whose tree shows no `…-00002-of-00002`
+  is not broken — the DeepSeek Coder's Engram table and the Qwen4 GSQ-RCO
+  `ngram/` tables are those shards, and `TABLE_QUANT_PRIORITY` decides which
+  build serves when the repo publishes more than one.
 - **Last array element has no trailing comma** in `07-model-entries.json`.
 
 ## Related docs

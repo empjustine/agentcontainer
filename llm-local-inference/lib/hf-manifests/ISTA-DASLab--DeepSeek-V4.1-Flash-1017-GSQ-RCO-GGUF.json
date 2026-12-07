@@ -1,0 +1,151 @@
+{
+	"repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF",
+	"commit": "65d53bc8be65123e255ff02f3ded958b6dbf54fd",
+	"gguf": {
+		"total": 196613849600,
+		"totalFileSize": 110595290816
+	},
+	"fetched_at": "2026-12-07T03:41:53+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "a6ef383a57410ca96fcd742600fb7c671eb21432",
+			"size": 4467
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-00001-of-00006.gguf",
+			"oid": "3e8ddd11441edd4bc19bacaef5dbe38818af2cbdf0820fb70f1d2d851fcc192a",
+			"size": 5780704
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-00002-of-00006.gguf",
+			"oid": "be4ceb1caf1bed28e886860cf6a52adc8f5ca9eb0d2098ade39bb4179d48b323",
+			"size": 39340012896
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-00003-of-00006.gguf",
+			"oid": "758c66ba65236e8ce0820c21a7b6f9b2947681df8cc509f672a77722e8191b9a",
+			"size": 38698805888
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-00004-of-00006.gguf",
+			"oid": "04a5bea2b38eb576f49efc19c0a677768d6e2a8ea5772d72fb6cb79e1733a212",
+			"size": 39707055008
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-00005-of-00006.gguf",
+			"oid": "7c8dbee99890f05dbc420eba6f44393f5228d06248fe61e1ae8ed002449c7549",
+			"size": 2969539840
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XS-00001-of-00006.gguf",
+			"oid": "0182a2a1f42d319a0dbc6e34aa82a063880c069fe3aafbbea86018f386e64e5f",
+			"size": 5780704
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XS-00002-of-00006.gguf",
+			"oid": "5c88039fa640460a9fc3465a6dfcd162a4083dd738d55e5b52e025be14555a08",
+			"size": 39581533600
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XS-00003-of-00006.gguf",
+			"oid": "0fddebfd05f0a36cfd107ba5dfd2547e64df61adbab39560a5a5f5521ca099a5",
+			"size": 39417972640
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XS-00004-of-00006.gguf",
+			"oid": "c577a43c6e6e615838a1655a0b162541edeac6f36542f08c4a9593a70dcaf500",
+			"size": 39079187648
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XS-00005-of-00006.gguf",
+			"oid": "851d8605bf504962054d17ea8a0d9e2e0a228d085d396bd865a4de9f16d90fbd",
+			"size": 37141423776
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00001-of-00006.gguf",
+			"oid": "f356f198561f56df36f7ab92d7238a926646d76de992c34f15bcb939a5f529b9",
+			"size": 5780704
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00002-of-00006.gguf",
+			"oid": "25af3785ccf925f54137e1ead4c481a8952315dc0b1af6519a99407f67bce8f3",
+			"size": 39535781184
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00003-of-00006.gguf",
+			"oid": "8168d0998fc494def2e1952d83c131425a108660aae9d29190f5a8670ab62b48",
+			"size": 39736712000
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00004-of-00006.gguf",
+			"oid": "9eb9b4de1968f150dfc207eb31c27be9cd9b5666a9a6246bde8a22b184b4bee0",
+			"size": 39036908384
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00005-of-00006.gguf",
+			"oid": "7e35f6b4e6fc46f6c4b152b593d84d683c5ece695ae6ad734f556198c041bec1",
+			"size": 19923784832
+		},
+		{
+			"path": "DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf",
+			"oid": "3dac4c54893ad7aa89103c0028500eadc78e74112cef3a2930a97e67dc9fb4f3",
+			"size": 110595290816
+		},
+		{
+			"path": "README.md",
+			"oid": "fa0c93932a62c31b47a5fcc2a818995d9c7256be",
+			"size": 16657
+		},
+		{
+			"path": "assets/banner.png",
+			"oid": "af9ee24d4bacfdcfd66b2833c9e6b03e81205bbf835c27412a7696a980d3c282",
+			"size": 1963099
+		},
+		{
+			"path": "assets/banner.webp",
+			"oid": "4467c581229965bd1780ca36802b9b3f57c8b2278e8be6b6df33e071f86addc4",
+			"size": 1141102
+		},
+		{
+			"path": "assets/plots/DeepSeek-V4.1-Flash-1017-benchmarks_bars.png",
+			"oid": "c761c9b9f875b175243ae0ed882f9d87d75a88d34459d2f210296b0ed6198f6d",
+			"size": 211547
+		},
+		{
+			"path": "chat_template.jinja",
+			"oid": "8127f8d9ceaf293b3d7bc75121d279f8887f8479",
+			"size": 18509
+		},
+		{
+			"path": "convert_ds41_upstream.py",
+			"oid": "c3874e55791759f49ea737c41bb986b12f482934",
+			"size": 42726
+		},
+		{
+			"path": "exp_probs_b_vl.f32",
+			"oid": "f2c0700f7b7dd770d85fe6e57291e1f805c8c807",
+			"size": 61440
+		},
+		{
+			"path": "mmproj-DeepSeek-V4.1-Flash-1017-BF16.gguf",
+			"oid": "0fdc4b7693f287e9665940cf42bd39c546ffe4f0def89c569d7d0e45d60d2df1",
+			"size": 972208096
+		},
+		{
+			"path": "tensor-allocation/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M.rco-allocation.txt",
+			"oid": "ded4e4a3104260a4c19e40a4f1f118afef145e8c",
+			"size": 34755
+		},
+		{
+			"path": "tensor-allocation/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XS.rco-allocation.txt",
+			"oid": "56d0ac9ead36ca41a1b49b72294e365925ba1754",
+			"size": 34905
+		},
+		{
+			"path": "tensor-allocation/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS.rco-allocation.txt",
+			"oid": "bed955632f598c09993d54b93f62efae1a14662b",
+			"size": 34821
+		}
+	]
+}

@@ -121,8 +121,13 @@ there and leaves the rest with the `split.no`/`split.count`/`split.tensors.count
 keys — so a later shard is data-only: it contributes its own tensor table to
 `params` and is not a missing file. A split whose trailing shard the repo
 publishes under another name is served from that file and the count skips it
-(the DeepSeek Coder's Engram table is shard 6 of 6, and not a resident weight);
-a small-first-shard's metadata-only shard holds no tensor and adds zero. A shard
+(the DeepSeek Coder's Engram table is shard 6 of 6, and not a resident weight;
+the Qwen4 GSQ-RCO cards publish it as `ngram/<model>-ngram-<TAG>.gguf`). An
+upload that publishes the table in more than one build serves the highest
+precision `TABLE_QUANT_PRIORITY` names — the lookup costs the same one row per
+token at either size, so more precision is strictly more model — and the shard
+never rides the manifest's file order. A small-first-shard's metadata-only
+shard holds no tensor and adds zero. A shard
 the cache does not carry leaves `params` out and is reported, so a short count
 never reads as a smaller model.
 `params` appears for a repo once its bytes have been provisioned — the artifact

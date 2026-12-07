@@ -72,6 +72,14 @@ const manifests = {
 		"e-BF16-00001-of-00002.gguf": 5,
 		"e-Engram-IQ4_NL.gguf": 7,
 	}),
+	// An upload that publishes its lookup table in two builds: only one can be
+	// the trailing shard, so the highest precision serves while the other stays a
+	// file the plan does not fetch.
+	"acme/two-table-GGUF": files({
+		"t-BF16-00001-of-00002.gguf": 5,
+		"ngram/t-BF16-ngram-Q8_0.gguf": 6,
+		"ngram/t-BF16-ngram-BF16.gguf": 9,
+	}),
 	"acme/audit-GGUF": servedFiles,
 };
 
@@ -81,6 +89,7 @@ const modelData = {
 		{ "hf-repo": "acme/served-GGUF:BF16", model: "a-BF16.gguf" },
 		{ "hf-repo": "acme/sharded-GGUF:BF16", model: "s-BF16-00001-of-00002.gguf" },
 		{ "hf-repo": "acme/engram-GGUF:BF16", model: "e-BF16-00001-of-00002.gguf" },
+		{ "hf-repo": "acme/two-table-GGUF:BF16", model: "t-BF16-00001-of-00002.gguf" },
 	],
 };
 
@@ -88,6 +97,7 @@ const repos = [
 	"acme/served-GGUF",
 	"acme/sharded-GGUF",
 	"acme/engram-GGUF",
+	"acme/two-table-GGUF",
 	"acme/audit-GGUF",
 ];
 
@@ -220,6 +230,29 @@ test("a missing trailing shard falls back to the repo's Engram GGUF", async () =
 			readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
 		);
 		assert.match(layer.models["acme/engram-GGUF:BF16"].cmd, /--shard [^ ]*e-Engram-IQ4_NL\.gguf/);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("two published lookup tables: the highest precision becomes the shard", async () => {
+	const dir = fixture();
+	try {
+		const result = await generate(dir);
+		assert.equal(result.status, 0, result.stdout + result.stderr);
+		// The plan lists files sorted; the manifest names Q8_0 first, so only the
+		// ranking can put BF16 beside the weights.
+		assert.deepEqual(curated(dir, "acme/two-table-GGUF").files, [
+			"ngram/t-BF16-ngram-BF16.gguf",
+			"t-BF16-00001-of-00002.gguf",
+		]);
+		const layer = JSON.parse(
+			readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
+		);
+		assert.match(
+			layer.models["acme/two-table-GGUF:BF16"].cmd,
+			/--shard [^ ]*ngram-BF16\.gguf/,
+		);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

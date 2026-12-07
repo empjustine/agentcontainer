@@ -271,6 +271,29 @@ print("no substitute published", facts, "missing", missing)
 assert facts["acme/engram-GGUF"] == {"arch": "llama", "ctx-native": 4096}, facts
 assert missing == [("acme/engram-GGUF", "coder-BF16-00002-of-00002.gguf")], missing
 
+# The Qwen4 GSQ-RCO shape: the repo publishes the table in TWO builds, and either
+# one is the shard. WHICH build serves is lib/curation.mjs's ranking; this side
+# only has to keep counting the weight shards.
+two_dir = cache / "models--acme--two-table-GGUF" / "snapshots" / "deadbeef"
+write_gguf(two_dir / "q-BF16-00001-of-00002.gguf", [("blk.0.attn_q.weight", (100, 10))])
+for table in ("BF16", "Q8_0"):
+    write_gguf(
+        two_dir / "ngram" / f"q-BF16-ngram-{table}.gguf",
+        [("per_layer_token_embd.weight", (256, 30))],
+    )
+write_manifest("acme/two-table-GGUF", [
+    "q-BF16-00001-of-00002.gguf",
+    "ngram/q-BF16-ngram-Q8_0.gguf",
+    "ngram/q-BF16-ngram-BF16.gguf",
+])
+entries.write_text(json.dumps({"models": [
+    {"hf-repo": "acme/two-table-GGUF:BF16", "model": "q-BF16-00001-of-00002.gguf"},
+]}))
+facts, missing = provision.build_facts()
+print("two tables published", facts, "missing", missing)
+assert missing == [], missing
+assert facts["acme/two-table-GGUF"] == {"arch": "llama", "ctx-native": 4096, "params": 1000}, facts
+
 # --- the Hub block kept in the manifest -------------------------------------
 
 
