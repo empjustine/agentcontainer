@@ -91,9 +91,15 @@ function row(repo, quant, model, extra = {}) {
  * Generate the local-inference layer in a throwaway copy of the unit and return
  * the emitted model ids. With no `fixtures`, the unit's own committed table and
  * manifests are the input.
+ *
+ * The rendered `config.d` pair comes back raw beside the ids because the
+ * committed files ARE the artifact `run.py` serves: a table edit that skips the
+ * render emits nothing wrong, it just leaves the old flag stream on disk, so one
+ * case compares the two byte for byte.
  * @param {{table?: {models: Record<string, string|boolean>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean, allowFailure?: boolean}} [fixtures]
- * @returns {Promise<any>} the emitted layer, or the failing run when `hubMissing`
- *   or `allowFailure` is set (the second for a rule whose verdict IS a stop)
+ * @returns {Promise<any>} `{ models, layer, general }`, or the failing run when
+ *   `hubMissing` or `allowFailure` is set (the second for a rule whose verdict IS
+ *   a stop)
  */
 async function generate(fixtures = {}) {
 	const { table, manifests, hubMissing = false, allowFailure = false } = fixtures;
@@ -173,7 +179,11 @@ async function generate(fixtures = {}) {
 		const layer = JSON.parse(
 			readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
 		);
-		return layer.models;
+		return {
+			models: layer.models,
+			layer: readFileSync(join(dir, "config.d", "10-local-llm-inference.yaml"), "utf-8"),
+			general: readFileSync(join(dir, "config.d", "00-general.yaml"), "utf-8"),
+		};
 	} finally {
 		if (!fixtures.hubMissing) {
 			rmSync(dir, { recursive: true, force: true });
@@ -406,7 +416,8 @@ const FIXTURE_TABLE = {
 };
 
 /** Runs once: the fixture catalog is the whole suite's input. */
-const fixtureLayer = await generate({ table: FIXTURE_TABLE, manifests: FIXTURE_MANIFESTS });
+const fixtureLayer = (await generate({ table: FIXTURE_TABLE, manifests: FIXTURE_MANIFESTS }))
+	.models;
 const fixtureIds = Object.keys(fixtureLayer).sort();
 
 // --- known-known: shapes the committed manifests already carry ---------------
@@ -787,8 +798,25 @@ test("cache: the committed catalog keeps the pair together", () => {
 
 // --- the committed catalog ---------------------------------------------------
 
-const committedLayer = await generate();
+const committedRender = await generate();
+const committedLayer = committedRender.models;
 const committedIds = Object.keys(committedLayer).sort();
+
+test("the committed pair is a fresh render of the committed table", () => {
+	// Every curation edit lands twice: in the table and in `config.d`, which
+	// run.py mounts verbatim. Regenerating over an EMPTY hub is this repo's own
+	// route (docs/d238), and it is a function of committed bytes only — the
+	// baked paths name the manifest commit either way — so a stale render is a
+	// byte difference and nothing else.
+	for (const name of ["00-general.yaml", "10-local-llm-inference.yaml"]) {
+		const rendered = name.startsWith("00") ? committedRender.general : committedRender.layer;
+		assert.equal(
+			readFileSync(join(unitRoot, "config.d", name), "utf-8"),
+			rendered,
+			`config.d/${name} is stale — regenerate it before committing the table`,
+		);
+	}
+});
 
 test("the committed catalog drops the label where no choice exists", () => {
 	// d210: a repo with exactly one row names nothing by its `:quant`, so its id
