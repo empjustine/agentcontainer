@@ -111,6 +111,15 @@ endpoint.
   drafter's cache quantizes with them, keys never are (KLD). The two spans the
   cards argue about are seven each (d285); the three that encode a measurement of
   a specific head keep it.
+- **A row can declare its drafter and not launch it** (d206's Inkling
+  amendment): `speculation: false` keeps `model-draft`/`spec-type` as the
+  artifact record — the sidecar stays provisioned, cached and unprunable — and
+  emits no `--spec-type`, `--model-draft` or `--spec-draft-type-v`, so a retry is
+  one key and no download. The key takes only `false`; a truthy or typo'd value
+  stops generation rather than silently leaving drafting on. The three
+  Inkling-2-Mini rows carry it after the fleet measured 26–35 % acceptance on
+  their shared dspark drafter; `${SPEC_DSPARK}`/`${SPEC_DSPARK2}` stay defined for
+  the re-entry.
 - **A repo's own table names its buffer** (d210's amendment): a row may carry
   `override-tensor`, emitted as `-ot <pattern>=<buffer>`. Qwen4-35B-A3B keeps
   `per_layer_token_embd` in host memory that way — the tensor is the whole second

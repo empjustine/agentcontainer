@@ -39,6 +39,7 @@ files only, offline (the former `generate.sh` infisical wrapper is long gone).
 | `mmproj`       | **override only.** Omit it: the generator takes the projector from the committed hf-manifest (BF16 first, then F16, d197), so vision capability is a repo fact, not a per-entry one. A written value must exist in the manifest; F16/Q8_0 while the repo ships BF16 warns but is honoured. Decides the ONE mode the row serves (d220): a repo that ships a projector serves `1vision` (`--mmproj` plus the image modality), one that ships none serves `0text` (`--no-mmproj`). The mode is a repo fact, so no size rule places it |
 | `model-draft`  | optional drafter sidecar GGUF (unsloth ships MTP ones under the repo's `MTP/` subdir — the subdir prefix is part of the filename); must live in the SAME snapshot as `model`. Requires `--spec-type` at launch, which the generator emits — `draft-mtp` unless the entry sets `spec-type` — because a bare `--model-draft` on a local-path model enables no speculative impl and just wastes VRAM                                                                                                                                  |
 | `spec-type`    | optional; the speculative decoding kind this entry requests, default `draft-mtp`. Write `draft-dflash` for a dflash sidecar: llama.cpp refuses a type that disagrees with the drafter's head. An entry with built-in nextn heads sets `draft-mtp` and passes NO `model-draft` — llama.cpp then drafts against a second context of the target (d206)                                                                                                                                                                                |
+| `speculation`  | **off switch only** (`false`). A row keeps `model-draft`/`spec-type` — so the sidecar stays a declared, provisioned, unprunable artifact of the model — and launches without it: the generator emits no `--spec-type`, `--model-draft` or `--spec-draft-type-v`, and the row's `__argv` carries no span macro. Any other value is a generation failure (d206's Inkling amendment)                                                                                                                                                  |
 | `cache-type-v` | value-cache quant; optional, **default `f16`**. There is no `cache-type-k`: the key cache stays at llama.cpp's `f16` default for every entry, because quantizing keys is the half of the KV trade that moves KLD (d206). An entry that quantizes values quantizes the drafter's cache with it (the generator emits `--spec-draft-type-v` from the same key)                                                                                                                                                                        |
 | `ctx-size`     | **optional ceiling**, never a target: the generator serves the GGUF header's `context_length` (from `lib/gguf-facts.json`, capped at 262144, d197), or the fleet window (65536) where the served weights claim more than half the card (d285). A written value lowers it; a value above the header or above the fleet window is clamped                                                                                                                                                                                            |
 | `parallel`     | **not a per-entry key.** Every entry serves one slot: the generator emits `--parallel 1` from its `DEFAULTS`, because llama.cpp's own default is `-1` (auto) and the fleet wants one deterministic slot per model. An entry that writes one is drift                                                                                                                                                                                                                                                                               |
@@ -155,7 +156,9 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
   `JetBrains/Qwen3.8-3.6-27B-blend-GGUF` ships the dflash pair). Choose the
   highest precision the repo publishes (BF16 → F16 → Q8_0 → Q4_0) and stop where
   the target would leave the GPU: a drafter's precision is its acceptance rate,
-  so `Q8_0` is a last resort, not a default.
+  so `Q8_0` is a last resort, not a default. Keeping the key while the row does
+  not launch the drafter is the declared-artifact shape: add `speculation: false`
+  and the file stays provisioned and unprunable (d206).
 - **Each span shape has its macro.** `${SPEC_MTP}` / `${SPEC_DFLASH}` in
   `03-llama-swap-core.json` split the ceiling by how a drafter emits tokens: MTP
   emits one token at a time, so its ceiling is a span; dflash emits a whole BLOCK
@@ -163,7 +166,11 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
   eight tokens, because a longer block costs a full pass whether or not the
   confidence head fills it. Both run at seven (d285); the Qwen4 and DSpark spans
   are set from the vendor's own measurement of those heads instead
-  (`${SPEC_MTP2}` 2, `${SPEC_DSPARK}` 3, `${SPEC_DSPARK2}` 2).
+  (`${SPEC_MTP2}` 2, `${SPEC_DSPARK}` 3, `${SPEC_DSPARK2}` 2). The two DSpark
+  spans stay defined with no row carrying them while the Inkling rows launch
+  without their drafter (d206's Inkling amendment): the re-entry restores the
+  macro to `__argv`, so the span is not re-derived from the vendor table a second
+  time.
 - **The drafter is confidence-gated, not window-gated.** Both macros carry
   `--spec-draft-p-min 0.8`: the drafter keeps emitting tokens while its own
   next-token probability stays at or above `p-min` and stops as soon as it falls

@@ -140,6 +140,39 @@ not one: the vendor's depth table puts the mainline drafter at 3 and its older
 padded-vocab drafter at 2, so `${SPEC_DSPARK}` and `${SPEC_DSPARK2}` sit beside
 `${SPEC_MTP}`/`${SPEC_MTP2}` as the fleet's third and fourth spans.
 
+## Amendment: the Inkling rows leave speculation
+
+The fleet measured the Inkling-2-Mini drafter at 26.2 % to 35.2 % per-token
+acceptance on the serving host, and no ceiling the vendor depth table permits
+rescues that number. A round's accepted tokens are `1 + α + α² + α³` — about
+1.35 at α = 0.26 — against a verify pass plus the drafter's own block pass, so
+the tail of the block is nearly all rejected and the span, not the ceiling, is
+losing the trade. The three `Inkling-2-Mini` rows (`ISTA-DASLab`'s IQ3_S build and
+the two unsloth quants) stop launching the drafter.
+
+Drafted tokens are verified against the target, so acceptance moves speed only:
+the served output of these rows does not change, and nothing here depends on the
+drafter being at fault. A verify-path bug produces the same low number, which is
+why a re-entry reads the per-position accepted counts before it trusts the vendor
+table again.
+
+- **The switch is the row's, and it only switches off.** `speculation: false` in
+  the entry suppresses `--spec-type`, `--model-draft` and `--spec-draft-type-v`;
+  any other value stops generation, because a truthy value restates the default
+  and a typo must not be the reason a row nobody expected to draft keeps drafting.
+- **The drafter stays a declared artifact.** The rows keep `model-draft` and
+  `spec-type`, so `30-curate.mjs` still lists the 0.40 GB
+  `dspark-Inkling-2-Mini-Q8_0.gguf`, `40-provision-models.py` still fetches it and
+  `_serving_set.py` still keeps it from the pruner. The retry is deleting one key
+  and restoring the span macro in `__argv` — no re-download, and no second source
+  of truth for what the cache holds.
+- **The spans stay defined.** `${SPEC_DSPARK}` (3) and `${SPEC_DSPARK2}` (2) keep
+  the vendor's two drafter layouts, so the re-entry restores a macro instead of
+  re-deriving a depth. No committed row carries either while these rows are off.
+- **No fleet-wide acceptance floor.** One family's two numbers do not make a
+  threshold that binds the next drafter; d285's rule already sends span policy to
+  the measurement that produced it, and this stays that measurement's consequence.
+
 ## Alternatives rejected
 
 - **Keep `--spec-type` in the macro.** Two homes for one fact, a duplicated flag
@@ -153,6 +186,17 @@ padded-vocab drafter at 2, so `${SPEC_DSPARK}` and `${SPEC_DSPARK2}` sit beside
 - **Tune `--spec-draft-n-max` down to the observed span.** A ceiling set at the
   current workload's maximum truncates the rare confident run and saves nothing:
   the confidence rule stops the draft long before the cap.
+- **Cut the DSpark ceiling instead of the launch, when acceptance fell to
+  26–35 %.** Tried first and rejected: a DSpark block costs a full drafter pass
+  whether or not it fills, and at that acceptance the third and fourth draft are
+  rejected more often than they are cashed, so a smaller block still buys less
+  than not drafting. The switch also keeps the artifact declared, which a ceiling
+  edit does not.
+- **An `artifacts` list on the curated record, with the entry keying into it.**
+  A first-class vocabulary for "declared, never served" costs a curated-schema
+  change and edits in `30-curate.mjs`, `40-provision-models.py` and
+  `_serving_set.py` for an outcome one boolean already reaches; the curated list
+  would also be a second place to remember when the drafter returns.
 - **Drop the macro from sidecar-less rows as "dead flags".** That reading is what
   this record corrects: those rows self-speculate against the target model.
 - **Keep a `cache-type-k` knob with an `f16` default.** A default invites the
