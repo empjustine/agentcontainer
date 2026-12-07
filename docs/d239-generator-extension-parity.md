@@ -168,6 +168,11 @@ separate, later decision:
 
 - `pi-neuralwatt-provider` (a provider with no fleet row) reads `inputLimits` and
   emits `samplingParams`; the generator emits neither anywhere.
+- `pi-opencode-provider` (docs/d286) registers two provider ids the generator
+  has no row for at all — `opencode-zenf` and `opencode-gof` — so its lineup is
+  the vendor's keyed listing and not a fleet layer. A parity row would have to
+  invent a generator row first; the split is the point (the native six stay a
+  `baseUrl` override, docs/d235).
 - The extension family throws on an unreadable source (docs/d192); the generator
   writes an empty layer and logs.
 - Several extensions state compat or thinking facts the corresponding artifact

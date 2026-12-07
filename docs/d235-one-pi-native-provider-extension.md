@@ -108,3 +108,15 @@ Both are pi-native (pi ships their catalogs and dialects), both env pairs are
 pi's own provider env names, and the override-only rule above is unchanged: no
 model data, no watchdog, one `baseUrl`. The row table is now the pi-native set
 itself, and docs/d239 owns the parity rule the extension family follows.
+
+## Amendment: the filtered pair lives in its own folder
+
+The rule above — a provider added here must be pi-native, or the extension must
+grow the data it does not have — was taken up in one direction only: as a new
+decision, in a separate folder. `pi-opencode-provider` registers
+`opencode-zenf` and `opencode-gof`, new ids whose lineup is opencode's keyed
+inference listing (docs/d286). They are not rows here, and this extension still
+carries one `baseUrl` per pi-native provider and no model data: a filtered list
+under a builtin id would replace pi's catalog, which is the substitution this
+record exists to forbid. Readers deciding where an opencode catalog belongs
+start at d286; readers deciding how the native six are retargeted stay here.

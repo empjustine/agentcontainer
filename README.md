@@ -169,6 +169,12 @@ agentcontainer/
 │   ├── index.mjs / package.json         # → one registration per row, no models, fetch or watchdog; the folder IS the package
 │   ├── tests/                           # → pins the six key envs and the override shape
 │   ├── AGENTS.md / README.md            # → folder rules + install + the vendor MCP references
+│
+├── pi-opencode-provider/                # opencode's FILTERED lineups as two providers (d286): opencode-zenf + opencode-gof, the keyed inference listings chat rows only
+│   ├── index.mjs                        # → two conditional registrations (key env present) + refreshModels; no models list, nothing committed (d190)
+│   ├── sources.mjs / merge.mjs          # → the two listing reads + the origin override + the store · the ONE shaping step: surface → pi api, effort enum → thinking map, overrides → cost tiers
+│   ├── tests/                           # → the rules, network-free (injected fetch) — never today's keyed lineup
+│   ├── AGENTS.md / README.md            # → folder rules · install + the surface table and the deferrals (decision, embedding, multipliers)
 
 ├── pi-cline-pass-provider/              # ClinePass as a pi package (d040/d189): the published docs table as the lineup (models.dev only prices it) as ONE source pair + ONE loadable extension
 │   ├── sources.mjs                      #   → the two published sources: the docs table (which ids) + models.dev (what they cost), both throw-on-failure, the cline-pass/ billing-prefix guard
