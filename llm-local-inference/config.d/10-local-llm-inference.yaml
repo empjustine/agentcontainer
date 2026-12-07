@@ -291,7 +291,7 @@
         }
       }
     },
-    "unsloth/Muse-Glimmer-30B-GGUF:UD-Q8_K_XL": {
+    "unsloth/Muse-Glimmer-30B-GGUF": {
       "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${museglimmer} ${SPEC_MTP} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Muse-Glimmer-30B-GGUF/snapshots/faa5b025c584459c13febfa5c59883516710ae39/mmproj-kquant.gguf",
       "capabilities": {
         "in": [
@@ -304,7 +304,7 @@
         "context": 65536
       },
       "metadata": {
-        "id": "unsloth/Muse-Glimmer-30B-GGUF:UD-Q8_K_XL",
+        "id": "unsloth/Muse-Glimmer-30B-GGUF",
         "reasoning": true,
         "input": [
           "text",
