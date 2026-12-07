@@ -85,6 +85,7 @@
 		"pi-inferx-provider/index.mjs",
 		"pi-neuralwatt-provider/index.mjs",
 		"pi-coding-agent-provider/index.mjs",
+		"pi-opencode-provider/index.mjs",
 		"pi-tlalocayotl-provider/index.mjs",
 		"pi-notify-on-settle/index.mjs",
 		"*/lib/*.mjs",
