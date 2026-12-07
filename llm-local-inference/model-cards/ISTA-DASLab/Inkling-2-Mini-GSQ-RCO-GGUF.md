@@ -48,9 +48,9 @@ The token embedding is kept at BF16 in every build: llama.cpp holds it in system
 
 > **Method summary.** GSQ provides accurate low-bit scalar quantization of each tensor at a given quantization type; RCO assigns the per-tensor quantization types under a size budget. Together they yield a non-uniform GGUF at the requested size.
 
-| Method | Description |
-|---|---|
-| **GSQ** (Gumbel-Softmax Quantization, [paper](https://arxiv.org/abs/2604.18556), [code](https://github.com/IST-DASLab/GSQ)) | Post-training scalar quantization that jointly learns the per-coordinate grid assignments and the per-group scales via a Gumbel-Softmax relaxation. GSQ closes most of the gap between scalar and vector quantization at 2 to 3 bits while remaining deployable in standard scalar formats such as GGUF. |
+| Method                                                                                                                              | Description                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **GSQ** (Gumbel-Softmax Quantization, [paper](https://arxiv.org/abs/2604.18556), [code](https://github.com/IST-DASLab/GSQ))         | Post-training scalar quantization that jointly learns the per-coordinate grid assignments and the per-group scales via a Gumbel-Softmax relaxation. GSQ closes most of the gap between scalar and vector quantization at 2 to 3 bits while remaining deployable in standard scalar formats such as GGUF.                             |
 | **RCO** (Riemannian Constrained Optimization, [paper](https://arxiv.org/abs/2605.00649), [code](https://github.com/IST-DASLab/RCO)) | Assigns one of K quantization types to each of N tensors under a total size budget. The budget constraint is reformulated as a smooth Riemannian manifold in logit space, which permits gradient-based optimization directly on the task loss while enforcing the budget exactly, without constraint-specific hyperparameter tuning. |
 
 Both methods were developed at the [Deep Algorithms and Systems Lab (DASLab)](https://github.com/IST-DASLab), Institute of Science and Technology Austria.
@@ -63,12 +63,12 @@ Each build is a single GGUF named after its quantization identifier: `Inkling-2-
 
 The **token embedding**, `token_embd.weight` (0.46B parameters, 0.93 GB), is BF16 in every build. It is a lookup, not a matmul weight, so it is held at a fixed type and excluded from the search, and llama.cpp keeps it in system memory instead of VRAM.
 
-| Build | bpw | On GPU | Embedding | Total | Notes |
-|---|---|---|---|---|---|
-| `IQ2_S` | 2.75 | 8.05 GB | 0.93 GB | 8.98 GB | Smallest |
-| `Q2_K_XL` | 3.00 | 8.86 GB | 0.93 GB | 9.79 GB | |
-| `IQ3_XXS` | 3.25 | 9.68 GB | 0.93 GB | 10.61 GB | |
-| `IQ3_S` | 3.50 | 10.50 GB | 0.93 GB | 11.43 GB | Recommended; closest to the base model |
+| Build     | bpw  | On GPU   | Embedding | Total    | Notes                                  |
+| --------- | ---- | -------- | --------- | -------- | -------------------------------------- |
+| `IQ2_S`   | 2.75 | 8.05 GB  | 0.93 GB   | 8.98 GB  | Smallest                               |
+| `Q2_K_XL` | 3.00 | 8.86 GB  | 0.93 GB   | 9.79 GB  |                                        |
+| `IQ3_XXS` | 3.25 | 9.68 GB  | 0.93 GB   | 10.61 GB |                                        |
+| `IQ3_S`   | 3.50 | 10.50 GB | 0.93 GB   | 11.43 GB | Recommended; closest to the base model |
 
 The Embedding column is the same tensor in every row. The vision projector, `mmproj-Inkling-2-Mini-BF16.gguf` (0.64 GB), and the DSpark draft for speculative decoding, `dspark-Inkling-2-Mini-Q8_0.gguf` (0.40 GB) or `dspark-Inkling-2-Mini-BF16.gguf` (0.75 GB), also serve all builds. GB is 10<sup>9</sup> bytes.
 
@@ -93,13 +93,13 @@ All models are evaluated against the base model **thinkingmachines/Inkling-2-Min
 
 All numbers in this card were measured at **reasoning effort `xhigh`**.
 
-| Variant | bpw | AIME25↑ | GPQA-D↑ | LCB v6↑ | Task avg↑ | Recovery |
-|---|---|---|---|---|---|---|
-| Base (NVFP4 / MXFP8) | n/a | 99.33 | 86.87 | 79.62 | 88.61 | 100.0% |
-| **GSQ-RCO IQ2_S** | 2.75 | 92.33 | 84.34 | 73.90 | 83.52 | 94.3% |
-| **GSQ-RCO Q2_K_XL** | 3.00 | 97.00 | **86.53** | 76.95 | 86.83 | 98.0% |
-| **GSQ-RCO IQ3_XXS** | 3.25 | 96.00 | 85.86 | 77.90 | 86.59 | 97.7% |
-| **GSQ-RCO IQ3_S** | 3.50 | **98.33** | 86.20 | **79.05** | **87.86** | **99.2%** |
+| Variant              | bpw  | AIME25↑   | GPQA-D↑   | LCB v6↑   | Task avg↑ | Recovery  |
+| -------------------- | ---- | --------- | --------- | --------- | --------- | --------- |
+| Base (NVFP4 / MXFP8) | n/a  | 99.33     | 86.87     | 79.62     | 88.61     | 100.0%    |
+| **GSQ-RCO IQ2_S**    | 2.75 | 92.33     | 84.34     | 73.90     | 83.52     | 94.3%     |
+| **GSQ-RCO Q2_K_XL**  | 3.00 | 97.00     | **86.53** | 76.95     | 86.83     | 98.0%     |
+| **GSQ-RCO IQ3_XXS**  | 3.25 | 96.00     | 85.86     | 77.90     | 86.59     | 97.7%     |
+| **GSQ-RCO IQ3_S**    | 3.50 | **98.33** | 86.20     | **79.05** | **87.86** | **99.2%** |
 
 IQ3_S (3.50 bpw) keeps **99.2%** of the base model's task average: it is 1.00 point below the base model on AIME25 (98.33), 0.67 on GPQA-Diamond (86.20) and 0.57 on LiveCodeBench v6 (79.05). Q2_K_XL (3.00 bpw) keeps 98.0% and IQ3_XXS (3.25 bpw) 97.7%; the two are within 1.0 point of each other on every benchmark. The smallest build, IQ2_S (2.75 bpw), retains 94.3% overall.
 
@@ -123,6 +123,7 @@ hf download ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF \
 llama-cli -m Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf \
   -p "Explain mixed-precision quantization." -ngl 99
 ```
+
 To try another build, download only its file (`--include "*IQ2_S.gguf"`).
 
 The token embedding stays in system memory with any `-ngl` setting, so it needs no VRAM. See [Why the token embedding is BF16](#why-the-token-embedding-is-bf16).
@@ -138,6 +139,7 @@ hf download ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF \
 llama-server -m Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf \
   --mmproj mmproj-Inkling-2-Mini-BF16.gguf -ngl 99
 ```
+
 With `llama-mtmd-cli`, also pass `--jinja` so that the chat template embedded in the GGUF is used.
 
 ### Speculative decoding
@@ -151,6 +153,7 @@ hf download ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF \
 llama-server -m Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf \
   -md dspark-Inkling-2-Mini-Q8_0.gguf -ngl 99 -ngld 99
 ```
+
 The draft is optional, and its type is detected from the file. In a short test with the IQ3_S build (two prompts), the Q8_0 and the BF16 draft had the same acceptance rate (65% and 36% of the drafted tokens).
 
 ### Chat template and reasoning effort
@@ -161,6 +164,7 @@ The GGUFs embed the base model's chat template. Reasoning effort accepts `none`,
 llama-server -m Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf -ngl 99 \
   --reasoning-effort xhigh
 ```
+
 Effort `xhigh` is the setting all results in this card were measured with. Per request, set `"reasoning_effort": "xhigh"` in the chat completion body. According to the base model's card, the lowest setting does not fully disable reasoning.
 
 ---
@@ -173,12 +177,12 @@ Effort `xhigh` is the setting all results in this card were measured with. Per r
 
 The dense tensors (attention, output head) and the routed-expert matrices draw on separate quantization ladders, because the routed experts sit at a much lower bit-width than the dense path at any given budget: the dense tensors choose among IQ4_XS, Q4_K, Q5_K, Q6_K and Q8_0, the `ffn_gate_up_exps` matrices among types from IQ1_S to IQ3_S, and the `ffn_down_exps` matrices between Q2_0 and IQ4_NL, the only low-bit types that fit their rows of 1152 weights. The search covers 169 tensors: 48 routed-expert matrices, 120 attention matrices and the output head. The search's teacher is the released checkpoint itself, and its calibration data was generated by the model.
 
-| Build | `ffn_gate_up_exps` (24) | `ffn_down_exps` (24) | attention, `output.weight` (121) |
-|---|---|---|---|
-| `IQ2_S` | 7 IQ1_S, 3 IQ1_M, 5 IQ2_XXS, 6 IQ2_XS, 3 IQ2_S | 15 Q2_0, 9 IQ4_NL | 59 IQ4_XS, 27 Q4_K, 21 Q5_K, 11 Q6_K, 3 Q8_0 |
-| `Q2_K_XL` | 5 IQ1_S, 2 IQ1_M, 5 IQ2_XXS, 3 IQ2_XS, 8 IQ2_S, 1 IQ3_XXS | 11 Q2_0, 13 IQ4_NL | 45 IQ4_XS, 34 Q4_K, 22 Q5_K, 13 Q6_K, 7 Q8_0 |
-| `IQ3_XXS` | 3 IQ1_S, 6 IQ2_XXS, 6 IQ2_XS, 6 IQ2_S, 2 IQ3_XXS, 1 IQ3_S | 6 Q2_0, 18 IQ4_NL | 37 IQ4_XS, 21 Q4_K, 29 Q5_K, 29 Q6_K, 5 Q8_0 |
-| `IQ3_S` | 3 IQ1_S, 6 IQ2_XXS, 2 IQ2_XS, 3 IQ2_S, 6 IQ3_XXS, 4 IQ3_S | 3 Q2_0, 21 IQ4_NL | 10 IQ4_XS, 22 Q4_K, 29 Q5_K, 49 Q6_K, 11 Q8_0 |
+| Build     | `ffn_gate_up_exps` (24)                                   | `ffn_down_exps` (24) | attention, `output.weight` (121)              |
+| --------- | --------------------------------------------------------- | -------------------- | --------------------------------------------- |
+| `IQ2_S`   | 7 IQ1_S, 3 IQ1_M, 5 IQ2_XXS, 6 IQ2_XS, 3 IQ2_S            | 15 Q2_0, 9 IQ4_NL    | 59 IQ4_XS, 27 Q4_K, 21 Q5_K, 11 Q6_K, 3 Q8_0  |
+| `Q2_K_XL` | 5 IQ1_S, 2 IQ1_M, 5 IQ2_XXS, 3 IQ2_XS, 8 IQ2_S, 1 IQ3_XXS | 11 Q2_0, 13 IQ4_NL   | 45 IQ4_XS, 34 Q4_K, 22 Q5_K, 13 Q6_K, 7 Q8_0  |
+| `IQ3_XXS` | 3 IQ1_S, 6 IQ2_XXS, 6 IQ2_XS, 6 IQ2_S, 2 IQ3_XXS, 1 IQ3_S | 6 Q2_0, 18 IQ4_NL    | 37 IQ4_XS, 21 Q4_K, 29 Q5_K, 29 Q6_K, 5 Q8_0  |
+| `IQ3_S`   | 3 IQ1_S, 6 IQ2_XXS, 2 IQ2_XS, 3 IQ2_S, 6 IQ3_XXS, 4 IQ3_S | 3 Q2_0, 21 IQ4_NL    | 10 IQ4_XS, 22 Q4_K, 29 Q5_K, 49 Q6_K, 11 Q8_0 |
 
 Reference implementations: **GSQ** at [IST-DASLab/GSQ](https://github.com/IST-DASLab/GSQ) and **RCO** at [IST-DASLab/RCO](https://github.com/IST-DASLab/RCO).
 
@@ -186,8 +190,8 @@ Reference implementations: **GSQ** at [IST-DASLab/GSQ](https://github.com/IST-DA
 
 Each released build ships the file needed to audit how it was built:
 
-| File | Contents |
-|---|---|
+| File                                                               | Contents                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `tensor-allocation/Inkling-2-Mini-GSQ-RCO-<ID>.rco-allocation.txt` | The quantization type assigned to every tensor of that build (704 tensors), with a quant-type histogram and the target bit-width. This is the RCO search result, so the allocation can be inspected without opening the model. |
 
 ---
