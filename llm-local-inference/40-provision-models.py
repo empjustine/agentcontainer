@@ -36,7 +36,7 @@ the oids come from the repo manifests rather than a sum of file sizes.
 After the download pass the same run records lib/gguf-facts.json from the
 provisioned bytes — every served file's architecture, header context_length and
 parameter count (summed over a split model's weight shards, so a trailing table a
-repo publishes as its Engram GGUF is served without being counted), pruned to the
+repo publishes as its Engram or n-gram GGUF is served without being counted), pruned to the
 served set and normalized (sorted keys, ints, no timestamp) so a rerun rewrites
 the same bytes and the diff shows only facts that MOVED (docs/d197). The count is
 the measurement behind the size estimate (docs/d276): it is read here because
@@ -55,6 +55,7 @@ import json
 # reserved for machine-consumed output.
 import os
 import pathlib as _pl
+import re
 import sys
 from pathlib import Path
 
@@ -81,6 +82,11 @@ FACTS = HERE / "lib" / "gguf-facts.json"
 MARGIN = 2 * 2**30
 REVISION = "main"
 GIB = 2**30
+# A lookup table published as its own file, the two spellings the catalog
+# carries: `<model>-Engram-<TAG>.gguf` (the DeepSeek Coder's shard 6) and
+# `ngram/<model>-ngram-<TAG>.gguf` (the Qwen4 GSQ-RCO uploads). The same
+# vocabulary as lib/curation.mjs's TABLE_RE, which decides WHICH build serves.
+TABLE_RE = re.compile(r"(?:engram|n-?gram)[-_](.+)\.gguf$", re.IGNORECASE)
 
 
 def repo_manifest(repo):
@@ -181,15 +187,19 @@ def weight_shards(repo, filename):
     """The files holding this model's WEIGHTS, in serving order.
 
     One trailing shard is sometimes published under another name: the DeepSeek
-    Coder uploads shard 6 of 6 as `<model>-Engram-IQ4_NL.gguf`, and that file's
-    own header says so. lib/curation.mjs's entryShards applies the same fallback
-    to the serving argv — this is its second home because it is a second
-    language, like SHARD_RE's three — and the committed manifest is what proves
-    it, so a trailing shard that simply vanished is still reported.
+    Coder uploads shard 6 of 6 as `<model>-Engram-IQ4_NL.gguf`, and the Qwen4
+    GSQ-RCO uploads ship shard 2 of every quant as
+    `ngram/<model>-ngram-<TAG>.gguf`, sometimes in two builds. lib/curation.mjs's
+    entryShards applies the same fallback to the serving argv — this is its
+    second home because it is a second language, like SHARD_RE's three — and the
+    committed manifest is what proves it, so a trailing shard that simply
+    vanished is still reported.
 
-    The substitute never enters the group: an Engram is a lookup table read from
-    storage, not a resident weight, and the `params` this artifact carries sizes
-    VRAM and RAM (docs/d276). Its rows cost disk, not the card.
+    The substitute never enters the group: a lookup table is read from storage,
+    not a resident weight, and the `params` this artifact carries sizes VRAM and
+    RAM (docs/d276). Its rows cost disk, not the card. WHICH build serves is
+    entryShards' decision, so this reports every published table instead of
+    duplicating that precedence.
     """
     declared = gguf_header.shard_group(filename)
     if len(declared) < 2:
@@ -198,18 +208,18 @@ def weight_shards(repo, filename):
     absent = [path for path in declared if path not in shipped]
     if not absent:
         return declared
-    engrams = [
+    tables = [
         path
         for path in shipped
-        if path.endswith(".gguf") and "engram" in os.path.basename(path).lower()
+        if path.endswith(".gguf") and TABLE_RE.search(os.path.basename(path))
     ]
-    if absent != [declared[-1]] or len(engrams) != 1:
+    if absent != [declared[-1]] or not tables:
         return declared
     log.info(
-        "trailing shard is published as the repo's Engram table — served, not counted",
+        "trailing shard is published as the repo's lookup table — served, not counted",
         repo=repo,
         missing=absent[0],
-        engram=engrams[0],
+        tables=tables,
     )
     return declared[:-1]
 

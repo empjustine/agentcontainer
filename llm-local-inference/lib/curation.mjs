@@ -190,12 +190,50 @@ export function indexImageTokens(entries) {
 }
 
 /**
+ * Precision order for a repo's published lookup table, the same chain
+ * MMPROJ_QUANT_PRIORITY encodes for projectors: the table is read one row per
+ * token either way, so the fleet takes the highest precision it can mmap
+ * (docs/d276) and a tag the list does not name sorts last.
+ */
+export const TABLE_QUANT_PRIORITY = ["bf16", "f16", "f32", "q8_0"];
+
+/**
+ * A lookup table published as its own file: `<model>-Engram-<TAG>.gguf`
+ * (the DeepSeek Coder's shard 6) or `ngram/<model>-ngram-<TAG>.gguf` (the
+ * Qwen4 GSQ-RCO uploads). The TAG is what TABLE_QUANT_PRIORITY ranks.
+ */
+const TABLE_RE = /(?:engram|n-?gram)[-_](.+)\.gguf$/i;
+
+/**
+ * The quant tag of a published lookup table, lowercase, or `""` when the path
+ * is not one.
+ * @param {string} path repo-relative file path
+ * @returns {string} e.g. `bf16` for `ngram/Qwen4-ngram-BF16.gguf`
+ */
+function publishedTableTag(path) {
+	return ((path.split("/").pop() ?? "").match(TABLE_RE)?.[1] ?? "").toLowerCase();
+}
+
+/**
+ * Lower ranks are served first. A tag the priority list does not name sorts
+ * after every named one and is still served when it is the only table.
+ * @param {string} tag a `publishedTableTag` result
+ * @returns {number} rank
+ */
+function tableRank(tag) {
+	const named = TABLE_QUANT_PRIORITY.indexOf(tag);
+	return named === -1 ? TABLE_QUANT_PRIORITY.length : named;
+}
+
+/**
  * The shard paths an entry actually serves. Some upstreams upload the final
- * shard under another name (the DeepSeek Coder's Engram table is shard 6); the
- * committed manifest is still the authority, so ONE missing trailing shard
- * falls back to that repo's single Engram GGUF. The emitted --shard is already
- * a comma list of these paths (docs/d210), so no per-entry alias encoding or
- * cache symlink is involved (docs/d197).
+ * shard under another name (the DeepSeek Coder's Engram table is shard 6, the
+ * Qwen4 GSQ-RCO cards' n-gram table is shard 2 of every quant); the committed
+ * manifest is still the authority, so ONE missing trailing shard falls back to
+ * that repo's lookup table — highest precision first, because an upload may
+ * publish the table in more than one build and only one can be the shard. The
+ * emitted --shard is already a comma list of these paths (docs/d210), so no
+ * per-entry alias encoding or cache symlink is involved (docs/d197).
  * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
  * @param {ManifestCache} manifests
  *   the run's manifest cache
@@ -217,28 +255,31 @@ export function entryShards(m, manifests, libDir) {
 	const last = declared.at(-1);
 	if (missing.length !== 1 || missing[0] !== last || last === undefined) {
 		throw new Error(
-			`model ${m["hf-repo"]} is missing shards ${missing.join()} from its committed hf-manifest — the Engram fallback replaces one trailing shard only`,
+			`model ${m["hf-repo"]} is missing shards ${missing.join()} from its committed hf-manifest — the lookup-table fallback replaces one trailing shard only`,
 		);
 	}
-	const engrams = shipped.filter((path) => {
-		const base = path.split("/").pop() ?? "";
-		return base.toLowerCase().includes("engram") && base.endsWith(".gguf");
-	});
-	const engram = engrams.at(0);
-	if (engrams.length !== 1 || engram === undefined) {
+	const tables = shipped
+		.filter((path) => publishedTableTag(path) !== "")
+		.sort(
+			(a, b) =>
+				tableRank(publishedTableTag(a)) - tableRank(publishedTableTag(b)) ||
+				a.localeCompare(b),
+		);
+	const table = tables.at(0);
+	if (table === undefined) {
 		throw new Error(
-			`model ${m["hf-repo"]} needs exactly one Engram GGUF in its hf-manifest to replace missing shard ${last} (found ${engrams.length})`,
+			`model ${m["hf-repo"]} needs an Engram or n-gram GGUF in its hf-manifest to replace missing shard ${last}`,
 		);
 	}
-	return [...declared.slice(0, -1), engram];
+	return [...declared.slice(0, -1), table];
 }
 
 /**
  * Validate an entry against its committed manifest, then fill what the
  * manifest proves. A declared file the manifest does not carry is a HARD
  * ERROR — except for one trailing shard that entryShards resolves from the
- * repo's Engram GGUF: the manifest is committed truth, so any other miss is a
- * typo or a stale entry, never a host state (docs/d197).
+ * repo's published lookup table: the manifest is committed truth, so any other
+ * miss is a typo or a stale entry, never a host state (docs/d197).
  * @param {Record<string, any>} m one manifest entry (with DEFAULTS applied)
  * @param {ManifestCache} manifests
  *   the run's manifest cache (main owns it)
@@ -254,10 +295,10 @@ export function resolveEntryFiles(m, manifests, libDir, imageTokens) {
 	const declared = entryShards(m, manifests, libDir);
 	const expected = allShards(m.model);
 	if (declared.at(-1) !== expected.at(-1)) {
-		logWarn("missing trailing shard replaced by the repo's Engram GGUF", {
+		logWarn("missing trailing shard replaced by the repo's lookup table", {
 			repo,
 			missing: expected.at(-1),
-			engram: declared.at(-1),
+			table: declared.at(-1),
 		});
 	}
 	if (m.mmproj) {

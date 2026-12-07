@@ -78,6 +78,21 @@ otherwise have to reconstruct from a diff:
   `chat_template_kwargs {"reasoning_effort": 50}`), the family the new
   DeepSeek Coder row names alongside `${SPEC_MTP}`.
 
+## Amendment: the table may be published in two builds
+
+The Qwen4 GSQ-RCO uploads publish their lookup table twice —
+`ngram/<model>-ngram-BF16.gguf` (40.96 GB) and `ngram/<model>-ngram-Q8_0.gguf`
+(21.76 GB), shard 2 of every quant — so "the committed manifest's single Engram
+GGUF" stopped describing the shape. Both homes of the resolution
+(`entryShards` in `lib/curation.mjs`, and `weight_shards` in
+`40-provision-models.py`, which needs only the group) read one vocabulary,
+`engram | ngram | n-gram`, and the ambiguous case is decided instead of
+refused: `TABLE_QUANT_PRIORITY` — the chain `MMPROJ_QUANT_PRIORITY` already sets
+for projectors — names the build that serves, and a tag it does not name sorts
+last but still serves when it is alone. The table is read one row per token at
+either precision, so the higher one is strictly the better shard: nothing buys
+speed with the 19 GB this record's precedent would have kept.
+
 ## Verification
 
 `node --test llm-local-inference/tests/*.test.mjs` — 32 passing, including the
