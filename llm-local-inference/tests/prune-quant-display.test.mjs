@@ -90,11 +90,12 @@ function row(repo, quant, model, extra = {}) {
  * Generate the local-inference layer in a throwaway copy of the unit and return
  * the emitted model ids. With no `fixtures`, the unit's own committed table and
  * manifests are the input.
- * @param {{table?: {models: Record<string, string>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean}} [fixtures]
- * @returns {Promise<any>} the emitted layer, or the failing run when hubMissing is set
+ * @param {{table?: {models: Record<string, string>[]}, manifests?: Record<string, {path: string, size: number}[]>, hubMissing?: boolean, allowFailure?: boolean}} [fixtures]
+ * @returns {Promise<any>} the emitted layer, or the failing run when `hubMissing`
+ *   or `allowFailure` is set (the second for a rule whose verdict IS a stop)
  */
 async function generate(fixtures = {}) {
-	const { table, manifests, hubMissing = false } = fixtures;
+	const { table, manifests, hubMissing = false, allowFailure = false } = fixtures;
 	const dir = mkdtempSync(join(tmpdir(), "quant-display-"));
 	try {
 		for (const name of [
@@ -162,7 +163,9 @@ async function generate(fixtures = {}) {
 				output: String(/** @type {{message?: string}} */ (error)?.message ?? error),
 			};
 		}
-		if (hubMissing) {
+		// A case that expects generation to STOP reads its own status; every other
+		// case must render (docs/d215's fail-closed rules are the two callers here).
+		if (hubMissing || allowFailure) {
 			return { status: run.status, output: run.output, dir };
 		}
 		assert.equal(run.status, 0, run.output);
@@ -318,6 +321,11 @@ const FIXTURE_MANIFESTS = {
 		"spec-sharded-Q8_0-00001-of-00002.gguf": 13.5,
 		"spec-sharded-Q8_0-00002-of-00002.gguf": 13.5,
 	}),
+	// declared drafter, launch switched off (docs/d206's Inkling amendment)
+	"spec/retired-drafter-repo": files({
+		"dspark-spec-retired.gguf": 0.4,
+		"spec-retired-Q4_K_M.gguf": 13.5,
+	}),
 };
 
 /** @type {{models: Record<string, string>[]}} */
@@ -383,6 +391,13 @@ const FIXTURE_TABLE = {
 		row("spec/dflash-repo", "Q4_K_M", "spec-dflash-Q4_K_M.gguf", {
 			"model-draft": "dflash-spec-dflash.gguf",
 			"spec-type": "draft-dflash",
+			__argv: SPEC_DRAFT_ARGV,
+		}),
+		// Declared drafter, launch switched off (docs/d206's Inkling amendment).
+		row("spec/retired-drafter-repo", "Q4_K_M", "spec-retired-Q4_K_M.gguf", {
+			"model-draft": "dspark-spec-retired.gguf",
+			"spec-type": "draft-dspark",
+			speculation: false,
 			__argv: SPEC_DRAFT_ARGV,
 		}),
 		row("spec/sharded-repo", "Q8_0", "spec-sharded-Q8_0-00001-of-00002.gguf"),
@@ -514,6 +529,51 @@ test("spec: a dflash sidecar carries its own type, never the MTP one", () => {
 	assert.deepEqual(flagValues(cmd, "--spec-type"), ["draft-dflash"]);
 });
 
+test("spec: a row may declare its drafter and keep it out of the launch", () => {
+	// docs/d206's Inkling amendment: the sidecar stays a declared artifact — the
+	// row keeps `model-draft`/`spec-type`, so curation, provisioning and pruning
+	// still hold the file — and `speculation: false` is what keeps every spec flag
+	// off the cmd.
+	const cmd = fixtureLayer["spec/retired-drafter-repo:Q4_K_M"]?.cmd ?? "";
+	assert.ok(cmd.length > 0, "the switched-off row is still served");
+	assert.deepEqual(flagValues(cmd, "--spec-type"), []);
+	assert.deepEqual(flagValues(cmd, "--model-draft"), []);
+	assert.deepEqual(flagValues(cmd, "--spec-draft-type-v"), []);
+});
+
+test("spec: the off switch takes only false", async () => {
+	// `true` restates the default and hides which rows differ; a typo'd value must
+	// not be the reason a row nobody expected to draft keeps drafting.
+	for (const speculation of [true, "false"]) {
+		const table = {
+			models: [
+				row("spec/typo-repo", "Q4_K_M", "spec-typo-Q4_K_M.gguf", {
+					"model-draft": "dspark-spec-typo.gguf",
+					"spec-type": "draft-dspark",
+					speculation,
+				}),
+			],
+		};
+		const manifests = {
+			"spec/typo-repo": files({
+				"dspark-spec-typo.gguf": 0.4,
+				"spec-typo-Q4_K_M.gguf": 13.5,
+			}),
+		};
+		const { status, output, dir } = await generate({
+			table,
+			manifests,
+			allowFailure: true,
+		});
+		try {
+			assert.equal(status, 1, output);
+			assert.match(output, /switches speculation OFF and takes only false/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+});
+
 test("model: every extra shard is named on the command line", () => {
 	// The server can stitch shards from anywhere, so generation — which already
 	// validates the file set against the manifest and the cache — is the one
@@ -605,7 +665,10 @@ test("spec: each variant's span policy lives in its own macro", () => {
 	// amendment).
 	assert.equal(core.macros.SPEC_MTP2, "--spec-draft-n-max 2 --spec-draft-p-min 0.8");
 	// Two DSpark spans, one per drafter layout: the mainline conversion keeps a
-	// three-token block, the padded-vocab upload the vendor measured at two.
+	// three-token block, the padded-vocab upload the vendor measured at two. No
+	// committed row carries them while the Inkling rows launch without their
+	// drafter (docs/d206's amendment), and they stay DEFINED so the re-entry is a
+	// key on a row rather than a macro to re-derive.
 	assert.equal(core.macros.SPEC_DSPARK, "--spec-draft-n-max 3 --n-gpu-layers-draft 99");
 	assert.equal(core.macros.SPEC_DSPARK2, "--spec-draft-n-max 2 --n-gpu-layers-draft 99");
 	// The macro is the artifact's fact (asserted above); which row carries it is
@@ -807,7 +870,7 @@ test("the committed catalog wires the drafters it ships and nothing more", () =>
 	}
 });
 
-test("the committed catalog places the per-layer table and both DSpark layouts", () => {
+test("the committed catalog places the per-layer table and keeps the switched-off drafter declared", () => {
 	/** @param {string} needle @returns {string[]} */
 	const cmds = (needle) =>
 		Object.entries(committedLayer)
@@ -828,19 +891,25 @@ test("the committed catalog places the per-layer table and both DSpark layouts",
 		assert.deepEqual(flagValues(model.cmd, "-ot"), [], id);
 	}
 
-	// Both Inkling repos ship a DSpark sidecar; each row names the type once, and
-	// the drafter's layout decides which span macro the row carries.
-	for (const cmd of cmds("ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF")) {
-		assert.match(cmd, /\$\{SPEC_DSPARK\}/);
-	}
-	for (const cmd of cmds("unsloth/Inkling-2-Mini-GGUF:")) {
-		assert.match(cmd, /\$\{SPEC_DSPARK2\}/);
-	}
+	// Both Inkling repos ship a DSpark sidecar and NO row launches it: the fleet
+	// measured 26-35 % acceptance, so the drafter is a declared artifact only
+	// (docs/d206's amendment). The curated record keeps the file, because that is
+	// what still provisions it and keeps a prune from erasing the retry.
 	for (const cmd of cmds("Inkling")) {
-		assert.deepEqual(flagValues(cmd, "--spec-type"), ["draft-dspark"]);
-		assert.deepEqual(
-			flagValues(cmd, "--model-draft").map((p) => p.split("/").pop()),
-			["dspark-Inkling-2-Mini-Q8_0.gguf"],
+		assert.deepEqual(flagValues(cmd, "--spec-type"), []);
+		assert.deepEqual(flagValues(cmd, "--model-draft"), []);
+		assert.ok(!/\$\{SPEC_DSPARK/.test(cmd), cmd);
+	}
+	for (const name of [
+		"ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF.json",
+		"unsloth--Inkling-2-Mini-GGUF.json",
+	]) {
+		const curated = JSON.parse(
+			readFileSync(join(unitRoot, "lib", "curated", name), "utf-8"),
+		);
+		assert.ok(
+			curated.files.includes("dspark-Inkling-2-Mini-Q8_0.gguf"),
+			`${name} must keep the declared drafter provisioned`,
 		);
 	}
 });

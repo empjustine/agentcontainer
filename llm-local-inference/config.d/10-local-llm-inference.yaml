@@ -124,7 +124,7 @@
       }
     },
     "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK} --cache-type-v f16 --ctx-size 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/mmproj-Inkling-2-Mini-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/dspark-Inkling-2-Mini-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--ISTA-DASLab--Inkling-2-Mini-GSQ-RCO-GGUF/snapshots/f0da1097633dd7c2f5733e4077cff861be122245/mmproj-Inkling-2-Mini-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -210,7 +210,7 @@
       }
     },
     "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK2} --cache-type-v f16 --ctx-size 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q4_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",
@@ -251,7 +251,7 @@
       }
     },
     "unsloth/Inkling-2-Mini-GGUF:UD-Q8_K_XL": {
-      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} ${SPEC_DSPARK2} --cache-type-v f16 --ctx-size 65536 --spec-type draft-dspark --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf --model-draft /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/dspark-Inkling-2-Mini-Q8_0.gguf",
+      "cmd": "${LLAMA_SERVER} --image-min-tokens 1024 --image-max-tokens 1024 ${inkling} --cache-type-v f16 --ctx-size 65536 --parallel 1 --model /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q8_K_XL.gguf --mmproj /home/ubuntu/.cache/huggingface/hub/models--unsloth--Inkling-2-Mini-GGUF/snapshots/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf",
       "capabilities": {
         "in": [
           "text",

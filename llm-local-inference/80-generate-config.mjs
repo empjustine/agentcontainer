@@ -342,9 +342,11 @@ function readCurated(curatedDir) {
 }
 
 /**
- * The repo-relative files one entry serves — the same derivation 30-curate.mjs
- * writes into the curated record, read here for the served-versus-provisioned
- * equality check.
+ * The repo-relative files one entry needs PROVISIONED — the same derivation
+ * 30-curate.mjs writes into the curated record, read here for the
+ * served-versus-provisioned equality check. A drafter the row declares but does
+ * not launch (`speculation: false`, docs/d206) belongs to the set: it stays a
+ * declared artifact of the model, so a retry needs no download.
  * @param {Record<string, any>} m one entry (with DEFAULTS applied and its
  *   projector resolved by resolveEntryFiles)
  * @param {ManifestCache} manifests
@@ -512,7 +514,21 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		// the type with no sidecar at all — llama.cpp then drafts against a
 		// second context of the TARGET model. Emitted explicitly either way:
 		// auto-inference only happened on the retired --hf-repo path.
-		const speculates = baked.draftPath !== null || m["spec-type"];
+		// Speculation can be switched OFF per row while its drafter stays a declared
+		// artifact of the model (docs/d206's Inkling amendment). The key is the off
+		// switch only: a truthy value restates the default, and a typo ("false") must
+		// not be the reason a row nobody expected to draft keeps drafting.
+		if (m.speculation !== undefined && m.speculation !== false) {
+			throw new Error(
+				`model ${m["hf-repo"]} carries speculation: ${JSON.stringify(m.speculation)} — the key switches speculation OFF and takes only false`,
+			);
+		}
+		// A row with `speculation: false` keeps `model-draft`/`spec-type` as the
+		// artifact declaration, so the drafter is still provisioned, cached and
+		// unprunable, and a launch naming it would spend its pass, its VRAM and its
+		// draft KV on a block the target rejects most of.
+		const launchesSpeculation = m.speculation !== false;
+		const speculates = launchesSpeculation && (baked.draftPath !== null || m["spec-type"]);
 		if (speculates) {
 			cmd += ` --spec-type ${m["spec-type"] || DEFAULT_SPEC_TYPE}`;
 			// The drafter's cache follows the entry's value quant (docs/d206): one
@@ -539,7 +555,7 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		if (vision) {
 			cmd += ` --mmproj ${baked.mmprojPath}`;
 		}
-		if (baked.draftPath) {
+		if (baked.draftPath && launchesSpeculation) {
 			cmd += ` --model-draft ${baked.draftPath}`;
 		}
 
