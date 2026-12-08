@@ -88,8 +88,8 @@ Its reasoning handling, read at the pinned source:
   through, every other pi level an explicit `null` — and its header states the
   same trap independently: `getSupportedThinkingLevels` treats an OMITTED
   `off`/`minimal`/`low`/`medium`/`high` key as supported, so a level the listing
-  never declared must be `null`, never absent (docs/d280; the header cites pi-ai
-  0.87.1 and pi 1.7.0 still filters identically).
+  never declared must be `null`, never absent (docs/d280; that header cites pi-ai
+  0.87.1, and the pinned host's `getSupportedThinkingLevels` filters identically).
 - **A `reasoning` object with no usable enum is not a capability.**
   `entryFromLiveCapability` sets `reasoning = thinkingLevelMapFromEfforts(...)
   !== undefined`, so a row that declares `reasoning` but no `effort_levels` is

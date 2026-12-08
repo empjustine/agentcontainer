@@ -121,7 +121,7 @@ three cards is out of view, the price of not maintaining a digest.
 - `getApiKeyAndHeaders(model)` on pi **1.5.0** (ThinkRail's pin), read off the
   installed typings: `Promise<ResolvedRequestAuth>`, one of
   `{ ok: true, apiKey?, headers?, baseUrl?, env? }` and `{ ok: false, error }` —
-  the same shape in 1.7.0, which the sibling `pi-*` units devDepend on. It is
+  the same shape in the pin the sibling `pi-*` units devDepend on. It is
   async, and a `{ ok: false }` answer degrades down the chain instead of
   throwing.
 
