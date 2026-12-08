@@ -5,6 +5,19 @@ set -e
 SCRIPT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/agent-warehouse-spool-send.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# A mise shim resolves its tool from $HOME, and every case below hands the sender
+# a throwaway HOME: the shim answers `command -v`, then dies there, and the case
+# reads as a broken sender (docs/architecture.md records the same trap for its
+# `go version` probe). Stage the real binaries and lead PATH with them, so the
+# cases keep their clean environment and still reach the sender's jq and node.
+mkdir -p "$tmp/tools"
+for tool in jq node; do
+	tool_path="$(mise exec "$tool" -- command -v "$tool" 2>/dev/null)"
+	[ -n "$tool_path" ] || tool_path="$(command -v "$tool")"
+	ln -sf "$tool_path" "$tmp/tools/$tool"
+done
+PATH="$tmp/tools:$PATH"
+export PATH
 fails=0
 ok() { printf 'ok   %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
