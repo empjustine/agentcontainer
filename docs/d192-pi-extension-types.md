@@ -58,7 +58,9 @@ come from that package.**
   `pnpm.overrides` spelling in `package.json` is silently ignored, measured),
   and the file is per folder, not at the root, because a copy unit installs from
   its own lock. The recorded bytes stay generated: regenerate the lockfile with
-  `pnpm install` after any override changes, never hand-edit it.
+  `pnpm install` after any override changes, never hand-edit it, and delete an
+  override the moment a host release pins the fixed version, so the file records
+  only the overrides the current pin still needs.
 - **The entry is `index.mjs`**, its factory typed by a JSDoc
   `@typedef {import("@earendil-works/pi-coding-agent").ExtensionAPI}`, and the
   refresh context is DERIVED — `Parameters<NonNullable<ProviderConfig["refreshModels"]>>[0]`

@@ -8,9 +8,26 @@ set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
 SCRIPT="$UNIT/agent-warehouse-sync.sh"
 READER="$UNIT/harness-read.mjs"
-NODE_BIN="$(command -v node)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# A mise shim resolves its tool from $HOME, and every case below hands the sync
+# script a throwaway HOME: the shim answers `command -v`, then dies there, and
+# `set -e` ends this file before its first assertion prints (docs/architecture.md
+# records the same trap for its `go version` probe). Stage the binaries the repo
+# pins — node through node-run.sh (d138), jq through dev-tools.sh's pin table
+# (d139), which acquires nothing under profile `none` — and lead PATH with them,
+# so the cases keep their clean environment and still reach both.
+repo="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)"
+mkdir -p "$tmp/tools"
+# shellcheck source=/dev/null
+. "$repo/log.sh"
+# shellcheck source=/dev/null
+. "$repo/dev-tools.sh"
+ln -sf "$("$repo/node-run.sh" -p 'process.execPath' 2>/dev/null || command -v node)" "$tmp/tools/node"
+ln -sf "$(dev_tool_bin jq 2>/dev/null || command -v jq)" "$tmp/tools/jq"
+PATH="$tmp/tools:$PATH"
+export PATH
+NODE_BIN="$(command -v node)"
 fails=0
 ok() { printf 'ok   %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }

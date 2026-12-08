@@ -5,7 +5,6 @@
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
-NODE_BIN="$(command -v node)"
 DAEMON_MJS="$UNIT/agent-warehouse-daemon.mjs"
 tmp=$(mktemp -d)
 daemon_pid=""
@@ -17,6 +16,19 @@ cleanup() {
 	rm -rf "$tmp"
 }
 trap cleanup EXIT
+# A mise shim resolves its tool from $HOME, and every case below hands the daemon
+# a throwaway HOME: the shim answers `command -v`, then dies there, and the
+# daemon looks like it never started (docs/architecture.md records the same trap
+# for its `go version` probe). Stage the node the repo pins — node-run.sh's, the
+# same runner the daemon's launcher execs (d138) — and lead PATH with it, so the
+# cases keep their clean environment and still reach it.
+repo="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)"
+mkdir -p "$tmp/tools"
+node_path="$("$repo/node-run.sh" -p 'process.execPath' 2>/dev/null || command -v node)"
+ln -sf "$node_path" "$tmp/tools/node"
+PATH="$tmp/tools:$PATH"
+export PATH
+NODE_BIN="$(command -v node)"
 stop_daemon() {
 	if [ -n "$daemon_pid" ]; then
 		kill "$daemon_pid" 2>/dev/null || true
