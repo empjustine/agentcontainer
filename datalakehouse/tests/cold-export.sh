@@ -18,6 +18,24 @@ bad() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$2], got [$3])"; fi; }
 has() { if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1 (missing [$3])"; fi; }
 
+repo="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)"
+mkdir -p "$tmp/tools"
+# shellcheck source=/dev/null
+. "$repo/log.sh"
+# shellcheck source=/dev/null
+. "$repo/dev-tools.sh"
+# Every case hands the export script a throwaway HOME, and a mise shim resolves its
+# tool from $HOME: it answers `command -v`, then dies there, so the script's jq
+# reads as a failed existence probe and reports every table absent
+# (docs/architecture.md records the same trap for its `go version` probe). Stage
+# the pinned jq and duckdb — 1.5.6 is what MotherDuck's extension accepts (d139) —
+# and lead PATH with them.
+ln -sf "$(dev_tool_bin jq 2>/dev/null || command -v jq)" "$tmp/tools/jq"
+duckdb_path="$(dev_tool_bin duckdb 2>/dev/null || command -v duckdb || true)"
+[ -z "$duckdb_path" ] || ln -sf "$duckdb_path" "$tmp/tools/duckdb"
+PATH="$tmp/tools:$PATH"
+export PATH
+
 duckdb_bin="${DUCKDB_BIN:-$(command -v duckdb 2>/dev/null || true)}"
 if [ -z "$duckdb_bin" ] || ! "$duckdb_bin" --version >/dev/null 2>&1; then
 	printf 'skip the cold-export leg (no duckdb; ./dev-tools.sh duckdb to run it)\n'

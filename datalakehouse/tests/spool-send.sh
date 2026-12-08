@@ -8,14 +8,23 @@ trap 'rm -rf "$tmp"' EXIT
 # A mise shim resolves its tool from $HOME, and every case below hands the sender
 # a throwaway HOME: the shim answers `command -v`, then dies there, and the case
 # reads as a broken sender (docs/architecture.md records the same trap for its
-# `go version` probe). Stage the real binaries and lead PATH with them, so the
-# cases keep their clean environment and still reach the sender's jq and node.
+# `go version` probe). Stage the binaries the repo pins — node through
+# node-run.sh (d138), jq and duckdb through dev-tools.sh's pin table (d139),
+# which acquires nothing under profile `none` — and lead PATH with them, so the
+# cases keep their clean environment and still reach the sender's tools.
+repo="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)"
 mkdir -p "$tmp/tools"
-for tool in jq node; do
-	tool_path="$(mise exec "$tool" -- command -v "$tool" 2>/dev/null)"
-	[ -n "$tool_path" ] || tool_path="$(command -v "$tool")"
-	ln -sf "$tool_path" "$tmp/tools/$tool"
-done
+# shellcheck source=/dev/null
+. "$repo/log.sh"
+# shellcheck source=/dev/null
+. "$repo/dev-tools.sh"
+ln -sf "$("$repo/node-run.sh" -p 'process.execPath' 2>/dev/null || command -v node)" "$tmp/tools/node"
+ln -sf "$(dev_tool_bin jq 2>/dev/null || command -v jq)" "$tmp/tools/jq"
+# The real-engine leg at the bottom runs only when the host carries an engine;
+# staging the pinned duckdb is what decides that, and it is also the version the
+# leg must drive (dev-tools.sh pins 1.5.6 for MotherDuck's extension).
+duckdb_path="$(dev_tool_bin duckdb 2>/dev/null || command -v duckdb || true)"
+[ -z "$duckdb_path" ] || ln -sf "$duckdb_path" "$tmp/tools/duckdb"
 PATH="$tmp/tools:$PATH"
 export PATH
 fails=0
