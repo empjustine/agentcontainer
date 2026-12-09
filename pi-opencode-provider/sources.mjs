@@ -167,7 +167,9 @@ export function onOrigin(rowBaseUrl, surface) {
  */
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const MODEL_STORE_TTL_MS = 60 * 60 * 1000;
+// A long cache held a stale lineup across a config regeneration, so the gate
+// expires inside one work session instead.
+const MODEL_STORE_TTL_MS = 30 * 60 * 1000;
 
 /**
  * The request signal: the caller's cancellation composed with this folder's own
@@ -241,10 +243,9 @@ export async function fetchListing({
 /**
  * Whether a persisted store is still inside this folder's refresh TTL.
  *
- * Shorter than the sibling folders' four hours on purpose: the lineup is
- * key-scoped and the store does not record which key produced it, so a rotated
- * or swapped key would otherwise keep answering with the previous key's rows
- * for the whole window.
+ * The window stays short on purpose: the lineup is key-scoped and the store
+ * does not record which key produced it, so a rotated or swapped key would
+ * otherwise keep answering with the previous key's rows for the whole window.
  * @param {number} checkedAt epoch ms of the stored catalog
  * @returns {boolean}
  */

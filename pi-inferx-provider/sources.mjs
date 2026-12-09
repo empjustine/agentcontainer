@@ -130,7 +130,9 @@ function requestSignal(caller) {
 		: AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 }
 
-const MODEL_STORE_TTL_MS = 4 * 60 * 60 * 1000;
+// A long cache held a stale lineup across a config regeneration, so the gate
+// expires inside one work session instead.
+const MODEL_STORE_TTL_MS = 30 * 60 * 1000;
 
 /**
  * The catalog page URL: CATALOG_PATH resolved against the API base's ORIGIN,

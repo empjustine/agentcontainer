@@ -99,8 +99,8 @@ replaced as a prefix, so a proxy catches every protocol.
   all throw; pi then reports the provider as unreadable rather than serving a
   lineup nobody verified.
 - **The store is key-scoped by TTL, not by key.** It records no fingerprint of
-  the key that produced it, so the TTL is one hour rather than the sibling
-  folders' four: a swapped key converges within it.
+  the key that produced it, so the TTL stays short: a swapped key converges
+  within it.
 - **A thinking level needs the row's own enum** (docs/d280). The listing states
   one per model, so `thinkingLevelMap` carries exactly those levels, spelled
   the way the vendor spells them (`none` is pi's `off`). A reasoning row with

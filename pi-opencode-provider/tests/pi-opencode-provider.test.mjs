@@ -491,9 +491,9 @@ test("an entry states its own api and baseUrl, and no other compat member", () =
 
 /* --------------------------------- the store ------------------------------- */
 
-test("the store is fresh for an hour and stale after it", () => {
+test("the store is fresh for half an hour and stale after it", () => {
 	assert.equal(storeIsFresh(Date.now()), true);
-	assert.equal(storeIsFresh(Date.now() - 30 * 60 * 1000), true);
+	assert.equal(storeIsFresh(Date.now() - 20 * 60 * 1000), true);
 	assert.equal(storeIsFresh(Date.now() - 2 * 60 * 60 * 1000), false);
 });
 

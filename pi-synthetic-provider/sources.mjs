@@ -121,7 +121,9 @@ function requestSignal(caller) {
 		? AbortSignal.any([caller, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
 		: AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 }
-const MODEL_STORE_TTL_MS = 4 * 60 * 60 * 1000;
+// A long cache held a stale lineup across a config regeneration, so the gate
+// expires inside one work session instead.
+const MODEL_STORE_TTL_MS = 30 * 60 * 1000;
 
 /**
  * The provider's CATEGORY TIERS: ids that never move while the model behind
