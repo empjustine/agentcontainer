@@ -13,7 +13,7 @@ produces a JSON object with the fields the generator expects:
 
     hf-repo   — org/repo:QUANT_TAG
     model     — filename.gguf
-    ctx-size  — 65536 (default; the authoritative native value comes
+    ctx-size  — 128000 (default; the authoritative native value comes
                 from gguf_context_length.py, which reads the header via gguf)
     parallel  — 1 (default; override with --parallel N)
     __argv    — macro reference derived from model family
@@ -199,7 +199,7 @@ def scan_cache(cache_root: str, parallel: int = 1):
             "parallel": parallel,
             "__argv": f"${{{macro}}}",
         }
-        entry["ctx-size"] = 65536
+        entry["ctx-size"] = 128000
 
         new_entries.append(entry)
 
@@ -269,7 +269,7 @@ def main():
             for repo in sorted(by_repo):
                 print(f"\n  ### {repo}", file=sys.stderr)
                 for e in by_repo[repo]:
-                    ctx_str = str(e.get("ctx-size", 65536))
+                    ctx_str = str(e.get("ctx-size", 128000))
                     print(f"    {e['model']:60s}  ctx={ctx_str}  macro={e['__argv']}", file=sys.stderr)
 
     # Output JSON

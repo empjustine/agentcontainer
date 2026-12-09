@@ -165,3 +165,13 @@ a macro edit and this record gains the reason back.
   priced a workaround as if it were tuning, and the workaround's premise — a
   projector failure below some physical batch — is what a fix removes; keeping it
   would have locked the fleet into the bug's shape.
+
+## Amendment: the fleet window is 128000
+
+The window constant moved from 65536 to 128000, and the fit floor moved with
+it. 128000 is LFM2.5-8B-A1B's stated limit and sits just under the 131072 of the
+other common 128K-class windows (LFM2.5-24B-A2B, gemma-4-E4B). The KV cache at
+the new window is twice what this record budgeted (about 6 GiB on the 27B
+families), so a host that cannot hold it pays in CPU-spilled layers exactly as
+the Decision describes; every row whose weights cross KV_BOUND_WEIGHT_SHARE now
+advertises 128000, and a row whose header is smaller keeps its header window.

@@ -41,14 +41,14 @@ files only, offline (the former `generate.sh` infisical wrapper is long gone).
 | `spec-type`    | optional; the speculative decoding kind this entry requests, default `draft-mtp`. Write `draft-dflash` for a dflash sidecar: llama.cpp refuses a type that disagrees with the drafter's head. An entry with built-in nextn heads sets `draft-mtp` and passes NO `model-draft` — llama.cpp then drafts against a second context of the target (d206)                                                                                                                                                                                |
 | `speculation`  | **off switch only** (`false`). A row keeps `model-draft`/`spec-type` — so the sidecar stays a declared, provisioned, unprunable artifact of the model — and launches without it: the generator emits no `--spec-type`, `--model-draft` or `--spec-draft-type-v`, and the row's `__argv` carries no span macro. Any other value is a generation failure (d206's Inkling amendment)                                                                                                                                                  |
 | `cache-type-v` | value-cache quant; optional, **default `f16`**. There is no `cache-type-k`: the key cache stays at llama.cpp's `f16` default for every entry, because quantizing keys is the half of the KV trade that moves KLD (d206). An entry that quantizes values quantizes the drafter's cache with it (the generator emits `--spec-draft-type-v` from the same key)                                                                                                                                                                        |
-| `ctx-size`     | **optional ceiling**, never a target: the generator serves the GGUF header's `context_length` (from `lib/gguf-facts.json`, capped at 262144, d197), or the fleet window (65536) where the served weights claim more than half the card (d285). A written value lowers it; a value above the header or above the fleet window is clamped                                                                                                                                                                                            |
+| `ctx-size`     | **optional ceiling**, never a target: the generator serves the GGUF header's `context_length` (from `lib/gguf-facts.json`, capped at 262144, d197), or the fleet window (128000) where the served weights claim more than half the card (d285). A written value lowers it; a value above the header or above the fleet window is clamped                                                                                                                                                                                           |
 | `parallel`     | **not a per-entry key.** Every entry serves one slot: the generator emits `--parallel 1` from its `DEFAULTS`, because llama.cpp's own default is `-1` (auto) and the fleet wants one deterministic slot per model. An entry that writes one is drift                                                                                                                                                                                                                                                                               |
 | `__argv`       | family sampling macro ${…} (see Step 3), or omit when the family has no macro                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Keys with an implicit default are filled in by the shared rules
 (`lib/curation.mjs`, read by `30-curate.mjs` and `80-generate-config.mjs`)
 (`DEFAULTS` map) — omit them unless the entry deviates, e.g. a window cap other
-than `65536` or a projector the repo does not prefer.
+than `128000` or a projector the repo does not prefer.
 The file is a flat `{ "models": [ … ] }` array. **The last element has no
 trailing comma** — append before the closing `]`/`}` and add a comma to the
 previous last element.
@@ -130,7 +130,7 @@ heuristic is `10-fetch-hf-manifests.py` (Step 5).
 - **`ctx-size`** = omit. The window is the model's native `context_length`
   read from the GGUF header into `lib/gguf-facts.json` (d197), capped at 262144;
   a row whose served weights claim more than half of `FLEET_VRAM_GIB` serves the
-  fleet window (65536) instead, because its KV cache, not its header, is what
+  fleet window (128000) instead, because its KV cache, not its header, is what
   fills the card (d285). Write the key only to pin a LOWER window for a
   host-specific reason. The header — not a model card's "256K" claim — is what
   the generator serves:
@@ -226,7 +226,7 @@ own timestamps), `--lazy-mode on` (every tensor read on demand over the
 `--load-mode mmap` the macro pins, which is what keeps an Engram/n-gram table
 shard on disk instead of in memory — d210's amendment), `--load-mode mmap`,
 `--kv-unified`, `--cache-ram 8192`, `--flash-attn on`, `--jinja`, `--metrics`,
-`--fit on --fit-target 2048 --fit-ctx 65536`,
+`--fit on --fit-target 2048 --fit-ctx 128000`,
 `--batch-size 2048 --ubatch-size 512`, `--no-context-shift` and
 `--reasoning-preserve`. A flag whose value is the server's default is written
 down on purpose: a build that changes the default then shows up as a behaviour
@@ -356,7 +356,7 @@ llama-swap merges `config.d/` files additively at startup. Restart the
   file llama.cpp cannot resolve by tag. The audit prints `label-only` and the
   baked `--model` path serves it; do not "fix" it by inventing a tag.
 - **`ctx-size` is a ceiling, not a target.** The generator serves the header's
-  `context_length` (capped at 262144), or the fleet window (65536) where the
+  `context_length` (capped at 262144), or the fleet window (128000) where the
   served weights claim more than half the card (d285), and clamps a written
   value that exceeds either, with a warning. It never shrinks a window to fit
   VRAM, and neither can the launch: `--fit` adjusts `n_ctx` only when

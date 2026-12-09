@@ -648,7 +648,7 @@ test("server: the macro pins the logging, lazy-loading and precision defaults", 
 		// The reservation (d285): upstream's default margin is not one, and the
 		// floor keeps a shortened window from ever reaching agentically useless sizes.
 		"--fit-target 2048",
-		"--fit-ctx 65536",
+		"--fit-ctx 128000",
 		// Written down on purpose (d210): a build that drops either default then
 		// shows up as a behaviour change, and tool use dies silently without jinja.
 		"--jinja",

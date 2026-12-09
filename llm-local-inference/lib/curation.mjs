@@ -412,11 +412,13 @@ export const KV_BOUND_WEIGHT_SHARE = 0.5;
 
 /**
  * The window a row serves once its weights cross KV_BOUND_WEIGHT_SHARE — the
- * fleet's practical serving window, and small enough that the KV cache for it
- * (3 GiB on the 27B families) sits beside the weights on the card.
+ * fleet's practical serving window. 128000 is LFM2.5-8B-A1B's stated limit and
+ * sits just under the 131072 of the other common 128K-class windows
+ * (LFM2.5-24B-A2B, gemma-4-E4B); it doubles the KV cache the earlier 65536
+ * budgeted, so a host that cannot hold it pays in CPU-spilled layers.
  * @type {number}
  */
-export const KV_BOUND_CTX = 65_536;
+export const KV_BOUND_CTX = 128_000;
 
 /**
  * Context used only when neither the entry pins one nor lib/gguf-facts.json

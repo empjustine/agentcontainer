@@ -146,7 +146,7 @@ endpoint.
   states how much of the card it is talking about (d199); the 4B/8B equivalents
   are ~25%/50%. Context comes from the model's own GGUF header via
   `lib/gguf-facts.json` for every entry, capped at 262144 (d197); a row whose
-  served weights claim more than half the card serves 65536 instead, because the
+  served weights claim more than half the card serves 128000 instead, because the
   KV cache — not the header — is what fills the card there, and `--fit on`
   reconciles nothing once `--ctx-size` is a number (d285). The parameter count
   excludes the sidecars some repos ship beside the main quants (mmproj, MTP,
