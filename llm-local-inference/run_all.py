@@ -20,6 +20,11 @@ Exempt: 20-propose-entries.mjs (the promotion is a human's decision),
 `upkeep.py` follows the chain as a side task: d213 keeps it out of the numbering
 for exactly that reason.
 
+A host-side extra step follows the chain when the sibling unit is present:
+`llm-local-bench/roofline/extract.mjs` records the per-layer and expert bytes the
+roofline estimator reads, from the same rendered layer and hub cache (docs/d113
+keeps the collector in the unit that consumes it; this driver only invokes it).
+
 Every step is idempotent, so a rerun is the recovery path — there is no
 subset/step argument (a mode would be a flag in disguise, docs/d212). Exit code
 is the failing step's own code.
@@ -119,6 +124,21 @@ def main() -> int:
             log.info("step skipped", step=found[number], why=SKIP[number])
             continue
         run(found[number], argv_for(found[number]))
+
+    # Host-side extra step: the roofline collector reads config.d/ (just rendered)
+    # and the same hub cache, and writes its own unit artifact. It lives beside
+    # this unit, not inside it (d113), so a standalone copy skips it instead of
+    # failing; invoking another unit's host-side entry is a subprocess, like
+    # node-run.sh itself.
+    roofline = REPO_ROOT / "llm-local-bench" / "roofline" / "extract.mjs"
+    if roofline.is_file():
+        run(str(roofline), [str(REPO_ROOT / "node-run.sh"), str(roofline)])
+    else:
+        log.info(
+            "step skipped",
+            step="llm-local-bench/roofline/extract.mjs",
+            why="the sibling unit is not beside this one",
+        )
 
     # The side task: not part of the chain, so d213 leaves it unnumbered.
     run("upkeep.py", ["uv", "run", "--quiet", "--script", str(HERE / "upkeep.py")])

@@ -403,6 +403,9 @@ function factsOf(header, fileBytes) {
 	/** @param {string} name @returns {any} */
 	const get = (name) => kv[`${arch}.${name}`];
 	const nLayers = get("block_count");
+	if (!Number.isInteger(nLayers) || nLayers <= 0) {
+		throw new Error(`gguf: ${arch ?? "unknown"} has no block_count`);
+	}
 	const embd = get("embedding_length");
 	const headCount = get("attention.head_count");
 	const headKvRaw = get("attention.head_count_kv");
@@ -430,8 +433,14 @@ function factsOf(header, fileBytes) {
 			trunkBytes += tensor.bytes;
 			trunkElems += tensor.elems;
 			// llama.cpp keeps token_embd in host memory and the output head in VRAM
-			// (docs/d206's drafter arithmetic turns on that split).
-			if (tensor.name.startsWith("token_embd")) {
+			// (docs/d206's drafter arithmetic turns on that split). The per-layer
+			// token embedding (PLE) table is host-resident too: the launch pins it
+			// with -ot per_layer_token_embd=CPU, and counting it as output head
+			// priced the DeepSeek Coder Engram table as 103 GiB of VRAM.
+			if (
+				tensor.name.startsWith("token_embd") ||
+				tensor.name.startsWith("per_layer_token_embd")
+			) {
 				inputBytes += tensor.bytes;
 				inputElems += tensor.elems;
 			}
@@ -452,7 +461,13 @@ function factsOf(header, fileBytes) {
 	// The manifest's byte count is exact; the tensor table's is only as complete
 	// as the quant table above. Scale the shape to the real volume.
 	const tableBytes = perLayer.reduce((s, l) => s + l.bytes, 0) + trunkBytes;
-	const scale = tableBytes > 0 ? fileBytes / tableBytes : 0;
+	if (tableBytes <= 0) {
+		throw new Error(`gguf: the tensor table carries no bytes (${arch})`);
+	}
+	if (perLayer.every((layer) => layer.bytes === 0)) {
+		throw new Error(`gguf: no block tensors for ${nLayers} layers (${arch})`);
+	}
+	const scale = fileBytes / tableBytes;
 	const swaPerLayer = Array.isArray(swaPattern)
 		? swaPattern.map(Boolean)
 		: Array.from({ length: nLayers }, () => Boolean(slidingWindow));
@@ -492,7 +507,7 @@ function factsOf(header, fileBytes) {
 		slidingWindow,
 		/** Bytes of non-repeating weights: token embeddings, output head, final norm. */
 		trunkBytes: Math.round(trunkBytes * scale),
-		/** The token embedding table: host memory, never VRAM. */
+		/** Host-resident trunk tensors (token embedding and the PLE table): never VRAM. */
 		inputEmbeddingBytes: Math.round(inputBytes * scale),
 		inputEmbeddingElems: inputElems,
 		outputElems: trunkElems - inputElems,
@@ -543,6 +558,129 @@ function fileSize(path) {
 	return Number(statSync(path).size);
 }
 
+/** The split-GGUF tail ("...-00001-of-00006.gguf"); the manifest lists every shard. */
+const SHARD_RE = /-([0-9]{5})-of-([0-9]{5})[.]gguf$/;
+
+/**
+ * Every shard of one split model, in serving order.
+ *
+ * llama.cpp splits by TENSOR, not by file size: shard 1 can be a few MiB of
+ * header while its siblings carry the weights (the DeepSeek Coder IQ2_XXS
+ * first shard is 5.5 MiB against 78 GiB total). A fact read from shard 1 alone
+ * therefore sees the arch scalars and an empty tensor table, which priced the
+ * model at 60 MiB of VRAM. The group is derived from the name and resolved in
+ * the same cache the entry names.
+ * @param {string} file repo-relative path of the first shard
+ * @returns {string[]}
+ */
+function shardGroup(file) {
+	const m = SHARD_RE.exec(file);
+	if (!m) {
+		return [file];
+	}
+	const width = m[1]?.length;
+	const total = m[2];
+	if (width === undefined || total === undefined) {
+		return [file];
+	}
+	const head = file.slice(0, m.index);
+	return Array.from(
+		{ length: Number(total) },
+		(_, i) =>
+			`${head}-${String(i + 1).padStart(width, "0")}-of-${total}.gguf`,
+	);
+}
+
+/**
+ * One header from a shard group: metadata is shard 1's (later shards repeat the
+ * arch keys but need not carry every one), tensors are the concatenation,
+ * because no tensor is split across files.
+ * @param {{kv: Record<string, any>, tensors: {name: string, elems: number, bytes: number}[]}[]} headers
+ * @returns {{kv: Record<string, any>, tensors: {name: string, elems: number, bytes: number}[]}}
+ */
+function mergeHeaders(headers) {
+	/** @type {Record<string, any>} */
+	const kv = {};
+	for (const header of headers) {
+		for (const [key, value] of Object.entries(header.kv)) {
+			if (!(key in kv)) {
+				kv[key] = value;
+			}
+		}
+	}
+	return { kv, tensors: headers.flatMap((header) => header.tensors) };
+}
+
+/**
+ * The exact byte count of a shard group: the manifest's count per file, the
+ * cached file's size as the fallback when the manifest does not carry it.
+ * @param {Record<string, {files: {path: string, size: number}[]}>} manifests
+ * @param {string} repo
+ * @param {string[]} shards
+ * @param {string[]} cached the cached path of each shard, same order
+ * @returns {number}
+ */
+function groupBytes(manifests, repo, shards, cached) {
+	return shards.reduce(
+		(sum, shard, i) =>
+			sum + (manifestSize(manifests, repo, shard) ?? fileSize(/** @type {string} */ (cached[i]))),
+		0,
+	);
+}
+
+/** A lookup table published as its own file: <model>-Engram-<TAG>.gguf or ngram/<model>-ngram-<TAG>.gguf. */
+const TABLE_RE = /(?:engram|n-?gram)[-_](.+)[.]gguf$/i;
+/** Highest precision first, the chain the generator uses for a lookup table. */
+const TABLE_QUANT_PRIORITY = ["bf16", "f16", "f32", "q8_0"];
+
+/**
+ * Lower ranks are served first; a tag the list does not name sorts last.
+ * @param {string} path repo-relative file path
+ * @returns {number}
+ */
+function tableRank(path) {
+	const tag = ((path.split("/").pop() ?? "").match(TABLE_RE)?.[1] ?? "").toLowerCase();
+	const named = TABLE_QUANT_PRIORITY.indexOf(tag);
+	return named === -1 ? TABLE_QUANT_PRIORITY.length : named;
+}
+
+/**
+ * The shard paths a group actually serves: some upstreams upload the final
+ * shard under another name (the DeepSeek Coder Engram table is shard 6, the
+ * Qwen4 GSQ-RCO n-gram table is shard 2 of every quant). The committed
+ * manifest is the authority, so ONE missing trailing shard falls back to that
+ * repo's lookup table, highest precision first -- the generator rule
+ * (docs/d197), duplicated here because this unit owns its copy (docs/d113).
+ * @param {Record<string, {files: {path: string, size: number}[]}>} manifests
+ * @param {string} repo
+ * @param {string} file repo-relative path of the first shard
+ * @returns {string[]}
+ */
+function servedShards(manifests, repo, file) {
+	const declared = shardGroup(file);
+	if (declared.length < 2) {
+		return declared;
+	}
+	const shipped = new Set((manifests[repo]?.files ?? []).map((f) => f.path));
+	const missing = declared.filter((shard) => !shipped.has(shard));
+	if (missing.length === 0) {
+		return declared;
+	}
+	const last = declared.at(-1);
+	if (missing.length !== 1 || missing[0] !== last) {
+		throw new Error(`model ${repo} is missing shards ${missing.join()} from its committed hf-manifest`);
+	}
+	const table = (manifests[repo]?.files ?? [])
+		.map((f) => f.path)
+		.filter((path) => TABLE_RE.test(path))
+		.sort((a, b) => tableRank(a) - tableRank(b) || a.localeCompare(b))
+		.at(0);
+	if (table === undefined) {
+		throw new Error(`model ${repo} needs an Engram or n-gram GGUF to replace missing shard ${last}`);
+	}
+	return [...declared.slice(0, -1), table];
+}
+
 function main() {
 	const data = JSON.parse(readFileSync(MODEL_DATA, "utf8"));
 	const manifests = readManifests();
@@ -553,19 +691,34 @@ function main() {
 	for (const entry of data.models) {
 		const [repo, quant] = entry["hf-repo"].split(":");
 		const file = entry.model;
-		const cached = findCached(repo, file);
-		if (!cached) {
-			missing.push(`${entry["hf-repo"]} ${file}`);
+		const shards = servedShards(manifests, repo, file);
+		const cachedShards = shards.map((shard) => findCached(repo, shard));
+		const absentShards = shards.filter((_, i) => !cachedShards[i]);
+		if (absentShards.length > 0) {
+			missing.push(`${entry["hf-repo"]} ${absentShards.join(", ")}`);
 			continue;
 		}
-		const bytes = manifestSize(manifests, repo, file) ?? fileSize(cached);
-		const facts = factsOf(readGgufHeader(cached), bytes);
+		const shardPaths = /** @type {string[]} */ (cachedShards);
+		const facts = factsOf(
+			mergeHeaders(shardPaths.map(readGgufHeader)),
+			groupBytes(manifests, repo, shards, shardPaths),
+		);
 		const draft = entry["model-draft"] ?? null;
-		const draftCached = draft ? findCached(repo, draft) : null;
-		const draftHeader = draftCached ? readGgufHeader(draftCached) : null;
+		const draftShards = draft ? servedShards(manifests, repo, draft) : [];
+		const draftCached = draftShards.map((shard) => findCached(repo, shard));
+		const draftComplete = draftCached.length > 0 && draftCached.every(Boolean);
+		const draftPaths = /** @type {string[]} */ (draftCached);
+		const draftHeader = draftComplete
+			? mergeHeaders(draftPaths.map(readGgufHeader))
+			: null;
+		const draftBytes = draftComplete
+			? groupBytes(manifests, repo, draftShards, draftPaths)
+			: draft
+				? manifestSize(manifests, repo, draft)
+				: null;
 		const draftFacts =
-			draftCached && draftHeader
-				? factsOf(draftHeader, fileSize(draftCached))
+			draftHeader && draftBytes !== null
+				? factsOf(draftHeader, draftBytes)
 				: null;
 		// An MTP GGUF declares the TARGET's block_count while carrying only its own
 		// one or four blocks, so the drafter's layer set comes from its tensor table.
@@ -584,10 +737,7 @@ function main() {
 			draft: draft
 				? {
 						file: draft,
-						bytes:
-							manifestSize(manifests, repo, draft) ??
-							(draftCached ? fileSize(draftCached) : null),
-						layers: draftLayers.length || null,
+						bytes: draftBytes,
 						kvK: draftFacts
 							? draftLayers.map((i) => draftFacts.layerKvElemsK[i] ?? 0)
 							: [],

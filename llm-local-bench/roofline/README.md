@@ -319,17 +319,26 @@ not to be trusted until that happens.
 
 extract.mjs reads each row's GGUF header (layer bytes, expert bytes, KV geometry,
 expert count, the drafter's own layers) and the hub manifest's byte count, and
-writes model-facts.json. That artifact is committed, so the estimator reads only
-its own folder and a checkout without the model cache still reports — docs/d113's
-copy-unit rule is why the two programs are split. The facts are as current as
-their last extraction; re-running the extractor is the update.
+writes model-facts.json. The two trunk tables llama.cpp pins to host memory —
+the token embedding and the per-layer embedding (PLE) — price there and not in
+VRAM. That artifact is committed, so the estimator reads only its own folder and
+a checkout without the model cache still reports — docs/d113's copy-unit rule is
+why the two programs are split. The facts are as current as their last
+extraction; re-running the extractor is the update.
 
-Two limits follow from reading the cache: a row that is not provisioned yet is
+One limit follows from reading the cache: a row that is not provisioned yet is
 skipped and printed by that run, and the artifact records nothing about it, so
 the row count in model-facts.json is the check that the grid covers every served
-row — three rows are missing, and docs/d277 names them; and the reader takes one
-file per row, so a sharded row's other shards — their tensor tables, with the
-metadata still coming from the first — are not read at all.
+row — three rows are missing, and docs/d277 names them.
+
+A split row is read whole, because llama.cpp splits by tensor and not by size:
+the DeepSeek Coder IQ2_XXS first shard is 5.5 MiB of header against 78 GiB of
+weights, so one file's tensor table priced that model at 60 MiB. Every shard's
+tensors merge under the first shard's metadata, with the manifest's byte count
+per file. An upstream that uploads the trailing shard under another name —
+DeepSeek Coder's Engram table, Qwen4's n-gram table — resolves through the repo's
+own lookup table, highest precision first (docs/d197); any other missing shard
+fails the run rather than pricing a fragment.
 
 Flags: --format table|ndjson|csv, --out, --model <substr>, --contexts
 32768,65536,..., --cache <MiB> (price a size other than the row's optimum),

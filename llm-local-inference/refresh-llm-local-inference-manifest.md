@@ -240,6 +240,7 @@ and two values are not defaults at all — the `--fit-target` reservation and th
 ```sh
 ./node-run.sh llm-local-inference/30-curate.mjs           # -> lib/curated/<org>--<repo>.json
 ./node-run.sh llm-local-inference/80-generate-config.mjs # -> config.d/ (after the files are provisioned)
+./node-run.sh llm-local-bench/roofline/extract.mjs        # -> llm-local-bench/roofline/model-facts.json
 ```
 
 Curation is offline and host-free (docs/d254): it reads 07-model-entries.json and
@@ -270,6 +271,12 @@ prune: the renderer does not classify them, it only reports the entries whose ba
 cannot resolve. Model ids are the entries' key — `repo` or `repo:quant`, no mode
 segment and no slug prefixes (d220; active-b and ctx retired by d170) — so an id
 names its cache directory exactly.
+
+The roofline collector runs last: it reads the rendered layer for the served
+contexts and the same hub for the per-layer and expert tensor bytes, and writes
+the estimator artifact of the unit that consumes it. `run_all.py` invokes it when
+`llm-local-bench` sits beside this unit; a standalone copy of this folder skips it
+(docs/d113).
 
 ## Step 5 — Validate
 
