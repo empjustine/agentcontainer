@@ -434,6 +434,69 @@ test("the expert cache trades DRAM time for the link and the card", () => {
 	assert.ok(on.decode_dram_share < off.decode_dram_share);
 });
 
+test("the cache optimum is what the card has left, capped by the pool", () => {
+	const model = syntheticModel({
+		layers: 8,
+		layerMiB: 100,
+		expertMiB: 3000,
+		experts: 64,
+		expertsUsed: 4,
+		kvElems: 0,
+		ctx: 32_768,
+	});
+	const rows = scenarios(model, { contexts: [32_768] });
+	const off = one(
+		rows,
+		(row) => row.placement === "expert-offload" && row.moe_cache_mib > 0,
+	);
+	// usable 14848 MiB - attention 800 - KV 0 leaves 14048 for experts, so four of
+	// the eight 3000 MiB blocks stay and 2048 MiB is left for the cache.
+	const usable =
+		off.attention_mib +
+		off.kv_mib +
+		off.resident_expert_mib +
+		off.moe_cache_mib;
+	assert.ok(Math.abs(usable - off.usable_mib) < 0.5, String(usable));
+	assert.equal(off.attention_mib, 800);
+	assert.equal(off.resident_expert_mib, 4 * 3000);
+	assert.equal(off.expert_pool_mib, 4 * 3000);
+	assert.equal(off.moe_cache_mib, 2048);
+	// The arm prices the optimum with no --cache given, which is the flag's point.
+	const on = one(
+		rows,
+		(row) => row.placement === "expert-offload" && row.cache_mib > 0,
+	);
+	assert.equal(on.cache_mib, off.moe_cache_mib);
+});
+
+test("a row with no expert in host memory has no cache to size", () => {
+	const dense = first(
+		scenarios(syntheticModel({ layers: 4, layerMiB: 100, kvElems: 0 }), {
+			contexts: [32_768],
+		}),
+	);
+	assert.equal(dense.moe_cache_mib, 0);
+	assert.equal(dense.attention_mib, 400);
+	const residentMoe = scenarios(
+		syntheticModel({
+			layers: 4,
+			layerMiB: 100,
+			expertMiB: 100,
+			experts: 8,
+			expertsUsed: 2,
+			kvElems: 0,
+		}),
+		{ contexts: [32_768] },
+	);
+	for (const row of residentMoe) {
+		assert.equal(row.moe_cache_mib, 0, String(row.cache_mib));
+	}
+	assert.deepEqual(
+		[...new Set(residentMoe.map((row) => row.cache_mib))],
+		[0],
+	);
+});
+
 test("MTP re-prices the round it optimizes", () => {
 	// Target fully resident, drafter spilled: the round it prices is DRAM-bound
 	// even though the target's own token never left the card.

@@ -31,13 +31,14 @@
 const MIB = 1024 ** 2;
 
 /**
- * The context levels an estimate is made at, for agentic use: nothing below 32k
- * is useful for a tool-calling session, ~100k is the working range, and the
- * level is where the KV read and the attention FLOPs both bite. A row is priced
- * at every level it can serve and at no level beyond its own context.
+ * The context levels an estimate is made at: the fleet's 64k fallback and its
+ * 128000 serving window, the two numbers a row can actually be launched with.
+ * Both are where the KV read and the attention FLOPs bite; a row is priced at
+ * every level it can serve and at no level beyond its own context, and
+ * --contexts widens the ladder for a one-off question.
  * @type {readonly number[]}
  */
-export const CONTEXTS = [32_768, 65_536, 102_400, 131_072, 262_144];
+export const CONTEXTS = [65_536, 128_000];
 
 /** KV element widths llama.cpp can store, in bytes (ggml block sizes).
  * @type {Record<string, number>} */
@@ -71,8 +72,6 @@ const VERIFY_TOKEN_COST = 0.05;
  * batch-1 GEMV (the reference uses 0.15 and a flash-attention boost on top).
  */
 const PREFILL_MFU = 0.15;
-/** The expert cache's default arm, in MiB, when the caller names no size. */
-const DEFAULT_CACHE_MIB = 2048;
 /**
  * The turn an agentic session actually runs: a prompt that grew by this many
  * tokens since the last one (llama.cpp reuses the cached prefix, so only the
@@ -642,7 +641,7 @@ function timePlacement({ model, passes, modes, kv, r, embd, prefills }) {
  * Decode only, by construction: a prefill chunk touches nearly every expert in
  * the pool, so the cache cannot hold a chunk's working set on this host and its
  * prefill column is the static one.
- * @param {{cpuExpertBytes: number, poolBytes: number, staticExpertSec: number, r: Rates, cacheMiB?: number, cpuShare?: number, locality?: number}} args
+ * @param {{cpuExpertBytes: number, poolBytes: number, staticExpertSec: number, r: Rates, cacheMiB: number, cpuShare?: number, locality?: number}} args
  */
 export function moeCacheEffect(args) {
 	const {
@@ -650,7 +649,7 @@ export function moeCacheEffect(args) {
 		poolBytes,
 		staticExpertSec,
 		r,
-		cacheMiB = DEFAULT_CACHE_MIB,
+		cacheMiB,
 		cpuShare = 0,
 		locality = 2,
 	} = args;
@@ -910,6 +909,23 @@ function expertTotals({ model, passes, modes }) {
  */
 
 /**
+ * What the row's MoE plan spends the card on, in the order --n-cpu-moe N spends
+ * it: an attention floor that no cache can buy back, the full KV, the experts
+ * that fit, and the rest as cache. The cache's size is arithmetic rather than a
+ * knob to sweep, which is what this record exists for; a sweep only confirms it
+ * (llm-local-inference/offload-and-moe-tuning.md).
+ * @typedef {object} CacheBudget
+ * @property {number} attentionBytes every layer's non-expert tensors, the output
+ *   head and the MTP tail
+ * @property {number} poolBytes the expert pool the plan leaves in host memory,
+ *   which is the most a cache could ever hold
+ * @property {number} residentBytes the experts the plan keeps on the card: whole
+ *   layers' blocks, so the plan cannot spend the last remainder exactly
+ * @property {number} optimalBytes the cache that fills the card: the VRAM left
+ *   after the plan's resident experts, capped by the pool it would cache
+ */
+
+/**
  * Everything one context needs before the arms split: the pass list's KV, the
  * VRAM budget, and both placements priced.
  * @typedef {object} Geometry
@@ -926,6 +942,7 @@ function expertTotals({ model, passes, modes }) {
  * @property {number} genTokens
  * @property {Placement} pipelined
  * @property {ExpertOffload | null} expert
+ * @property {CacheBudget} budget
  */
 
 /**
@@ -963,6 +980,10 @@ function expertTotals({ model, passes, modes }) {
  * @property {number} gen_tokens
  * @property {number} weights_mib
  * @property {number} kv_mib
+ * @property {number} attention_mib the VRAM floor before one expert byte
+ * @property {number} resident_expert_mib the experts the plan keeps resident
+ * @property {number} expert_pool_mib the host expert pool a cache draws from
+ * @property {number} moe_cache_mib the largest cache this row's plan can hold
  * @property {number} usable_mib
  * @property {string} placement
  * @property {number} gpu_layers
@@ -1061,6 +1082,8 @@ function geometryAt(model, ctx, options) {
 
 	/** @type {ExpertOffload | null} */
 	let expert = null;
+	/** VRAM the plan leaves over once its own resident experts are paid for. */
+	let planSpareBytes = 0;
 	if (model.experts > 0) {
 		const split = expertSplit({ model, decoder, usable, reserved, kvTotal });
 		if (split.feasible && split.nCpuMoe !== null) {
@@ -1079,8 +1102,19 @@ function geometryAt(model, ctx, options) {
 			});
 			const totals = expertTotals({ model, passes, modes });
 			expert = { ...placement, nCpuMoe: split.nCpuMoe, ...totals };
+			planSpareBytes = split.spareBytes;
 		}
 	}
+
+	const { denseBytes, expertBytes } = layerTotals(model, decoder);
+	const budget = {
+		attentionBytes: reserved + denseBytes,
+		residentBytes: expertBytes - (expert ? expert.poolBytes : 0),
+		poolBytes: expert ? expert.poolBytes : 0,
+		optimalBytes: expert
+			? Math.max(0, Math.min(planSpareBytes, expert.poolBytes))
+			: 0,
+	};
 
 	return {
 		ctx,
@@ -1096,6 +1130,7 @@ function geometryAt(model, ctx, options) {
 		r,
 		pipelined,
 		expert,
+		budget,
 	};
 }
 
@@ -1112,10 +1147,14 @@ function geometryAt(model, ctx, options) {
 export function scenarios(model, options = {}) {
 	/** @type {ScenarioRow[]} */
 	const rows = [];
-	const cacheMiB = options.cacheMiB ?? DEFAULT_CACHE_MIB;
 
 	for (const ctx of contextArms(model, options)) {
 		const g = geometryAt(model, ctx, options);
+		// The cache arm is the row's own optimum: the flag's whole point is the
+		// size, so a fixed default would price an assumption. --cache prices a
+		// caller-chosen size instead, for a sweep of the curve around the optimum.
+		const cacheMiB =
+			options.cacheMiB ?? Math.round(g.budget.optimalBytes / MIB);
 		const arms = [{ placement: "layer-pipelining", p: g.pipelined }];
 		if (g.expert) {
 			arms.push({ placement: "expert-offload", p: g.expert });
@@ -1126,7 +1165,8 @@ export function scenarios(model, options = {}) {
 				passes: g.passes,
 				modes: arm.p.modes,
 			});
-			const cacheArms = totals.cpuExpertBytes > 0 ? [0, cacheMiB] : [0];
+			const cacheArms =
+				totals.cpuExpertBytes > 0 && cacheMiB > 0 ? [0, cacheMiB] : [0];
 			for (const armCache of cacheArms) {
 				const cache =
 					armCache > 0
@@ -1207,6 +1247,10 @@ export function scenarios(model, options = {}) {
 							1,
 						),
 						kv_mib: round(g.kvTotal / MIB, 1),
+						attention_mib: round(g.budget.attentionBytes / MIB, 1),
+						resident_expert_mib: round(g.budget.residentBytes / MIB, 1),
+						expert_pool_mib: round(g.budget.poolBytes / MIB, 1),
+						moe_cache_mib: round(g.budget.optimalBytes / MIB, 0),
 						usable_mib: round(g.usable / MIB, 1),
 						placement: arm.placement,
 						gpu_layers: arm.p.gpuLayers,

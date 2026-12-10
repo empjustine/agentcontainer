@@ -17,10 +17,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HOST, humanBytes, scenarios } from "./estimate.mjs";
+import { HOST, scenarios } from "./estimate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MIB = 1024 ** 2;
 
 /**
  * @param {string[]} argv
@@ -56,15 +55,6 @@ function fixed(value, digits = 1) {
 }
 
 /**
- * A duration for a table cell: minutes once seconds stop being readable.
- * @param {number} value
- * @returns {string}
- */
-function seconds(value) {
-	return value >= 120 ? `${fixed(value / 60, 0)}m` : `${fixed(value, 1)}s`;
-}
-
-/**
  * @param {string} text
  * @param {number} width
  * @returns {string}
@@ -82,6 +72,33 @@ function pad(text, width) {
  */
 function padStart(text, width) {
 	return text.length >= width ? text : " ".repeat(width - text.length) + text;
+}
+
+/**
+ * A MiB figure for a table cell. The four budget columns share one unit on
+ * purpose: they are read as a sum against the usable VRAM line the same row
+ * was priced with.
+ * @param {number} value
+ * @returns {string}
+ */
+function mibCell(value) {
+	return String(Math.round(value));
+}
+
+/**
+ * The cache column is the size and its verdict at once: a size the arm loses
+ * money at is marked, because an unmarked number would read as advice.
+ * @param {import("./estimate.mjs").ScenarioRow} row
+ * @param {number | undefined} gain the optimal arm's gain at this placement
+ * @returns {string}
+ */
+function cacheCell(row, gain) {
+	if (row.moe_cache_mib <= 0) {
+		return "-";
+	}
+	return gain !== undefined && gain < 1
+		? `${mibCell(row.moe_cache_mib)}x`
+		: mibCell(row.moe_cache_mib);
 }
 
 /**
@@ -150,6 +167,26 @@ function bestPerContext(rows) {
 }
 
 /**
+ * What the row's optimal cache size buys, keyed like a scenario: the gain lives
+ * on the neighbouring arm of the same placement, not on whichever arm won.
+ * @param {import("./estimate.mjs").ScenarioRow[]} rows
+ * @returns {Map<string, number>}
+ */
+function cacheGainOfOptimal(rows) {
+	/** @type {Map<string, number>} */
+	const gains = new Map();
+	for (const row of rows) {
+		if (row.cache_mib > 0) {
+			gains.set(
+				`${row.model}|${row.ctx}|${row.placement}|${row.mtp}`,
+				row.cache_gain,
+			);
+		}
+	}
+	return gains;
+}
+
+/**
  * @param {import("./estimate.mjs").ScenarioRow[]} rows
  * @returns {string}
  */
@@ -158,15 +195,15 @@ function table(rows) {
 		pad("model", 30),
 		padStart("ctx", 6),
 		padStart("place", 5),
-		padStart("cache", 5),
 		padStart("mtp", 4),
 		padStart("bus", 6),
 		padStart("turn s", 7),
 		padStart("turn t/s", 9),
 		padStart("dec t/s", 8),
-		padStart("cold", 7),
-		padStart("layers", 9),
-		padStart("vram", 6),
+		padStart("attn", 6),
+		padStart("kv", 6),
+		padStart("resid", 6),
+		padStart("mcache", 7),
 	].join(" ");
 	const lines = [
 		HOST.name +
@@ -187,42 +224,47 @@ function table(rows) {
 		head,
 		"-".repeat(head.length),
 	];
+	const gains = cacheGainOfOptimal(rows);
 	for (const row of bestPerContext(rows)) {
-		const layers =
-			row.hybrid_layers > 0
-				? `${row.gpu_layers}+${row.hybrid_layers}h/${row.layers}`
-				: `${row.gpu_layers}/${row.layers}`;
+		const gain = gains.get(
+			`${row.model}|${row.ctx}|${row.placement}|${row.mtp}`,
+		);
 		lines.push(
 			[
 				pad(shortId(row.model), 30),
 				padStart(shortCtx(row.ctx), 6),
 				padStart(row.placement === "expert-offload" ? "moe" : "fit", 5),
-				padStart(
-					row.cache_mib > 0 ? `${Math.round(row.cache_mib / 1024)}G` : "-",
-					5,
-				),
 				padStart(row.mtp ? (row.drafter_resident ? "on" : "on*") : "-", 4),
 				padStart(busLabel(row.decode_bottleneck), 6),
 				padStart(fixed(row.turn_s, 1), 7),
 				padStart(fixed(row.turn_tps, 0), 9),
 				padStart(fixed(row.decode_tps), 8),
-				padStart(seconds(row.cold_ttft_s), 7),
-				padStart(layers, 9),
-				padStart(humanBytes(row.vram_mib * MIB), 6),
+				padStart(mibCell(row.attention_mib), 6),
+				padStart(mibCell(row.kv_mib), 6),
+				padStart(mibCell(row.resident_expert_mib), 6),
+				padStart(cacheCell(row, gain), 7),
 			].join(" "),
 		);
 	}
 	lines.push(
 		"",
 		"place    fit = llama.cpp --fit on; moe = --n-cpu-moe N with the attention resident",
-		"cache    the --moe-cache-mib arm the row won with (see cache_break_even in the grid)",
 		"mtp      on = the drafter fit; on* = it spilled to DDR4 and the gain includes that",
 		"bus      what owns the decode second: the card (vram), host DRAM, the PCIe",
 		"         link, or compute (gpu-c / cpu-c); the prompt side is in the grid",
 		"turn     one agentic turn: the prompt grew by --growth tokens (the server reuses",
 		"         the prefix), then --gen tokens came back; turn t/s is that turn rate",
 		"dec t/s  a token at that context, worst case (the whole KV read per token)",
-		"cold     first-token seconds when the prefix is cold: paid once, not per turn",
+		"attn     MiB of VRAM the row's attention costs before one expert byte: every",
+		"         layer's non-expert tensors, the output head and the MTP tail",
+		"kv       MiB of full KV cache at that context: sliding-window layers capped at",
+		"         their ring buffer, recurrent blocks contributing no per-token row",
+		"resid    MiB of expert tensors the --n-cpu-moe plan keeps resident (whole",
+		"         layers' blocks, so it is what fits, not what is left)",
+		"mcache   the rest of the card after attn, kv and resid, capped by the pool a",
+		"         cache would hold; the four add up to usable VRAM except what no whole",
+		"         expert block can use. An x marks a size the cache arm loses money at",
+		"         (cache_gain < 1), \"-\" a row with nothing to cache",
 	);
 	return lines.join("\n");
 }

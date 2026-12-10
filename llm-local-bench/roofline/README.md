@@ -89,6 +89,34 @@ mechanism only, by construction: a prefill chunk touches nearly every expert in
 the pool, so a cache that fits beside the weights cannot hold a chunk's working
 set, and its prefill column is the static one.
 
+Sizing it is not a knob to sweep, it is the VRAM the row has left. The
+--n-cpu-moe plan spends the card in one order: the attention floor (every
+layer's non-expert tensors, the output head and the MTP tail), then the full KV,
+then as many whole expert blocks as fit, then the cache. So the optimum is the
+remainder, capped by the pool it would cache:
+
+    mcache = min(usable - attn - kv - resident_experts, host_expert_pool)
+
+Both terms are in the row (moe_cache_mib, expert_pool_mib), and the cache arm
+prices exactly that size unless --cache names another. A pool smaller than the
+remainder means the cache would hold what the card could hold resident instead,
+so it is capped; a dense row has no cache to size at all.
+
+Two consequences are easy to misread from the numbers. The first is that the
+cache gets the _crumb_, not the remainder: resident experts are placed as whole
+layers' blocks, so a plan that fits nine 816 MiB blocks out of a 7446 MiB
+remainder leaves 101 MiB — a cache of one eighth of a single layer's expert set,
+against the 791 MiB a token reads from the host pool. And that is the right
+split, because residency strictly dominates a cache at equal VRAM: the resident
+block hits every token, a cache of the same bytes hits (C/pool)^(1/skew) of them.
+Spending the whole 7446 MiB on the cache instead would reach 0.48 — still under
+the 0.89 break-even — and cost every token a bus crossing. So the second
+consequence: whether the size is worth the flag is still the break-even
+comparison, and on this host it usually loses. The committed grid's best
+cache_gain is 0.76x, and the table marks such a size with an x. The cache
+repays the upload only where the host pool is itself small, which is the per-row
+case below.
+
 **MTP.** A round drafts K tokens, each a pass over the drafter's own weights,
 then verifies them in ONE target pass whose weight reads are unchanged. Expected
 accepted tokens are 1 + sum(alpha^i) over i = 1..K, so the gain is
@@ -135,18 +163,18 @@ A scenario is the product of four dimensions; the grid prunes an arm where it
 would repeat its neighbour, so every row differs in a dimension the request
 asked about.
 
-| dimension | arms                                                      | pruned when                    |
-| --------- | --------------------------------------------------------- | ------------------------------ |
-| context   | 32k, 64k, 100k, 128k, 256k                                | above the row's served context |
-| placement | --fit on, --n-cpu-moe with the attention resident         | the dense trunk does not fit   |
-| cache     | off, --moe-cache-mib 2048 (--cache changes the size)      | no expert lives in host memory |
-| MTP       | off, on (alpha 0.8, depth 3; --alpha/--depth change both) | the row carries no drafter     |
+| dimension | arms                                                       | pruned when                    |
+| --------- | ---------------------------------------------------------- | ------------------------------ |
+| context   | 64k, 125k                                                  | above the row's served context |
+| placement | --fit on, --n-cpu-moe with the attention resident          | the dense trunk does not fit   |
+| cache     | off, the row's moe_cache_mib (--cache sets a size instead) | that optimum is 0              |
+| MTP       | off, on (alpha 0.8, depth 3; --alpha/--depth change both)  | the row carries no drafter     |
 
-The context levels are the agentic ones on purpose: nothing below 32k is useful
-for a tool-calling session, ~100k is the working range, and every level is priced
-because the KV read and the attention term both bite there. Each turn is
---growth 1024 new prompt tokens and --gen 512 returned tokens by default. 31
-served rows produce 347 scenarios at these settings.
+The context levels are the two windows the fleet serves: 64k and 125k (65536
+and 128000 tokens). Both are priced because the KV read and the attention term
+both bite there, and --contexts widens the ladder for a one-off question. Each
+turn is --growth 1024 new prompt tokens and --gen 512 returned tokens by
+default. 23 served rows produce 98 scenarios at these settings.
 
 ## Reading the grid
 
@@ -165,6 +193,13 @@ is not the one a decode leaderboard gives. Best arm per context, seconds per
 | gemma-4-31B-qat + MTP    | 109 s | 200 s      | 306 s      | 12 h          |
 | Muse-Glimmer-30B Q6_K_XL | 260 s | not served | -          | 97 min at 64k |
 
+The table view leads with the MoE budget a serving decision turns on, in MiB:
+**attn**, **kv**, **resid**, **mcache**. The first two are spent before any
+expert is, resid is the expert tensors the --n-cpu-moe plan keeps on the card,
+and mcache is what the cache gets; the four add up to that row's usable VRAM,
+so the arithmetic can be checked instead of trusted. A size the cache loses
+money at is marked with an x, and "-" means there is nothing to cache.
+
 - **A turn is cheap; a cold start is not, and the gap is the design
   constraint.** Qwen3.6-35B-A3B runs a turn in 7 s at 32k and 17 s at 256k, but a
   cold 256k prompt costs 21 minutes. A session that extends its prefix is fast; a
@@ -180,11 +215,14 @@ is not the one a decode leaderboard gives. Best arm per context, seconds per
   25 of 52 layers on the host give a 260 s turn at 32k and a 97-minute cold start
   at 64k, on the fleet's smallest KV. Nothing in its configuration fixes that;
   the card is 11 GB short of it.
-- **The cache is a per-row flag, not a host-wide verdict.** Break-even stays at
-  0.89, so 2 GiB of cache beside 25 GB of experts prices at 0.25x — but at 128k
-  gemma-4-26B-A4B-qat holds only 51 MiB of host experts, the cache covers that
-  pool, the hit rate reaches 1.0, and the arm gains 1.16x. The answer depends on
-  how much spilled, which is why both arms sit in the grid for every row.
+- **The cache is a per-row flag, and its size is that row's own remainder.**
+  Break-even stays at 0.89 and the arm is the optimum, so the verdict is decided
+  before any sweep: a pool of tens of GiB beside a few hundred MiB of leftover
+  leaves the hit rate near 0.2 and the arm below 1x, while at 128k
+  gemma-4-26B-A4B-qat holds only 51 MiB of host experts, so the optimum covers
+  that pool, the hit rate reaches 1.0, and the arm gains 1.16x. The answer
+  depends on how much spilled, which is why both arms sit in the grid for every
+  row.
 - **Decode is almost always a bus, and which bus changes with the context.**
   The bus column reads vram for Qwen3.6-35B-A3B at every level (63% VRAM, 37%
   DRAM, 0.2% PCIe at 32k), dram for Muse-Glimmer (25 of 52 layers on the host),
@@ -247,6 +285,12 @@ schema; every column is a scalar for that reason.
            cpu_expert_mib
     FROM r WHERE cache_mib > 0 ORDER BY gain DESC;
 
+    -- the MoE budget: what the floor and the KV cost, and what is left to cache
+    SELECT model, ctx, attention_mib, kv_mib, resident_expert_mib,
+           moe_cache_mib, expert_pool_mib,
+           round(moe_cache_mib * 1.0 / nullif(expert_pool_mib, 0), 3) AS cached_share
+    FROM r WHERE moe_cache_mib > 0 ORDER BY moe_cache_mib DESC;
+
 ## Looped models
 
 The pass list is data, not a loop counter, so a model whose physical blocks are
@@ -288,14 +332,15 @@ file per row, so a sharded row's other shards — their tensor tables, with the
 metadata still coming from the first — are not read at all.
 
 Flags: --format table|ndjson|csv, --out, --model <substr>, --contexts
-32768,65536,..., --cache <MiB>, --cpu-share, --locality, --alpha, --depth,
---growth and --gen (the turn's shape).
+32768,65536,..., --cache <MiB> (price a size other than the row's optimum),
+--cpu-share, --locality, --alpha, --depth, --growth and --gen (the turn's shape).
 
 The tests are property tests, not snapshots: they pin that time scales with the
 bytes a token reads, that the sliding window caps the KV, that a split is bounded
 by DDR4, that a looped pass list costs two reads for one residency, that a turn
-costs its delta rather than the whole context, and that the facts file sums to
-each file's own byte count.
+costs its delta rather than the whole context, that the cache optimum is the
+remainder the placement leaves, and that the facts file sums to each file's own
+byte count.
 
     ./node-run.sh --test llm-local-bench/roofline/tests/*.test.mjs
 
@@ -304,6 +349,11 @@ each file's own byte count.
 - **KV spill to host RAM.** A row whose KV exceeds the card is reported with its
   KV following its layer to host memory. The deployed --cache-ram 8192 crosses
   the bus for it instead, which is slower, so those rows read optimistically.
+- **The cache's own VRAM, per arm.** The optimum is sized once from the
+  --n-cpu-moe plan's remainder and the same size is priced on both placements, so
+  the --fit on arm is not re-checked for room: it fills VRAM with whole layers
+  first and can leave less than the optimum. A row whose cached arm reads
+  too fast is the one this optimism flatters.
 - **Prefix reuse itself.** The turn arm assumes the server still holds the
   prefix, which is what a multi-turn session against one slot looks like with
   --cache-idle-slots and --cache-ram. A prefix that does not extend — a branch, a
