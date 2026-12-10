@@ -32,9 +32,10 @@
 # binary; vault errors propagate from the CLI itself.
 #
 # Env: INFISICAL_BIN (explicit binary) · INFISICAL_API_URL /
-# INFISICAL_PROJECT_ID (identity overrides) · INFISICAL_ENV (vault env,
-# default prod) · INFISICAL_SECRET_PATH (fetch folder, default /inference) ·
-# everything else passes through untouched.
+# INFISICAL_PROJECT_ID (identity overrides) · INFISICAL_ENVIRONMENT (vault
+# env, default prod — the CLI's own name for that choice) ·
+# INFISICAL_SECRET_PATH (fetch folder, default /inference) · everything else
+# passes through untouched.
 
 set -eu
 
@@ -131,6 +132,6 @@ INFISICAL_SECRET_PATH="${INFISICAL_SECRET_PATH:-/inference}"
 # on purpose: it only ever helped commands launched from inside the repo root,
 # and every consumer here is cwd-independent by design).
 _vault_exec run \
-	--env="${INFISICAL_ENV:-prod}" --path="$INFISICAL_SECRET_PATH" \
+	--env="${INFISICAL_ENVIRONMENT:-prod}" --path="$INFISICAL_SECRET_PATH" \
 	--projectId="$INFISICAL_PROJECT_ID" \
 	--expand=false --silent -- "$target" "$@"

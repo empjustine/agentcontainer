@@ -97,12 +97,12 @@ case "$argv" in
 	*) check "the CLI call is the pinned one" "no ($argv)" yes ;;
 esac
 
-# --- 4. INFISICAL_ENV selects the vault environment -----------------------
-INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv4" INFISICAL_ENV=staging \
+# --- 4. INFISICAL_ENVIRONMENT selects the vault environment ----------------
+INFISICAL_BIN="$tmp/infisical" STUB_ARGV="$tmp/argv4" INFISICAL_ENVIRONMENT=staging \
 	sh "$UNIT/environment.sh" "$tmp/target.sh" >/dev/null 2>&1 || true
 case "$(cat "$tmp/argv4" 2>/dev/null || echo)" in
-	*"--env=staging"*) check "INFISICAL_ENV picks the vault env" yes yes ;;
-	*) check "INFISICAL_ENV picks the vault env" no yes ;;
+	*"--env=staging"*) check "INFISICAL_ENVIRONMENT picks the vault env" yes yes ;;
+	*) check "INFISICAL_ENVIRONMENT picks the vault env" no yes ;;
 esac
 
 # --- 4b. INFISICAL_SECRET_PATH moves the fetch folder ---------------------

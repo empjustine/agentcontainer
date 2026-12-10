@@ -14,7 +14,9 @@ parent: architecture
 > The chain's contract below is unchanged — one `infisical run`, then `exec` the
 > target with the vault as plain env. One later change (2026-12-03, docs/d255):
 > the fetch folder is no longer pinned — a host's `INFISICAL_SECRET_PATH`, when
-> set, replaces `/inference` as `--path`'s value.
+> set, replaces `/inference` as `--path`'s value. The vault-env parameter was
+> likewise renamed to the CLI's own `INFISICAL_ENVIRONMENT` (2026-12-04); the
+> `--env` flag it feeds is unchanged.
 
 **Date:** 2026-09-18
 **Status:** adopted · target resolution extended by **d059** — a bare

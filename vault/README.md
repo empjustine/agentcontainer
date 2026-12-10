@@ -46,10 +46,12 @@ infisical binary anywhere", and a vault failure is the CLI's own status.
 `INFISICAL_API_URL`, `INFISICAL_PROJECT_ID` and the fetch folder (default
 `/inference`) are ROUTING, not secrets, and they are this unit's parameters: a
 change to them is a change to secrets management, not to any consumer.
-`INFISICAL_ENV` picks the vault environment (default `prod`), `INFISICAL_BIN`
-names an explicit binary. `INFISICAL_ENVIRONMENT` — the CLI's own name for
-that choice — is inert here: the flag is always passed, so this unit's
-parameter is the one that decides.
+`INFISICAL_ENVIRONMENT` picks the vault environment (default `prod`; the
+CLI's own name for that choice, so a host's ambient setting for direct CLI use
+now reaches the chain too), `INFISICAL_BIN` names an explicit binary.
+`INFISICAL_ENV` — the shorter name this loader used before 2026-12-03 — is
+inert here: the flag is always passed, so this unit's parameter is the one
+that decides.
 
 One folder answers every consumer; the loader's default for it is
 `/inference`, and a host's non-empty `INFISICAL_SECRET_PATH` overrides that
