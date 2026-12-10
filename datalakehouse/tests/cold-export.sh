@@ -1,8 +1,8 @@
 #!/bin/sh
 # sweep-class: host — needs a real duckdb, so ./unit.sh leaves it to ./test.sh
-# Cold-export tests (docs/d275): the snapshot is published, its manifest matches
-# the files it names, every parquet reads back to the manifest's row count, --dry
-# writes nothing, and an absent table is skipped instead of failing the run.
+# Cold-export tests (docs/d275, d288): the backup covers both datasets by
+# default, every parquet is read back to the manifest, empty tables are allowed,
+# a failure publishes nothing, and <out>/current only moves after a success.
 #
 # Needs a real duckdb (the export IS SQL); a stub that rewrites the md: attach to
 # a local file stands in for MotherDuck, so no token and no network are used. The
@@ -52,15 +52,26 @@ exec "$DUCKDB_BIN" -json -c "$sql"
 LOCAL
 chmod +x "$real/bin/duckdb"
 
-# A warehouse with one populated table and one that is absent from this run's list.
+# One local file stands in for both MotherDuck databases, because the stub
+# rewrites every md: attach to it. pi/harness are deliberately empty: an empty
+# table is a complete export, not a missing one.
 "$duckdb_bin" -c "
 ATTACH '$real/wh.db' AS mdw;
 CREATE SCHEMA mdw.pi;
+CREATE SCHEMA mdw.harness;
+CREATE TABLE mdw.pi.session(session_id VARCHAR);
 CREATE TABLE mdw.pi.entry(session_id VARCHAR, id VARCHAR, ts TIMESTAMP, payload JSON, row_hash VARCHAR);
+CREATE TABLE mdw.harness.session(source VARCHAR, session_id VARCHAR);
+CREATE TABLE mdw.harness.entry(source VARCHAR, session_id VARCHAR, ts TIMESTAMP, id VARCHAR);
+CREATE TABLE mdw.main.history(session VARCHAR, timestamp BIGINT, id VARCHAR, command VARCHAR);
 INSERT INTO mdw.pi.entry
 SELECT 'sess-' || (i/50), 'e' || i, TIMESTAMP '2026-01-01 00:00:00' + INTERVAL (i) SECOND,
        json_object('id','e'||i,'message',json_object('text',repeat('sample ', 40))), md5(i::VARCHAR)
-FROM range(0, 500) t(i);" >/dev/null
+FROM range(0, 500) t(i);
+INSERT INTO mdw.main.history VALUES
+  ('atuin-s1', 1000, 'h1', 'ls'),
+  ('atuin-s1', 1001, 'h2', 'pwd'),
+  ('atuin-s2', 1002, 'h3', 'cd /tmp');" >/dev/null
 
 export_it() { # $@ = args
 	env -i PATH="$real/bin:$PATH" HOME="$tmp/nohome" LOCALDB="$real/wh.db" \
@@ -68,43 +79,93 @@ export_it() { # $@ = args
 		bash "$SCRIPT" --out "$real/out" "$@" 2>&1
 }
 
-out=$(export_it --table pi.entry)
+# The default run covers md:agent's four tables and md:atuin's history. The empty
+# agent session tables still export as valid parquet files with zero rows.
+out=$(export_it)
 snapshot=$(printf '%s\n' "$out" | grep -v 'cold-export:' | head -n1)
 if [ -d "$snapshot" ]; then ok 'a snapshot directory is published'; else bad 'no snapshot directory'; fi
 if [ -f "$snapshot/manifest.json" ]; then ok 'the manifest is inside the snapshot'; else bad 'no manifest'; fi
-if [ -f "$snapshot/pi.entry.parquet" ]; then ok 'the table is one parquet file'; else bad 'no parquet file'; fi
+check 'the default covers both sources' 'md:agent,md:atuin' \
+	"$(jq -r '.sources | join(",")' "$snapshot/manifest.json")"
+check 'the agent entry file is present' "$snapshot/agent/pi.entry.parquet" \
+	"$([ -f "$snapshot/agent/pi.entry.parquet" ] && printf '%s' "$snapshot/agent/pi.entry.parquet")"
+check 'the atuin history file is present' "$snapshot/atuin/main.history.parquet" \
+	"$([ -f "$snapshot/atuin/main.history.parquet" ] && printf '%s' "$snapshot/atuin/main.history.parquet")"
+check 'the manifest records the atuin source' 'md:atuin' \
+	"$(jq -r '.tables["atuin.main.history"].source' "$snapshot/manifest.json")"
+check 'the manifest records the atuin file path' 'atuin/main.history.parquet' \
+	"$(jq -r '.tables["atuin.main.history"].file' "$snapshot/manifest.json")"
+check 'the manifest records the atuin row count' 3 \
+	"$(jq -r '.tables["atuin.main.history"].rows' "$snapshot/manifest.json")"
+check 'the manifest records the agent entry row count' 500 \
+	"$(jq -r '.tables["agent.pi.entry"].rows' "$snapshot/manifest.json")"
+check 'an empty agent table is exported, not refused' 0 \
+	"$(jq -r '.tables["agent.pi.session"].rows' "$snapshot/manifest.json")"
+check 'the manifest bytes match the entry file' "$(wc -c <"$snapshot/agent/pi.entry.parquet")" \
+	"$(jq -r '.tables["agent.pi.entry"].bytes' "$snapshot/manifest.json")"
+check 'the manifest hash matches the entry file' \
+	"$(sha256sum "$snapshot/agent/pi.entry.parquet" | awk '{print $1}')" \
+	"$(jq -r '.tables["agent.pi.entry"].sha256' "$snapshot/manifest.json")"
+check 'the atuin parquet reads back to the manifest row count' 3 \
+	"$("$duckdb_bin" -json -c "SELECT count(*) AS n FROM read_parquet('$snapshot/atuin/main.history.parquet');" | jq -r '.[0].n')"
 
-check 'the manifest names the format' 'parquet-zstd' "$(jq -r .format "$snapshot/manifest.json")"
-check 'the manifest records the row count' 500 "$(jq -r '.tables["pi.entry"].rows' "$snapshot/manifest.json")"
-check 'the manifest bytes match the file' "$(wc -c <"$snapshot/pi.entry.parquet")" \
-	"$(jq -r '.tables["pi.entry"].bytes' "$snapshot/manifest.json")"
-check 'the manifest hash matches the file' "$(sha256sum "$snapshot/pi.entry.parquet" | awk '{print $1}')" \
-	"$(jq -r '.tables["pi.entry"].sha256' "$snapshot/manifest.json")"
-
-# A restore is the one thing the snapshot exists for, so it is exercised here.
-check 'the parquet reads back to the manifest row count' 500 \
-	"$("$duckdb_bin" -json -c "SELECT count(*) AS n FROM read_parquet('$snapshot/pi.entry.parquet');" | jq -r '.[0].n')"
-
-# --dry writes nothing and reports what it would do.
-before=$(find "$real/out" -mindepth 1 -maxdepth 1 | wc -l)
-out=$(export_it --table pi.entry --dry)
-has 'a dry run reports the rows it would export' "$out" 'rows=500'
-check 'a dry run publishes nothing' "$before" "$(find "$real/out" -mindepth 1 -maxdepth 1 | wc -l)"
-
-# A table the warehouse does not have is skipped, not fatal.
-out=$(export_it --table pi.session --table pi.entry)
-has 'an absent table is skipped' "$out" 'pi.session is not in md:'
-if [ -d "$(printf '%s\n' "$out" | grep -v 'cold-export:' | head -n1)" ]; then
-	ok 'the present table still exports'
+# The stable entry point moves only after the whole snapshot is a success.
+if [ -L "$real/out/current" ]; then ok 'current is a symlink'; else bad 'current is not a symlink'; fi
+check 'current names the published snapshot' "$(basename "$snapshot")" \
+	"$(readlink "$real/out/current")"
+if [ -f "$real/out/current/atuin/main.history.parquet" ]; then
+	ok 'current reaches the atuin parquet'
 else
-	bad 'the present table did not export'
+	bad 'current does not reach the atuin parquet'
 fi
+
+# A failure leaves the previous current and removes its own staging directory.
+before_snapshots=$(find "$real/out" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' | wc -l)
+before_current=$(readlink "$real/out/current")
+rc=0
+out=$(export_it --db agent --table pi.entry --table missing.table) || rc=$?
+check 'a missing table fails the run' 1 "$rc"
+check 'a failed run leaves current unchanged' "$before_current" "$(readlink "$real/out/current")"
+check 'a failed run publishes no snapshot' "$before_snapshots" \
+	"$(find "$real/out" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' | wc -l)"
+if find "$real/out" -mindepth 1 -maxdepth 1 -type d -name '.staging-*' | grep -q .; then
+	bad 'a failed run left a staging directory'
+else
+	ok 'a failed run removes its staging directory'
+fi
+
+# --dry writes nothing and reports every dataset.
+before_snapshots=$(find "$real/out" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' | wc -l)
+out=$(export_it --dry)
+has 'a dry run reports the agent entry' "$out" 'agent.pi.entry rows=500'
+has 'a dry run reports the atuin history' "$out" 'atuin.main.history rows=3'
+check 'a dry run publishes nothing' "$before_snapshots" \
+	"$(find "$real/out" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' | wc -l)"
+check 'a dry run leaves current unchanged' "$before_current" "$(readlink "$real/out/current")"
+
+# A dataset can be narrowed, and an explicit db/table still works.
+out=$(export_it --dataset atuin)
+snapshot=$(printf '%s\n' "$out" | grep -v 'cold-export:' | head -n1)
+check 'an atuin-only snapshot has one source' 'md:atuin' \
+	"$(jq -r '.sources | join(",")' "$snapshot/manifest.json")"
+check 'an atuin-only snapshot has no agent table' 'null' \
+	"$(jq -r '.tables["agent.pi.entry"] // null' "$snapshot/manifest.json")"
+check 'a successful narrowed run moves current' "$(basename "$snapshot")" \
+	"$(readlink "$real/out/current")"
+
+out=$(export_it --db agent --table pi.entry)
+snapshot=$(printf '%s\n' "$out" | grep -v 'cold-export:' | head -n1)
+check 'an explicit table exports only that table' 'md:agent' \
+	"$(jq -r '.sources | join(",")' "$snapshot/manifest.json")"
+check 'the explicit table is in the manifest' 500 \
+	"$(jq -r '.tables["agent.pi.entry"].rows' "$snapshot/manifest.json")"
 
 # No token is refused before any work (the credential never comes from a file).
 rc=0
 env -i PATH="$real/bin:$PATH" HOME="$tmp/nohome" LOCALDB="$real/wh.db" \
 	bash "$SCRIPT" --out "$real/out2" >/dev/null 2>&1 || rc=$?
 check 'a run without a token is refused' 1 "$rc"
+if [ -e "$real/out2" ]; then bad 'a token-less run created an output directory'; else ok 'a token-less run writes nothing'; fi
 
 if [ "$fails" -gt 0 ]; then
 	printf '%s cold-export test(s) FAILED\n' "$fails" >&2

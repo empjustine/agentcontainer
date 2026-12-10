@@ -1,5 +1,5 @@
 #!/bin/bash
-# cold-export — a verifiable snapshot of the warehouse as zstd parquet (docs/d275).
+# cold-export — a verifiable backup of every datalakehouse dataset as zstd parquet.
 #
 # WHY a snapshot and not a dump of the live tables: MotherDuck bills managed
 # storage, failsafe included (docs/d203), and a backup exists to survive the
@@ -15,12 +15,27 @@
 # there; nothing here drops a column to save bytes, since session_file/store/
 # line_no are what a reader uses to place a row and cost almost nothing.
 #
-# WHY the run is server-side: `COPY (SELECT ...) TO` streams the compressed
-# result, so the client receives the small bytes rather than the live rows.
+# WHY the dataset registry: the warehouse is not one database. md:agent holds
+# pi and harness sessions, md:atuin holds command history, and a backup that
+# silently covered one database would report success while the other stayed
+# unbacked (docs/d288). The default therefore names both; --dataset narrows it.
 #
-# Usage: cold-export.sh [--db NAME] [--out DIR] [--table SCHEMA.TABLE]... [--dry]
+# WHY there is no existence probe: a missing table is a failed export, not an
+# absent table. The COPY itself is the check. A separate count query can turn an
+# auth or network error into "absent", publish the remaining tables, and call the
+# result a backup — the partial snapshot d288 exists to prevent.
+#
+# WHY <out>/current is replaced last: every run builds a complete snapshot in a
+# hidden staging directory, verifies each parquet, and renames the staging
+# directory into place. Only then is <out>/current atomically re-pointed. A
+# failed run removes its staging directory and leaves the previous current
+# untouched, so there is never a visible half-written backup (docs/d288).
+#
+# Usage: cold-export.sh [--out DIR] [--dataset NAME]... [--dry]
+#        cold-export.sh [--out DIR] [--db NAME] --table SCHEMA.TABLE... [--dry]
 # Env:   motherduck_token (MOTHERDUCK_TOKEN accepted)
 #        AGENT_WAREHOUSE_DB (default agent)
+#        ATUIN_WAREHOUSE_DB (default atuin)
 #        AGENT_WAREHOUSE_EXPORT_DIR (default $XDG_DATA_HOME/agent-warehouse/exports)
 # Needs: duckdb (the host's binary, d287), jq, sha256sum.
 set -euo pipefail
@@ -28,16 +43,19 @@ umask 077
 
 usage() {
 	cat >&2 <<'EOF'
-usage: cold-export.sh [--db NAME] [--out DIR] [--table SCHEMA.TABLE]... [--dry]
-  --db NAME        source MotherDuck database (default AGENT_WAREHOUSE_DB, else agent)
-  --out DIR        where the snapshot lands (default AGENT_WAREHOUSE_EXPORT_DIR)
-  --table T        export only this table (repeatable); the default is every
-                   warehouse table this unit owns: pi.session, pi.entry,
-                   harness.session, harness.entry
+usage: cold-export.sh [--out DIR] [--dataset NAME]... [--dry]
+       cold-export.sh [--out DIR] [--db NAME] --table SCHEMA.TABLE... [--dry]
+  --out DIR        where the snapshots land (default AGENT_WAREHOUSE_EXPORT_DIR)
+  --dataset NAME   export a built-in dataset: agent or atuin (repeatable;
+                   default: both)
+  --db NAME        database for explicit --table names (default AGENT_WAREHOUSE_DB)
+  --table T        export only this SCHEMA.TABLE from --db (repeatable)
   --dry            print what would be exported, per table, and write nothing
-  writes <out>/snapshot-<UTC stamp>/{<schema>.<table>.parquet,manifest.json} and
-  prints the directory it published
-env: motherduck_token · AGENT_WAREHOUSE_DB · AGENT_WAREHOUSE_EXPORT_DIR
+  writes <out>/snapshot-<UTC stamp>-<pid>/{<db>/<schema>.<table>.parquet,manifest.json}
+  and replaces <out>/current with a symlink to the new snapshot only after every
+  table exported and verified.
+env: motherduck_token · AGENT_WAREHOUSE_DB · ATUIN_WAREHOUSE_DB ·
+     AGENT_WAREHOUSE_EXPORT_DIR
 EOF
 }
 
@@ -50,14 +68,16 @@ env_or() { # $1 = var name, $2 = default
 DB=""
 OUT=""
 DRY=0
+DATASETS=()
 TABLES=()
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--db | --out | --table)
+	--db | --out | --dataset | --table)
 		[ $# -ge 2 ] || { echo "flag needs a value: $1" >&2; exit 64; }
 		case "$1" in
 		--db) DB="$2" ;;
 		--out) OUT="$2" ;;
+		--dataset) DATASETS+=("$2") ;;
 		--table) TABLES+=("$2") ;;
 		esac
 		shift 2
@@ -68,29 +88,63 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-warehouse=$(env_or AGENT_WAREHOUSE_DB agent)
-[ -n "$DB" ] && warehouse="$DB"
-case "$warehouse" in
-"" | *[!A-Za-z0-9_]*)
-	echo "cold-export: --db/AGENT_WAREHOUSE_DB must be a simple database name" >&2
+if [ "${#DATASETS[@]}" -gt 0 ] && [ "${#TABLES[@]}" -gt 0 ]; then
+	echo 'cold-export: use --dataset or --db/--table, not both' >&2
 	exit 64
-	;;
-esac
-# A --table value reaches duckdb SQL verbatim (FROM mdw.$table), so it is
-# held to the db name's spelling rule before anything interpolates it: one
-# typo — a space, a quote, a semicolon — is otherwise an operator's own
-# input executed inside the snapshot query.
-for t in "${TABLES[@]}"; do
-	case "$t" in
-	"" | *[!A-Za-z0-9_.]*)
-		echo "cold-export: --table must be letters, digits, underscore and dots: $t" >&2
-		exit 64
-		;;
-	esac
-done
+fi
+if [ -n "$DB" ] && [ "${#TABLES[@]}" -eq 0 ]; then
+	echo 'cold-export: --db requires --table; use --dataset for the built-in sets' >&2
+	exit 64
+fi
+
+agent_db=$(env_or AGENT_WAREHOUSE_DB agent)
+atuin_db=$(env_or ATUIN_WAREHOUSE_DB atuin)
 out=$(env_or AGENT_WAREHOUSE_EXPORT_DIR "")
 [ -n "$OUT" ] && out="$OUT"
 [ -n "$out" ] || out=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/exports
+
+TARGETS=()
+add_target() { # $1 = database, $2 = schema.table
+	local db=$1 table=$2
+	case "$db" in
+	"" | *[!A-Za-z0-9_]*)
+		echo "cold-export: database must be letters, digits and underscore: $db" >&2
+		exit 64
+		;;
+	esac
+	# A table value reaches duckdb SQL verbatim (FROM mdw.$table), so it is held
+	# to the db name's spelling rule before anything interpolates it: one typo —
+	# a space, a quote, a semicolon — is otherwise an operator's own input
+	# executed inside the snapshot query.
+	case "$table" in
+	"" | *[!A-Za-z0-9_.]*)
+		echo "cold-export: table must be letters, digits, underscore and dots: $table" >&2
+		exit 64
+		;;
+	esac
+	TARGETS+=("$db:$table")
+}
+
+if [ "${#TABLES[@]}" -gt 0 ]; then
+	explicit_db=${DB:-$agent_db}
+	for t in "${TABLES[@]}"; do add_target "$explicit_db" "$t"; done
+else
+	[ "${#DATASETS[@]}" -gt 0 ] || DATASETS=(agent atuin)
+	for dataset in "${DATASETS[@]}"; do
+		case "$dataset" in
+		agent)
+			for t in pi.session pi.entry harness.session harness.entry; do
+				add_target "$agent_db" "$t"
+			done
+			;;
+		atuin) add_target "$atuin_db" main.history ;;
+		*)
+			echo "cold-export: unknown dataset: $dataset (agent|atuin)" >&2
+			exit 64
+			;;
+		esac
+	done
+fi
 
 # The order each table is written in. It is the compression lever and it is
 # recorded in the manifest, because a restore that re-sorts differently is a
@@ -101,11 +155,10 @@ order_for() {
 	pi.entry) printf 'session_id, ts, id' ;;
 	harness.session) printf 'source, session_id' ;;
 	harness.entry) printf 'source, session_id, ts, id' ;;
+	main.history) printf 'session, timestamp, id' ;;
 	*) printf '1' ;;
 	esac
 }
-
-[ "${#TABLES[@]}" -gt 0 ] || TABLES=(pi.session pi.entry harness.session harness.entry)
 
 token=$(env_or motherduck_token "")
 [ -n "$token" ] || token=$(env_or MOTHERDUCK_TOKEN "")
@@ -120,66 +173,94 @@ export MOTHERDUCK_TOKEN="$token"
 duck() { duckdb -json -c "$1"; }
 
 if [ "$DRY" = 1 ]; then
-	for table in "${TABLES[@]}"; do
-		sql="INSTALL motherduck; LOAD motherduck; ATTACH 'md:$warehouse' AS mdw;
+	for target in "${TARGETS[@]}"; do
+		db=${target%%:*}
+		table=${target#*:}
+		sql="INSTALL motherduck; LOAD motherduck; ATTACH 'md:$db' AS mdw;
 SELECT (SELECT count(*) FROM mdw.$table) AS rows, '$(order_for "$table")' AS order_by;"
 		result=$(duck "$sql") || exit 1
-		printf 'cold-export: %s rows=%s order_by=%s\n' \
-			"$table" "$(printf '%s' "$result" | jq -r '.[0].rows')" "$(order_for "$table")"
+		printf 'cold-export: %s.%s rows=%s order_by=%s\n' \
+			"$db" "$table" "$(printf '%s' "$result" | jq -r '.[0].rows')" "$(order_for "$table")"
 	done
 	printf 'cold-export: dry run, nothing written\n' >&2
 	exit 0
 fi
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-snapshot="$out/snapshot-$stamp"
-staging="$out/.staging-$stamp"
+snapshot="$out/snapshot-$stamp-$$"
+staging="$out/.staging-$stamp-$$"
+cleanup() {
+	[ -z "$staging" ] || rm -rf "$staging"
+}
+trap cleanup EXIT
 rm -rf "$staging"
 mkdir -p "$staging"
 
-# One table per parquet file. A table that does not exist in the warehouse is
-# reported and skipped: an empty warehouse is not a failed backup, and a table
-# created by a later sender must not break tonight's run.
 written=0
-for table in "${TABLES[@]}"; do
-	exists=$(duck "INSTALL motherduck; LOAD motherduck; ATTACH 'md:$warehouse' AS mdw;
-SELECT count(*) AS n FROM duckdb_tables() WHERE database_name='mdw' AND table_name='${table##*.}';" |
-		jq -r '.[0].n' 2>/dev/null || printf '0')
-	if [ "${exists:-0}" = 0 ]; then
-		printf 'cold-export: %s is not in md:%s; skipped\n' "$table" "$warehouse" >&2
-		continue
-	fi
-	file="$staging/$table.parquet"
-	# COPY streams the compressed result: the client receives the small bytes.
-	duck "INSTALL motherduck; LOAD motherduck; ATTACH 'md:$warehouse' AS mdw;
+for target in "${TARGETS[@]}"; do
+	db=${target%%:*}
+	table=${target#*:}
+	key="$db.$table"
+	file_rel="$db/$table.parquet"
+	file="$staging/$file_rel"
+	mkdir -p "$staging/$db"
+	file_sql=${file//\'/\'\'}
+	# A missing table, an auth failure and a dropped connection all fail the
+	# COPY, and all must fail the backup rather than publish the tables that did
+	# work. The staging directory is removed by the trap (docs/d288).
+	if ! duck "INSTALL motherduck; LOAD motherduck; ATTACH 'md:$db' AS mdw;
 COPY (SELECT * FROM mdw.$table ORDER BY $(order_for "$table"))
-  TO '$file' (FORMAT PARQUET, COMPRESSION ZSTD);" >/dev/null
+  TO '$file_sql' (FORMAT PARQUET, COMPRESSION ZSTD);" >/dev/null; then
+		echo "cold-export: $key failed; no snapshot published" >&2
+		exit 1
+	fi
 	# Verify against the file, not against the query: a row lost on the way
 	# down is the one failure a backup may not discover during a restore.
-	rows=$(duck "SELECT count(*) AS n FROM read_parquet('$file');" | jq -r '.[0].n')
+	rows=$(duck "SELECT count(*) AS n FROM read_parquet('$file_sql');" | jq -r '.[0].n')
+	case "$rows" in
+	'' | *[!0-9]*)
+		echo "cold-export: $key row count unreadable" >&2
+		exit 1
+		;;
+	esac
 	bytes=$(wc -c <"$file")
-	[ "$rows" -gt 0 ] || { echo "cold-export: $table exported 0 rows; refusing" >&2; exit 1; }
 	sum=$(sha256sum "$file" | awk '{print $1}')
-	printf '%s\t%s\t%s\t%s\n' "$table" "$rows" "$bytes" "$sum" >>"$staging/tables.tsv"
+	printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+		"$key" "$db" "$table" "$file_rel" "$rows" "$bytes" "$sum" >>"$staging/tables.tsv"
 	written=$((written + 1))
-	printf 'cold-export: %s rows=%s bytes=%s\n' "$table" "$rows" "$bytes" >&2
+	printf 'cold-export: %s rows=%s bytes=%s\n' "$key" "$rows" "$bytes" >&2
 done
-[ "$written" -gt 0 ] || { echo 'cold-export: nothing exported' >&2; exit 1; }
+[ "$written" -gt 0 ] || { echo 'cold-export: no datasets selected' >&2; exit 1; }
 
-# The manifest carries what a restore has to be able to check, and the schema so
-# a later column is visible without opening the file.
-jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg db "md:$warehouse" \
-	--arg dir "$(basename "$snapshot")" --rawfile tsv "$staging/tables.tsv" '
+# The manifest carries what a restore has to be able to check, the source
+# database and the file inside the snapshot, so a multi-dataset backup does not
+# need a naming convention to find its files (docs/d288).
+jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg dir "$(basename "$snapshot")" \
+	--rawfile tsv "$staging/tables.tsv" '
 	($tsv | split("\n") | map(select(length > 0) | split("\t"))
-	 | map({key: .[0], value: {rows: (.[1] | tonumber), bytes: (.[2] | tonumber), sha256: .[3]}})
+	 | map({key: .[0], value: {
+	     source: ("md:" + .[1]), table: .[2], file: .[3],
+	     rows: (.[4] | tonumber), bytes: (.[5] | tonumber), sha256: .[6]}})
 	 | from_entries) as $tables
-	| {format: "parquet-zstd", generated_at: $at, source: $db, snapshot: $dir, tables: $tables}' \
+	| {format: "parquet-zstd", generated_at: $at, snapshot: $dir,
+	   sources: ([$tables[] | .source] | unique), tables: $tables}' \
 	>"$staging/manifest.json"
 
 # Publish by rename, the same rule the landing zone uses: a visible snapshot is
-# a complete one, and its manifest describes files that are already there.
+# a complete one, and its manifest describes files that are already there. The
+# current pointer moves only after that rename, so a failure anywhere above
+# leaves the previous backup in place (docs/d288).
 mv "$staging" "$snapshot"
+staging=""
 chmod -R go-rwx "$snapshot" 2>/dev/null || true
+current="$out/current"
+link="$out/.current.$$"
+ln -s "$(basename "$snapshot")" "$link"
+if ! mv -Tf "$link" "$current"; then
+	rm -f "$link"
+	echo "cold-export: $snapshot is complete but could not become $current" >&2
+	exit 1
+fi
 printf '%s\n' "$snapshot"
-printf 'cold-export: %s table(s), %s bytes, manifest ok\n' "$written" \
-	"$(du -sb "$snapshot" | awk '{print $1}')" >&2
+printf 'cold-export: %s table(s), %s bytes, current -> %s\n' "$written" \
+	"$(du -sb "$snapshot" | awk '{print $1}')" "$(basename "$snapshot")" >&2

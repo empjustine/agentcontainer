@@ -5,7 +5,7 @@ status: active
 title: "datalakehouse — local history and session stores → MotherDuck via the duckdb CLI"
 parent: architecture
 references:
-  [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d274, d275, d287]
+  [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d274, d275, d287, d288]
 tags: [atuin, motherduck, duckdb, sync]
 ---
 
@@ -102,7 +102,7 @@ relies on those must pass the path explicitly.
 ./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
-./vault/environment.sh ./datalakehouse/cold-export.sh [--dry] [--out DIR]   # one zstd parquet per table + a manifest
+./vault/environment.sh ./datalakehouse/cold-export.sh [--dry] [--out DIR] [--dataset NAME]...   # agent + atuin snapshot; <out>/current moves only on success
 ```
 
 The sync is the postmortem sweep of d184: it walks the pi session root and the
@@ -492,17 +492,25 @@ in CI.
 
 ## The cold snapshot
 
-`cold-export.sh` writes one zstd parquet file per warehouse table plus a
-manifest that carries each file's row count, byte size and sha256, published by
-one rename: a visible snapshot is a complete one, and a truncated export fails
-its own check instead of becoming the backup (d275). The rows are written in the
+`cold-export.sh` backs up every datalakehouse dataset: `md:agent`'s pi and
+harness tables and `md:atuin`'s `main.history` (d275, d288). Each run builds a
+hidden staging directory, exports and verifies every parquet, writes a manifest
+that carries each file's row count, byte size and sha256, then publishes the
+directory by one rename and moves `<out>/current` onto it. A failed export
+publishes nothing, removes its staging directory, and leaves `current` on the
+last complete snapshot. A default run expects both databases; use `--dataset
+agent` when the atuin side is deliberately absent, because silently skipping it
+would report a partial backup as complete. `--dataset agent|atuin` narrows the
+set; `--db NAME --table SCHEMA.TABLE` targets one explicit table. The rows are
+written in the
 order a reader sorts by, because that is the compression lever — 1.47× on
 interleaved rows — and the order is recorded, because a restore that re-sorts
 differently would make the hash incomparable. Nothing is dropped to save bytes:
 `session_file`, `store` and `line_no` are what a reader places a row by, and
 `row_hash` travels with the row so a restored warehouse keeps its change
-detection. `--dry` reports per-table row counts and writes nothing; an absent
-table is skipped with a line rather than failing the run.
+detection. `--dry` reports per-table row counts and writes nothing; a missing
+or unreadable table fails the run, while an empty table exports as an empty
+parquet.
 
 ## What gets synced
 

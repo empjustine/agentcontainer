@@ -5,11 +5,16 @@ status: active
 title: "d275 — a cold snapshot of the warehouse: one zstd parquet file per table, verified by its own manifest"
 parent: datalakehouse
 depends-on: [d203, d274]
-references: [d173, d177, d217, d221]
+references: [d173, d177, d217, d221, d288]
 tags: ["datalakehouse", "motherduck", "parquet", "zstd", "backup", "storage", "cold-tier"]
 ---
 
 # d275 — the cold snapshot
+
+> **Superseded in part (docs/d288).** The default run now covers `md:agent`
+> and `md:atuin`; a missing or failed table aborts instead of being skipped;
+> empty tables export as empty parquet files; files live under `<db>/`; and
+> `<exports>/current` is the atomic latest-success pointer.
 
 This record decides how the warehouse is copied out to a local file that can
 survive the account: one zstd parquet file per table, ordered for compression,
@@ -24,11 +29,12 @@ before it is read.
 ## Status
 
 Active. `datalakehouse/cold-export.sh` writes
-`<exports>/snapshot-<UTC stamp>/{<schema>.<table>.parquet,manifest.json}` by
-publishing a staging directory with one rename, and verifies each file against
-its own row count before the manifest is written. The snapshot is a copy, not a
-tier: nothing reads it in production, and the hot/cold split of d173 remains the
-browsing store's design.
+`<exports>/snapshot-<UTC stamp>-<pid>/{<db>/<schema>.<table>.parquet,manifest.json}`
+by publishing a staging directory with one rename, updates
+`<exports>/current` only after every file is verified, and verifies each file
+against its own row count before the manifest is written. The snapshot is a
+copy, not a tier: nothing reads it in production, and the hot/cold split of d173
+remains the browsing store's design.
 
 ## Problem
 
@@ -57,13 +63,16 @@ artefact.
   incomparable.
 - **Published by rename**, the landing zone's rule (`datalakehouse/elt`): a
   visible snapshot is a complete one, and its manifest describes files that are
-  already there.
-- **Verified before publication**: each parquet is read back and counted, and a
-  table that exported zero rows refuses the run. The manifest carries
-  `format`, `source`, `generated_at`, and per table `rows`, `bytes`, `sha256`.
-- **A table that is absent is skipped with a line**, not treated as a failure: an
-  empty warehouse is not a failed backup, and a later sender's table must not
-  break tonight's run.
+  already there. `<exports>/current` moves onto that snapshot only after the
+  rename, through a temporary symlink and `rename(2)`.
+- **Verified before publication**: each parquet is read back and counted. An
+  empty table is a complete file with `rows: 0`, while a missing or unreadable
+  table aborts the run. The manifest carries `format`, `generated_at`, the
+  `sources` list, and per table `source`, `table`, `file`, `rows`, `bytes` and
+  `sha256`.
+- **A table that is absent is a failed backup**, not a skip: an unattended run
+  must not call a partial export complete. An empty table still exports as an
+  empty parquet file.
 
 ## Measured
 
@@ -134,6 +143,7 @@ rather than in a second export format.
 `datalakehouse/tests/cold-export.sh` drives the script against a local DuckDB
 database with the `md:` attach rewritten (no token, no network): a snapshot is
 published, its manifest matches the files it names, a re-read of each parquet
-returns the manifest's row count, `--dry` writes nothing, and a table that is
-absent is skipped rather than failing the run. The measurements above came from
-the same script on a replica built to d203's shape.
+returns the manifest's row count, `--dry` writes nothing, a missing table fails
+the run, and `<exports>/current` stays on the previous snapshot when an export
+fails. The measurements above came from the same script on a replica built to
+d203's shape.
