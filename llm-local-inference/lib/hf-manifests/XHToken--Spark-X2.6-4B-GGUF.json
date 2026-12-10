@@ -1,12 +1,12 @@
 {
 	"repo": "XHToken/Spark-X2.6-4B-GGUF",
-	"commit": "8e2c9cdc73d22834e739bae141d527e360a66846",
+	"commit": "c98e106706b36b3e21b83fd61fd81c5efb28dd96",
 	"gguf": {
 		"total": 4447623680,
 		"totalFileSize": 3543441312,
 		"architecture": "spark2_5"
 	},
-	"fetched_at": "2026-12-06T02:52:45+00:00",
+	"fetched_at": "2026-12-09T12:19:23+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
@@ -14,9 +14,14 @@
 			"size": 1827
 		},
 		{
+			"path": "COMMUNITY-BENCHMARKS.md",
+			"oid": "af528a3a7e2bb9d440e5565346cdcb6c49054a27",
+			"size": 2538
+		},
+		{
 			"path": "FAQ.md",
-			"oid": "18620a73fa46942b4bf86a66386a682c0fc5ca63",
-			"size": 3908
+			"oid": "ebc0296ad9a62d19ee2a7248857e1a3052f52512",
+			"size": 9715
 		},
 		{
 			"path": "LICENSE",
@@ -25,8 +30,13 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "97adb7036970b76c689bf47996db032e55984243",
-			"size": 16149
+			"oid": "9176e7b0db373120ceb547bff5f7a0a8c30250e2",
+			"size": 18594
+		},
+		{
+			"path": "SKILLHUB-CROSSFOOT-QUICKSTART.md",
+			"oid": "1458c8cf477d78897f41f9f4a9f8eff28599fee3",
+			"size": 2503
 		},
 		{
 			"path": "Spark-X2.6-4B-Q4_K_M.gguf",
@@ -42,6 +52,16 @@
 			"path": "Spark-X2.6-4B.gguf",
 			"oid": "1fcf934d5baab142ea66a508e0ef423854659f223f72248d2de31476ff6954a7",
 			"size": 8229921024
+		},
+		{
+			"path": "THINKING-BUDGET.md",
+			"oid": "6e5e00b3c8830db28bd10fbfced24a3d257ae42e",
+			"size": 4007
+		},
+		{
+			"path": "examples/crossfoot_quickstart.py",
+			"oid": "63f6e85c557fbe300fbd0eae5ff3eab49ab5763b",
+			"size": 4869
 		},
 		{
 			"path": "images/.DS_Store",

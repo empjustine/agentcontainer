@@ -1,7 +1,7 @@
 ---
 base_model: Qwen/Qwen4-35B-A3B
 base_model_relation: quantized
-pipeline_tag: text-generation
+pipeline_tag: image-text-to-text
 library_name: gguf
 license: apache-2.0
 tags:
@@ -44,7 +44,7 @@ This repository provides GGUF quantizations of **[Qwen4-35B-A3B](https://hugging
 
 Qwen4-35B-A3B is a sparse mixture-of-experts model with **35B parameters, 3B of them active per token**, plus a 20B-parameter n-gram embedding. Its 40 layers combine two kinds of attention: 30 use Gated DeltaNet linear attention and 10 use Qwen Sparse Attention, in a repeating pattern of three linear-attention layers followed by one sparse-attention layer. Every layer has **256 routed experts**, of which 8 are active per token, plus one shared expert, and the context window is 1M tokens. The routed experts hold 32.2B of the 34.5B weights the bit-width is measured over, so they also dominate the size budget, and the search spends most of its freedom there, assigning a quantization type **per layer** (not per expert, which GGUF cannot express), separately for the gate and up projections and for the down projection.
 
-The token embedding is kept at BF16 in every build, and the n-gram embedding ships as one separate file shared by all builds, at BF16 (its precision in the checkpoint) or, smaller, at Q8_0. llama.cpp holds both in system memory, so they take no VRAM. See [Token embedding and n-gram table](#token-embedding-and-n-gram-table).
+The token embedding is kept at BF16 in every build, and the n-gram embedding ships as one separate file shared by all builds, at BF16 (its precision in the checkpoint) or, smaller, at Q8_0. llama.cpp keeps the token embedding in system memory and reads the n-gram table from the SSD, so neither takes VRAM. See [Token embedding and n-gram table](#token-embedding-and-n-gram-table).
 
 > **Method summary.** GSQ provides accurate low-bit scalar quantization of each tensor at a given quantization type; RCO assigns the per-tensor quantization types under a size budget. Together they yield a non-uniform GGUF at the requested size.
 
@@ -74,11 +74,13 @@ On GPU is what llama.cpp places in VRAM with `-ngl 99`: the model file without t
 
 The vision projector for image input, `mmproj-Qwen4-35B-A3B-BF16.gguf` (0.90 GB), serves all builds; see [Images](#images).
 
-IQ3_XXS and IQ3_S reach **100.2%** and **98.4%** of the base model's task average over the five benchmarks (75.91). The difference between the two is noise: one AIME25 answer is worth 0.33 points, the standard errors are about 2 points on AIME25 and GPQA-Diamond, and Terminal-Bench 2.1 and DeepSWE ran with one seed, where a single task is worth about one point. The Q2_K_XL build trades 3.2 points of task average against IQ3_XXS for another 1.1 GB less.
+Model files downloaded before December 7, 2026 have the earlier MTP layer and can be updated without a new download; see [Speculative decoding](#speculative-decoding).
+
+IQ3_XXS and IQ3_S reach **100.2%** and **98.4%** of the base model's task average over the five benchmarks (75.91). The difference between the two is noise: one AIME25 answer is worth 0.33 points, the standard errors are about 2 points on AIME25 and GPQA-Diamond, and Terminal-Bench 2.1 and DeepSWE 1.1 ran with one seed, where a single task is worth about one point. The Q2_K_XL build trades 3.2 points of task average against IQ3_XXS for another 1.1 GB less.
 
 ### Token embedding and n-gram table
 
-Both are lookup tables: one row is read per input token, and neither is ever the operand of a matrix product, so their type has no effect on speed. llama.cpp assigns both to the CPU as input layers, whatever `-ngl` is set to. They sit in system memory, memory-mapped from the files by default, and never in VRAM.
+Both are lookup tables: one row is read per input token, and neither is ever the operand of a matrix product, so their type has no effect on speed. llama.cpp assigns both to the CPU as input layers, whatever `-ngl` is set to. The token embedding sits in system memory; the n-gram table stays on the SSD, memory-mapped from its file, and only the rows a token needs are read. Neither is ever in VRAM.
 
 - **Token embedding.** `token_embd.weight` (248,320 x 2048 weights, 1.02 GB) is stored at BF16 in every build, the precision it has in the released checkpoint. A quantized embedding would make the download about 0.7 GB smaller and free no VRAM, so we keep it exact, and the first layer receives the same input as in the base model.
 - **N-gram table.** The n-gram embedding of the second layer (160,003,584 x 128 weights, 20.5B parameters) is stored at BF16 in `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`, 40.96 GB, copied from the checkpoint without any change; all results in this card were measured with it. `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` holds the same table at Q8_0 (21.76 GB). Either one serves every build.
@@ -89,21 +91,21 @@ Neither table is part of the search, and the bpw counts neither. The output head
 
 ## Results
 
-All models are evaluated against the base model **Qwen/Qwen4-35B-A3B** as released (BF16). We report five benchmarks: three reasoning and generation benchmarks, **AIME25**, **GPQA-Diamond** and **LiveCodeBench v6**, and two agentic coding benchmarks, **Terminal-Bench 2.1** and **DeepSWE**. AIME25 is averaged over 10 runs, GPQA-Diamond and LiveCodeBench v6 over 3 runs each; Terminal-Bench 2.1 (89 tasks, Terminus-2 agent with the official timeouts) and DeepSWE (113 tasks) ran with one seed. Task average is the mean of the five; recovery is the task average relative to the base model.
+All models are evaluated against the base model **Qwen/Qwen4-35B-A3B** as released (BF16). We report five benchmarks: three reasoning and generation benchmarks, **AIME25**, **GPQA-Diamond** and **LiveCodeBench v6**, and two agentic coding benchmarks, **Terminal-Bench 2.1** and **DeepSWE 1.1**. AIME25 is averaged over 10 runs, GPQA-Diamond and LiveCodeBench v6 over 3 runs each; Terminal-Bench 2.1 (89 tasks, Terminus-2 agent with the official timeouts) and DeepSWE 1.1 (113 tasks) ran with one seed. Task average is the mean of the five; recovery is the task average relative to the base model.
 
 All numbers in this card were measured at **reasoning effort `xhigh`**.
 
-| Variant             | bpw  | On GPU   | AIME25↑   | GPQA-D↑   | LCB v6↑   | TB 2.1↑  | DeepSWE↑ | Task avg↑ | Recovery   |
-| ------------------- | ---- | -------- | --------- | --------- | --------- | -------- | -------- | --------- | ---------- |
-| Base (BF16)         | 16   | 69.06 GB | 95.33     | 88.72     | 70.86     | 61.8     | 62.8     | 75.91     | 100.0%     |
-| **GSQ-RCO IQ2_S**   | 2.75 | 11.88 GB | 92.33     | 86.03     | 68.38     | 57.3     | 57.5     | 72.31     | 95.3%      |
-| **GSQ-RCO Q2_K_XL** | 3.00 | 12.96 GB | 92.67     | **87.54** | 68.95     | 55.1     | 60.2     | 72.88     | 96.0%      |
-| **GSQ-RCO IQ3_XXS** | 3.25 | 14.03 GB | **95.00** | **87.54** | 71.24     | **62.9** | **63.7** | **76.08** | **100.2%** |
-| **GSQ-RCO IQ3_S**   | 3.50 | 15.11 GB | 94.33     | 86.20     | **72.19** | 59.6     | 61.1     | 74.67     | 98.4%      |
+| Variant             | bpw  | On GPU   | AIME25↑   | GPQA-D↑   | LCB v6↑   | TB 2.1↑  | DeepSWE 1.1↑ | Task avg↑ | Recovery   |
+| ------------------- | ---- | -------- | --------- | --------- | --------- | -------- | ------------ | --------- | ---------- |
+| Base (BF16)         | 16   | 69.06 GB | 95.33     | 88.72     | 70.86     | 61.8     | 62.8         | 75.91     | 100.0%     |
+| **GSQ-RCO IQ2_S**   | 2.75 | 11.88 GB | 92.33     | 86.03     | 68.38     | 57.3     | 57.5         | 72.31     | 95.3%      |
+| **GSQ-RCO Q2_K_XL** | 3.00 | 12.96 GB | 92.67     | **87.54** | 68.95     | 55.1     | 60.2         | 72.88     | 96.0%      |
+| **GSQ-RCO IQ3_XXS** | 3.25 | 14.03 GB | **95.00** | **87.54** | 71.24     | **62.9** | **63.7**     | **76.08** | **100.2%** |
+| **GSQ-RCO IQ3_S**   | 3.50 | 15.11 GB | 94.33     | 86.20     | **72.19** | 59.6     | 61.1         | 74.67     | 98.4%      |
 
 On GPU is the size of the weights without the token embedding, which llama.cpp keeps in system memory (see [Token embedding and n-gram table](#token-embedding-and-n-gram-table)); for the base model, the same 34.53B weights at BF16.
 
-IQ3_XXS (3.25 bpw) reaches **100.2%** of the base model's task average (76.08 against 75.91). IQ3_S (3.50 bpw) reaches 98.4%; the gap to IQ3_XXS is within the noise of these benchmarks (one task is worth 1.1 points on Terminal-Bench 2.1 and 0.9 on DeepSWE, which ran with one seed). Q2_K_XL (3.00 bpw) keeps 96.0%, and the smallest build, IQ2_S (2.75 bpw), retains 95.3% overall.
+IQ3_XXS (3.25 bpw) reaches **100.2%** of the base model's task average (76.08 against 75.91). IQ3_S (3.50 bpw) reaches 98.4%; the gap to IQ3_XXS is within the noise of these benchmarks (one task is worth 1.1 points on Terminal-Bench 2.1 and 0.9 on DeepSWE 1.1, which ran with one seed). Q2_K_XL (3.00 bpw) keeps 96.0%, and the smallest build, IQ2_S (2.75 bpw), retains 95.3% overall.
 
 For the commands and settings we use to evaluate these checkpoints on GPQA-Diamond, AIME25, and LiveCodeBench v6, see the [GSQ-RCO evaluation guide](https://github.com/IST-DASLab/GSQ-RCO-eval).
 
@@ -112,6 +114,10 @@ For the commands and settings we use to evaluate these checkpoints on GPQA-Diamo
 ## Usage
 
 > **Runtime support.** These files need llama.cpp with Qwen4 support ([ggml-org/llama.cpp#33626](https://github.com/ggml-org/llama.cpp/pull/33626)).
+
+### Strata Engine
+
+[Strata](https://github.com/Niko1221/Strata) supports these GGUFs. It runs them on a single NVIDIA GPU, with a one-click installer and an OpenAI-compatible endpoint on localhost.
 
 ### llama.cpp
 
@@ -129,7 +135,11 @@ llama-cli -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
 
 Both n-gram files are stored as file 2 of 2 and fit every build, so one downloaded table serves every build: to try another build, download its file (`--include "*IQ2_S*.gguf"`) and link the same table as `Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00002-of-00002.gguf`. llama.cpp builds with the `--ple` option can also load the table directly: `--ple ngram/Qwen4-35B-A3B-ngram-BF16.gguf`.
 
-The token embedding and the n-gram table stay in system memory with any `-ngl` setting, so they need no VRAM. See [Token embedding and n-gram table](#token-embedding-and-n-gram-table).
+With any `-ngl` setting, the token embedding stays in system memory and the n-gram table on the SSD, so neither needs VRAM. See [Token embedding and n-gram table](#token-embedding-and-n-gram-table).
+
+### LM Studio
+
+LM Studio downloads only the model file. Download one n-gram table from `ngram/` (`Qwen4-35B-A3B-ngram-BF16.gguf`, or `Qwen4-35B-A3B-ngram-Q8_0.gguf` with less disk space), put it into the same folder as the model (by default `~/.lmstudio/models/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/`), and rename it to the build's second file, for example `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf`. Then load the model as usual. One table serves every build: copy it once per build under that build's name.
 
 ### Smaller n-gram table
 
@@ -140,7 +150,7 @@ hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF --include "*IQ3_XXS*.gguf" "n
 ln -s ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf
 ```
 
-The table is read with one lookup per token from system memory, so its type changes neither VRAM nor speed. We have not benchmarked the Q8_0 table.
+The table is read with one lookup per token from the SSD, so its type changes neither VRAM nor speed. We have not benchmarked the Q8_0 table.
 
 ### Images
 
@@ -158,14 +168,23 @@ With `llama-mtmd-cli`, also pass `--jinja` so that the chat template embedded in
 
 ### Speculative decoding
 
-Every build includes the base model's multi-token-prediction (MTP) layer, quantized with llama.cpp to Q4_K (its indexer projections stay BF16), 0.49 GB in the model file; it is not part of the GSQ-RCO search. llama.cpp uses it as the draft for speculative decoding:
+Every build includes the base model's multi-token-prediction (MTP) layer, from the updated MTP weights Qwen released on December 7, 2026, quantized with llama.cpp to Q4_K (its indexer projections stay BF16), 0.49 GB in the model file; it is not part of the GSQ-RCO search. llama.cpp uses it as the draft for speculative decoding:
 
 ```bash
 llama-server -m Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple Qwen4-35B-A3B-ngram-BF16.gguf -ngl 99 \
   --spec-type draft-mtp --spec-draft-n-max 3
 ```
 
-Without these options the MTP layer is not loaded. In a short test with the IQ3_XXS build on one H200 (three prompts, greedy decoding), 34% to 55% of the drafted tokens were accepted, and generation was 1.1 to 1.3 times faster.
+Without these options the MTP layer is not loaded. In a short test with the IQ3_XXS build on one H200 (three prompts, greedy decoding), 42% to 76% of the drafted tokens were accepted, and generation ran at 0.9 to 1.5 times the speed without speculative decoding.
+
+Model files downloaded before December 7, 2026 have the earlier MTP layer. Only that layer changed (0.49 GB), so you can update a file in place instead of downloading it again:
+
+```bash
+hf download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF --include "mtp-patch/*" --local-dir .
+python mtp-patch/patch_mtp.py Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+```
+
+The script checks the file's SHA-256 before and after; the result is identical to the current file on the Hub. It does not change files inside the Hugging Face cache; copy such a file out first (`cp -L`).
 
 ### Chat template and reasoning effort
 

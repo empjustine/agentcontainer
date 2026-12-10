@@ -1,0 +1,42 @@
+{
+	"repo": "bloomer010/Ling-3.2-air-REAP-472-GGUF",
+	"commit": "c9bbb753a084e2afcfb31ab176e80ced9a45e3ec",
+	"gguf": {
+		"total": 114972929952,
+		"totalFileSize": 41981888992,
+		"architecture": "bailingmoe3"
+	},
+	"fetched_at": "2026-12-09T12:19:25+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "52d38453a9bd275e3f7d1ecf98035a46e6232c98",
+			"size": 1783
+		},
+		{
+			"path": "Ling-3.2-air-REAP-472-Q2_K.gguf",
+			"oid": "078d3c365213dfccce946795366a255b38f6e19d97bd2d8752ea5bed15cab73c",
+			"size": 41981888992
+		},
+		{
+			"path": "Ling-3.2-air-REAP-472-Q4_K_M.gguf",
+			"oid": "16b10bd0dec9966e9bd04024b9c3562e33d103bf9c8e87dc3e3b9562792d25a2",
+			"size": 69567186400
+		},
+		{
+			"path": "Ling-3.2-air-REAP-472-Q8_0.gguf",
+			"oid": "225ac03274f41b59e317525d3aa9c061a47d6cac65f5efea0f5ed6768d468e05",
+			"size": 122313456096
+		},
+		{
+			"path": "README.md",
+			"oid": "a688f4301fe3329ac870b1c483289c5a76623854",
+			"size": 3103
+		},
+		{
+			"path": "mmproj-model-f16.gguf",
+			"oid": "e84f2f9abeec73dd876a5a4ed1e0181224df0f2343e37675aa302ccf2222955b",
+			"size": 874635264
+		}
+	]
+}

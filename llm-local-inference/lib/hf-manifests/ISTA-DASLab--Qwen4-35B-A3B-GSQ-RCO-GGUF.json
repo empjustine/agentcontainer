@@ -1,11 +1,11 @@
 {
 	"repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
-	"commit": "59927ab1c064e8e822557d052bc92023ec7e26c3",
+	"commit": "5ad37d0645bfce69cab202c1077fad1243e25bed",
 	"gguf": {
 		"total": 20480458752,
 		"totalFileSize": 40960917696
 	},
-	"fetched_at": "2026-12-07T03:15:28+00:00",
+	"fetched_at": "2026-12-09T12:19:22+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
@@ -14,28 +14,28 @@
 		},
 		{
 			"path": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
-			"oid": "69d0b85a261668d35177ec19c25cbbc813554febd217c8245ae47c21ed9f03e3",
+			"oid": "d7d93422aa6c6dc9b98aec2e641f4d623c01345e51a7252056694c794e09af11",
 			"size": 13386391840
 		},
 		{
 			"path": "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
-			"oid": "8f6eca998b30c253110c9916abcdc6d3ce659e771036feed1d918c92e92beb6e",
+			"oid": "4177fa7433d4f4d98a079d2520ae85316151ed883b2a2f2fd1ab05d18c2d73c6",
 			"size": 16613949728
 		},
 		{
 			"path": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
-			"oid": "187f5736fdbb6e5a9446ac3b84f3f161a5c031fb29ebd0d413d62b7ed3d5457d",
+			"oid": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033",
 			"size": 15537914144
 		},
 		{
 			"path": "Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf",
-			"oid": "a9664f034322c58aa2f2ccc39e7dc98e4b794ffcb835493eff1580a82b45071d",
+			"oid": "a8b4b6a39d44fb17547b1fecf2882d59cd9b49de3c2c67ac666c2cbccfc28de8",
 			"size": 14462927136
 		},
 		{
 			"path": "README.md",
-			"oid": "8842bc3c0cc102bf33acf6ec71c1a5133257f3d8",
-			"size": 18204
+			"oid": "a84a02b798be0971d939f49d346e41025fa0efed",
+			"size": 19930
 		},
 		{
 			"path": "assets/banner.png",
@@ -49,13 +49,28 @@
 		},
 		{
 			"path": "assets/plots/Qwen4-35B-A3B-benchmarks_bars.png",
-			"oid": "0be34fad0005df11d7b5fa62d19dcad59cf2831684ad1c2547626815cef12357",
-			"size": 474310
+			"oid": "1353409235db89391243f7c2c4d59e00b9b2d934bae14677f51be13841161308",
+			"size": 477525
 		},
 		{
 			"path": "mmproj-Qwen4-35B-A3B-BF16.gguf",
 			"oid": "93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a",
 			"size": 902822048
+		},
+		{
+			"path": "mtp-patch/mtp-patch-20261207.bin",
+			"oid": "05cb20f2a2d2b78535ddf8fdd2a3463feb179c9904f117d1584dd90516bfad7f",
+			"size": 486792192
+		},
+		{
+			"path": "mtp-patch/mtp-patch-20261207.json",
+			"oid": "e8d4f852f51600142e008ad660826b7c955c0b53",
+			"size": 18053
+		},
+		{
+			"path": "mtp-patch/patch_mtp.py",
+			"oid": "6ab0bd646e74bc71aaa4ef5730ff0472ae1640d8",
+			"size": 4534
 		},
 		{
 			"path": "ngram/Qwen4-35B-A3B-ngram-BF16.gguf",

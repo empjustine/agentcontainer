@@ -14,6 +14,11 @@
 		"ctx-native": 262144,
 		"params": 116514464640
 	},
+	"ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF": {
+		"arch": "qwen4exp",
+		"ctx-native": 1048576,
+		"params": 35896231808
+	},
 	"byteshape/Qwen3.6-35B-A3B-GGUF": {
 		"arch": "qwen35moe",
 		"ctx-native": 262144,

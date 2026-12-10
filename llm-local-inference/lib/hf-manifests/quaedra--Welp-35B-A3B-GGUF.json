@@ -1,0 +1,62 @@
+{
+	"repo": "quaedra/Welp-35B-A3B-GGUF",
+	"commit": "3e4a3adbda8df07d2889978170d9955c2e59fb7a",
+	"gguf": {
+		"total": 34660610688,
+		"totalFileSize": 13211155424,
+		"architecture": "qwen35moe"
+	},
+	"fetched_at": "2026-12-09T12:19:27+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "5b29ec95c610ef94869fd246026d7b2f30008293",
+			"size": 1573
+		},
+		{
+			"path": "README.md",
+			"oid": "9c9b85acef24b40d6db7db78868f6c27bb906622",
+			"size": 6702
+		},
+		{
+			"path": "SHA256SUMS",
+			"oid": "8997df03dfa5af26362c1ba8f62f49d40cbe16c8",
+			"size": 84
+		},
+		{
+			"path": "Welp-35B-A3B.gguf",
+			"oid": "d8f426101243fe13874b56c49edac8b89c2a4e6df429742ab64ff634f0ef8182",
+			"size": 13211155424
+		},
+		{
+			"path": "decode-speed.png",
+			"oid": "7b281827159f99eb07feb32bd3f86ad1ba212912",
+			"size": 23456
+		},
+		{
+			"path": "humaneval-vs-size.png",
+			"oid": "07d01f753fcffdfcd720e987892636f9f8ab4e06",
+			"size": 81334
+		},
+		{
+			"path": "humaneval.png",
+			"oid": "419cde9acad9ed0cc9f7067aead730b77ec0d890",
+			"size": 28084
+		},
+		{
+			"path": "prefill-speed.png",
+			"oid": "32632bd27786e964453f268a716437c6ee9a8cd8",
+			"size": 26333
+		},
+		{
+			"path": "prefill-vs-context.png",
+			"oid": "763cb3525ba98c6efb96dc85ff1ab4a2ff1ebc9c",
+			"size": 67492
+		},
+		{
+			"path": "speed-vs-context.png",
+			"oid": "5fe09a4f39b436e13efb21d96b911809d7235868",
+			"size": 57703
+		}
+	]
+}

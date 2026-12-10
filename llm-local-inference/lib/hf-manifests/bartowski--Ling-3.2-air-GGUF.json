@@ -1,0 +1,562 @@
+{
+	"repo": "bartowski/Ling-3.2-air-GGUF",
+	"commit": "2073edb5da4296cb37b334584b858aa6141e352f",
+	"gguf": {
+		"total": 127486405600,
+		"totalFileSize": 33033337920,
+		"architecture": "bailingmoe3"
+	},
+	"fetched_at": "2026-12-09T12:19:24+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "8cfbbdb9e3f55a72172a6294989323b39550e516",
+			"size": 7146
+		},
+		{
+			"path": "Ling-3.2-air-IQ1_M.gguf",
+			"oid": "673f71ac196ba5056e6aceb0687b606dcc8375795a730f3249a9507c0df33efd",
+			"size": 33033337920
+		},
+		{
+			"path": "Ling-3.2-air-IQ1_S.gguf",
+			"oid": "a83ad656dff388a2d0adfd26c2289f93be24eb208c85af94e44f715282bc8348",
+			"size": 29797759040
+		},
+		{
+			"path": "Ling-3.2-air-IQ2_M.gguf",
+			"oid": "00cfc0a9c1560ce54078eb115bc338b94a4234a28cfd831b7331f58c6a53aa13",
+			"size": 47052940608
+		},
+		{
+			"path": "Ling-3.2-air-IQ2_S.gguf",
+			"oid": "0fee6cb662584602d6799f8f708b9e2aa6b05abe3bd4f1a88c3e2e0bc6e7e2e5",
+			"size": 42739483968
+		},
+		{
+			"path": "Ling-3.2-air-IQ2_XS.gguf",
+			"oid": "58bf440ccb56b291e06dd0fc34993dee06ef392711e47f45de0cd398b7bde404",
+			"size": 40337261888
+		},
+		{
+			"path": "Ling-3.2-air-IQ2_XXS.gguf",
+			"oid": "ffc9a96ed850096840c4411708fc71f0fb4f239d96ea2bbf33e10504f210176a",
+			"size": 38425167168
+		},
+		{
+			"path": "Ling-3.2-air-IQ3_M/Ling-3.2-air-IQ3_M-00001-of-00002.gguf",
+			"oid": "36af9c4701f0d64527f46e5b8d9e8c8144324036143e4e5ba313e31cf361d648",
+			"size": 39799920256
+		},
+		{
+			"path": "Ling-3.2-air-IQ3_M/Ling-3.2-air-IQ3_M-00002-of-00002.gguf",
+			"oid": "7a579237f05d711d5498699307be0ac5d83065a3d546650dbe8f6324692a7e16",
+			"size": 29545418656
+		},
+		{
+			"path": "Ling-3.2-air-IQ3_XS/Ling-3.2-air-IQ3_XS-00001-of-00002.gguf",
+			"oid": "51b9369f921dc6c20950fa6aaf449a8c0bdaee39df8bf23316c4cd266b639ac8",
+			"size": 39646749408
+		},
+		{
+			"path": "Ling-3.2-air-IQ3_XS/Ling-3.2-air-IQ3_XS-00002-of-00002.gguf",
+			"oid": "0e3dfba5921ea347e93d1892c3cb517785764fd7ddd2d3edac239eabde5c6c8b",
+			"size": 18916606752
+		},
+		{
+			"path": "Ling-3.2-air-IQ3_XXS/Ling-3.2-air-IQ3_XXS-00001-of-00002.gguf",
+			"oid": "27d38237f31e73f4b0d15fd064f7a54d3a8c7ea671e41390bab7bd32341515c4",
+			"size": 39474012960
+		},
+		{
+			"path": "Ling-3.2-air-IQ3_XXS/Ling-3.2-air-IQ3_XXS-00002-of-00002.gguf",
+			"oid": "c2bb553b4e924aa3af5cad1348e9a11af9109342c610c0fed7c644e2cb3ef05e",
+			"size": 16195273472
+		},
+		{
+			"path": "Ling-3.2-air-IQ4_NL/Ling-3.2-air-IQ4_NL-00001-of-00003.gguf",
+			"oid": "a5ecc0027d188f430282be716456bbfbd3b56d6537a820104f6e48d8fe0cfbb8",
+			"size": 39484639424
+		},
+		{
+			"path": "Ling-3.2-air-IQ4_NL/Ling-3.2-air-IQ4_NL-00002-of-00003.gguf",
+			"oid": "96506c5b2b7d594734dd46c4a44e4b7098d4bb676cc109f220aadf425d2726ff",
+			"size": 39778466496
+		},
+		{
+			"path": "Ling-3.2-air-IQ4_NL/Ling-3.2-air-IQ4_NL-00003-of-00003.gguf",
+			"oid": "a23be9904fc1186cd025801a6ac3877e5a478a93b2d743b4b5040308c6b7774f",
+			"size": 1147331328
+		},
+		{
+			"path": "Ling-3.2-air-IQ4_XS/Ling-3.2-air-IQ4_XS-00001-of-00002.gguf",
+			"oid": "b95da42626fd27d1b872ff96ee5f5ab21c5db060e9a4eb9536682140fb797050",
+			"size": 40000056512
+		},
+		{
+			"path": "Ling-3.2-air-IQ4_XS/Ling-3.2-air-IQ4_XS-00002-of-00002.gguf",
+			"oid": "268e750401618ef7cabe88fab747f3e61873d235103ddfaa245519a4a0d4330c",
+			"size": 31106890048
+		},
+		{
+			"path": "Ling-3.2-air-Q2_K.gguf",
+			"oid": "4004b8b63981cf72f2e0b1ccd679f6221d649dd9e30bd762cb5615c1eca004be",
+			"size": 49537869120
+		},
+		{
+			"path": "Ling-3.2-air-Q3_K_L/Ling-3.2-air-Q3_K_L-00001-of-00002.gguf",
+			"oid": "af5ee7c33421d94ba398e09cc1171aa60fdef8aff6f19cbd196f57cbc1f671ab",
+			"size": 39691671200
+		},
+		{
+			"path": "Ling-3.2-air-Q3_K_L/Ling-3.2-air-Q3_K_L-00002-of-00002.gguf",
+			"oid": "f43cd17e27421b4e9094958d93aa649dcbda7ab54135b0daba384afd43e18e42",
+			"size": 25386094432
+		},
+		{
+			"path": "Ling-3.2-air-Q3_K_M/Ling-3.2-air-Q3_K_M-00001-of-00002.gguf",
+			"oid": "e071f035602ea1353d8d1808c4bd206bc0b1892ed2257b4c8c19629aa56830f0",
+			"size": 39762728672
+		},
+		{
+			"path": "Ling-3.2-air-Q3_K_M/Ling-3.2-air-Q3_K_M-00002-of-00002.gguf",
+			"oid": "c634a2a299518de0fc14ee5eb70606abd49f835c5fbc3980a60ec227795a8a2a",
+			"size": 21736771360
+		},
+		{
+			"path": "Ling-3.2-air-Q3_K_S/Ling-3.2-air-Q3_K_S-00001-of-00002.gguf",
+			"oid": "b40fb52a12652f383eed637515585f08e60963385bbe24d90a4f92729cfd0ec4",
+			"size": 39648715488
+		},
+		{
+			"path": "Ling-3.2-air-Q3_K_S/Ling-3.2-air-Q3_K_S-00002-of-00002.gguf",
+			"oid": "552b3e15acf2cdf508a70b8aa5dd69495930b8f0d13143c21f289a544a0d390e",
+			"size": 18917393184
+		},
+		{
+			"path": "Ling-3.2-air-Q4_0/Ling-3.2-air-Q4_0-00001-of-00002.gguf",
+			"oid": "1d36356f12a2c365bc7c98c024de9eb8337fdd6bfa1a46fd19a779221c34cf72",
+			"size": 39598079360
+		},
+		{
+			"path": "Ling-3.2-air-Q4_0/Ling-3.2-air-Q4_0-00002-of-00002.gguf",
+			"oid": "a7e5b550cc0ba2728fe451be99e985237748917e77fbbc8da1df88ae23845a57",
+			"size": 33243049088
+		},
+		{
+			"path": "Ling-3.2-air-Q4_1/Ling-3.2-air-Q4_1-00001-of-00003.gguf",
+			"oid": "6ad6f6c07e43f3f64e02553a6243d08bc9e69d32e0ae18aca76bbc83d5cbc218",
+			"size": 39659608288
+		},
+		{
+			"path": "Ling-3.2-air-Q4_1/Ling-3.2-air-Q4_1-00002-of-00003.gguf",
+			"oid": "88f1c4e212daf9168313cb06b362132e8a7089d16ef0847f779353f282ef2233",
+			"size": 39970063264
+		},
+		{
+			"path": "Ling-3.2-air-Q4_1/Ling-3.2-air-Q4_1-00003-of-00003.gguf",
+			"oid": "dc261b47ae45484409db5a04cde851be0113049e1f2b875cfcbe5edd5f518ede",
+			"size": 574740992
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_L/Ling-3.2-air-Q4_K_L-00001-of-00003.gguf",
+			"oid": "aab9187430ffc908619000d8ae960d584e9331ac77a1ae0532a22a25dead85a1",
+			"size": 39874425376
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_L/Ling-3.2-air-Q4_K_L-00002-of-00003.gguf",
+			"oid": "12622e6f2434b3bdd7d7c69a3d1010f04212d3137649337f16d9837ca9806675",
+			"size": 39501307776
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_L/Ling-3.2-air-Q4_K_L-00003-of-00003.gguf",
+			"oid": "48483e0b6872def014596a5f171e78e8839b5997097bdff62a19fbfe6ec80f19",
+			"size": 7239128288
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00001-of-00003.gguf",
+			"oid": "ff8db6ab125f99429e8b71b2deea8e7f874665bc0ac1d2f433bae0e26d645106",
+			"size": 39487785152
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00002-of-00003.gguf",
+			"oid": "eb9d2589ed048177effddf9e81e8cdd396626f826871c269e610692b094bf1f5",
+			"size": 39759067840
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_M/Ling-3.2-air-Q4_K_M-00003-of-00003.gguf",
+			"oid": "a23be9904fc1186cd025801a6ac3877e5a478a93b2d743b4b5040308c6b7774f",
+			"size": 1147331328
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_S/Ling-3.2-air-Q4_K_S-00001-of-00002.gguf",
+			"oid": "a19c566b87e3555661a54a03c58b75c3eb03d004da5897420f939d1ffac6ffc0",
+			"size": 40003838848
+		},
+		{
+			"path": "Ling-3.2-air-Q4_K_S/Ling-3.2-air-Q4_K_S-00002-of-00002.gguf",
+			"oid": "9f159c9c6cc3dd39223a7772670bee94a8d0a0a95537b2d8960f991c4730c01d",
+			"size": 35706487424
+		},
+		{
+			"path": "Ling-3.2-air-Q5_K_M/Ling-3.2-air-Q5_K_M-00001-of-00003.gguf",
+			"oid": "387fa0bda7e5b112465293e25a5fa760450926efb9a33b6f4c6c1dc92895af0d",
+			"size": 39434634528
+		},
+		{
+			"path": "Ling-3.2-air-Q5_K_M/Ling-3.2-air-Q5_K_M-00002-of-00003.gguf",
+			"oid": "342e336549bcaef2e03dee3d5e26e2b826e7bc0bf4f434bc19c3cbc7d5b510f6",
+			"size": 39954665504
+		},
+		{
+			"path": "Ling-3.2-air-Q5_K_M/Ling-3.2-air-Q5_K_M-00003-of-00003.gguf",
+			"oid": "aaee2306d2a9c8d9af976df3cb7698b4bd9fda75fa5e3f4771b8a74397916e3d",
+			"size": 18227745088
+		},
+		{
+			"path": "Ling-3.2-air-Q5_K_S/Ling-3.2-air-Q5_K_S-00001-of-00003.gguf",
+			"oid": "edd8774ae6d3970c63550cfa4609d98629e8ea62a08532602e592952860423ea",
+			"size": 39826960864
+		},
+		{
+			"path": "Ling-3.2-air-Q5_K_S/Ling-3.2-air-Q5_K_S-00002-of-00003.gguf",
+			"oid": "108a371484cf4fee23ab8c08974173a0540bc63e5ac131ae4422d11506dcc579",
+			"size": 39453843264
+		},
+		{
+			"path": "Ling-3.2-air-Q5_K_S/Ling-3.2-air-Q5_K_S-00003-of-00003.gguf",
+			"oid": "9aa81c6f7a8aaa0827e4c2ded6c3746ba3807e1465a4c8d52d516fe374bbe3d6",
+			"size": 11407775072
+		},
+		{
+			"path": "Ling-3.2-air-Q6_K/Ling-3.2-air-Q6_K-00001-of-00003.gguf",
+			"oid": "8578c2b4292c1a07ff5d70c5b01df025b232e39765de627290593c3fa7f35fbb",
+			"size": 39521385440
+		},
+		{
+			"path": "Ling-3.2-air-Q6_K/Ling-3.2-air-Q6_K-00002-of-00003.gguf",
+			"oid": "6bb3b71e1c6070022d26069426a07a5e1fa423a08cf524595d933e3e5d67aa9c",
+			"size": 39971530656
+		},
+		{
+			"path": "Ling-3.2-air-Q6_K/Ling-3.2-air-Q6_K-00003-of-00003.gguf",
+			"oid": "3df0884fd11c5ac806b9cd3ae4dccfef6d92daff2af7d13d9ad03c47eadfd8f4",
+			"size": 31933874944
+		},
+		{
+			"path": "Ling-3.2-air-Q6_K_S/Ling-3.2-air-Q6_K_S-00001-of-00003.gguf",
+			"oid": "81c5c6c96f91d42d6031ae9e0e93e8d41d9665565c42ee8df3064164204362f6",
+			"size": 39253755168
+		},
+		{
+			"path": "Ling-3.2-air-Q6_K_S/Ling-3.2-air-Q6_K_S-00002-of-00003.gguf",
+			"oid": "ed173f5d2a0647826b9a27401f9d8dc7a589e009e6ddecfbac5027fb32396273",
+			"size": 39966277440
+		},
+		{
+			"path": "Ling-3.2-air-Q6_K_S/Ling-3.2-air-Q6_K_S-00003-of-00003.gguf",
+			"oid": "69a11cb8cbaf1f3d8767b5b68e6278a31b787b73ea663767f2f034e13be2bbfd",
+			"size": 27087086112
+		},
+		{
+			"path": "Ling-3.2-air-Q8_0/Ling-3.2-air-Q8_0-00001-of-00004.gguf",
+			"oid": "47a30e3c5b5d15d299bd4480533257ce48cb460dea9361c45f9539c2f72192e5",
+			"size": 39386131360
+		},
+		{
+			"path": "Ling-3.2-air-Q8_0/Ling-3.2-air-Q8_0-00002-of-00004.gguf",
+			"oid": "daf5272ad9736cf87f0331cc8c95337e60184b9e9ede4c746e9eb22d3f376cb9",
+			"size": 39383925568
+		},
+		{
+			"path": "Ling-3.2-air-Q8_0/Ling-3.2-air-Q8_0-00003-of-00004.gguf",
+			"oid": "7b27e66a125e3edc5bd4e19df78ae5e8c0f98ad0f731474f7c9051a6a7963e71",
+			"size": 39383925568
+		},
+		{
+			"path": "Ling-3.2-air-Q8_0/Ling-3.2-air-Q8_0-00004-of-00004.gguf",
+			"oid": "252d09f8d0c837f9beea1220d5d439a884c49d59e2583a9fa46a059b82fcf0d2",
+			"size": 17479393280
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00001-of-00007.gguf",
+			"oid": "56c7da06250be4726ecbeded1cdf85746d62aea2e6327ab23223e53a011cd5b1",
+			"size": 39671624096
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00002-of-00007.gguf",
+			"oid": "958f021bd888a7df1e4237b9d8ea11b5e9a0555b6bd11b4a3c4bae977baa206b",
+			"size": 38252054016
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00003-of-00007.gguf",
+			"oid": "d4e8766f20a97aba49a1f042c0e33cbc9f0f8b9e39a58a9d8958f7b9f5bb8ef3",
+			"size": 38252054016
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00004-of-00007.gguf",
+			"oid": "edd401b8ed0ccdf42d41692e48e13863ab5106bb4282aca3a97a46f3ac1eafdf",
+			"size": 38252054016
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00005-of-00007.gguf",
+			"oid": "18de8db4a9c6a63a3461c9a591ced78d6a52ebb19d866f0ca0a7100be7e98aa4",
+			"size": 38252054016
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00006-of-00007.gguf",
+			"oid": "3f434c7d84150fabb0a6cd61de9bc10e6bd53d116f1d095d726b4a401f7180e9",
+			"size": 38252054016
+		},
+		{
+			"path": "Ling-3.2-air-bf16/Ling-3.2-air-bf16-00007-of-00007.gguf",
+			"oid": "b34459886b95766550a3e05faa2f8d590856776d30348d34758dfdb8e1e0ca52",
+			"size": 24159192064
+		},
+		{
+			"path": "Ling-3.2-air-calibration-v6.txt",
+			"oid": "6af3a2fcf3a52e767d6657bb784e7e7b4a671a21",
+			"size": 1198257
+		},
+		{
+			"path": "Ling-3.2-air-imatrix.gguf",
+			"oid": "1c2197f25e27938c180b7a1f3d27abe7121c5e8d0f649747983f066933b0bcdf",
+			"size": 975271872
+		},
+		{
+			"path": "README.md",
+			"oid": "a17468756967e2bd89396125bc1866879bd8ef63",
+			"size": 20058
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ1_M.layout.json",
+			"oid": "d1b46421ff1ea7b36a31a9520db1005f78ce40dc",
+			"size": 8961
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ1_M.tensor-types.txt",
+			"oid": "c165b7e9b46863cf97d0193d07fe456bbcda7f07",
+			"size": 18722
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ1_S.layout.json",
+			"oid": "bb2a0557637ea91f7d2ba2869f6b02b9fc32d91b",
+			"size": 8965
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ1_S.tensor-types.txt",
+			"oid": "80faacfb7dc674acee7b6173ed5a97ca0697ad62",
+			"size": 18742
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_M.layout.json",
+			"oid": "70617b4602c2b6f2cd690d95875f1b266cc0e4b4",
+			"size": 8875
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_M.tensor-types.txt",
+			"oid": "addd93eaf70ec816ecaad5a6b2543628d2c0445b",
+			"size": 18688
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_S.layout.json",
+			"oid": "97c31bc155805f259f884949f638687d3d077a89",
+			"size": 8792
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_S.tensor-types.txt",
+			"oid": "c5783e0eadbb740596f38253980843d3c37fce91",
+			"size": 18823
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_XS.layout.json",
+			"oid": "e3ecd870cda852397732479e2142d56f356166e6",
+			"size": 8874
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_XS.tensor-types.txt",
+			"oid": "45dc3c98538ed2eba68c9807c5cccfd1abc17470",
+			"size": 18803
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_XXS.layout.json",
+			"oid": "016097105a216c942406f239a9649eaa710a307d",
+			"size": 8923
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ2_XXS.tensor-types.txt",
+			"oid": "83ffe0ee8bf4f44489b1c26321d56138984011af",
+			"size": 18899
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ3_M.layout.json",
+			"oid": "96f45f5bc5a79b69350130f6e29a129814761120",
+			"size": 8746
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ3_M.tensor-types.txt",
+			"oid": "3540d4ddbe20a296a377264027ffa5494ca4e557",
+			"size": 18642
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ3_XS.layout.json",
+			"oid": "9488a68b9de4d93957ccc764d9ff68583249f969",
+			"size": 8728
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ3_XS.tensor-types.txt",
+			"oid": "e1f616c75b5b78831ffbf09686647097eae753b6",
+			"size": 18681
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ3_XXS.layout.json",
+			"oid": "8c33dee3318906f6ffe15ab8fb8c72ba335e791f",
+			"size": 8761
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ3_XXS.tensor-types.txt",
+			"oid": "2e0b08420c12822e3faf14525bdba69ae0b51e4a",
+			"size": 18895
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ4_NL.layout.json",
+			"oid": "d92d499916a1904f5e7de2badf602f5f20ea48aa",
+			"size": 8734
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ4_NL.tensor-types.txt",
+			"oid": "72c3bc8073be332f6eed6fdef527ebf52c181031",
+			"size": 18757
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ4_XS.layout.json",
+			"oid": "c59b91deb07ab0adc1df807bbcf10055cbede253",
+			"size": 8734
+		},
+		{
+			"path": "layouts/Ling-3.2-air-IQ4_XS.tensor-types.txt",
+			"oid": "d9c619425e5bada342b5e91c0d9976a176cd82f0",
+			"size": 18795
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q2_K.layout.json",
+			"oid": "171ed207b68e7f33b5d39829a4e470717a47c0d5",
+			"size": 8672
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q2_K.tensor-types.txt",
+			"oid": "a735596f2bc38b22acfb5f3b0a6f5278f7ed2324",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q3_K_L.layout.json",
+			"oid": "cc9018f1b14e28b6ea1040d2c1c1b5359c68df07",
+			"size": 8696
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q3_K_L.tensor-types.txt",
+			"oid": "333540755f5110ecfa5e499abdddbc6f8e77b992",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q3_K_M.layout.json",
+			"oid": "6218dae0e6256d423c327d2737714f91ae2df148",
+			"size": 8695
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q3_K_M.tensor-types.txt",
+			"oid": "867548e95fecfbfa055bc6909bce25b510cf94b9",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q3_K_S.layout.json",
+			"oid": "7b83dd8889980a3fbab215ea70e649ecc34b3fad",
+			"size": 8677
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q3_K_S.tensor-types.txt",
+			"oid": "1f0730dddaf558dab61dd35dbb67b614809ed27d",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q4_K_L.layout.json",
+			"oid": "cb3ea6c1fde4e400a9ea41ef5782cc97b97ac2c0",
+			"size": 8696
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q4_K_L.tensor-types.txt",
+			"oid": "87efc1a43eb3faf5dc73dd3de64ff1fec953ddec",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q4_K_M.layout.json",
+			"oid": "51d7ab4097dd145ff7fa321e62d69654a84b2a2f",
+			"size": 8714
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q4_K_M.tensor-types.txt",
+			"oid": "e7e791ec4213efd2ff1c09df63573c93079e374c",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q4_K_S.layout.json",
+			"oid": "4e1fd622698f52fe816b675f983a3cffd93437bf",
+			"size": 8660
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q4_K_S.tensor-types.txt",
+			"oid": "c67d767244d4789a5f091bb9fbf9b92237ba412e",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q5_K_M.layout.json",
+			"oid": "d8c4ebeb6e95db36b23f46e09ea6c86221c61d87",
+			"size": 8681
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q5_K_M.tensor-types.txt",
+			"oid": "3ffd30f961b7eb8bc086f44899ef19fa3a2a9fd3",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q5_K_S.layout.json",
+			"oid": "1adc00f4218c6d3ec1d39a2a3e5e87a80303e49e",
+			"size": 8661
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q5_K_S.tensor-types.txt",
+			"oid": "74b318d163ec251d1162045c65805589a6482248",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q6_K.layout.json",
+			"oid": "2131bc698f3f5000c9f94bbdc3f7e0249cc4c5ad",
+			"size": 8659
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q6_K.tensor-types.txt",
+			"oid": "1368b132314aa3ba48ae446e703b88c523ed29c9",
+			"size": 18551
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q6_K_S.layout.json",
+			"oid": "c0e01de0ff29c8d1a80fd1f77593a76506aff9fc",
+			"size": 8658
+		},
+		{
+			"path": "layouts/Ling-3.2-air-Q6_K_S.tensor-types.txt",
+			"oid": "239704a20d5b49480be6f00661c5cb2119ab15ff",
+			"size": 18551
+		},
+		{
+			"path": "mmproj-Ling-3.2-air-bf16.gguf",
+			"oid": "4a62c78357d8fc29cad39fa74b731a0ec245bd49de843a7c45c4254f507a9e47",
+			"size": 878174208
+		},
+		{
+			"path": "mmproj-Ling-3.2-air-f16.gguf",
+			"oid": "e84f2f9abeec73dd876a5a4ed1e0181224df0f2343e37675aa302ccf2222955b",
+			"size": 874635264
+		}
+	]
+}

@@ -1,17 +1,17 @@
 {
 	"repo": "unsloth/Qwen4-35B-A3B-GGUF",
-	"commit": "85a51187d937d87d799be9a10fa30732ee31432c",
+	"commit": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
 	"gguf": {
 		"total": 56376690560,
 		"totalFileSize": 112810988000,
 		"architecture": "qwen4exp"
 	},
-	"fetched_at": "2026-12-06T02:52:59+00:00",
+	"fetched_at": "2026-12-09T12:19:33+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "55aba858a2bbb8cd360756a15074606e55653a58",
-			"size": 9239
+			"oid": "da20445c75b6e4230d578dfafbb49976c69bac6a",
+			"size": 9927
 		},
 		{
 			"path": "BF16/Qwen4-35B-A3B-BF16-00001-of-00003.gguf",
@@ -20,7 +20,7 @@
 		},
 		{
 			"path": "BF16/Qwen4-35B-A3B-BF16-00002-of-00003.gguf",
-			"oid": "9a246475f213489e57de82cea4838838f71d82c18dd084ac237107172d21d61f",
+			"oid": "abb6e4ca93dbed61788cddb2d27e2c9d1f8b75997a86637c54a234b05d79bbb4",
 			"size": 35736365888
 		},
 		{
@@ -34,13 +34,63 @@
 			"size": 11544
 		},
 		{
+			"path": "MTP/DFLASH_LICENSE",
+			"oid": "1c378baa9a808a6b8bf85301a1d9ca2cc0565281",
+			"size": 11539
+		},
+		{
+			"path": "MTP/DFLASH_NOTICE",
+			"oid": "3912e75221d2838ababcf96b2cfe1f011eb461bf",
+			"size": 385
+		},
+		{
+			"path": "MTP/README.md",
+			"oid": "e5f0361e54d4e223612725eb3c06b1120bbdef62",
+			"size": 2261
+		},
+		{
+			"path": "MTP/dflash-Qwen4-35B-A3B-Q4_K_M.gguf",
+			"oid": "6105d5449d575c797247cd624b72fe8c36f5507d371285ce1036a902edb8b4ca",
+			"size": 240357440
+		},
+		{
+			"path": "MTP/dflash-Qwen4-35B-A3B-Q8_0.gguf",
+			"oid": "641fb7844ce537112ac48b6a73d24dc5069eddb206e8a4f9e2fe21511640546c",
+			"size": 431124544
+		},
+		{
+			"path": "MTP/graft_mtp.py",
+			"oid": "9cfde8d661c9bfd13c86af8af3aabb6a4148ae89",
+			"size": 4067
+		},
+		{
+			"path": "MTP/mtp-Qwen4-35B-A3B-BF16.gguf",
+			"oid": "4e5f55ce1e550633125d821aa82f55a7f1223d7d19c57ad887f5ab453806a899",
+			"size": 3763559936
+		},
+		{
+			"path": "MTP/mtp-Qwen4-35B-A3B-Q4_K.gguf",
+			"oid": "7f8c0bb48b83d2cb25bc97d1106c6d751a8be588ef8dd4a109b18b15e86e33aa",
+			"size": 1578429920
+		},
+		{
+			"path": "MTP/mtp-Qwen4-35B-A3B-Q5_K.gguf",
+			"oid": "b35fce58d49dcfea1d8eb4907b2a7791d4fed3de5f309113b95b81613ca590dc",
+			"size": 1685523936
+		},
+		{
+			"path": "MTP/mtp-Qwen4-35B-A3B-Q6_K.gguf",
+			"oid": "7deedceb24d78e98a7afbb3eee2c05d25be573235770dd7b210a65f6726f9df2",
+			"size": 1799311328
+		},
+		{
 			"path": "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf",
-			"oid": "397b01d27efe1fc0f3f53bafb33f9d4f065cb1c22d7e4b5d042823e03b571f89",
+			"oid": "09ee7bbed8eb6e8108c4d5eadbfb34f24e899a74ebae65a6675e7b0d660d7cf6",
 			"size": 2006805984
 		},
 		{
 			"path": "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
-			"oid": "f39d36937454185d1b29cd90efba3a00ab83ff99e21dccd63df153948a8909f8",
+			"oid": "6c05843b3969dfe5cddd363859390cbd3c945442feee71928c03a15ac539ba04",
 			"size": 38232743776
 		},
 		{
@@ -55,7 +105,7 @@
 		},
 		{
 			"path": "UD-IQ1_M/Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
-			"oid": "0e9808d380980e82a8bee74e3c5df7d009b0c2534d9649f277a6cb22d1e3a7bf",
+			"oid": "0853d8fb30bf39283ae641ace1a882db3525618c7a3e08c0dd56c9d4655810fe",
 			"size": 10825818208
 		},
 		{
@@ -65,7 +115,7 @@
 		},
 		{
 			"path": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
-			"oid": "83f6df72874c45d9340bb44a4de493a20484422035cb1c9b25cbf36d807a9a96",
+			"oid": "4356054864a5999aabbf931e13198f0c05bc3e9a65f95ab625caa412a2ce25ee",
 			"size": 9752076384
 		},
 		{
@@ -75,7 +125,7 @@
 		},
 		{
 			"path": "UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
-			"oid": "01099c649b59bf60a5560403b198c0b95267fa631393d108e8ad2580b130be38",
+			"oid": "8d1e8959bfc6d8311ddb67caf71b3334fccff0d74550abccf89b92babd1327cd",
 			"size": 15092736096
 		},
 		{
@@ -85,7 +135,7 @@
 		},
 		{
 			"path": "UD-IQ2_S/Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
-			"oid": "532ceb5d5b32f90d3a75abc52d574440c1eef7bc4b8c32449e26bd33865157fc",
+			"oid": "b3564a9210e118b22a3062d741ab28a8e1038f6a94ae9b8e0ae3217cb368f8c4",
 			"size": 14020075616
 		},
 		{
@@ -95,7 +145,7 @@
 		},
 		{
 			"path": "UD-IQ2_XS/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf",
-			"oid": "cce1a248ac223b741c02c8acb73d50686ce45b9fd2f6ee803a97900217272569",
+			"oid": "790e2aa968be66f52fd0a0c0d34d41f7f4c1695e63bdb6e72212027076a2b155",
 			"size": 12954108000
 		},
 		{
@@ -105,7 +155,7 @@
 		},
 		{
 			"path": "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-			"oid": "514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295",
+			"oid": "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b",
 			"size": 11876524128
 		},
 		{
@@ -115,7 +165,7 @@
 		},
 		{
 			"path": "UD-IQ3_S/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
-			"oid": "63ad2e3c3a7c34cc35d68f94e57a9de3b809831f869510fc2a31663874f21f74",
+			"oid": "f90fbe8b2910dab37fb5302320f68282c760370834011f3b914f07641f02380b",
 			"size": 18288935008
 		},
 		{
@@ -125,7 +175,7 @@
 		},
 		{
 			"path": "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
-			"oid": "5dd9d1b30830d9573649aa1d2d2e5a6533e2f6c8eba27bd6e042c6a2adb50ecb",
+			"oid": "baf836c679dd4613b4a91948a70e9aa7ca7ce4f5195083f9e46b60b6c0cd9f30",
 			"size": 17214963808
 		},
 		{
@@ -135,7 +185,7 @@
 		},
 		{
 			"path": "UD-IQ4_NL/Qwen4-35B-A3B-UD-IQ4_NL-00001-of-00002.gguf",
-			"oid": "0a424f33976fab7bd827b2234482eb53e1b330bda3fc8a9c2d0fdb0c8c67c71b",
+			"oid": "4bf992f33edca0846495fd2ca4cf2ebd1bebca039447bebeb0d990d816b6d119",
 			"size": 21581766752
 		},
 		{
@@ -145,7 +195,7 @@
 		},
 		{
 			"path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
-			"oid": "513d029c8c267ee07c9d6742dd9958629bb73d4046604524ce3a6734b813120c",
+			"oid": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832",
 			"size": 20516282464
 		},
 		{
@@ -155,7 +205,7 @@
 		},
 		{
 			"path": "UD-Q2_K_XL/Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
-			"oid": "3f2281d1735242bfc7d44d28f151e54a3b3d963c2796b320a2621eca7ef0f75a",
+			"oid": "f24fad17c2c44302e95b501338790ab60b71da283e91460c4222a420cf01d406",
 			"size": 16161538144
 		},
 		{
@@ -165,7 +215,7 @@
 		},
 		{
 			"path": "UD-Q3_K_XL/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
-			"oid": "3ecae346a732f093669d01389afa4f2c3a2cf5cc0642a4fc58e4cc2733050967",
+			"oid": "8f74f0d5a9dda914c5dc2046249002d529cdbb84155559514921779d68b61810",
 			"size": 19360743520
 		},
 		{
@@ -175,7 +225,7 @@
 		},
 		{
 			"path": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
-			"oid": "e726deb276e49404c7f4c9f9b095755f658504fc7a2debd81c23f50be45f7d76",
+			"oid": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433",
 			"size": 23664328800
 		},
 		{
@@ -185,7 +235,7 @@
 		},
 		{
 			"path": "UD-Q4_K_S/Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf",
-			"oid": "2c7ff82385a3c49321cc38c45f9f69b637d896237ee9d8111c3dbe7b6c5e79df",
+			"oid": "abc32169ddeeec56f2a246a9372d2456ffe03073b5ef0fd901a9f38fe77f3080",
 			"size": 22655508576
 		},
 		{
@@ -195,7 +245,7 @@
 		},
 		{
 			"path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
-			"oid": "c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8",
+			"oid": "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6",
 			"size": 24719106144
 		},
 		{
@@ -205,7 +255,7 @@
 		},
 		{
 			"path": "UD-Q5_K_M/Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
-			"oid": "413a0f1842e227860408ab126e40f484a9651b46710dc0d08f4383e8c5112d6e",
+			"oid": "c771c1adb2327a9948a272853e727b2e416a2e8f05b1f2dd4dfc73a9cb05db5d",
 			"size": 27017822816
 		},
 		{
@@ -215,7 +265,7 @@
 		},
 		{
 			"path": "UD-Q5_K_S/Qwen4-35B-A3B-UD-Q5_K_S-00001-of-00002.gguf",
-			"oid": "391a4f7bd7ed026dd346092b8f7270d653ac6356c347c3179540bc75be68288f",
+			"oid": "e65c5fe755ffb60147fd533a185d310a0a25d09237537dd8081a0d8595401f46",
 			"size": 25898205792
 		},
 		{
@@ -225,7 +275,7 @@
 		},
 		{
 			"path": "UD-Q5_K_XL/Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf",
-			"oid": "763bd7a23d043d632ed6b98554fd29d9dfd9d2e89634c6bb805ddf1a3a4c954a",
+			"oid": "22db74d363c3e30d1c5d6aee2a73cecbf845cb4d072119bafe2b942cd26639a3",
 			"size": 27838636640
 		},
 		{
@@ -235,7 +285,7 @@
 		},
 		{
 			"path": "UD-Q6_K/Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
-			"oid": "51a62faf719e54096d462a20aa7cb8061213bc5a875c6ba59697461ad3cf52f4",
+			"oid": "7a514ffeccea084e8e3713aac9b63f0df1d14c39b2aa806b845ae2645d4d550a",
 			"size": 29186981984
 		},
 		{
@@ -245,7 +295,7 @@
 		},
 		{
 			"path": "UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
-			"oid": "078773c03d4bbedf5461189204de507bb064c3b6e4cfab6b5b3a24a6d53e7b8d",
+			"oid": "106ea147064cf7844dd3c078c294542cdf71280bb71cd9fed33a3cfebbf41f33",
 			"size": 30450999392
 		},
 		{
@@ -255,7 +305,7 @@
 		},
 		{
 			"path": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
-			"oid": "fd55f4db710a8b485d1cbc9fdf251e3e66291c23b97c7215cd97f327687fa9c7",
+			"oid": "30782cc438e6bf541166a1794252426276413fcb038ad1acd742ebc543011ee8",
 			"size": 40530169952
 		},
 		{

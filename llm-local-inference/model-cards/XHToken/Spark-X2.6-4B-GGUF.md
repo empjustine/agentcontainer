@@ -14,7 +14,17 @@ base_model:
 
 # Spark-X2.6-4B: Advancing the Frontier of On-Device Agents for Real-World Tasks
 
-> **Thinking budget for short extraction tasks.** Turn thinking **Off** for copying IDs, classifying a label, or extracting JSON fields. For a small verification step, try **Low** and allow room for the final answer. Reasoning consumes output tokens. A request can reach its generation limit with an empty answer even on Low. [On-device deployment, SkillHub integration and reasoning FAQ](./FAQ.md)
+## Agentic and subagent workflows
+
+- **Round 1 — bulk field extraction.** Turn thinking **Off** (`chat_template_kwargs.enable_thinking: false` in llama.cpp). Size the output limit for the expected JSON, then parse it and check the required fields.
+- **Phase C — targeted verification.** Send only the flagged fields and their source evidence. Start with **Low** and a separate **16–64 token reasoning budget** on runtimes that support it (`thinking_budget_tokens` on llama.cpp b12556). Leave room for the final answer in `max_tokens`, which also counts reasoning. Treat empty or truncated output as incomplete.
+- **Runner completion gate.** Require a successful exit code from the actual check and verify that each expected artifact exists and passes validation before marking the task complete. Verify cited evidence against its source.
+
+[Thinking budget guide](./THINKING-BUDGET.md) · [Subagent field report](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/29#6b173a88edbea5398d304d2c)
+
+> **Thinking and output budgets.** Turn thinking **Off** for direct JSON extraction, copying identifiers, or classification. In llama.cpp's OpenAI-compatible request, set `"chat_template_kwargs": {"enable_thinking": false}`. When a task needs thinking, try **Low** for a short verification step. For longer reasoning, start testing with `max_tokens` of **4,096 or more** and adjust to the task and available context. On Ollama, the output limit is `options.num_predict`. The generation budget covers reasoning and the final answer. Treat an empty `message.content` or a `length` stop as an incomplete result, and parse and validate JSON before using it.
+>
+> **Observed limits.** In [GGUF discussion #12](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/12#6b0fb88e96a51ae538d9afd7), the independent llama.cpp replay on AtomicChat Q5_K_M returned empty final content in 9 of 10 turns across five original-prompt configurations at 1,024 or 2,048 generated tokens per turn. In [4B discussion #70](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/70), the reporter's Q4_K_M / Ollama 0.40.19 test included a thinking-on turn that reached 6,000 tokens without a final answer. In a separate local Q4_K_M / llama.cpp extraction check using the same 64-token cap, High exhausted the cap with reasoning and empty final content. Off returned the expected JSON in 23 generated tokens. [The DSpark quick start](https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF#quick-start-on-cpu) uses the same extraction prompt. [Deployment and thinking FAQ](./FAQ.md) · [Thinking budget settings](./THINKING-BUDGET.md)
 
 <div align="center">
 
@@ -471,6 +481,10 @@ lms chat spark-x2.6
 ### Fine-Tuning
 
 We recommend using [Llama-Factory](https://github.com/XHToken/LlamaFactory) to fine-tune the model.
+
+## Community benchmarks
+
+See the [community benchmark record](./COMMUNITY-BENCHMARKS.md) for the original author reports, prompts, hardware and runtime settings. Independent retests on the reported GPUs are pending.
 
 ## License
 
