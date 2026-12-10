@@ -38,7 +38,7 @@
 #        PI_CODING_AGENT_SESSION_DIR / PI_CODING_AGENT_DIR / XDG_DATA_HOME
 #        VIBE_HOME / VIBE_SESSION_LOGGING__SAVE_DIR (resolved by harness-read.mjs)
 #        AGENT_WAREHOUSE_NODE  the reader's interpreter (default: ./node-run.sh)
-# Needs: duckdb v1.4-v1.5 (MotherDuck refuses other versions; ./dev-tools.sh duckdb), jq.
+# Needs: duckdb (the host's binary, d287), jq.
 set -euo pipefail
 umask 077
 
@@ -88,7 +88,7 @@ acquire_lock() { # $1 = spool path
 
 UNIT=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 # The sender is the unit's only uploader (docs/d221): this script reads sources
-# and hands rows over, so no schema, version gate or insert lives here.
+# and hands rows over, so no schema or insert lives here.
 SENDER="$UNIT/agent-warehouse-spool-send.sh"
 # The vibe reader is node (docs/d221). node-run.sh is the repo-root pin (d138); a
 # folder copied out of the tree keeps the code and not the runner, so a bare node
@@ -115,7 +115,7 @@ usage: agent-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
   --route URL        daemon sink base URL; the default transport, needing no token
                      or duckdb (default env AGENT_WAREHOUSE_ROUTE, else http://127.0.0.1:8787)
   --direct           upload straight to MotherDuck instead of the route, and clear
-                     the consumed spool (needs motherduck_token and the pinned duckdb)
+                     the consumed spool (needs motherduck_token and the host's duckdb)
   --rm               after the transport ack, also remove the processed session files
                      (a route run removes nothing)
                      (postmortem and historical piles only; a file modified within
@@ -617,8 +617,8 @@ if [ -z "$TOKEN" ]; then
 	exit 1
 fi
 
-# --direct is the sender's job (docs/d221): the sender owns the schema, the
-# duckdb version gate and the first-write-wins inserts, so this leg hands it
+# --direct is the sender's job (docs/d221): the sender owns the schema and the
+# first-write-wins inserts, so this leg hands it
 # every row the run read -- the parsed files plus the daemon's tails -- instead
 # of carrying a second copy of the DDL (docs/d217).
 direct="$tmp/direct.ndjson"

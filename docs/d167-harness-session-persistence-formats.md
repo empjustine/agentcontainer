@@ -400,8 +400,8 @@ generations, as a named TODO rather than a schema guess.
   catalogue), `vibe/app_server/_unified_harness_backend_adapter.py`
   (`_unified_session_dir` and the `meta.json` writer), and
   `docs/adr/0006-local-sessions.md`. No live corpus exists on the hosts in scope.
-- **Timestamp promotion**: measured against the pinned duckdb v1.5.6
-  (`./dev-tools.sh duckdb`). `try_cast('1735689600000' AS TIMESTAMP)` answers
+- **Timestamp promotion**: measured against duckdb v1.5.6.
+  `try_cast('1735689600000' AS TIMESTAMP)` answers
   NULL, an ISO-8601 string casts, and `to_timestamp(ms / 1000.0)` reproduces the
   instant to the millisecond. A promotion therefore decides by shape instead of
   hoping a cast works, because a failed cast here is silent.

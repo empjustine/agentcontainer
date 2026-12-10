@@ -4,7 +4,8 @@ type: module-design
 status: active
 title: "datalakehouse — local history and session stores → MotherDuck via the duckdb CLI"
 parent: architecture
-references: [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d274, d275]
+references:
+  [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d274, d275, d287]
 tags: [atuin, motherduck, duckdb, sync]
 ---
 
@@ -13,8 +14,8 @@ tags: [atuin, motherduck, duckdb, sync]
 Syncs atuin's local `history.db` into the MotherDuck database `md:atuin`
 (`main.history`) with the conventional duckdb CLI. The MotherDuck MCP server
 stays what d046 scopes it to — connection info, one-off queries, docs — and the
-scheduled path itself is a plain shell script plus a duckdb binary, delivered
-through the repo's toolchain and vault chain (`./vault/environment.sh`).
+scheduled path itself is a plain shell script plus the host's duckdb binary,
+with the token delivered through the vault chain (`./vault/environment.sh`).
 pi and mistral-vibe have readers. The transport carries any harness: a row names
 its `source`, and the sender lands a source it has no promoted table for in the
 `mdw.harness` envelope with the row verbatim (d221). d167 records every harness's
@@ -43,10 +44,11 @@ it yet — the browsing streams still reach the daemon's own spool.
 ## Usage
 
 ```sh
-./dev-tools.sh duckdb                          # once per host: pin the MotherDuck-compatible duckdb
 ./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--prune] [--print-source] [path...]
 ```
 
+- `duckdb` — the host's binary on PATH; the scripts apply no client-version gate
+  (d287).
 - `path` — a `history.db` file, or a directory containing one; repeat it to
   sync more than one. Optional: with no argument the script resolves every
   source itself (order below).
@@ -57,8 +59,8 @@ it yet — the browsing streams still reach the daemon's own spool.
 - Environment: `motherduck_token` (canonical; `MOTHERDUCK_TOKEN` is accepted
   too), `ATUIN_WAREHOUSE_DB` (target `md:` database, default `atuin`), and the
   atuin/XDG variables below for source discovery only.
-- Exit codes: `64` usage, `66` no source found, `69` duckdb outside the
-  supported range, `3` source has no `history` table.
+- Exit codes: `64` usage, `66` no source found, `3` source has no `history`
+  table.
 
 ### Source resolution
 
@@ -537,10 +539,10 @@ somewhere, and `key`/`output-capture` stay out by design.
 
 ## Verified findings
 
-- MotherDuck's extension accepts duckdb **v1.4–v1.5** (docs give
-  1.4.1–1.5.6); a v2.x client is refused at load. The script checks
-  `duckdb --version` first and points at `./dev-tools.sh duckdb`, because the
-  extension's own error names no fix.
+- MotherDuck's extension is the client-compatibility authority: the scripts
+  use the host's `duckdb` from PATH and apply no version gate, so a
+  Termux/bioniclibc build works. The extension reports an unsupported client at
+  load; a local gate only adds a second, staler copy of that answer (d287).
 - `ATTACH '<path>' (TYPE sqlite, READ_ONLY)` reads a **live** atuin
   `history.db` without blocking its WAL — a full sync runs against a working
   shell.

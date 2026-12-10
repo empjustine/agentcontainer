@@ -22,7 +22,7 @@
 # Env:   motherduck_token (MOTHERDUCK_TOKEN accepted)
 #        AGENT_WAREHOUSE_DB (default agent)
 #        AGENT_WAREHOUSE_EXPORT_DIR (default $XDG_DATA_HOME/agent-warehouse/exports)
-# Needs: duckdb v1.4-v1.5 (./dev-tools.sh duckdb), jq, sha256sum.
+# Needs: duckdb (the host's binary, d287), jq, sha256sum.
 set -euo pipefail
 umask 077
 
@@ -115,15 +115,8 @@ token=$(env_or motherduck_token "")
 export motherduck_token="$token"
 export MOTHERDUCK_TOKEN="$token"
 
-version=$(duckdb --version 2>&1 || true)
-case "$version" in
-v1.4.* | v1.5.*) ;;
-*)
-	printf 'cold-export: duckdb %s is outside the v1.4-v1.5 range MotherDuck accepts; run ./dev-tools.sh duckdb\n' "${version%% *}" >&2
-	exit 69
-	;;
-esac
-
+# The client is the host's duckdb; MotherDuck's extension owns compatibility
+# now that it accepts 2.0.1+ (d287).
 duck() { duckdb -json -c "$1"; }
 
 if [ "$DRY" = 1 ]; then

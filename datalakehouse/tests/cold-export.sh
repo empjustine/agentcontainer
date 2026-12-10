@@ -28,17 +28,16 @@ mkdir -p "$tmp/tools"
 # tool from $HOME: it answers `command -v`, then dies there, so the script's jq
 # reads as a failed existence probe and reports every table absent
 # (docs/architecture.md records the same trap for its `go version` probe). Stage
-# the pinned jq and duckdb — 1.5.6 is what MotherDuck's extension accepts (d139) —
-# and lead PATH with them.
+# the pinned jq and the host's duckdb, and lead PATH with them.
 ln -sf "$(dev_tool_bin jq 2>/dev/null || command -v jq)" "$tmp/tools/jq"
-duckdb_path="$(dev_tool_bin duckdb 2>/dev/null || command -v duckdb || true)"
+duckdb_path="$(command -v duckdb || true)"
 [ -z "$duckdb_path" ] || ln -sf "$duckdb_path" "$tmp/tools/duckdb"
 PATH="$tmp/tools:$PATH"
 export PATH
 
 duckdb_bin="${DUCKDB_BIN:-$(command -v duckdb 2>/dev/null || true)}"
 if [ -z "$duckdb_bin" ] || ! "$duckdb_bin" --version >/dev/null 2>&1; then
-	printf 'skip the cold-export leg (no duckdb; ./dev-tools.sh duckdb to run it)\n'
+	printf 'skip the cold-export leg (no duckdb on PATH to run it)\n'
 	exit 0
 fi
 
@@ -46,7 +45,6 @@ real="$tmp/real"
 mkdir -p "$real/bin"
 cat >"$real/bin/duckdb" <<'LOCAL'
 #!/bin/sh
-case "${1:-}" in --version) echo 'v1.5.6 (local attach)'; exit 0 ;; esac
 sql=${3:-}
 sql=$(printf '%s' "$sql" | sed -e 's/INSTALL motherduck; LOAD motherduck;//g' \
 	-e "s|ATTACH 'md:[A-Za-z0-9_]*' AS mdw;|ATTACH '$LOCALDB' AS mdw;|g")

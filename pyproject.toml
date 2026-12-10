@@ -23,11 +23,15 @@ requires-python = ">=3.11"
 # The imports this tree actually declares (huggingface_hub, gguf, pypdf, and
 # the elt landing zone's duckdb/zstandard) — only what the type checker must
 # see, never a runtime the repo executes itself.
+#
+# duckdb carries no version specifier: the CLI is the host's binary (d287), and
+# this entry only gives ty the elt scripts' import — an upper bound here would
+# be a second client lock.
 dependencies = [
     "huggingface-hub>=0.23.0",
     "gguf",
     "pypdf>=6",
-    "duckdb>=1.4,<1.6",
+    "duckdb",
     "zstandard>=0.23",
 ]
 

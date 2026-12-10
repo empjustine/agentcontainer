@@ -5,7 +5,7 @@ status: active
 title: "d226 — runtime tooling and development-only tooling are two lists"
 parent: architecture
 depends-on: [d139]
-references: [d051, d107, d137, d138, d170]
+references: [d051, d107, d137, d138, d170, d287]
 tags: ["toolchain", "runtime", "gates", "maintainability"]
 ---
 
@@ -108,7 +108,9 @@ dated artefacts.
 
 Documented. The classification above is the working answer, and no acquisition
 mechanism has landed: `dev-tools.sh` still installs one profile, and R2's
-per-unit lists are outstanding for the host docs.
+per-unit lists are outstanding for the host docs. d287 retires the duckdb pin
+quoted in the Problem: duckdb is runtime tooling acquired from the host package
+manager, not through `dev-tools.sh`.
 
 ## Alternatives rejected
 

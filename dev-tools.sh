@@ -51,11 +51,6 @@ dev_tool_pin() {
 	case "$1" in
 	go) printf '%s\n' '1.27' ;;
 	golangci-lint) printf '%s\n' '2.15.0' ;;
-	# Not in DEV_TOOLS_ALL: the QA sweeps never run duckdb. It pins here because
-	# a consumer is version-sensitive — MotherDuck's extension accepts v1.4-v1.5
-	# only (docs: 1.4.1-1.5.6), so datalakehouse must not meet a bare
-	# v2.x on a PATH (datalakehouse README).
-	duckdb) printf '%s\n' '1.5.6' ;;
 	oxfmt) printf '%s\n' '0.79.0' ;;
 	# The pi extensions' type source (@earendil-works/pi-coding-agent) is a real
 	# devDependency; pnpm is what installs it WITHOUT a copy per folder — its

@@ -21,9 +21,8 @@ mkdir -p "$tmp/tools"
 ln -sf "$("$repo/node-run.sh" -p 'process.execPath' 2>/dev/null || command -v node)" "$tmp/tools/node"
 ln -sf "$(dev_tool_bin jq 2>/dev/null || command -v jq)" "$tmp/tools/jq"
 # The real-engine leg at the bottom runs only when the host carries an engine;
-# staging the pinned duckdb is what decides that, and it is also the version the
-# leg must drive (dev-tools.sh pins 1.5.6 for MotherDuck's extension).
-duckdb_path="$(dev_tool_bin duckdb 2>/dev/null || command -v duckdb || true)"
+# staging the host's duckdb is what decides that (d287).
+duckdb_path="$(command -v duckdb || true)"
 [ -z "$duckdb_path" ] || ln -sf "$duckdb_path" "$tmp/tools/duckdb"
 PATH="$tmp/tools:$PATH"
 export PATH
@@ -120,7 +119,6 @@ cat >"$stubdir/duckdb" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >>"$DUCKDB_ARGS"
 case "$1" in
---version) echo 'v1.5.0 stub'; exit 0 ;;
 -json) if [ -n "$DUCKDB_SLEEP" ]; then sleep 2; fi ;;
 esac
 if [ -n "$DUCKDB_SUMMARY" ]; then
@@ -313,7 +311,6 @@ if [ -n "$duckdb_bin" ] && "$duckdb_bin" --version >/dev/null 2>&1; then
 	mkdir -p "$real/bin"
 	cat >"$real/bin/duckdb" <<'LOCAL'
 #!/bin/sh
-case "${1:-}" in --version) echo 'v1.5.6 (local attach)'; exit 0 ;; esac
 sql=${3:-}
 case "$sql" in "SELECT 1;"*) echo '[{"1":1}]'; exit 0 ;; esac
 # MotherDuck is replaced by the local file: the DDL, the snapshot, the audit and
@@ -394,7 +391,7 @@ $row3" "$real/c2.ndjson")
 	out=$(send_local "$row5" "$real/c6.ndjson")
 	has 'a backfilled row is not changed content' "$out" 'same=1 changed=0'
 else
-	printf 'skip the real-engine leg (no duckdb; ./dev-tools.sh duckdb to run it)\n'
+	printf 'skip the real-engine leg (no duckdb on PATH to run it)\n'
 fi
 
 if [ "$fails" -gt 0 ]; then

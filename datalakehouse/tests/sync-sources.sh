@@ -23,10 +23,6 @@ cat >"$bin/duckdb" <<'STUB'
 #!/bin/bash
 # Stub duckdb: answers the four statement shapes the sync asks for, and records
 # every statement with its newlines flattened, so one call is one grep-able line.
-if [ "${1:-}" = "--version" ]; then
-	printf 'v1.5.6 (stub)\n'
-	exit 0
-fi
 sql=${3:-}
 printf '%s\n' "$(printf '%s' "$sql" | tr '\n' ' ')" >>"$STUB_LOG"
 case "$sql" in

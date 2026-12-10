@@ -74,8 +74,8 @@ contract), or the canonical session row the sweep emits (`session_id` with no
 
 **One normaliser, one writer.** The sender owns every schema and every insert.
 The sync's `--direct` leg concatenates what it parsed and hands it to the
-sender instead of carrying a second copy of the DDL, the duckdb version gate and
-the `ensure_db` retry. The gain is not line count: a foreign row folded through
+sender instead of carrying a second copy of the DDL and the `ensure_db` retry.
+The gain is not line count: a foreign row folded through
 `--direct` used to be forced into pi's shape, and one of the two writers had to
 learn every new harness. d217 already says the sender is the only code that
 writes to MotherDuck; this makes that true.
@@ -301,9 +301,9 @@ language of the unit's long-lived browsing server and its landing zone
   is bash, `jq` and the duckdb binary.
 - **If the fold changes language, node is the one that unifies.** It is already the
   daemon's runtime and the reader's, it is pinned by `node-run.sh` (d138), and it
-  can keep the duckdb CLI as a child process — so the pinned binary and the
-  MotherDuck version gate stay exactly as they are. Python would unify with
-  `elt/` and the browsing server and with neither of those two.
+  can keep the duckdb CLI as a child process — so the host's binary and
+  MotherDuck's own compatibility check stay exactly as they are. Python would
+  unify with `elt/` and the browsing server and with neither of those two.
 - **The trigger to revisit is a rewrite, not a preference.** A second writer, or a
   fold change large enough to retest the whole path anyway, is when the language
   question is worth paying for. Until then, a fold that already runs everywhere

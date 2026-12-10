@@ -32,7 +32,7 @@
 #      when one row can carry a whole message content array)
 #      AGENT_WAREHOUSE_DEADLOG (default <spool>.dead.ndjson)
 #      AGENT_WAREHOUSE_DLQ_CONTEXT (default 3 lines before and after a bad line)
-# Needs: duckdb v1.4-v1.5 (./dev-tools.sh duckdb), jq.
+# Needs: duckdb (the host's binary, d287), jq.
 set -euo pipefail
 umask 077
 
@@ -302,25 +302,14 @@ ensure_db() { # DuckDB has no CREATE DATABASE; connecting is the create route.
 	return 1
 }
 
-# MotherDuck's extension rejects a client outside its version range with a load
-# error that names no fix, so the gate runs before the first batch -- here rather
-# than in each caller, because this script is every uploader's only path now.
+# The client is the host's duckdb; MotherDuck's extension owns compatibility
+# now that it accepts 2.0.1+ (d287). This is every uploader's only path.
 ensure_done=0
 prepare_warehouse() {
-	local version short
 	if [ -z "$token" ]; then
 		echo 'agent-warehouse-spool-send: set motherduck_token (MotherDuck access token; see README)' >&2
 		exit 1
 	fi
-	version=$(duckdb --version 2>&1 || true)
-	case "$version" in
-	v1.4.* | v1.5.*) ;;
-	*)
-		short=$(printf '%s' "$version" | awk '{print $1}')
-		printf 'agent-warehouse-spool-send: duckdb %s is outside the v1.4-v1.5 range MotherDuck accepts; run ./dev-tools.sh duckdb\n' "$short" >&2
-		exit 69
-		;;
-	esac
 	ensure_db || { echo 'agent-warehouse-spool-send: cannot reach the warehouse' >&2; exit 1; }
 	ensure_done=1
 }

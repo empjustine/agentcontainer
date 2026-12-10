@@ -41,7 +41,7 @@
 #        ATUIN_WAREHOUSE_DB target md: database (default: atuin)
 #        ATUIN_HOME / ATUIN_CONFIG_DIR / XDG_DATA_HOME / XDG_CONFIG_HOME
 #                          source discovery only — the atuin precedence mirror
-# Needs: duckdb v1.4-v1.5 (MotherDuck refuses other versions; ./dev-tools.sh duckdb), jq.
+# Needs: duckdb (the host's binary, d287), jq.
 set -euo pipefail
 
 usage() {
@@ -206,17 +206,9 @@ TOKEN=${motherduck_token:-${MOTHERDUCK_TOKEN:-}}
 export motherduck_token="$TOKEN"
 export MOTHERDUCK_TOKEN="$TOKEN"
 
-# MotherDuck's extension rejects clients outside its supported range (docs:
-# 1.4.1-1.5.6) with a load error that names no fix — a bare PATH duckdb can be
-# 2.x, so fail first with the install command that pins the right one.
-duckdb_version=$(duckdb --version 2>&1 || true)
-case "$duckdb_version" in
-v1.4.* | v1.5.*) ;;
-*)
-	echo "duckdb ${duckdb_version%% *} is outside the v1.4-v1.5 range MotherDuck accepts; run ./dev-tools.sh duckdb" >&2
-	exit 69
-	;;
-esac
+# The client is the host's duckdb: MotherDuck's extension owns compatibility
+# now that it accepts 2.0.1+ (d287), and a version gate here refused a working
+# Termux/bioniclibc binary before the extension ever saw it.
 
 WAREHOUSE_DB=${ATUIN_WAREHOUSE_DB:-atuin}
 case "$WAREHOUSE_DB" in
