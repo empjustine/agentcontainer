@@ -23,6 +23,7 @@ references:
     d287,
     d288,
     d289,
+    d290,
   ]
 tags: [atuin, motherduck, duckdb, sync]
 ---
@@ -62,11 +63,16 @@ it yet — the browsing streams still reach the daemon's own spool.
 ## Usage
 
 ```sh
-./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--prune] [--print-source] [path...]
+./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--pg] [--prune] [--print-source] [path...]
 ```
 
 - `duckdb` — the host's binary on PATH; the scripts apply no client-version gate
   (d287).
+- `--pg` — land through MotherDuck's Postgres endpoint instead of `md:`, reading
+  `history.db` with the standard library instead of a DuckDB sqlite attachment.
+  It is the only transport a host whose duckdb cannot load the MotherDuck
+  extension has (d290): it needs `uv` (which fetches `pg8000`) and no duckdb at
+  all. `MOTHERDUCK_PG_HOST` overrides the endpoint host.
 - `path` — a `history.db` file, or a directory containing one; repeat it to
   sync more than one. Optional: with no argument the script resolves every
   source itself (order below).
@@ -79,6 +85,32 @@ it yet — the browsing streams still reach the daemon's own spool.
   atuin/XDG variables below for source discovery only.
 - Exit codes: `64` usage, `66` no source found, `3` source has no `history`
   table.
+
+### The Postgres transport
+
+`warehouse-pg.py` is the second transport (d290). It takes a **plan** — the
+columns with their warehouse types, the conversions, the change hash — and
+applies it over MotherDuck's Postgres endpoint with a pure-python client: no
+duckdb binary, no extension, no libpq. `atuin-warehouse-sync.sh --pg` generates
+that plan from the _same_ jq program that emits the native `md:` statement, so
+the two transports cannot disagree about a column's type or a row's identity;
+the conversions and the `row_hash` run inside the warehouse's own engine.
+
+The tool is useful on its own:
+
+```sh
+uv run ./datalakehouse/warehouse-pg.py --print-config
+uv run ./datalakehouse/warehouse-pg.py describe atuin main.history
+uv run ./datalakehouse/warehouse-pg.py sqlite-columns ~/.local/share/atuin/history.db
+uv run ./datalakehouse/warehouse-pg.py sync --plan plan.json --source-sqlite history.db
+uv run ./datalakehouse/warehouse-pg.py sync --plan plan.json --source-ndjson rows.ndjson
+uv run ./datalakehouse/warehouse-pg.py prune --plan plan.json --ids ids.txt
+```
+
+What it cannot do is what the native path is made of: the endpoint bans local
+file reads (`read_json`, `COPY … TO`), temp tables, `SET` and sqlite
+attachments, so the session sender's local staging stays local and only
+finished rows would cross the wire (a pending seam, not a shipped path).
 
 ### Source resolution
 
@@ -570,9 +602,18 @@ somewhere, and `key`/`output-capture` stay out by design.
 ## Verified findings
 
 - MotherDuck's extension is the client-compatibility authority: the scripts
-  use the host's `duckdb` from PATH and apply no version gate, so a
-  Termux/bioniclibc build works. The extension reports an unsupported client at
-  load; a local gate only adds a second, staler copy of that answer (d287).
+  use the host's `duckdb` from PATH and apply no version gate (d287). The
+  extension reports an unsupported client at load; a local gate only adds a
+  second, staler copy of that answer. What it cannot report is its own absence:
+  there is no `linux_arm64_android` build (measured `404` beside
+  `linux_arm64`'s `200`), and the Termux package builds only
+  `icu;parquet;json;autocomplete` — so such a host has neither `md:` nor a
+  sqlite attachment, which is what d290's transport exists for.
+- MotherDuck's Postgres endpoint runs DuckDB SQL, not Postgres SQL: `DESCRIBE`
+  and `duckdb_columns()` answer DuckDB type names, and `md5(CAST(to_json(…)))`
+  returned the same digest there as from the local engine (both `v2.0.1`). It
+  refuses local file reads, temp tables, `SET` and attachments, so a flow that
+  reads a client file cannot move onto it (d290's table).
 - `ATTACH '<path>' (TYPE sqlite, READ_ONLY)` reads a **live** atuin
   `history.db` without blocking its WAL — a full sync runs against a working
   shell.
