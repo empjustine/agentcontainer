@@ -23,8 +23,11 @@ is() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected [$3], got [$2])"
 # under (`uv run`, its own comment's "pinned python"). A bare `python3` here made
 # the three of them depend on the host's PATH instead: measured on a container
 # whose python comes from uv, where every HTTP check passed and the first sqlite
-# read died `python3: command not found`.
-py() { ( cd "$repo" && uv run python "$@" ); }
+# read died `python3: command not found`. `--no-project` keeps that interpreter
+# without syncing the repo's gate environment: on Termux the gate's deps have no
+# android wheel, so a plain `uv run python` builds them from source and dies
+# before this suite reads its first row (measured).
+py() { ( cd "$repo" && uv run --no-project python "$@" ); }
 
 # The canonicaliser is the contract /visited answers against, so it is asserted
 # before anything talks HTTP: mobile.twitter and twitter must fold to one key.
@@ -66,8 +69,18 @@ else
 	export BROWSE_DB="$tmp/browse.sqlite"
 fi
 # A POSIX TZ string, not a zoneinfo name: the Promnesia timestamp check must not
-# depend on the host shipping tzdata.
-export TZ=UTC-2
+# depend on the host shipping tzdata. Bionic's libc is the exception that needs
+# the fallback: Termux's CPython 3.14 SIGSEGVs on any POSIX offset string, while
+# Android's own tzdata answers Europe/Berlin with the same +02:00 on the date
+# asserted below.
+pick_tz() {
+	for candidate in UTC-2 Europe/Berlin; do
+		if TZ=$candidate py -c '' >/dev/null 2>&1; then printf '%s' "$candidate"; return 0; fi
+	done
+	return 1
+}
+TZ=$(pick_tz) || { echo 'no usable TZ for the timestamp check' >&2; exit 2; }
+export TZ
 export BROWSE_HISTER_ADDR="${BROWSE_HISTER_ADDR:-127.0.0.1:$port}"
 export BROWSE_PROMNESIA_ADDR="${BROWSE_PROMNESIA_ADDR:-127.0.0.1:$((port + 1))}"
 export BROWSE_TOKEN="secret"

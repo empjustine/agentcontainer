@@ -1261,8 +1261,26 @@ def limit(kind, value):
         pass
 
 
+def address_space_ceiling():
+    # 512 MiB of GROWTH, not 512 MiB absolute: bionic reserves a large address
+    # space for a bare CPython before this worker's first import (~2.1 GiB
+    # VmSize with ~8 MiB resident, measured on Termux), so an absolute 512 MiB
+    # RLIMIT_AS made every extraction die importing pypdf. The rlimit still
+    # bounds what a hostile PDF can add on top of the interpreter.
+    baseline = 0
+    try:
+        with open("/proc/self/status", encoding="ascii") as status:
+            for line in status:
+                if line.startswith("VmSize:"):
+                    baseline = int(line.split()[1]) * 1024
+                    break
+    except (OSError, ValueError):
+        baseline = 0
+    return baseline + 512 * 1024 * 1024
+
+
 limit(resource.RLIMIT_CPU, 10)
-limit(resource.RLIMIT_AS, 512 * 1024 * 1024)
+limit(resource.RLIMIT_AS, address_space_ceiling())
 limit(resource.RLIMIT_NOFILE, 64)
 limit(resource.RLIMIT_FSIZE, 1024 * 1024)
 limit(resource.RLIMIT_CORE, 0)

@@ -19,8 +19,12 @@ has() { if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1 (miss
 
 bin="$tmp/bin"
 mkdir -p "$bin" "$tmp/empty" "$tmp/nowhere"
+# /bin/sh, not /bin/bash: the stub is exec'd by the script under `env -i`, and
+# on Termux /bin/bash resolves only through termux-exec's LD_PRELOAD, which
+# `env -i` clears — the stub then dies "bad interpreter" and every case reads
+# as a missing statement (measured on Termux; the stub is POSIX as it stands).
 cat >"$bin/duckdb" <<'STUB'
-#!/bin/bash
+#!/bin/sh
 # Stub duckdb: answers the four statement shapes the sync asks for, and records
 # every statement with its newlines flattened, so one call is one grep-able line.
 sql=${3:-}
