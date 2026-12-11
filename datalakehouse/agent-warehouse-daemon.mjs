@@ -1,40 +1,43 @@
 #!/usr/bin/env node
-// agent-warehouse-daemon - the write-only local ingest route (docs/d181).
-//
-// WHY write-only: a sandboxed harness, or its extension, must be able to hand
-// session events to the host WITHOUT holding write access to the archive. This
-// route answers POST /ingest/session and nothing else: no read-back, no delete,
-// no update. A compromised sandbox can add rows and can never remove or rewrite
-// one, which is the diode property (docs/d180, docs/d181).
-//
-// WHY the process is host-side: the spool below is the archive's append-only
-// tail, and agent-warehouse-sync.sh folds it into MotherDuck. If this ran inside
-// the sandbox it would be under the adversary's control, which is worse than no
-// route because it looks like one.
-//
-// WHY no daemonize: this runs in the foreground and logs to stdout. Background
-// management (systemd, supervisord, nohup) is the orchestration layer's job, not
-// the process's; a new-style daemon does not fork itself.
-//
-// WHY the daemon folds its own spool (docs/d217): the spool is a tail, not the
-// archive. Left alone it grows until an operator remembers to run the sender,
-// which is a size ceiling set by human attention. The daemon already holds the
-// one credential that leg needs whenever it starts through ./vault/environment.sh, so
-// it runs the SAME sender (agent-warehouse-spool-send.sh) at a byte threshold
-// and the sender stays the only code that writes to MotherDuck. Rotation stays
-// safe on both sides because the sender freezes the tail by renaming it and
-// this process appends by path, never a held fd.
-//
-// Env: AGENT_INGEST_ADDR (default 127.0.0.1:8787), AGENT_INGEST_TOKEN,
-//      AGENT_INGEST_MAX_BODY (default 8 MiB), AGENT_INGEST_MAX_ROWS (default
-//      10000), AGENT_WAREHOUSE_SPOOL,
-//      motherduck_token / MOTHERDUCK_TOKEN (enables the self-send),
-//      AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default 32 MiB; 0 disables the
-//      self-send), AGENT_WAREHOUSE_SPOOL_SEND_RETRY (default 60000 ms),
-//      AGENT_WAREHOUSE_SENDER (default the sender script beside this file).
-// A non-numeric value for any of the numeric variables is reported and replaced
-// by its default: NaN defeats every guard built on the number, which is worse
-// than the default.
+/**
+ * @fileoverview agent-warehouse-daemon — the write-only local ingest route
+ * (docs/d181).
+ *
+ * WHY write-only: a sandboxed harness, or its extension, must be able to hand
+ * session events to the host WITHOUT holding write access to the archive. This
+ * route answers POST /ingest/session and nothing else: no read-back, no delete,
+ * no update. A compromised sandbox can add rows and can never remove or rewrite
+ * one, which is the diode property (docs/d180, docs/d181).
+ *
+ * WHY the process is host-side: the spool below is the archive's append-only
+ * tail, and agent-warehouse-sync.sh folds it into MotherDuck. If this ran inside
+ * the sandbox it would be under the adversary's control, which is worse than no
+ * route because it looks like one.
+ *
+ * WHY no daemonize: this runs in the foreground and logs to stdout. Background
+ * management (systemd, supervisord, nohup) is the orchestration layer's job, not
+ * the process's; a new-style daemon does not fork itself.
+ *
+ * WHY the daemon folds its own spool (docs/d217): the spool is a tail, not the
+ * archive. Left alone it grows until an operator remembers to run the sender,
+ * which is a size ceiling set by human attention. The daemon already holds the
+ * one credential that leg needs whenever it starts through ./vault/environment.sh, so
+ * it runs the SAME sender (agent-warehouse-spool-send.sh) at a byte threshold
+ * and the sender stays the only code that writes to MotherDuck. Rotation stays
+ * safe on both sides because the sender freezes the tail by renaming it and
+ * this process appends by path, never a held fd.
+ *
+ * Env: AGENT_INGEST_ADDR (default 127.0.0.1:8787), AGENT_INGEST_TOKEN,
+ *      AGENT_INGEST_MAX_BODY (default 8 MiB), AGENT_INGEST_MAX_ROWS (default
+ *      10000), AGENT_WAREHOUSE_SPOOL,
+ *      motherduck_token / MOTHERDUCK_TOKEN (enables the self-send),
+ *      AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default 32 MiB; 0 disables the
+ *      self-send), AGENT_WAREHOUSE_SPOOL_SEND_RETRY (default 60000 ms),
+ *      AGENT_WAREHOUSE_SENDER (default the sender script beside this file).
+ *      A non-numeric value for any of the numeric variables is reported and
+ *      replaced by its default: NaN defeats every guard built on the number,
+ *      which is worse than the default.
+ */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
