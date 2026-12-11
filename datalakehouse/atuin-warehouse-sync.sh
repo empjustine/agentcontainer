@@ -272,19 +272,28 @@ for src in "${sources[@]}"; do
   def coltype:
     . as $c | if (known_names | index($c.name)) != null
       then ($c.name | known_type) else $c.type end;
+  def qident: "\"" + (gsub("\""; "\"\"")) + "\"";
   def expr:
     if . == "timestamp" or . == "deleted_at"
-      then "to_timestamp(CAST(s.\"" + . + "\" AS DOUBLE)/1e9)"
-    elif . == "duration" then "s.\"duration\"/1e9"
-    elif . == "exit" or . == "author_kind" then "CAST(s.\"" + . + "\" AS BIGINT)"
-    else "s.\"" + . + "\"" end;
+      then "to_timestamp(CAST(s." + (. | qident) + " AS DOUBLE)/1e9)"
+    elif . == "duration" then "s." + (. | qident) + "/1e9"
+    elif . == "exit" or . == "author_kind" then "CAST(s." + (. | qident) + " AS BIGINT)"
+    else "s." + (. | qident) end;
 
   $src as $s | $tgt as $t |
   ($t | map(.name)) as $tn |
   ($s | map(.name)) as $sn |
+  # The hash covers the stored semantic columns, including the converted
+  # timestamp/duration types, so a source row and its warehouse row hash the
+  # same. The target expression is for the one-time backfill of rows that
+  # landed before row_hash existed.
+  ($s | map(. as $c | ($c.name | @json) + ": CAST(" + ($c.name | expr) + " AS " + ($c | coltype) + ")") | join(", ")) as $hash_src |
+  ($s | map(. as $c | ($c.name | @json) + ": CAST(t." + ($c.name | qident) + " AS " + ($c | coltype) + ")") | join(", ")) as $hash_tgt |
+  "md5(CAST(to_json({" + $hash_src + "}) AS VARCHAR))" as $row_hash_src |
+  "md5(CAST(to_json({" + $hash_tgt + "}) AS VARCHAR))" as $row_hash_tgt |
   (if ($t | length) == 0 then
      ["CREATE TABLE " + $target + " (" +
-      ($s | map(. as $c | $c.name + " " + ($c | coltype)) | join(", ")) +
+      (($s | map(. as $c | $c.name + " " + ($c | coltype))) + ["row_hash VARCHAR"] | join(", ")) +
       ", PRIMARY KEY (id));"]
    else [] end) as $create |
   # after a fresh CREATE the target already mirrors the source; only a
@@ -293,10 +302,17 @@ for src in "${sources[@]}"; do
      $s | map(select(.name as $n | ($tn | index($n)) == null))
          | map("ALTER TABLE " + $target + " ADD COLUMN " + .name + " " + coltype + ";")
    end) as $alter |
-  ($create + $alter +
-   ["INSERT INTO " + $target + " (" + ($sn | join(", ")) + ")",
-    "SELECT " + ($s | map(.name | expr) | join(", ")) + " FROM src.history s",
-    "ON CONFLICT (id) DO NOTHING;"])
+  (if ($t | length) > 0 and ($tn | index("row_hash")) == null
+     then ["ALTER TABLE " + $target + " ADD COLUMN row_hash VARCHAR;"]
+     else [] end) as $alter_hash |
+  (if ($t | length) > 0
+     then ["UPDATE " + $target + " AS t SET row_hash = " + $row_hash_tgt +
+           " WHERE t.row_hash IS NULL;"]
+     else [] end) as $backfill |
+  ($create + $alter + $alter_hash +
+   ["INSERT INTO " + $target + " (" + (($sn + ["row_hash"]) | join(", ")) + ")",
+    "SELECT " + (($s | map(.name | expr)) + [$row_hash_src] | join(", ")) + " FROM src.history s",
+    "ON CONFLICT (id) DO NOTHING;"] + $backfill)
   | join("\n")')
 
 	result=$(duck "

@@ -88,7 +88,13 @@ has 'an absent target is created' "$line" 'CREATE TABLE mdw.main.history ('
 has 'the primary key is atuin id' "$line" 'PRIMARY KEY (id)'
 has 'a known column keeps its warehouse type' "$line" 'author VARCHAR'
 has 'an unknown column keeps the sqlite type' "$line" 'future_col UUID'
+has 'a fresh target carries row_hash' "$line" 'row_hash VARCHAR'
+has 'the insert hashes the stored timestamp type' "$line" \
+	'"timestamp": CAST(to_timestamp(CAST(s."timestamp" AS DOUBLE)/1e9) AS TIMESTAMP)'
+has 'the insert hashes the stored duration type' "$line" '"duration": CAST(s."duration"/1e9 AS DOUBLE)'
+has 'the insert writes row_hash' "$line" 'future_col, row_hash)'
 check 'a fresh create needs no ALTER' "0" "$(grep -c 'ADD COLUMN' "$log")"
+check 'a fresh create needs no backfill' "0" "$(grep -c 'UPDATE ' "$log")"
 
 # 3 — a pre-existing target gains the source-only columns instead of a rewrite
 log="$tmp/3.log"
@@ -99,6 +105,13 @@ line=$(cat "$log")
 has 'a source-only known column is added' "$line" \
 	'ALTER TABLE mdw.main.history ADD COLUMN author VARCHAR;'
 has 'an unknown column is added with its sqlite type' "$line" 'ADD COLUMN future_col UUID;'
+has 'a pre-existing target gains row_hash' "$line" \
+	'ALTER TABLE mdw.main.history ADD COLUMN row_hash VARCHAR;'
+has 'the insert computes a row hash' "$line" 'md5(CAST(to_json({'
+has 'the backfill recomputes from stored columns' "$line" \
+	'UPDATE mdw.main.history AS t SET row_hash = md5(CAST(to_json({"id": CAST(t."id" AS VARCHAR)'
+has 'the backfill only touches null hashes' "$line" 'WHERE t.row_hash IS NULL;'
+check 'an existing target is backfilled once' "1" "$(grep -c 'UPDATE ' "$log")"
 check 'an existing target is never recreated' "0" "$(grep -c 'CREATE TABLE' "$log")"
 
 # 4 — --prune mirrors deletions over the UNION, so source B cannot erase what

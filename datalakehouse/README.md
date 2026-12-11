@@ -5,7 +5,25 @@ status: active
 title: "datalakehouse — local history and session stores → MotherDuck via the duckdb CLI"
 parent: architecture
 references:
-  [d046, d113, d139, d167, d172, d173, d179, d180, d181, d203, d204, d205, d274, d275, d287, d288]
+  [
+    d046,
+    d113,
+    d139,
+    d167,
+    d172,
+    d173,
+    d179,
+    d180,
+    d181,
+    d203,
+    d204,
+    d205,
+    d274,
+    d275,
+    d287,
+    d288,
+    d289,
+  ]
 tags: [atuin, motherduck, duckdb, sync]
 ---
 
@@ -518,12 +536,16 @@ parquet.
 `deleted_at`, `author`, `intent`, `shell`, `author_kind` as the installed atuin
 build provides them. Timestamps become real `TIMESTAMP`s (the source stores
 epoch nanoseconds; `duration` becomes seconds), `exit`/`author_kind` become
-`BIGINT`. Rows append by `id` under first-write-wins (`ON CONFLICT (id) DO NOTHING`): a
-row already in the warehouse is never rewritten, so a re-run stores no new
-MotherDuck version (d203), and a column a later atuin release adds is filled for
-the rows that land afterwards rather than back-filled. A source column the
-warehouse lacks is added by `ALTER TABLE` before the insert, so an atuin upgrade
-widens the target instead of failing the run.
+`BIGINT`. The warehouse also carries `row_hash`, an MD5 of the stored semantic
+columns after those conversions, so an atuin row has the same content identity
+as an agent row (d289). Rows append by `id` under first-write-wins
+(`ON CONFLICT (id) DO NOTHING`): a row already in the warehouse is never
+rewritten, so a re-run stores no new MotherDuck version (d203), and a column a
+later atuin release adds is filled for the rows that land afterwards rather than
+back-filled. `row_hash` is the exception: rows from before the column existed
+are back-filled once from their stored columns. A source column the warehouse
+lacks is added by `ALTER TABLE` before the insert, so an atuin upgrade widens
+the target instead of failing the run.
 
 ## The rest of the atuin data dir
 
