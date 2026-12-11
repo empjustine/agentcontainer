@@ -418,6 +418,31 @@ else
 fi
 stop_daemon
 
+# 13 - a startup tail below the ceiling still retries after a failed fold.
+# The retry belongs to the kept tail, not to the append threshold: without it
+# the timer re-enters the threshold guard and the leftover waits for traffic
+# that may never come.
+port=$((port + 1))
+rm -f "$tmp"/spool.ndjson* "$marker"
+printf '{"session_id":"s12","id":"e12","payload":{"x":12}}\n' >"$tmp/spool.ndjson.rm.4242"
+small_retry_stub="$tmp/sender-small-retry.sh"
+cat >"$small_retry_stub" <<STUB
+#!/bin/sh
+printf '%s\\n' "\$*" >>"$marker"
+exit 1
+STUB
+if start_daemon "$tmp/d13.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000 \
+	AGENT_WAREHOUSE_SENDER="$small_retry_stub" AGENT_WAREHOUSE_SPOOL_SEND_RETRY=200; then
+	if wait_for_lines "$marker" 2; then
+		ok 'a below-ceiling failed fold still retries'
+	else
+		bad 'a below-ceiling failed fold stopped retrying'
+	fi
+else
+	bad 'below-ceiling retry daemon did not start'
+fi
+stop_daemon
+
 if [ "$fails" -gt 0 ]; then
 	printf '%s self-send test(s) FAILED\n' "$fails" >&2
 	exit 1

@@ -410,6 +410,11 @@ function pendingTailBytes() {
 let pendingBytes = pendingTailBytes();
 let sending = false;
 let retryAt = 0;
+// A failed or busy fold leaves a tail that must be retried even when it is
+// below the append threshold. Without this flag the retry timer re-enters
+// sendSpool() and the threshold guard returns without arming another timer,
+// which strands a small startup leftover until the next append (d217).
+let retryPending = false;
 /** @type {NodeJS.Timeout | null} */
 let retryTimer = null;
 /** @type {import("node:child_process").ChildProcess | null} */
@@ -439,12 +444,15 @@ function armRetry() {
 function sendSpool(foldAnyTail = false) {
   if (!warehouseToken || spoolMaxBytes <= 0 || sending || shuttingDown) { return; }
   if (Date.now() < retryAt) { armRetry(); return; }
-  if (!foldAnyTail && pendingBytes < spoolMaxBytes) { return; }
+  // Measure again at the decision point: the estimate can miss a tail another
+  // process rotated while an idle daemon was not appending.
+  pendingBytes = pendingTailBytes();
+  if (pendingBytes === 0) { retryPending = false; return; }
+  if (!foldAnyTail && !retryPending && pendingBytes < spoolMaxBytes) { return; }
   // One sender at a time is the sender's lock, not this process's: the daemon,
   // an operator and the sync's --direct leg all contend on <spool>.lock. The
   // sender exits 75 when another holds it; that is busy, not a failure.
   sending = true;
-  pendingBytes = pendingTailBytes();
   const bytesAtStart = pendingBytes;
   process.stdout.write(
     "agent-warehouse-daemon: spool is " + pendingBytes +
@@ -467,6 +475,7 @@ function sendSpool(foldAnyTail = false) {
     // `spool.rm.<pid>`. Both are pending, and both are in the files.
     pendingBytes = pendingTailBytes();
     if (code === 0) {
+      retryPending = false;
       process.stdout.write("agent-warehouse-daemon: spool folded\n");
       // Re-trigger only when the fold removed bytes: a sender that reports
       // success without consuming would otherwise call itself forever.
@@ -481,6 +490,7 @@ function sendSpool(foldAnyTail = false) {
     } else if (code === 75) {
       // Another sender (operator, another daemon, a direct sync) holds the
       // shared lock. Do not treat it as a failed fold; wait, then re-measure.
+      retryPending = true;
       retryAt = Date.now() + sendRetryMs;
       process.stderr.write(
         "agent-warehouse-daemon: another sender holds " + spool +
@@ -489,7 +499,9 @@ function sendSpool(foldAnyTail = false) {
       armRetry();
     } else {
       // The sender keeps the spool on failure; back off so a host without
-      // duckdb does not spawn a child per POST.
+      // duckdb does not spawn a child per POST. The kept tail is retried even
+      // below the append threshold because it is already pending work.
+      retryPending = true;
       retryAt = Date.now() + sendRetryMs;
       process.stderr.write(
         "agent-warehouse-daemon: spool send failed (" + code +
