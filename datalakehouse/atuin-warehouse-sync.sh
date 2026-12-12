@@ -41,6 +41,7 @@
 #        ATUIN_WAREHOUSE_DB target database (default: atuin)
 #        MOTHERDUCK_PG_HOST endpoint host for --pg (default: the us-east-1 AWS one)
 #        AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN  managed ingress (--managed)
+#        ATUIN_WAREHOUSE_CURSOR_DIR  managed cursor checkpoint directory
 #        ATUIN_HOME / ATUIN_CONFIG_DIR / XDG_DATA_HOME / XDG_CONFIG_HOME
 #                          source discovery only — the atuin precedence mirror
 # Needs: duckdb (the host's binary, d287) and jq; --pg needs uv (pg8000) instead
@@ -57,8 +58,9 @@ usage: $0 [--managed] [--pg] [--prune] [--print-source] [history.db | directory]
   --print-source  resolve and print one source path per line, then exit
            (no token needed)
   --managed  post records to the managed append-only ingress (docs/d291),
-           using AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN. The managed log
-           is not folded yet; the direct paths remain the warehouse transport.
+           using AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN and a per-source
+           cursor under ATUIN_WAREHOUSE_CURSOR_DIR. The managed log is folded
+           by the daemon or agent-warehouse-spool-send.sh --managed.
   --pg     land through MotherDuck's Postgres endpoint instead of the md:
            catalog — the only transport for a host whose duckdb cannot load the
            MotherDuck extension (docs/d290); it reads history.db with sqlite3,
@@ -228,8 +230,9 @@ if [ "$MANAGED" = 1 ]; then
 	[ -x "$node_run" ] || node_run=node
 	route=${AGENT_WAREHOUSE_ROUTE:-http://127.0.0.1:8787}
 	ingest_token=${AGENT_INGEST_TOKEN:-}
+	cursor_dir=${ATUIN_WAREHOUSE_CURSOR_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/agent-warehouse/atuin}
 	for src in "${sources[@]}"; do
-		args=(--db "$src" --route "$route")
+		args=(--db "$src" --route "$route" --cursor-dir "$cursor_dir")
 		[ -z "$ingest_token" ] || args+=(--token "$ingest_token")
 		"$node_run" "$unit/atuin-read.mjs" "${args[@]}" || exit $?
 	done

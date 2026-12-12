@@ -111,6 +111,7 @@ db.prepare("insert into history values(?,?,?)").run("atuin-entry", 1712345678901
 db.close();
 JS
 out=$(AGENT_WAREHOUSE_ROUTE="http://127.0.0.1:$port" AGENT_INGEST_TOKEN=secret \
+	ATUIN_WAREHOUSE_CURSOR_DIR="$tmp/cursor" \
 	bash "$UNIT/atuin-warehouse-sync.sh" --managed "$tmp/history.db")
 check 'the atuin reader posts through the managed client' 1 "$(printf '%s' "$out" | jq -r '.accepted')"
 check 'the atuin row reaches the managed log' 4 "$(wc -l <"$tmp/managed.ndjson")"
@@ -120,6 +121,12 @@ check 'the atuin key is the source id' atuin-entry \
 	"$(tail -1 "$tmp/managed.ndjson" | jq -r '.key')"
 check 'the exact timestamp survives as text' 1712345678901000000 \
 	"$(tail -1 "$tmp/managed.ndjson" | jq -r '.payload.timestamp')"
+
+out=$(AGENT_WAREHOUSE_ROUTE="http://127.0.0.1:$port" AGENT_INGEST_TOKEN=secret \
+	ATUIN_WAREHOUSE_CURSOR_DIR="$tmp/cursor" \
+	bash "$UNIT/atuin-warehouse-sync.sh" --managed "$tmp/history.db")
+check 'a second reader run sends nothing after the cursor' 0 "$(printf '%s' "$out" | jq -r '.accepted')"
+check 'the cursor prevents a duplicate managed row' 4 "$(wc -l <"$tmp/managed.ndjson")"
 
 
 if [ "$fails" -gt 0 ]; then

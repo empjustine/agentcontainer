@@ -18,6 +18,9 @@
  * casts the payload field to DOUBLE for `to_timestamp`, so the exact nanosecond
  * spelling survives the wire as text.
  */
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { makeRecord, postRecords } from "./ingest-client.mjs";
@@ -51,18 +54,114 @@ function jsonValue(value) {
 }
 
 /**
- * Read every history row, newest ordering by the source's own key.
+ * @typedef {object} Cursor
+ * @property {string} timestamp the last row's source timestamp
+ * @property {string} id the last row's source identity
+ */
+
+/**
+ * A cursor is only a transport checkpoint: it lets a routine run send the rows
+ * after the last acked one instead of re-posting the whole history. It is not
+ * a warehouse identity — the fold still decides what a row means.
+ * @param {string|null|undefined} value
+ * @returns {Cursor|null}
+ */
+export function parseCursor(value) {
+  if (value === null || value === undefined || value === "") { return null; }
+  /** @type {any} */
+  let parsed;
+  try {
+    parsed = typeof value === "string" ? JSON.parse(value) : value;
+  } catch {
+    return null;
+  }
+  if (
+    !parsed || typeof parsed !== "object" ||
+    !/^-?\d+$/.test(String(parsed.timestamp)) ||
+    typeof parsed.id !== "string" || parsed.id === ""
+  ) {
+    return null;
+  }
+  return { timestamp: String(parsed.timestamp), id: parsed.id };
+}
+
+/**
+ * Read the cursor file, if any. A missing or unreadable cursor means "start
+ * from the beginning": the managed log absorbs re-sent rows and the fold's
+ * first-write-wins keeps the warehouse stable.
+ * @param {string} file
+ * @returns {Cursor|null}
+ */
+export function readCursor(file) {
+  try {
+    return parseCursor(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Write the cursor after the whole batch was acked. The write is a temp file
+ * plus rename, so a crash leaves the previous cursor rather than a half-line.
+ * @param {string} file
+ * @param {Record<string, unknown>[]} records
+ * @returns {void}
+ */
+export function writeCursor(file, records) {
+  if (records.length === 0) { return; }
+  const last = records.at(-1);
+  if (!last) { return; }
+  const payload = /** @type {Record<string, any>} */ (last.payload);
+  if (!payload || payload.timestamp === undefined || payload.id === undefined) {
+    return;
+  }
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(
+    temp,
+    `${JSON.stringify({
+      timestamp: String(payload.timestamp),
+      id: String(payload.id),
+      updated_at: new Date().toISOString(),
+    })}\n`,
+    { mode: 0o600 },
+  );
+  renameSync(temp, file);
+}
+
+/**
+ * The cursor file for one `history.db`. The path is hashed so two data
+ * directories with the same basename do not share a checkpoint.
+ * @param {string} dir
  * @param {string} dbPath
+ * @returns {string}
+ */
+export function cursorPath(dir, dbPath) {
+  const digest = createHash("sha256").update(resolve(dbPath)).digest("hex").slice(0, 24);
+  return join(dir, `${digest}.json`);
+}
+
+/**
+ * Read history rows in source order, optionally after the last acked cursor.
+ * @param {string} dbPath
+ * @param {Cursor|null} [since]
  * @returns {Record<string, unknown>[]}
  */
-export function readHistory(dbPath) {
+export function readHistory(dbPath, since = null) {
   /** @type {DatabaseSync|null} */
   let db = null;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
-    const statement = db.prepare("SELECT * FROM history ORDER BY timestamp, id");
+    const statement = since
+      ? db.prepare(
+        "SELECT * FROM history WHERE timestamp > ? OR (timestamp = ? AND id > ?) ORDER BY timestamp, id",
+      )
+      : db.prepare("SELECT * FROM history ORDER BY timestamp, id");
     statement.setReadBigInts(true);
-    return statement.all().map((row) => {
+    const rows = since
+      ? statement.all(BigInt(since.timestamp), BigInt(since.timestamp), since.id)
+      : statement.all();
+    return rows.map((row) => {
       /** @type {Record<string, unknown>} */
       const out = {};
       for (const [key, value] of Object.entries(row)) {
@@ -84,10 +183,11 @@ export function readHistory(dbPath) {
 
 /**
  * @param {string} dbPath
+ * @param {Cursor|null} [since]
  * @returns {Record<string, unknown>[]}
  */
-export function historyRecords(dbPath) {
-  return readHistory(dbPath).map((row) =>
+export function historyRecords(dbPath, since = null) {
+  return readHistory(dbPath, since).map((row) =>
     makeRecord({
       source: "atuin",
       kind: "history",
@@ -102,18 +202,20 @@ export function historyRecords(dbPath) {
 
 /**
  * @param {string[]} argv
- * @returns {{db: string, route: string, token: string, dry: boolean, print: boolean, maxBytes: number, maxRows: number} | null}
+ * @returns {{db: string, route: string, token: string, cursorDir: string, dry: boolean, print: boolean, maxBytes: number, maxRows: number} | null}
  */
 function parseArgs(argv) {
   const options = {
     db: "",
     route: process.env.AGENT_WAREHOUSE_ROUTE || "http://127.0.0.1:8787",
     token: process.env.AGENT_INGEST_TOKEN || "",
+    cursorDir: process.env.ATUIN_WAREHOUSE_CURSOR_DIR || "",
     dry: false,
     print: false,
     maxBytes: 4 * 1024 * 1024,
     maxRows: 1000,
   };
+
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {
@@ -134,6 +236,9 @@ function parseArgs(argv) {
       case "--token":
         options.token = next();
         break;
+      case "--cursor-dir":
+        options.cursorDir = next();
+        break;
       case "--max-bytes":
         options.maxBytes = Number(next());
         break;
@@ -150,7 +255,8 @@ function parseArgs(argv) {
       case "--help":
         process.stdout.write(
           "usage: atuin-read.mjs --db HISTORY_DB [--route URL] [--token TOKEN]\n" +
-            "                      [--dry] [--print-records] [--max-bytes N] [--max-rows N]\n",
+            "                      [--cursor-dir DIR] [--dry] [--print-records]\n" +
+            "                      [--max-bytes N] [--max-rows N]\n",
         );
         return null;
       default:
@@ -168,7 +274,11 @@ async function main() {
   if (options === null) {
     return;
   }
-  const records = historyRecords(options.db);
+  const cursorFile = options.cursorDir
+    ? cursorPath(options.cursorDir, options.db)
+    : "";
+  const since = cursorFile ? readCursor(cursorFile) : null;
+  const records = historyRecords(options.db, since);
   if (options.print) {
     for (const record of records) {
       process.stdout.write(`${JSON.stringify(record)}\n`);
@@ -177,7 +287,12 @@ async function main() {
   }
   if (options.dry) {
     process.stdout.write(
-      `${JSON.stringify({ source: "atuin", db: options.db, records: records.length })}\n`,
+      `${JSON.stringify({
+        source: "atuin",
+        db: options.db,
+        records: records.length,
+        since,
+      })}\n`,
     );
     return;
   }
@@ -189,6 +304,9 @@ async function main() {
     maxBytes: options.maxBytes,
     maxRows: options.maxRows,
   });
+  if (cursorFile) {
+    writeCursor(cursorFile, records);
+  }
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 

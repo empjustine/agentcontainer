@@ -71,10 +71,12 @@ it yet — the browsing streams still reach the daemon's own spool.
   (d287).
 - `--managed` — post atuin history as records to the managed append-only
   ingress (`AGENT_WAREHOUSE_ROUTE`, default `http://127.0.0.1:8787`, and
-  `AGENT_INGEST_TOKEN`). It reads `history.db` with node:sqlite and needs no
-  MotherDuck token or duckdb. `agent-warehouse-spool-send.sh --managed` folds
-  the managed log into `mdw.atuin.history`; the direct paths remain the
-  warehouse transport until parity is proven (d291).
+  `AGENT_INGEST_TOKEN`). It reads `history.db` with node:sqlite, needs no
+  MotherDuck token or duckdb, and keeps a per-source cursor under
+  `ATUIN_WAREHOUSE_CURSOR_DIR` so a routine run sends only new rows. The
+  daemon or `agent-warehouse-spool-send.sh --managed` folds those records into
+  `mdw.atuin.history`; the direct paths remain until parity is proven (d291).
+
 - `--pg` — land through MotherDuck's Postgres endpoint instead of `md:`, reading
   `history.db` with the standard library instead of a DuckDB sqlite attachment.
   It is the only transport a host whose duckdb cannot load the MotherDuck

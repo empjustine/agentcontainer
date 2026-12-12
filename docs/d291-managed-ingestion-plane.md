@@ -31,8 +31,8 @@ The first slice is landed: `datalakehouse/ingest-client.mjs` is the shared
 client, and `agent-warehouse-daemon.mjs` answers `POST /ingest/v1` by appending
 every record to a managed raw log with no dedupe. The atuin reader is also
 landed (`atuin-read.mjs`, reachable as `atuin-warehouse-sync.sh --managed`): it
-reads `history.db` with node:sqlite and posts the managed envelope. The managed
-sender now has the atuin plan (`agent-warehouse-spool-send.sh --managed` writes
+reads `history.db` with node:sqlite, keeps a per-source cursor, and posts
+the managed envelope. The managed sender now has the atuin plan (`agent-warehouse-spool-send.sh --managed` writes
 `mdw.atuin.history`), the daemon self-sends the managed log at the same byte
 threshold and retry behavior as its legacy spool, and the cold snapshot now
 exports `agent.atuin.history` with the other managed tables. Moving the legacy session
@@ -175,9 +175,11 @@ consume atuin records without misrouting them.
 - The daemon's shell test covers `/ingest/v1` appending repeated records, the
   server-assigned append metadata, a malformed record, and the legacy
   `/ingest/session` dedupe still answering a replay as duplicates.
-- The atuin reader has its own unit test (bigint timestamp preservation,
-  the record envelope, a missing history table) and the managed-ingress shell
-  test drives it through `atuin-warehouse-sync.sh --managed` into the live log.
+- The atuin reader has its own unit test (bigint timestamp preservation, the
+  record envelope, cursor selection, a missing history table) and the
+  managed-ingress shell test drives it through `atuin-warehouse-sync.sh
+  --managed` into the live log, then proves the cursor suppresses a second
+  full re-post.
 - The managed-send shell test drives an atuin record through the atuin staging
   and insert SQL, asserts the fold consumes the log, and checks the token stays
   out of argv. The self-send shell test covers the daemon handing a `/ingest/v1`
