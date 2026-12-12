@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["pg8000"]
@@ -25,10 +26,12 @@ row's `row_hash` is minted by the warehouse's own engine — the same value an
 Usage:
   warehouse-pg.py --print-config
   warehouse-pg.py sqlite-columns <history.db>
+  warehouse-pg.py sqlite-ids <history.db> <column>
   warehouse-pg.py describe <db> <schema.table>
   warehouse-pg.py count <db> <schema.table>
   warehouse-pg.py sync --plan FILE (--source-sqlite PATH | --source-ndjson PATH)
-                       [--prune] [--dry] [--no-backfill] [--batch N]
+                       [--dry] [--no-backfill] [--batch N]
+  warehouse-pg.py prune --plan FILE --ids FILE
 
 The plan is JSON:
   {"db": "atuin", "target": "main.history", "key": "id",
@@ -61,6 +64,12 @@ def env_or(*names, default=""):
     return default
 
 
+def fail(code, message):
+    # The usage block names each status; a bare sys.exit(message) would answer 1.
+    print(f"warehouse-pg: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
 def config():
     return {
         "host": env_or("MOTHERDUCK_PG_HOST", default=DEFAULT_HOST),
@@ -80,7 +89,7 @@ def connect(db):
 
     token = env_or("motherduck_token", "MOTHERDUCK_TOKEN")
     if not token:
-        sys.exit("warehouse-pg: set motherduck_token (MotherDuck access token)")
+        fail(65, "set motherduck_token (MotherDuck access token)")
     cfg = config()
     try:
         return dbapi.connect(
@@ -98,7 +107,7 @@ def connect(db):
         # sentence in "M" beside the SQLSTATE.
         detail = exc.args[0] if exc.args else None
         message = detail.get("M", detail) if isinstance(detail, dict) else exc
-        sys.exit(f"warehouse-pg: cannot reach md:{db} at {cfg['host']}: {message}")
+        fail(1, f"cannot reach md:{db} at {cfg['host']}: {message}")
 
 
 def qident(name):
@@ -172,7 +181,7 @@ def sqlite_read(path):
         conn.text_factory = lambda b: b.decode("utf-8", "replace")
         conn.execute("SELECT 1 FROM history LIMIT 1")
     except sqlite3.Error as exc:
-        sys.exit(f"warehouse-pg: cannot read {path}: {exc}")
+        fail(3, f"cannot read {path}: {exc}")
     return conn
 
 
@@ -183,11 +192,11 @@ def sqlite_columns(path):
     try:
         rows = conn.execute("PRAGMA table_info(history)").fetchall()
     except sqlite3.Error as exc:
-        sys.exit(f"warehouse-pg: cannot read {path}: {exc}")
+        fail(3, f"cannot read {path}: {exc}")
     finally:
         conn.close()
     if not rows:
-        sys.exit(f"warehouse-pg: no history table in {path}")
+        fail(3, f"no history table in {path}")
     return [{"name": row[1], "type": sqlite_type(row[2])} for row in rows]
 
 
@@ -201,12 +210,12 @@ def sqlite_rows(path, columns):
         names = [d[0] for d in cursor.description]
         missing = [c["name"] for c in columns if c["name"] not in names]
         if missing:
-            sys.exit(f"warehouse-pg: {path} has no column(s) {', '.join(missing)}")
+            fail(3, f"{path} has no column(s) {', '.join(missing)}")
         order = [names.index(c["name"]) for c in columns]
         for row in cursor:
             yield [row[i] for i in order]
     except sqlite3.Error as exc:
-        sys.exit(f"warehouse-pg: cannot read {path}: {exc}")
+        fail(3, f"cannot read {path}: {exc}")
     finally:
         conn.close()
 
@@ -355,6 +364,10 @@ def load_plan(path):
 
 
 def sync(args):
+    if bool(args.source_sqlite) + bool(args.source_ndjson) != 1:
+        fail(64, "sync needs exactly one of --source-sqlite or --source-ndjson")
+    if args.batch < 1:
+        fail(64, "--batch must be positive")
     plan = load_plan(args.plan)
     conn = connect(plan["db"])
     existing = describe(conn, plan["db"], plan["target"])
@@ -475,7 +488,7 @@ def main():
             for row in conn.execute(f"SELECT {qident(args.column)} FROM history"):
                 print(row[0])
         except sqlite3.Error as exc:
-            sys.exit(f"warehouse-pg: cannot read {args.path}: {exc}")
+            fail(3, f"cannot read {args.path}: {exc}")
         finally:
             conn.close()
         return 0

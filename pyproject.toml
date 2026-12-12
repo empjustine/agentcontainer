@@ -20,9 +20,9 @@ version = "0.0.0"
 # (all seven # requires-python = ">=3.11" headers); ty's target-version
 # derives from this line, so the two must stay in step.
 requires-python = ">=3.11"
-# The imports this tree actually declares (huggingface_hub, gguf, pypdf, and
-# the elt landing zone's duckdb/zstandard) — only what the type checker must
-# see, never a runtime the repo executes itself.
+# The imports this tree actually declares (huggingface_hub, gguf, pypdf, the
+# elt landing zone's duckdb/zstandard, and the Postgres transport's pg8000) —
+# only what the type checker must see, never a runtime the repo executes itself.
 #
 # duckdb carries no version specifier: the CLI is the host's binary (d287), and
 # this entry only gives ty the elt scripts' import — an upper bound here would
@@ -33,6 +33,7 @@ dependencies = [
     "pypdf>=6",
     "duckdb",
     "zstandard>=0.23",
+    "pg8000>=1.31.8",
 ]
 
 # NOTE on ty: its `[tool.ty.environment]` table is schema-validated by
