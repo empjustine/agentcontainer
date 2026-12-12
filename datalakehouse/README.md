@@ -64,18 +64,19 @@ it yet — the browsing streams still reach the daemon's own spool.
 ## Usage
 
 ```sh
-./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--managed] [--pg] [--prune] [--print-source] [path...]
+./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--direct] [--pg] [--prune] [--print-source] [path...]
 ```
 
 - `duckdb` — the host's binary on PATH; the scripts apply no client-version gate
   (d287).
-- `--managed` — post atuin history as records to the managed append-only
-  ingress (`AGENT_WAREHOUSE_ROUTE`, default `http://127.0.0.1:8787`, and
-  `AGENT_INGEST_TOKEN`). It reads `history.db` with node:sqlite, needs no
-  MotherDuck token or duckdb, and keeps a per-source cursor under
-  `ATUIN_WAREHOUSE_CURSOR_DIR` so a routine run sends only new rows. The
-  daemon or `agent-warehouse-spool-send.sh --managed` folds those records into
-  `mdw.atuin.history`; the direct paths remain until parity is proven (d291).
+- `--direct` — upload straight to the warehouse with the pre-d291 path. The
+  default is the managed append-only ingress (`AGENT_WAREHOUSE_ROUTE`, default
+  `http://127.0.0.1:8787`, and `AGENT_INGEST_TOKEN`): it reads `history.db` with
+  node:sqlite, needs no MotherDuck token or duckdb, and keeps a per-source
+  cursor under `ATUIN_WAREHOUSE_CURSOR_DIR` so a routine run sends only new
+  rows. The daemon or `agent-warehouse-spool-send.sh --managed` folds those
+  records into `mdw.atuin.history`. Use `--direct` for the parity check and for
+  `--prune` until the managed path carries every operation.
 
 - `--pg` — land through MotherDuck's Postgres endpoint instead of `md:`, reading
   `history.db` with the standard library instead of a DuckDB sqlite attachment.

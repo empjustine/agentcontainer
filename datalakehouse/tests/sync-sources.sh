@@ -60,7 +60,7 @@ sync() { # sync <home> <log> <argv>...  — statement shapes come from the globa
 	(cd "$tmp/empty" &&
 		env -i PATH="$bin:$PATH" HOME="$sync_home" motherduck_token=stub \
 			STUB_LOG="$sync_log" STUB_TARGET="$TGT_COLS" STUB_SRC="$SRC_COLS" \
-			bash "$SCRIPT" "$@" 2>&1)
+			bash "$SCRIPT" --direct "$@" 2>&1)
 }
 
 # 1 — empty argv on a host with both dirs: one append per source, both paths

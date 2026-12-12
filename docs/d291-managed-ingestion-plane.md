@@ -27,16 +27,11 @@ nogon/hister container is the working browser backend for now, and the
 `browse-daemon.py` Promnesia/slurp work stays experimental until the browser
 surface has a useful read or write path.
 
-The first slice is landed: `datalakehouse/ingest-client.mjs` is the shared
-client, and `agent-warehouse-daemon.mjs` answers `POST /ingest/v1` by appending
-every record to a managed raw log with no dedupe. The atuin reader is also
-landed (`atuin-read.mjs`, reachable as `atuin-warehouse-sync.sh --managed`): it
-reads `history.db` with node:sqlite, keeps a per-source cursor, and posts
-the managed envelope. The managed sender now has the atuin plan (`agent-warehouse-spool-send.sh --managed` writes
-`mdw.atuin.history`), the daemon self-sends the managed log at the same byte
-threshold and retry behavior as its legacy spool, and the cold snapshot now
-exports `agent.atuin.history` with the other managed tables. Moving the legacy session
-route onto `/ingest/v1` remains the next slice.
+The managed path is now the default: `atuin-warehouse-sync.sh` posts through
+`ingest-client.mjs` and the cursor checkpoint, while `--direct` keeps the
+pre-d291 upload for parity checks and pruning. The parity test compares the
+native and managed row sets and `row_hash` values on one fixture. The legacy
+`/ingest/session` route and its `seen.sqlite` dedupe remain the next slice.
 
 ## Problem
 
@@ -160,8 +155,8 @@ consume atuin records without misrouting them.
 2. Land the atuin reader (`atuin-read.mjs`, `--managed`) on the shared client;
    it has no warehouse token and no SQL of its own.
 3. Teach the fold the atuin plan and add a managed-log sender (landed:
-   `agent-warehouse-spool-send.sh --managed`); keep the direct upload as an
-   admin fallback until the target rows and `row_hash` match.
+   `agent-warehouse-spool-send.sh --managed`); `--direct` remains the admin
+   fallback for parity and pruning.
 4. Move the session route onto `/ingest/v1` and retire the daemon's `seen.sqlite`
    dedupe from the trust boundary.
 5. Remove the direct atuin token path and the second SQL generator.
@@ -183,8 +178,9 @@ consume atuin records without misrouting them.
 - The managed-send shell test drives an atuin record through the atuin staging
   and insert SQL, asserts the fold consumes the log, and checks the token stays
   out of argv. The self-send shell test covers the daemon handing a `/ingest/v1`
-  append to the `--managed` sender. The direct-vs-managed parity test is still pending: the same
-  source rows must produce the same target rows and hashes through both paths.
+  append to the `--managed` sender. The parity shell test runs `--direct` and the
+  managed path on one fixture and asserts both target row sets and `row_hash`
+  values are identical.
 
 ## Alternatives rejected
 
