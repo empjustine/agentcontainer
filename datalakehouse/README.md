@@ -64,32 +64,22 @@ it yet — the browsing streams still reach the daemon's own spool.
 ## Usage
 
 ```sh
-./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--direct] [--pg] [--prune] [--print-source] [path...]
+./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--pg] [--prune] [--print-source] [path...]
 ```
 
-- `duckdb` — the host's binary on PATH; the scripts apply no client-version gate
-  (d287).
-- `--direct` — upload straight to the warehouse with the pre-d291 path. The
-  default is the managed append-only ingress (`AGENT_WAREHOUSE_ROUTE`, default
-  `http://127.0.0.1:8787`, and `AGENT_INGEST_TOKEN`): it reads `history.db` with
-  node:sqlite, needs no MotherDuck token or duckdb, and keeps a per-source
-  cursor under `ATUIN_WAREHOUSE_CURSOR_DIR` so a routine run sends only new
-  rows. The daemon or `agent-warehouse-spool-send.sh --managed` folds those
-  records into `mdw.atuin.history`. Use `--direct` for the parity check and for
-  `--prune` until the managed path carries every operation.
-
-- `--pg` — land through MotherDuck's Postgres endpoint instead of `md:`, reading
-  `history.db` with the standard library instead of a DuckDB sqlite attachment.
-  It is the only transport a host whose duckdb cannot load the MotherDuck
-  extension has (d290): it needs `uv` (which fetches `pg8000`) and no duckdb at
-  all. `MOTHERDUCK_PG_HOST` overrides the endpoint host.
+- `--pg` — the explicit Postgres admin path: land through MotherDuck's
+  Postgres endpoint instead of the managed default, reading `history.db` with
+  the standard library instead of a DuckDB sqlite attachment. It is the only
+  transport for a host whose duckdb cannot load the MotherDuck extension (d290),
+  and it carries `--prune`; it needs `uv` (which fetches `pg8000`) and no duckdb.
+  `MOTHERDUCK_PG_HOST` overrides the endpoint host.
 - `path` — a `history.db` file, or a directory containing one; repeat it to
   sync more than one. Optional: with no argument the script resolves every
   source itself (order below).
 - `--print-source` — resolve and print the source paths, one per line, then
   exit; needs no token, so it is also the debugging entry point.
-- `--prune` — mirror deletions from the union of the synced sources into the
-  warehouse. Default runs are append-only.
+- `--prune` — with `--pg`, mirror deletions from the union of the synced sources
+  into the warehouse. Default runs are append-only.
 - Environment: `motherduck_token` (canonical; `MOTHERDUCK_TOKEN` is accepted
   too), `ATUIN_WAREHOUSE_DB` (target `md:` database, default `atuin`), and the
   atuin/XDG variables below for source discovery only.
@@ -136,8 +126,8 @@ not a direct MotherDuck uploader: `atuin-read.mjs` reads `history.db` with
 node:sqlite and posts through `ingest-client.mjs`, reachable as
 `atuin-warehouse-sync.sh --managed`. `agent-warehouse-spool-send.sh --managed`
 folds those records into `mdw.atuin.history`, and the daemon self-sends the
-managed log when it holds the token; the direct paths stay available until
-parity is proven. The browser plane stays on nogon/hister for now and is
+managed log when it holds the token; `--pg` remains the explicit admin fallback.
+The browser plane stays on nogon/hister for now and is
 not part of this ingress.
 
 ### Source resolution
@@ -651,10 +641,9 @@ somewhere, and `key`/`output-capture` stay out by design.
   session table's `failsafe_bytes` can exceed its live bytes by an order of
   magnitude (d203). The atuin sync and the spool sender use first-write-wins
   (`ON CONFLICT DO NOTHING`), so an unchanged row is not rewritten.
-- `tests/sync-sources.sh` asserts the statements the script builds against a
-  stub duckdb on PATH — create, `ALTER` drift, one append per source, the union
-  prune — and `tests/resolve-source.sh` covers the resolution order; neither
-  needs a token or the network.
+- `tests/resolve-source.sh` covers the atuin resolution order without a token
+  or the network; the managed ingress and atuin reader tests cover the producer
+  path.
 
 ## Assumptions
 

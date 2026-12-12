@@ -36,7 +36,7 @@
 # config_path). It mirrors PRECEDENCE, not toml semantics: values inside
 # config.toml are not shell- or env-expanded here (README's deviations).
 #
-# Usage: atuin-warehouse-sync.sh [--direct] [--pg] [--prune] [--print-source] [history.db | directory]...
+# Usage: atuin-warehouse-sync.sh [--pg] [--prune] [--print-source] [history.db | directory]...
 # Env:   motherduck_token   MotherDuck access token (MOTHERDUCK_TOKEN accepted too)
 #        ATUIN_WAREHOUSE_DB target database (default: atuin)
 #        MOTHERDUCK_PG_HOST endpoint host for --pg (default: the us-east-1 AWS one)
@@ -44,30 +44,25 @@
 #        ATUIN_WAREHOUSE_CURSOR_DIR  managed cursor checkpoint directory
 #        ATUIN_HOME / ATUIN_CONFIG_DIR / XDG_DATA_HOME / XDG_CONFIG_HOME
 #                          source discovery only — the atuin precedence mirror
-# Needs: node (the managed default, through ingest-client.mjs); --direct adds
-#        duckdb (the host's binary, d287) and jq; --pg adds uv (pg8000) instead of
-#        duckdb, because it speaks the Postgres endpoint (docs/d290/d291).
+# Needs: node (the managed default, through ingest-client.mjs); --pg needs uv
+#        (pg8000) and a sqlite3-read history.db, because it speaks the Postgres
+#        endpoint without duckdb or the MotherDuck extension (docs/d290/d291).
 set -euo pipefail
 
 usage() {
 	cat >&2 <<EOF
-usage: $0 [--direct] [--pg] [--prune] [--print-source] [history.db | directory]...
+usage: $0 [--pg] [--prune] [--print-source] [history.db | directory]...
   sources  every existing candidate, in atuin's precedence order: argv,
            \$PWD/history.db, config.toml db_path/data_dir, ATUIN_HOME/data,
            ~/.atuin/data, XDG_DATA_HOME/atuin, ~/.local/share/atuin
   --print-source  resolve and print one source path per line, then exit
            (no token needed)
-  --direct   upload straight to the warehouse (the pre-d291 path). The default
-           is the managed append-only ingress (docs/d291), using
-           AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN and a per-source cursor
-           under ATUIN_WAREHOUSE_CURSOR_DIR. Use --direct for parity checks and
-           pruning until the managed path is the only transport.
   --pg     land through MotherDuck's Postgres endpoint instead of the md:
            catalog — the only transport for a host whose duckdb cannot load the
            MotherDuck extension (docs/d290); it reads history.db with sqlite3,
            not with a DuckDB sqlite attachment
-  --prune  mirror deletions from the union of the synced sources into the
-           warehouse (default: append only)
+  --prune  with --pg, mirror deletions from the union of the synced sources
+           into the warehouse (default: append only)
 env:      motherduck_token · ATUIN_WAREHOUSE_DB (default: atuin)
 EOF
 }
@@ -178,7 +173,6 @@ for arg in "$@"; do
 	case "$arg" in
 	--prune) PRUNE=1 ;;
 	--pg) PG=1; MANAGED=0 ;;
-	--direct) MANAGED=0 ;;
 	--managed) MANAGED=1 ;;
 	--print-source) PRINT_SOURCE=1 ;;
 	-h | --help)
@@ -224,7 +218,7 @@ if [ "$MANAGED" = 1 ]; then
 		exit 64
 	fi
 	if [ "$PRUNE" = 1 ]; then
-		echo 'atuin-warehouse-sync: --prune is not available on the managed log yet' >&2
+		echo 'atuin-warehouse-sync: --prune needs --pg' >&2
 		exit 64
 	fi
 	unit=$(CDPATH='' cd "$(dirname "$0")" && pwd)
@@ -244,13 +238,9 @@ fi
 TOKEN=${motherduck_token:-${MOTHERDUCK_TOKEN:-}}
 : "${TOKEN:?set motherduck_token (MotherDuck access token; see README)}"
 # The token belongs in the environment: argv is readable in /proc, and a SET
-# literal also lands in a query log. The MotherDuck extension reads it itself.
+# literal also lands in a query log. The client reads it from here.
 export motherduck_token="$TOKEN"
 export MOTHERDUCK_TOKEN="$TOKEN"
-
-# The client is the host's duckdb: MotherDuck's extension owns compatibility
-# now that it accepts 2.0.1+ (d287), and a version gate here refused a working
-# Termux/bioniclibc binary before the extension ever saw it.
 
 WAREHOUSE_DB=${ATUIN_WAREHOUSE_DB:-atuin}
 case "$WAREHOUSE_DB" in
@@ -259,76 +249,23 @@ case "$WAREHOUSE_DB" in
 	exit 64
 	;;
 esac
-TGT_DB=mdw
 TGT_SCHEMA=main
 TGT_TABLE=history
-TGT="$TGT_DB.$TGT_SCHEMA.$TGT_TABLE"
-
-sql_literal() { # a path standing inside a SQL string literal: a quote would end
-	# it early, so it is doubled here, once, at the boundary.
-	printf '%s' "$1" | sed "s/'/''/g"
-}
-
-duck() { duckdb -json -c "$1"; }
-
-# The Postgres transport (docs/d290): a pure-python client, so a host that cannot
-# load the MotherDuck extension still reaches the warehouse. It also replaces the
-# source read — sqlite3, not a DuckDB sqlite attachment — because the Android
-# DuckDB build ships no sqlite_scanner either.
 TGT_KEY=id
-if [ "$PG" = 1 ]; then
-	unit=$(CDPATH='' cd "$(dirname "$0")" && pwd)
-	pg_tmp=$(mktemp -d)
-	trap 'rm -rf "$pg_tmp"' EXIT
-	pg_plan="$pg_tmp/plan.json"
-	pg_ids="$pg_tmp/ids.txt"
-	pg() { uv run "$unit/warehouse-pg.py" "$@"; }
-fi
+
+unit=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+pg_tmp=$(mktemp -d)
+trap 'rm -rf "$pg_tmp"' EXIT
+pg_plan="$pg_tmp/plan.json"
+pg_ids="$pg_tmp/ids.txt"
+pg() { uv run "$unit/warehouse-pg.py" "$@"; }
 
 for src in "${sources[@]}"; do
-	src_sql=$(sql_literal "$src")
-	# Source columns as JSON [{name,type}]. Both transports must answer the SAME
-	# shape, because the plan's column types derive from it: the native path reads
-	# the attached sqlite through DuckDB, the Postgres path reads it through
-	# sqlite3 with the mapping DuckDB's scanner applies (warehouse-pg.py,
-	# docs/d290's deviation).
-	if [ "$PG" = 1 ]; then
-		src_json=$(pg sqlite-columns "$src") || exit $?
-	else
-		src_json=$(duck "
-  INSTALL sqlite; LOAD sqlite;
-  ATTACH '$src_sql' AS src (TYPE sqlite, READ_ONLY);
-  SELECT column_name AS name, data_type AS type
-  FROM duckdb_columns()
-  WHERE database_name='src' AND table_name='history'
-  ORDER BY column_index;")
-		jq -e 'type == "array" and length > 0' <<<"$src_json" >/dev/null ||
-			{ echo "no history table in $src" >&2; exit 3; }
-	fi
-
-	# Unsuspected errors (bad token, missing md: database) surface here rather than
-	# being read as "empty target": a missing table yields [] from duckdb_columns
-	# without error, so suppression would only hide real failures. The Postgres
-	# transport introspects the target itself and starts from no knowledge.
-	if [ "$PG" = 1 ]; then
-		tgt_json='[]'
-	else
-		tgt_json=$(duck "
-  INSTALL motherduck; LOAD motherduck;
-  ATTACH 'md:$WAREHOUSE_DB' AS $TGT_DB;
-  SELECT column_name AS name, data_type AS type
-  FROM duckdb_columns()
-  WHERE database_name='$TGT_DB' AND schema_name='$TGT_SCHEMA' AND table_name='$TGT_TABLE'
-  ORDER BY column_index;")
-		[ -n "$tgt_json" ] || tgt_json='[]'
-	fi
-
-	# Both outputs come from ONE jq program: the native statement (`sql`) and the
-	# plan the Postgres transport applies (`plan`). WHY one (docs/d290): which
-	# column is a TIMESTAMP and what the row hash covers is decided once, so a
-	# row's identity cannot depend on which transport landed it.
-	generated=$(jq -c --argjson src "$src_json" --argjson tgt "$tgt_json" \
-		--arg target "$TGT" --arg db "$WAREHOUSE_DB" \
+	src_json=$(pg sqlite-columns "$src") || exit $?
+	# The plan is the only schema/source decision left: the managed reader and
+	# this explicit Postgres path both feed the same warehouse-pg plan, while the
+	# managed sender applies the atuin target itself.
+	generated=$(jq -c --argjson src "$src_json" --arg db "$WAREHOUSE_DB" \
 		--arg schema "$TGT_SCHEMA" --arg table "$TGT_TABLE" -n '
   def known_type:
     if . == "timestamp" or . == "deleted_at" then "TIMESTAMP"
@@ -349,96 +286,30 @@ for src in "${sources[@]}"; do
     elif $n == "duration" then $c + "/1e9"
     elif $n == "exit" or $n == "author_kind" then "CAST(" + $c + " AS BIGINT)"
     else $c end;
-  # The hash covers the stored semantic columns, including the converted
-  # timestamp/duration types, so a source row and its warehouse row hash the
-  # same. `expr` converts a source value; `stored` reads a target column that is
-  # already converted (the one-time backfill of rows that landed without a hash).
   def hash_expr($p; $cols):
     "md5(CAST(to_json({" + ($cols | map(. as $c | ($c.name | @json) + ": CAST(" + ($c.name | expr($p)) + " AS " + ($c | coltype) + ")") | join(", ")) + "}) AS VARCHAR))";
   def hash_stored($p; $cols):
     "md5(CAST(to_json({" + ($cols | map(. as $c | ($c.name | @json) + ": CAST(" + $p + ($c.name | qident) + " AS " + ($c | coltype) + ")") | join(", ")) + "}) AS VARCHAR))";
-
-  $src as $s | $tgt as $t |
-  ($t | map(.name)) as $tn |
-  ($s | map(.name)) as $sn |
-  hash_expr("s."; $s) as $row_hash_src |
-  hash_stored("t."; $s) as $row_hash_tgt |
-  (if ($t | length) == 0 then
-     ["CREATE TABLE " + $target + " (" +
-      (($s | map(. as $c | $c.name + " " + ($c | coltype))) + ["row_hash VARCHAR"] | join(", ")) +
-      ", PRIMARY KEY (id));"]
-   else [] end) as $create |
-  # after a fresh CREATE the target already mirrors the source; only a
-  # pre-existing target needs ALTERs for columns the source gained.
-  (if ($t | length) == 0 then [] else
-     $s | map(select(.name as $n | ($tn | index($n)) == null))
-         | map("ALTER TABLE " + $target + " ADD COLUMN " + .name + " " + coltype + ";")
-   end) as $alter |
-  (if ($t | length) > 0 and ($tn | index("row_hash")) == null
-     then ["ALTER TABLE " + $target + " ADD COLUMN row_hash VARCHAR;"]
-     else [] end) as $alter_hash |
-  (if ($t | length) > 0
-     then ["UPDATE " + $target + " AS t SET row_hash = " + $row_hash_tgt +
-           " WHERE t.row_hash IS NULL;"]
-     else [] end) as $backfill |
-  {sql: (($create + $alter + $alter_hash +
-     ["INSERT INTO " + $target + " (" + (($sn + ["row_hash"]) | join(", ")) + ")",
-      "SELECT " + (($s | map(.name | expr("s."))) + [$row_hash_src] | join(", ")) + " FROM src.history s",
-      "ON CONFLICT (id) DO NOTHING;"] + $backfill)
-     | join("\n")),
-   plan: {db: $db, target: ($schema + "." + $table), key: "id",
-          columns: ($s | map(. as $c | {name: $c.name, type: ($c | coltype),
-                                        source_type: $c.type,
-                                        expr: ($c.name | expr("r."))})),
-          row_hash: {column: "row_hash", type: "VARCHAR", expr: hash_expr("r."; $s)},
-          backfill: $row_hash_tgt}}')
-	sql=$(printf '%s' "$generated" | jq -r '.sql')
-
-	if [ "$PG" = 1 ]; then
-		printf '%s' "$generated" | jq -c '.plan' >"$pg_plan"
-		result=$(pg sync --plan "$pg_plan" --source-sqlite "$src") || exit $?
-		result_obj=$(printf '%s' "$result" | jq -c '.')
-	else
-		result=$(duck "
-  INSTALL sqlite; LOAD sqlite;
-  INSTALL motherduck; LOAD motherduck;
-  ATTACH '$src_sql' AS src (TYPE sqlite, READ_ONLY);
-  ATTACH 'md:$WAREHOUSE_DB' AS $TGT_DB;
-  CREATE SCHEMA IF NOT EXISTS $TGT_DB.$TGT_SCHEMA;
-$sql
-SELECT (SELECT count(*) FROM $TGT_DB.$TGT_SCHEMA.$TGT_TABLE) AS rows_target;")
-		result_obj=$(printf '%s' "$result" | jq -c '.[0]')
-	fi
-
+  $src as $s
+  | {db: $db, target: ($schema + "." + $table), key: "id",
+     columns: ($s | map(. as $c | {name: $c.name, type: ($c | coltype),
+                                   source_type: $c.type,
+                                   expr: ($c.name | expr("r."))})),
+     row_hash: {column: "row_hash", type: "VARCHAR", expr: hash_expr("r."; $s)},
+     backfill: hash_stored("t."; $s)}')
+	printf '%s' "$generated" | jq -c '.' >"$pg_plan"
+	result=$(pg sync --plan "$pg_plan" --source-sqlite "$src") || exit $?
+	result_obj=$(printf '%s' "$result" | jq -c '.')
 	jq -n --argjson result "$result_obj" --arg source "$src" --argjson prune "$PRUNE" \
 		--arg target "md:$WAREHOUSE_DB" \
 		'$result + {source: $source, target: $target, prune: ($prune == 1)}'
 done
 
-# One DELETE over the UNION: a row is erased only when no synced source still
-# carries it, because a per-source mirror would erase every row that only the
-# other source holds.
 if [ "$PRUNE" = 1 ]; then
-	if [ "$PG" = 1 ]; then
-		# The transport cannot read the sources, so the union of their ids is the
-		# statement of authority it is handed (warehouse-pg.py's prune).
-		: >"$pg_ids"
-		for src in "${sources[@]}"; do
-			pg sqlite-ids "$src" "$TGT_KEY" >>"$pg_ids" || exit $?
-		done
-		sort -u "$pg_ids" -o "$pg_ids"
-		pg prune --plan "$pg_plan" --ids "$pg_ids" >&2 || exit $?
-	else
-		attaches=""
-		absent=""
-		for i in "${!sources[@]}"; do
-			attaches+="ATTACH '$(sql_literal "${sources[i]}")' AS src$i (TYPE sqlite, READ_ONLY);"$'\n'
-			absent+="${absent:+ AND }NOT EXISTS (SELECT 1 FROM src$i.history s WHERE s.id = t.id)"
-		done
-		duck "
-  INSTALL sqlite; LOAD sqlite;
-  INSTALL motherduck; LOAD motherduck;
-${attaches}  ATTACH 'md:$WAREHOUSE_DB' AS $TGT_DB;
-  DELETE FROM $TGT t WHERE $absent;" >/dev/null
-	fi
+	: >"$pg_ids"
+	for src in "${sources[@]}"; do
+		pg sqlite-ids "$src" "$TGT_KEY" >>"$pg_ids" || exit $?
+	done
+	sort -u "$pg_ids" -o "$pg_ids"
+	pg prune --plan "$pg_plan" --ids "$pg_ids" >&2 || exit $?
 fi

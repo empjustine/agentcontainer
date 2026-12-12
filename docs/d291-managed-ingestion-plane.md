@@ -28,12 +28,10 @@ nogon/hister container is the working browser backend for now, and the
 surface has a useful read or write path.
 
 The managed path is now the default: `atuin-warehouse-sync.sh` posts through
-`ingest-client.mjs` and the cursor checkpoint, while `--direct` keeps the
-pre-d291 upload for parity checks and pruning. The parity test compares the
-native and managed row sets and `row_hash` values on one fixture. The legacy
-`/ingest/session` adapter and its `seen.sqlite` ledger are retired; the daemon
-has one append path, `/ingest/v1`. The direct atuin SQL generator remains the
-last pre-managed path.
+`ingest-client.mjs` and the cursor checkpoint. The native direct SQL generator
+is retired; `--pg` remains the explicit Postgres admin path for the hosts that
+need it and for `--prune`. The legacy `/ingest/session` adapter and its
+`seen.sqlite` ledger are retired; the daemon has one append path, `/ingest/v1`.
 
 ## Problem
 
@@ -152,11 +150,12 @@ The first implementation slice adds:
 2. Land the atuin reader (`atuin-read.mjs`, `--managed`) on the shared client;
    it has no warehouse token and no SQL of its own.
 3. Teach the fold the atuin plan and add a managed-log sender (landed:
-   `agent-warehouse-spool-send.sh --managed`); `--direct` remains the admin
-   fallback for parity and pruning.
+   `agent-warehouse-spool-send.sh --managed`); the native direct SQL generator
+   is retired, and `--pg` remains the explicit admin path for pruning.
 4. The session client route is on `/ingest/v1`; the legacy adapter and its
    `seen.sqlite` dedupe are retired.
-5. Remove the direct atuin token path and the second SQL generator.
+5. The native direct SQL generator is removed; `--pg` is the remaining admin
+   transport for `--prune`.
 6. Decide whether the browser plane gets a service profile; until then, leave
    nogon/hister alone.
 
@@ -177,9 +176,9 @@ The first implementation slice adds:
 - The managed-send shell test drives an atuin record through the atuin staging
   and insert SQL, asserts the fold consumes the log, and checks the token stays
   out of argv. The self-send shell test covers the daemon handing a `/ingest/v1`
-  append to the `--managed` sender. The parity shell test runs `--direct` and the
-  managed path on one fixture and asserts both target row sets and `row_hash`
-  values are identical.
+  append to the `--managed` sender. Parity was proven before the native direct
+  path was removed: the two target row sets and `row_hash` values matched on the
+  fixture.
 
 ## Alternatives rejected
 
