@@ -33,8 +33,9 @@ every record to a managed raw log with no dedupe. The atuin reader is also
 landed (`atuin-read.mjs`, reachable as `atuin-warehouse-sync.sh --managed`): it
 reads `history.db` with node:sqlite and posts the managed envelope. The managed
 sender now has the atuin plan (`agent-warehouse-spool-send.sh --managed` writes
-`mdw.atuin.history`). Moving the legacy session route onto `/ingest/v1` remains
-the next slice.
+`mdw.atuin.history`), and the daemon self-sends the managed log at the same byte
+threshold and retry behavior as its legacy spool. Moving the legacy session
+route onto `/ingest/v1` remains the next slice.
 
 ## Problem
 
@@ -178,7 +179,8 @@ consume atuin records without misrouting them.
   test drives it through `atuin-warehouse-sync.sh --managed` into the live log.
 - The managed-send shell test drives an atuin record through the atuin staging
   and insert SQL, asserts the fold consumes the log, and checks the token stays
-  out of argv. The direct-vs-managed parity test is still pending: the same
+  out of argv. The self-send shell test covers the daemon handing a `/ingest/v1`
+  append to the `--managed` sender. The direct-vs-managed parity test is still pending: the same
   source rows must produce the same target rows and hashes through both paths.
 
 ## Alternatives rejected

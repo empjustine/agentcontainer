@@ -24,9 +24,10 @@
  * which is a size ceiling set by human attention. The daemon already holds the
  * one credential that leg needs whenever it starts through ./vault/environment.sh, so
  * it runs the SAME sender (agent-warehouse-spool-send.sh) at a byte threshold
- * and the sender stays the only code that writes to MotherDuck. Rotation stays
- * safe on both sides because the sender freezes the tail by renaming it and
- * this process appends by path, never a held fd.
+ * and the sender stays the only code that writes to MotherDuck. The managed log
+ * uses the same sender with --managed (docs/d291). Rotation stays safe on both
+ * sides because the sender freezes the tail by renaming it and this process
+ * appends by path, never a held fd.
  *
  * Env: AGENT_INGEST_ADDR (default 127.0.0.1:8787), AGENT_INGEST_TOKEN,
  *      AGENT_INGEST_MAX_BODY (default 8 MiB), AGENT_INGEST_MAX_ROWS (default
@@ -397,14 +398,15 @@ for (const file of [spool, managedSpool, path.join(spoolDir, "seen.sqlite")]) {
 // the tail also moves without this process (an operator's --direct sync rotates
 // it) and a failed fold leaves it under `spool.rm.<pid>`.
 /**
- * Bytes the next fold would consume: the live spool plus every frozen tail the
- * sender still globs. Counting the live path alone would strand a leftover from
- * a killed fold — it can sit under the ceiling forever and never trigger.
+ * Bytes a fold would consume from one log: the live path plus every frozen tail
+ * the sender still globs. Counting the live path alone would strand a leftover
+ * from a killed fold — it can sit under the ceiling forever and never trigger.
+ * @param {string} file
  * @returns {number}
  */
-function pendingTailBytes() {
-  const dir = path.dirname(spool);
-  const base = path.basename(spool);
+function tailBytes(file) {
+  const dir = path.dirname(file);
+  const base = path.basename(file);
   let names;
   try {
     names = fs.readdirSync(dir);
@@ -423,7 +425,19 @@ function pendingTailBytes() {
   return total;
 }
 
+/** @returns {number} */
+function pendingTailBytes() {
+  return tailBytes(spool);
+}
+
+/** @returns {number} */
+function pendingManagedBytes() {
+  return tailBytes(managedSpool);
+}
+
 let pendingBytes = pendingTailBytes();
+let managedPendingBytes = pendingManagedBytes();
+
 let sending = false;
 let retryAt = 0;
 // A failed or busy fold leaves a tail that must be retried even when it is
@@ -435,6 +449,13 @@ let retryPending = false;
 let retryTimer = null;
 /** @type {import("node:child_process").ChildProcess | null} */
 let activeChild = null;
+let managedSending = false;
+let managedRetryAt = 0;
+let managedRetryPending = false;
+/** @type {NodeJS.Timeout | null} */
+let managedRetryTimer = null;
+/** @type {import("node:child_process").ChildProcess | null} */
+let activeManagedChild = null;
 let shuttingDown = false;
 
 // A failed fold ends in this timer, not in the next POST: an idle daemon would
@@ -530,6 +551,86 @@ function sendSpool(foldAnyTail = false) {
     process.stderr.write(
       "agent-warehouse-daemon: cannot run " + senderScript +
         " (" + messageOf(error) + ")\n",
+    );
+    done(1);
+  });
+  child.on("close", (code) => done(code ?? 1));
+}
+
+// The managed log has its own timer so a failed atuin fold cannot starve the
+// legacy spool's retry (docs/d291). It shares the sender script and token; only
+// the file and `--managed` flag differ.
+function armManagedRetry() {
+  if (managedRetryTimer) { return; }
+  managedRetryTimer = setTimeout(() => {
+    managedRetryTimer = null;
+    sendManagedSpool();
+  }, Math.max(0, managedRetryAt - Date.now()) + 10);
+  managedRetryTimer.unref();
+}
+
+/**
+ * @param {boolean} [foldAnyTail] fold even under the ceiling, used at startup.
+ */
+function sendManagedSpool(foldAnyTail = false) {
+  if (!warehouseToken || spoolMaxBytes <= 0 || managedSending || shuttingDown) { return; }
+  if (Date.now() < managedRetryAt) { armManagedRetry(); return; }
+  managedPendingBytes = pendingManagedBytes();
+  if (managedPendingBytes === 0) { managedRetryPending = false; return; }
+  if (!foldAnyTail && !managedRetryPending && managedPendingBytes < spoolMaxBytes) {
+    return;
+  }
+  managedSending = true;
+  const bytesAtStart = managedPendingBytes;
+  process.stdout.write(
+    "agent-warehouse-daemon: managed spool is " + managedPendingBytes +
+      " bytes, folding it into the warehouse\n",
+  );
+  const child = spawn("bash", [senderScript, "--managed", "--spool", managedSpool], {
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  activeManagedChild = child;
+  let finished = false;
+  /** @param {number} code */
+  const done = (code) => {
+    if (finished) { return; }
+    finished = true;
+    managedSending = false;
+    if (activeManagedChild === child) { activeManagedChild = null; }
+    managedPendingBytes = pendingManagedBytes();
+    if (code === 0) {
+      managedRetryPending = false;
+      process.stdout.write("agent-warehouse-daemon: managed spool folded\n");
+      if (managedPendingBytes < bytesAtStart) {
+        sendManagedSpool();
+      } else if (managedPendingBytes > 0) {
+        process.stderr.write(
+          "agent-warehouse-daemon: managed spool folded but " + managedPendingBytes +
+            " bytes remain; not folding again until the next append\n",
+        );
+      }
+    } else if (code === 75) {
+      managedRetryPending = true;
+      managedRetryAt = Date.now() + sendRetryMs;
+      process.stderr.write(
+        "agent-warehouse-daemon: another sender holds " + managedSpool +
+          ".lock; retry in " + sendRetryMs + " ms\n",
+      );
+      armManagedRetry();
+    } else {
+      managedRetryPending = true;
+      managedRetryAt = Date.now() + sendRetryMs;
+      process.stderr.write(
+        "agent-warehouse-daemon: managed spool send failed (" + code +
+          "); spool kept, retry in " + sendRetryMs + " ms\n",
+      );
+      armManagedRetry();
+    }
+  };
+  child.on("error", (error) => {
+    process.stderr.write(
+      "agent-warehouse-daemon: cannot run " + senderScript +
+        " (--managed: " + messageOf(error) + ")\n",
     );
     done(1);
   });
@@ -738,9 +839,13 @@ const server = http.createServer((req, res) => {
             return;
           }
         }
-        // No dedupe and no fold here: the server appends, the trusted fold owns
-        // duplicates (docs/d291). The managed log is not the legacy spool, so a
-        // session fold cannot consume it before its plan exists.
+        // No dedupe here: the server appends, the trusted fold owns duplicates
+        // (docs/d291). The managed sender has its own plan and threshold, so this
+        // append cannot consume the legacy spool or block a session fold.
+        if (lines !== "") {
+          managedPendingBytes += Buffer.byteLength(lines);
+          sendManagedSpool();
+        }
         respond(
           200,
           { accepted: appended.length, append_ids: appendIds },
@@ -880,6 +985,7 @@ server.listen(port, host, () => {
     // Fold whatever the previous run left, over the ceiling or not: startup is
     // the one moment nobody is appending, so it is the cheapest fold there is.
     sendSpool(pendingBytes > 0);
+    sendManagedSpool(managedPendingBytes > 0);
   }
 });
 
@@ -898,10 +1004,23 @@ function shutdown(signal) {
     process.exit(0);
   };
   server.close(() => {
-    // A fold is a child writing to the warehouse; let it finish so its lock is
-    // removed by done(), not left stale for the next run.
-    if (activeChild && activeChild.exitCode === null && activeChild.signalCode === null) {
-      activeChild.once("close", finish);
+    // A fold is a child writing to the warehouse; let every child finish so its
+    // lock is removed by done(), not left stale for the next run.
+    /** @type {import("node:child_process").ChildProcess[]} */
+    const active = [];
+    for (const child of [activeChild, activeManagedChild]) {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        active.push(child);
+      }
+    }
+    if (active.length > 0) {
+      let remaining = active.length;
+      for (const child of active) {
+        child.once("close", () => {
+          remaining -= 1;
+          if (remaining === 0) { finish(); }
+        });
+      }
       const timer = setTimeout(finish, 5000);
       timer.unref();
     } else {

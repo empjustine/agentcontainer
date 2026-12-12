@@ -133,8 +133,9 @@ spool until the session route moves onto the managed fold. Atuin is a producer i
 not a direct MotherDuck uploader: `atuin-read.mjs` reads `history.db` with
 node:sqlite and posts through `ingest-client.mjs`, reachable as
 `atuin-warehouse-sync.sh --managed`. `agent-warehouse-spool-send.sh --managed`
-folds those records into `mdw.atuin.history`; the direct paths stay available
-until parity is proven. The browser plane stays on nogon/hister for now and is
+folds those records into `mdw.atuin.history`, and the daemon self-sends the
+managed log when it holds the token; the direct paths stay available until
+parity is proven. The browser plane stays on nogon/hister for now and is
 not part of this ingress.
 
 ### Source resolution
@@ -174,7 +175,7 @@ relies on those must pass the path explicitly.
 ./vault/environment.sh ./datalakehouse/agent-warehouse-sync.sh \
   [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--spool FILE] [--dry] \
   [--print-rows] [--report-orphans]
-./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds its own spool when it holds the token
+./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds both logs when it holds the token
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --managed   # fold the managed log, atuin history
 ./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed

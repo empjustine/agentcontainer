@@ -443,6 +443,32 @@ else
 fi
 stop_daemon
 
+# 14 - a managed /ingest/v1 append uses the same self-send machinery with the
+# --managed sender, while leaving the legacy spool alone (docs/d291).
+port=$((port + 1))
+rm -f "$tmp/managed.ndjson"* "$marker"
+if start_daemon "$tmp/d14.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1 \
+	AGENT_WAREHOUSE_MANAGED_SPOOL="$tmp/managed.ndjson"; then
+	curl -s -X POST -H 'content-type: application/json' \
+		--data '{"records":[{"source":"atuin","kind":"history","key":"a","payload":{"id":"a"}}]}' \
+		"http://127.0.0.1:$port/ingest/v1" >/dev/null
+	if wait_for "$marker"; then
+		ok 'a managed append runs the managed sender'
+		check 'the sender gets the managed flag and path' 1 \
+			"$(grep -c -- "--managed --spool $tmp/managed.ndjson" "$marker" || true)"
+	else
+		bad 'the managed append did not run the sender'
+	fi
+	if [ -s "$tmp/managed.ndjson" ]; then
+		ok 'a zero-progress managed fold keeps the log'
+	else
+		bad 'the managed log disappeared'
+	fi
+else
+	bad 'managed self-send daemon did not start'
+fi
+stop_daemon
+
 if [ "$fails" -gt 0 ]; then
 	printf '%s self-send test(s) FAILED\n' "$fails" >&2
 	exit 1
