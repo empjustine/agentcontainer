@@ -24,9 +24,10 @@
 # defined over those rows when the reader lands.
 #
 # Usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
-#                                      [--keep] [--dry] [--print-rows]
+#                                      [--keep] [--dry] [--print-rows] [--managed]
 # Env: motherduck_token · AGENT_WAREHOUSE_DB (default agent)
 #      AGENT_WAREHOUSE_SPOOL (default XDG data dir/agent-warehouse/spool.ndjson)
+#      AGENT_WAREHOUSE_MANAGED_SPOOL (the --managed default, beside it)
 #      AGENT_WAREHOUSE_BATCH_ROWS (default 5000)
 #      AGENT_WAREHOUSE_BATCH_BYTES (default 32 MiB; a row cap alone is no bound
 #      when one row can carry a whole message content array)
@@ -88,10 +89,13 @@ acquire_lock() { # $1 = spool path
 usage() {
 	cat >&2 <<'EOF'
 usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
-                                     [--keep] [--dry] [--print-rows]
+                                     [--keep] [--dry] [--print-rows] [--managed]
   --spool FILE       spool to consume (default AGENT_WAREHOUSE_SPOOL)
   --db NAME          target MotherDuck database (default AGENT_WAREHOUSE_DB, else agent)
   --batch-rows N     rows per apply batch (default 5000)
+  --managed          consume managed records (docs/d291): the default spool is
+                     AGENT_WAREHOUSE_MANAGED_SPOOL, and atuin rows land in
+                     mdw.atuin.history. Without --spool this is the managed log.
   --deadlog FILE     dead-letter queue for an unfixable line (default
                      <spool>.dead.ndjson)
   --changedlog FILE  rows the warehouse declined because the key was taken by
@@ -101,12 +105,12 @@ usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
   --print-rows       print the normalised rows, write and delete nothing (no token)
   --backfill-hash    fill row_hash on rows landed before the column existed (one
                      narrow upsert on NULL rows, once; use --dry to see the count)
-  a row's source decides its target: absent or "pi" -> mdw.pi, anything else ->
-  mdw.harness (docs/d221)
+  a row's source decides its target: absent or "pi" -> mdw.pi, atuin ->
+  mdw.atuin, anything else -> mdw.harness (docs/d221/d291)
 env: motherduck_token · AGENT_WAREHOUSE_DB · AGENT_WAREHOUSE_SPOOL
-     AGENT_WAREHOUSE_BATCH_ROWS · AGENT_WAREHOUSE_BATCH_BYTES
-     AGENT_WAREHOUSE_DEADLOG · AGENT_WAREHOUSE_DLQ_CONTEXT
-     AGENT_WAREHOUSE_CHANGEDLOG
+     AGENT_WAREHOUSE_MANAGED_SPOOL · AGENT_WAREHOUSE_BATCH_ROWS
+     AGENT_WAREHOUSE_BATCH_BYTES · AGENT_WAREHOUSE_DEADLOG
+     AGENT_WAREHOUSE_DLQ_CONTEXT · AGENT_WAREHOUSE_CHANGEDLOG
 notes: --backfill-hash takes the shared <spool>.lock and never rotates a spool;
        run it with the daemon's self-fold off, then check `remaining=0`
 EOF
@@ -143,6 +147,7 @@ KEEP=0
 DRY=0
 PRINT_ROWS=0
 BACKFILL_HASH=0
+MANAGED=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--spool | --db | --batch-rows | --deadlog | --changedlog)
@@ -160,14 +165,20 @@ while [ $# -gt 0 ]; do
 	--dry) DRY=1; shift ;;
 	--print-rows) PRINT_ROWS=1; shift ;;
 	--backfill-hash) BACKFILL_HASH=1; shift ;;
+	--managed) MANAGED=1; shift ;;
 	-h | --help) usage; exit 0 ;;
 	*) echo "unknown flag: $1" >&2; usage; exit 64 ;;
 	esac
 done
 
+default_spool=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/spool.ndjson
 spool=$(env_or AGENT_WAREHOUSE_SPOOL "")
 [ -n "$SPOOL" ] && spool="$SPOOL"
-[ -n "$spool" ] || spool=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/spool.ndjson
+[ -n "$spool" ] || spool="$default_spool"
+if [ "$MANAGED" = 1 ] && [ -z "$SPOOL" ]; then
+	spool=$(env_or AGENT_WAREHOUSE_MANAGED_SPOOL "")
+	[ -n "$spool" ] || spool="$(dirname "$default_spool")/managed.ndjson"
+fi
 warehouse=$(env_or AGENT_WAREHOUSE_DB agent)
 [ -n "$DB" ] && warehouse="$DB"
 batch_rows=$(env_int AGENT_WAREHOUSE_BATCH_ROWS 5000)
@@ -222,10 +233,12 @@ pi_s="$tmp/pi_session.ndjson"
 pi_e="$tmp/pi_entry.ndjson"
 h_s="$tmp/harness_session.ndjson"
 h_e="$tmp/harness_entry.ndjson"
+atuin_s="$tmp/atuin_history.ndjson"
 : >"$pi_s"
 : >"$pi_e"
 : >"$h_s"
 : >"$h_e"
+: >"$atuin_s"
 
 # One spool line -> [schema, kind, canonical row]. The route is generic, so a row
 # need not be in the warehouse shape: a session header stays a session row, an
@@ -277,6 +290,8 @@ normalise() { # $1 = line, $2 = line number, $3 = content hash
         else
           ["pi", "entry", {session_id:(.session_id // ""), session_file:(.session_file // "spool"), store:(.store // "spool"), line_no:(.line_no // $n), id:(.id // ("spool-" + $hash)), parent_id:(.parent_id // null), type:(.type // null), ts:(.ts // .timestamp // null), payload:.}]
         end
+      elif $src == "atuin" and (.kind // "") == "history" then
+        ["atuin", "history", (body + {payload: body})]
       elif said_session then
         ["harness", "session", {source:$src, session_id:(.session_id // .id // ("spool-" + $hash)), parent_session:(.parent_session // null), cwd:(.cwd // null), started_at:(.started_at // .ts // .timestamp // null), rev:(.rev // .revision // null), payload:body}]
       else
@@ -337,13 +352,21 @@ CREATE TABLE IF NOT EXISTS mdw.harness.entry(
   source VARCHAR, session_id VARCHAR, id VARCHAR, parent_id VARCHAR, seq BIGINT,
   type VARCHAR, ts TIMESTAMP, store VARCHAR, payload JSON,
   PRIMARY KEY (source, session_id, id));
+CREATE SCHEMA IF NOT EXISTS mdw.atuin;
+CREATE TABLE IF NOT EXISTS mdw.atuin.history(
+  id VARCHAR PRIMARY KEY, timestamp TIMESTAMP, duration DOUBLE, exit BIGINT,
+  command VARCHAR, cwd VARCHAR, session VARCHAR, hostname VARCHAR,
+  deleted_at TIMESTAMP, author VARCHAR, intent VARCHAR, shell VARCHAR,
+  author_kind BIGINT, payload JSON, row_hash VARCHAR);
 -- Columns a later sender adds.
 ALTER TABLE mdw.pi.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
 ALTER TABLE mdw.pi.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
 ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS rev VARCHAR;
 ALTER TABLE mdw.harness.session ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
 ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS rev VARCHAR;
-ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;"
+ALTER TABLE mdw.harness.entry ADD COLUMN IF NOT EXISTS row_hash VARCHAR;
+ALTER TABLE mdw.atuin.history ADD COLUMN IF NOT EXISTS payload JSON;
+ALTER TABLE mdw.atuin.history ADD COLUMN IF NOT EXISTS row_hash VARCHAR;"
 
 # A row landed before the row_hash column existed carries NULL, which the change
 # check reads as unknown rather than as differing — so a revision of it can never
@@ -430,6 +453,7 @@ send_batch() {
 	cp "$pi_e" "$tmp/send_pi_e.ndjson"
 	cp "$h_s" "$tmp/send_h_s.ndjson"
 	cp "$h_e" "$tmp/send_h_e.ndjson"
+	cp "$atuin_s" "$tmp/send_atuin.ndjson"
 	sql="$schema_sql"
 	stage=""
 	insert=""
@@ -536,6 +560,31 @@ CREATE TEMP TABLE chg_h_e AS SELECT s AS row FROM st_h_e s LEFT JOIN keep_h_e w 
   FROM counts WHERE target = 'harness.entry'"
 		sep=" UNION ALL"
 	fi
+	if [ -s "$tmp/send_atuin.ndjson" ]; then
+		stage="$stage
+CREATE TEMP TABLE st_atuin AS SELECT *, md5(CAST(to_json({id: id, timestamp: to_timestamp(try_cast(timestamp AS DOUBLE)/1e9), duration: try_cast(duration AS DOUBLE)/1e9, exit: try_cast(exit AS BIGINT), command: command, cwd: cwd, session: session, hostname: hostname, deleted_at: to_timestamp(try_cast(deleted_at AS DOUBLE)/1e9), author: author, intent: intent, shell: shell, author_kind: try_cast(author_kind AS BIGINT)}) AS VARCHAR)) AS row_hash FROM read_json('$tmp/send_atuin.ndjson', format='newline_delimited', columns={id:'VARCHAR', timestamp:'VARCHAR', duration:'VARCHAR', exit:'VARCHAR', command:'VARCHAR', cwd:'VARCHAR', session:'VARCHAR', hostname:'VARCHAR', deleted_at:'VARCHAR', author:'VARCHAR', intent:'VARCHAR', shell:'VARCHAR', author_kind:'VARCHAR', payload:'JSON'}) AS src;"
+		insert="$insert
+-- Atuin history is the same first-write-wins shape as the other managed
+-- sources: a repeated id is the same fact, and a different content under an
+-- existing id is quarantined below rather than silently racing it.
+INSERT INTO mdw.atuin.history (id, timestamp, duration, exit, command, cwd, session, hostname, deleted_at, author, intent, shell, author_kind, payload, row_hash)
+  SELECT id, to_timestamp(try_cast(timestamp AS DOUBLE)/1e9), try_cast(duration AS DOUBLE)/1e9, try_cast(exit AS BIGINT), command, cwd, session, hostname, to_timestamp(try_cast(deleted_at AS DOUBLE)/1e9), author, intent, shell, try_cast(author_kind AS BIGINT), payload, row_hash FROM keep_atuin
+  ON CONFLICT (id) DO NOTHING;"
+		counts="$counts$sep
+  SELECT 'atuin.history' AS target, (SELECT count(*) FROM st_atuin) AS staged,
+    (SELECT count(*) FROM (SELECT DISTINCT id FROM st_atuin)) AS keys,
+    (SELECT count(*) FROM mdw.atuin.history) AS before,
+    (SELECT count(*) FROM st_atuin k WHERE EXISTS (SELECT 1 FROM mdw.atuin.history t WHERE t.id = k.id)) AS same"
+		chg="$chg
+CREATE TEMP TABLE keep_atuin AS SELECT * EXCLUDE (rn) FROM (SELECT *, row_number() OVER (PARTITION BY id ORDER BY row_hash) AS rn FROM st_atuin) WHERE rn = 1;
+CREATE TEMP TABLE chg_atuin AS SELECT s AS row FROM st_atuin s LEFT JOIN keep_atuin w ON w.id = s.id LEFT JOIN mdw.atuin.history t ON t.id = s.id WHERE coalesce(t.row_hash, '') <> s.row_hash AND NOT (t.id IS NOT NULL AND t.row_hash IS NULL) AND NOT (t.id IS NULL AND w.row_hash = s.row_hash);"
+		summary="$summary$sep
+  SELECT target, staged, before, same, (SELECT count(*) FROM chg_atuin) AS changed, keys,
+    (SELECT count(*) FROM mdw.atuin.history) AS after,
+    (SELECT to_json(list(row)) FROM chg_atuin) AS changed_rows
+  FROM counts WHERE target = 'atuin.history'"
+		sep=" UNION ALL"
+	fi
 	if [ -n "$counts" ]; then
 		sql="$sql$stage
 CREATE TEMP TABLE counts AS$counts;$chg$insert
@@ -554,6 +603,7 @@ $summary;"
 	: >"$pi_e"
 	: >"$h_s"
 	: >"$h_e"
+	: >"$atuin_s"
 	return 0
 }
 # What the batch gained, per target, and what it declined.
@@ -714,15 +764,26 @@ dead_letter() { # $1 line, $2 n, $3 reason
 }
 
 process_line() { # $1 raw line, $2 line number
-	local line=$1 n=$2 hash out schema kind row reason
+	local raw=$1 line=$1 n=$2 hash out schema kind row reason
+	if [ "$MANAGED" = 1 ]; then
+		if ! line=$(printf '%s' "$raw" | jq -c '
+		  if .source == "atuin" then
+		    {source:"atuin", kind:(.kind // "history"), payload:.payload}
+		  else
+		    (.payload // .) + {source:(.source // "pi"), kind:(.kind // "entry"), payload:(.payload // .)}
+		  end' 2>"$tmp/jq.err"); then
+			dead_letter "$raw" "$n" "malformed managed record: $(head -n 1 "$tmp/jq.err")"
+			return 0
+		fi
+	fi
 	hash=$(line_hash "$line")
 	if ! out=$(normalise "$line" "$n" "$hash" 2>"$tmp/jq.err"); then
 		reason="malformed: $(head -n 1 "$tmp/jq.err")"
-		dead_letter "$line" "$n" "$reason"
+		dead_letter "$raw" "$n" "$reason"
 		return 0
 	fi
 	if [ -z "$out" ]; then
-		dead_letter "$line" "$n" "unreadable normalised output"
+		dead_letter "$raw" "$n" "unreadable normalised output"
 		return 0
 	fi
 	schema=""
@@ -734,7 +795,7 @@ process_line() { # $1 raw line, $2 line number
 		IFS= read -r row || true
 	} <<<"$out"
 	if [ -z "$row" ]; then
-		dead_letter "$line" "$n" "empty normalised row"
+		dead_letter "$raw" "$n" "empty normalised row"
 		return 0
 	fi
 	case "$schema/$kind" in
@@ -742,8 +803,9 @@ process_line() { # $1 raw line, $2 line number
 	pi/entry) target=$pi_e ;;
 	harness/session) target=$h_s ;;
 	harness/entry) target=$h_e ;;
+	atuin/history) target=$atuin_s ;;
 	*)
-		dead_letter "$line" "$n" "unknown target $schema/$kind"
+		dead_letter "$raw" "$n" "unknown target $schema/$kind"
 		return 0
 		;;
 	esac
