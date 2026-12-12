@@ -569,8 +569,8 @@ in CI.
 
 ## The cold snapshot
 
-`cold-export.sh` backs up every datalakehouse dataset: `md:agent`'s pi and
-harness tables and `md:atuin`'s `main.history` (d275, d288). Each run builds a
+`cold-export.sh` backs up every datalakehouse dataset: `md:agent`'s pi,
+harness and managed-atuin tables and `md:atuin`'s `main.history` (d275, d288). Each run builds a
 hidden staging directory, exports and verifies every parquet, writes a manifest
 that carries each file's row count, byte size and sha256, then publishes the
 directory by one rename and moves `<out>/current` onto it. A failed export

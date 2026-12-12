@@ -133,7 +133,7 @@ else
 	for dataset in "${DATASETS[@]}"; do
 		case "$dataset" in
 		agent)
-			for t in pi.session pi.entry harness.session harness.entry; do
+			for t in pi.session pi.entry harness.session harness.entry atuin.history; do
 				add_target "$agent_db" "$t"
 			done
 			;;
@@ -155,6 +155,7 @@ order_for() {
 	pi.entry) printf 'session_id, ts, id' ;;
 	harness.session) printf 'source, session_id' ;;
 	harness.entry) printf 'source, session_id, ts, id' ;;
+	atuin.history) printf 'timestamp, id' ;;
 	main.history) printf 'session, timestamp, id' ;;
 	*) printf '1' ;;
 	esac

@@ -33,8 +33,9 @@ every record to a managed raw log with no dedupe. The atuin reader is also
 landed (`atuin-read.mjs`, reachable as `atuin-warehouse-sync.sh --managed`): it
 reads `history.db` with node:sqlite and posts the managed envelope. The managed
 sender now has the atuin plan (`agent-warehouse-spool-send.sh --managed` writes
-`mdw.atuin.history`), and the daemon self-sends the managed log at the same byte
-threshold and retry behavior as its legacy spool. Moving the legacy session
+`mdw.atuin.history`), the daemon self-sends the managed log at the same byte
+threshold and retry behavior as its legacy spool, and the cold snapshot now
+exports `agent.atuin.history` with the other managed tables. Moving the legacy session
 route onto `/ingest/v1` remains the next slice.
 
 ## Problem

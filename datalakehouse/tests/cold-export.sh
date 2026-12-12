@@ -59,11 +59,13 @@ chmod +x "$real/bin/duckdb"
 ATTACH '$real/wh.db' AS mdw;
 CREATE SCHEMA mdw.pi;
 CREATE SCHEMA mdw.harness;
+CREATE SCHEMA mdw.atuin;
 CREATE TABLE mdw.pi.session(session_id VARCHAR);
 CREATE TABLE mdw.pi.entry(session_id VARCHAR, id VARCHAR, ts TIMESTAMP, payload JSON, row_hash VARCHAR);
 CREATE TABLE mdw.harness.session(source VARCHAR, session_id VARCHAR);
 CREATE TABLE mdw.harness.entry(source VARCHAR, session_id VARCHAR, ts TIMESTAMP, id VARCHAR);
 CREATE TABLE mdw.main.history(session VARCHAR, timestamp BIGINT, id VARCHAR, command VARCHAR);
+CREATE TABLE mdw.atuin.history(id VARCHAR, timestamp TIMESTAMP, command VARCHAR, payload JSON, row_hash VARCHAR);
 INSERT INTO mdw.pi.entry
 SELECT 'sess-' || (i/50), 'e' || i, TIMESTAMP '2026-01-01 00:00:00' + INTERVAL (i) SECOND,
        json_object('id','e'||i,'message',json_object('text',repeat('sample ', 40))), md5(i::VARCHAR)
@@ -71,7 +73,10 @@ FROM range(0, 500) t(i);
 INSERT INTO mdw.main.history VALUES
   ('atuin-s1', 1000, 'h1', 'ls'),
   ('atuin-s1', 1001, 'h2', 'pwd'),
-  ('atuin-s2', 1002, 'h3', 'cd /tmp');" >/dev/null
+  ('atuin-s2', 1002, 'h3', 'cd /tmp');
+INSERT INTO mdw.atuin.history VALUES
+  ('h1', TIMESTAMP '2026-01-01 00:00:00', 'ls', json_object('id','h1'), md5('h1')),
+  ('h2', TIMESTAMP '2026-01-01 00:00:01', 'pwd', json_object('id','h2'), md5('h2'));" >/dev/null
 
 export_it() { # $@ = args
 	env -i PATH="$real/bin:$PATH" HOME="$tmp/nohome" LOCALDB="$real/wh.db" \
@@ -91,12 +96,16 @@ check 'the agent entry file is present' "$snapshot/agent/pi.entry.parquet" \
 	"$([ -f "$snapshot/agent/pi.entry.parquet" ] && printf '%s' "$snapshot/agent/pi.entry.parquet")"
 check 'the atuin history file is present' "$snapshot/atuin/main.history.parquet" \
 	"$([ -f "$snapshot/atuin/main.history.parquet" ] && printf '%s' "$snapshot/atuin/main.history.parquet")"
+check 'the managed atuin file is present' "$snapshot/agent/atuin.history.parquet" \
+	"$([ -f "$snapshot/agent/atuin.history.parquet" ] && printf '%s' "$snapshot/agent/atuin.history.parquet")"
 check 'the manifest records the atuin source' 'md:atuin' \
 	"$(jq -r '.tables["atuin.main.history"].source' "$snapshot/manifest.json")"
 check 'the manifest records the atuin file path' 'atuin/main.history.parquet' \
 	"$(jq -r '.tables["atuin.main.history"].file' "$snapshot/manifest.json")"
 check 'the manifest records the atuin row count' 3 \
 	"$(jq -r '.tables["atuin.main.history"].rows' "$snapshot/manifest.json")"
+check 'the manifest records the managed atuin row count' 2 \
+	"$(jq -r '.tables["agent.atuin.history"].rows' "$snapshot/manifest.json")"
 check 'the manifest records the agent entry row count' 500 \
 	"$(jq -r '.tables["agent.pi.entry"].rows' "$snapshot/manifest.json")"
 check 'an empty agent table is exported, not refused' 0 \
@@ -139,6 +148,7 @@ before_snapshots=$(find "$real/out" -mindepth 1 -maxdepth 1 -type d -name 'snaps
 out=$(export_it --dry)
 has 'a dry run reports the agent entry' "$out" 'agent.pi.entry rows=500'
 has 'a dry run reports the atuin history' "$out" 'atuin.main.history rows=3'
+has 'a dry run reports the managed atuin history' "$out" 'agent.atuin.history rows=2'
 check 'a dry run publishes nothing' "$before_snapshots" \
 	"$(find "$real/out" -mindepth 1 -maxdepth 1 -type d -name 'snapshot-*' | wc -l)"
 check 'a dry run leaves current unchanged' "$before_current" "$(readlink "$real/out/current")"
