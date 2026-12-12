@@ -100,6 +100,28 @@ status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: applic
 check 'the v1 route validates source and kind' 400 "$status"
 check 'a rejected record writes nothing' 3 "$(wc -l <"$tmp/managed.ndjson")"
 
+# The atuin reader is the managed producer; it reads history.db with node:sqlite
+# and posts through the same client. The fold plan is the next slice, so this
+# asserts the ingress record, not a warehouse row.
+"$NODE_BIN" - "$tmp/history.db" <<'JS'
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync(process.argv[2]);
+db.exec("create table history(id text primary key, timestamp integer, command text)");
+db.prepare("insert into history values(?,?,?)").run("atuin-entry", 1712345678901000000n, "ls");
+db.close();
+JS
+out=$(AGENT_WAREHOUSE_ROUTE="http://127.0.0.1:$port" AGENT_INGEST_TOKEN=secret \
+	bash "$UNIT/atuin-warehouse-sync.sh" --managed "$tmp/history.db")
+check 'the atuin reader posts through the managed client' 1 "$(printf '%s' "$out" | jq -r '.accepted')"
+check 'the atuin row reaches the managed log' 4 "$(wc -l <"$tmp/managed.ndjson")"
+check 'the managed record names its atuin source' atuin \
+	"$(tail -1 "$tmp/managed.ndjson" | jq -r '.source')"
+check 'the atuin key is the source id' atuin-entry \
+	"$(tail -1 "$tmp/managed.ndjson" | jq -r '.key')"
+check 'the exact timestamp survives as text' 1712345678901000000 \
+	"$(tail -1 "$tmp/managed.ndjson" | jq -r '.payload.timestamp')"
+
+
 if [ "$fails" -gt 0 ]; then
 	printf '%s managed ingest test(s) FAILED\n' "$fails" >&2
 	exit 1

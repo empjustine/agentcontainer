@@ -36,24 +36,29 @@
 # config_path). It mirrors PRECEDENCE, not toml semantics: values inside
 # config.toml are not shell- or env-expanded here (README's deviations).
 #
-# Usage: atuin-warehouse-sync.sh [--pg] [--prune] [--print-source] [history.db | directory]...
+# Usage: atuin-warehouse-sync.sh [--managed] [--pg] [--prune] [--print-source] [history.db | directory]...
 # Env:   motherduck_token   MotherDuck access token (MOTHERDUCK_TOKEN accepted too)
 #        ATUIN_WAREHOUSE_DB target database (default: atuin)
 #        MOTHERDUCK_PG_HOST endpoint host for --pg (default: the us-east-1 AWS one)
+#        AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN  managed ingress (--managed)
 #        ATUIN_HOME / ATUIN_CONFIG_DIR / XDG_DATA_HOME / XDG_CONFIG_HOME
 #                          source discovery only — the atuin precedence mirror
 # Needs: duckdb (the host's binary, d287) and jq; --pg needs uv (pg8000) instead
-#        of duckdb, because it speaks the Postgres endpoint (docs/d290).
+#        of duckdb, because it speaks the Postgres endpoint (docs/d290); --managed
+#        needs node instead, because it posts through ingest-client.mjs (docs/d291).
 set -euo pipefail
 
 usage() {
 	cat >&2 <<EOF
-usage: $0 [--pg] [--prune] [--print-source] [history.db | directory]...
+usage: $0 [--managed] [--pg] [--prune] [--print-source] [history.db | directory]...
   sources  every existing candidate, in atuin's precedence order: argv,
            \$PWD/history.db, config.toml db_path/data_dir, ATUIN_HOME/data,
            ~/.atuin/data, XDG_DATA_HOME/atuin, ~/.local/share/atuin
   --print-source  resolve and print one source path per line, then exit
            (no token needed)
+  --managed  post records to the managed append-only ingress (docs/d291),
+           using AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN. The managed log
+           is not folded yet; the direct paths remain the warehouse transport.
   --pg     land through MotherDuck's Postgres endpoint instead of the md:
            catalog — the only transport for a host whose duckdb cannot load the
            MotherDuck extension (docs/d290); it reads history.db with sqlite3,
@@ -164,11 +169,13 @@ resolve_sources() { # the existing candidates, precedence order, deduplicated; 6
 PRUNE=0
 PRINT_SOURCE=0
 PG=0
+MANAGED=0
 sources=()
 for arg in "$@"; do
 	case "$arg" in
 	--prune) PRUNE=1 ;;
 	--pg) PG=1 ;;
+	--managed) MANAGED=1 ;;
 	--print-source) PRINT_SOURCE=1 ;;
 	-h | --help)
 		usage
@@ -204,6 +211,28 @@ else
 fi
 if [ "$PRINT_SOURCE" = 1 ]; then
 	printf '%s\n' "${sources[@]}"
+	exit 0
+fi
+
+if [ "$MANAGED" = 1 ]; then
+	if [ "$PG" = 1 ]; then
+		echo 'atuin-warehouse-sync: --managed and --pg are different transports' >&2
+		exit 64
+	fi
+	if [ "$PRUNE" = 1 ]; then
+		echo 'atuin-warehouse-sync: --prune is not available on the managed log yet' >&2
+		exit 64
+	fi
+	unit=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+	node_run="$(dirname "$unit")/node-run.sh"
+	[ -x "$node_run" ] || node_run=node
+	route=${AGENT_WAREHOUSE_ROUTE:-http://127.0.0.1:8787}
+	ingest_token=${AGENT_INGEST_TOKEN:-}
+	for src in "${sources[@]}"; do
+		args=(--db "$src" --route "$route")
+		[ -z "$ingest_token" ] || args+=(--token "$ingest_token")
+		"$node_run" "$unit/atuin-read.mjs" "${args[@]}" || exit $?
+	done
 	exit 0
 fi
 

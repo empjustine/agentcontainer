@@ -29,8 +29,10 @@ surface has a useful read or write path.
 
 The first slice is landed: `datalakehouse/ingest-client.mjs` is the shared
 client, and `agent-warehouse-daemon.mjs` answers `POST /ingest/v1` by appending
-every record to a managed raw log with no dedupe. The atuin reader, the fold
-plan for atuin rows, and moving the legacy session route onto `/ingest/v1`
+every record to a managed raw log with no dedupe. The atuin reader is also
+landed (`atuin-read.mjs`, reachable as `atuin-warehouse-sync.sh --managed`): it
+reads `history.db` with node:sqlite and posts the managed envelope. The fold
+plan for atuin rows and moving the legacy session route onto `/ingest/v1`
 remain the next slices.
 
 ## Problem
@@ -152,9 +154,10 @@ consume atuin records without misrouting them.
 ## Migration
 
 1. Land the managed client and the append-only `/ingest/v1` raw log.
-2. Teach the fold the atuin plan and add a managed-log sender.
-3. Move the atuin reader onto the client; keep the direct upload as an admin
-   fallback until the target rows and `row_hash` match.
+2. Land the atuin reader (`atuin-read.mjs`, `--managed`) on the shared client;
+   it has no warehouse token and no SQL of its own.
+3. Teach the fold the atuin plan and add a managed-log sender; keep the direct
+   upload as an admin fallback until the target rows and `row_hash` match.
 4. Move the session route onto `/ingest/v1` and retire the daemon's `seen.sqlite`
    dedupe from the trust boundary.
 5. Remove the direct atuin token path and the second SQL generator.
@@ -168,6 +171,9 @@ consume atuin records without misrouting them.
 - The daemon's shell test covers `/ingest/v1` appending repeated records, the
   server-assigned append metadata, a malformed record, and the legacy
   `/ingest/session` dedupe still answering a replay as duplicates.
+- The atuin reader has its own unit test (bigint timestamp preservation,
+  the record envelope, a missing history table) and the managed-ingress shell
+  test drives it through `atuin-warehouse-sync.sh --managed` into the live log.
 - The atuin parity test is pending with the fold plan: the same source rows must
   produce the same target rows and hashes through the direct and managed paths.
 

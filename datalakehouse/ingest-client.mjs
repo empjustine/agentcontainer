@@ -51,10 +51,10 @@ export class IngestError extends Error {
  * @typedef {object} RecordInput
  * @property {string} source the producer family, e.g. `atuin` or `pi`
  * @property {string} kind the row kind within that source
- * @property {string} [key] the source's own identity, when it has one
- * @property {number|string} [seq] the source's order within a stream
- * @property {number|string} [ts] the source's timestamp
- * @property {number|string} [rev] the source's revision, for a rewriting source
+ * @property {string | undefined} [key] the source's own identity, when it has one
+ * @property {number|string|undefined} [seq] the source's order within a stream
+ * @property {number|string|undefined} [ts] the source's timestamp
+ * @property {number|string|undefined} [rev] the source's revision, for a rewriting source
  * @property {unknown} [payload] the source object, kept verbatim
  */
 

@@ -64,11 +64,16 @@ it yet — the browsing streams still reach the daemon's own spool.
 ## Usage
 
 ```sh
-./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--pg] [--prune] [--print-source] [path...]
+./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--managed] [--pg] [--prune] [--print-source] [path...]
 ```
 
 - `duckdb` — the host's binary on PATH; the scripts apply no client-version gate
   (d287).
+- `--managed` — post atuin history as records to the managed append-only
+  ingress (`AGENT_WAREHOUSE_ROUTE`, default `http://127.0.0.1:8787`, and
+  `AGENT_INGEST_TOKEN`). It reads `history.db` with node:sqlite and needs no
+  MotherDuck token or duckdb. The managed log is not folded yet, so the direct
+  paths remain the warehouse transport until the atuin fold plan lands (d291).
 - `--pg` — land through MotherDuck's Postgres endpoint instead of `md:`, reading
   `history.db` with the standard library instead of a DuckDB sqlite attachment.
   It is the only transport a host whose duckdb cannot load the MotherDuck
@@ -124,8 +129,10 @@ appended again, and the trusted fold owns collision handling.
 
 The legacy `/ingest/session` route keeps its `seen.sqlite` dedupe and its own
 spool until the fold learns the atuin plan. Atuin is a producer in that target,
-not a direct MotherDuck uploader; the browser plane stays on nogon/hister for
-now and is not part of this ingress.
+not a direct MotherDuck uploader: `atuin-read.mjs` reads `history.db` with
+node:sqlite and posts through `ingest-client.mjs`, reachable as
+`atuin-warehouse-sync.sh --managed`. The browser plane stays on nogon/hister
+for now and is not part of this ingress.
 
 ### Source resolution
 

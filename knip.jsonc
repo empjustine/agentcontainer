@@ -74,6 +74,9 @@
 		// the managed producer client (docs/d291): shell producers exec its CLI,
 		// and the unit test imports the same module
 		"datalakehouse/ingest-client.mjs",
+		// the atuin producer (docs/d291): atuin-warehouse-sync.sh execs it, and
+		// the unit test imports the reader
+		"datalakehouse/atuin-read.mjs",
 		// the slurp contract driver: browse-daemon.sh executes it, nothing imports
 		// it (the test is a shell script, so the *.test.mjs glob cannot see it)
 		"datalakehouse/tests/slurp-contract.mjs",
