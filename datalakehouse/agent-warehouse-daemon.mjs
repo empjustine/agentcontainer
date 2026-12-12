@@ -4,10 +4,11 @@
  * (docs/d181).
  *
  * WHY write-only: a sandboxed harness, or its extension, must be able to hand
- * session events to the host WITHOUT holding write access to the archive. This
- * route answers POST /ingest/session and nothing else: no read-back, no delete,
- * no update. A compromised sandbox can add rows and can never remove or rewrite
- * one, which is the diode property (docs/d180, docs/d181).
+ * session events to the host WITHOUT holding write access to the archive. The
+ * routes answer POST /ingest/session (legacy dedupe) and POST /ingest/v1
+ * (managed append-only, docs/d291): no read-back, no delete, no update. A
+ * compromised sandbox can add rows and can never remove or rewrite one, which
+ * is the diode property (docs/d180, docs/d181).
  *
  * WHY the process is host-side: the spool below is the archive's append-only
  * tail, and agent-warehouse-sync.sh folds it into MotherDuck. If this ran inside
@@ -33,6 +34,7 @@
  *      motherduck_token / MOTHERDUCK_TOKEN (enables the self-send),
  *      AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default 32 MiB; 0 disables the
  *      self-send), AGENT_WAREHOUSE_SPOOL_SEND_RETRY (default 60000 ms),
+ *      AGENT_WAREHOUSE_MANAGED_SPOOL (default beside the spool),
  *      AGENT_WAREHOUSE_SENDER (default the sender script beside this file).
  *      A non-numeric value for any of the numeric variables is reported and
  *      replaced by its default: NaN defeats every guard built on the number,
@@ -56,10 +58,12 @@ const args = process.argv.slice(2);
 if (args.includes("-h") || args.includes("--help")) {
   process.stdout.write(
     "usage: agent-warehouse-daemon.sh\n" +
-      "  POST /ingest/session   append one JSON row, or a JSON array of rows\n" +
+      "  POST /ingest/session   append one JSON row, or a JSON array of rows (legacy dedupe)\n" +
+      "  POST /ingest/v1        append {records:[...]} with no dedupe (docs/d291)\n" +
       "env: AGENT_INGEST_ADDR (default 127.0.0.1:8787), AGENT_INGEST_TOKEN,\n" +
-      "     AGENT_WAREHOUSE_SPOOL, motherduck_token/MOTHERDUCK_TOKEN (enables the\n" +
-      "     self-send), AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default 32 MiB; 0 off),\n" +
+      "     AGENT_WAREHOUSE_SPOOL, AGENT_WAREHOUSE_MANAGED_SPOOL,\n" +
+      "     motherduck_token/MOTHERDUCK_TOKEN (enables the self-send),\n" +
+      "     AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default 32 MiB; 0 off),\n" +
       "     AGENT_WAREHOUSE_SPOOL_SEND_RETRY (ms), AGENT_WAREHOUSE_SENDER,\n" +
       "     AGENT_INGEST_MAX_BODY (default 8 MiB), AGENT_INGEST_MAX_ROWS (default 10000)\n",
   );
@@ -74,6 +78,13 @@ const token = process.env.AGENT_INGEST_TOKEN || "";
 const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
 const spool =
   process.env.AGENT_WAREHOUSE_SPOOL || path.join(dataHome, "agent-warehouse", "spool.ndjson");
+// The managed raw log (docs/d291): /ingest/v1 appends here and never folds it
+// yet. Keeping it beside the legacy spool until the fold learns the atuin plan
+// is what stops an atuin row from being filed in mdw.harness by the session
+// sender. The two logs become one when that plan lands.
+const managedSpool =
+  process.env.AGENT_WAREHOUSE_MANAGED_SPOOL ||
+  path.join(dataHome, "agent-warehouse", "managed.ndjson");
 /**
  * An env number, or the default when the variable is absent or not a number.
  * `Number("32MB")` is NaN, and NaN makes every comparison built on it false: a
@@ -241,6 +252,7 @@ function lineKey(line) {
 }
 
 fs.mkdirSync(path.dirname(spool), { recursive: true, mode: 0o700 });
+fs.mkdirSync(path.dirname(managedSpool), { recursive: true, mode: 0o700 });
 // Tighten the default store directory if it predates this daemon. A custom
 // spool's parent is the operator's; chmod on a shared parent such as /tmp is not
 // this process's decision.
@@ -273,6 +285,7 @@ function repairPartialTail(file) {
   }
 }
 repairPartialTail(spool);
+repairPartialTail(managedSpool);
 
 /** @type {any} */
 let sqliteDb = null;
@@ -374,7 +387,7 @@ if (sqliteDb !== null) {
     );
   }
 }
-for (const file of [spool, path.join(spoolDir, "seen.sqlite")]) {
+for (const file of [spool, managedSpool, path.join(spoolDir, "seen.sqlite")]) {
   try { fs.chmodSync(file, 0o600); } catch { /* not created yet */ }
 }
 
@@ -554,6 +567,25 @@ function send(res, code, obj, contentType = "application/json") {
   }
 }
 
+/**
+ * Append a batch to one file. The open targets the PATH on every call, so a
+ * sender's rename creates a fresh tail instead of leaving the daemon on the
+ * renamed inode (docs/d217); fdatasync makes the ack durable before the ledger
+ * or the client is told the rows landed.
+ * @param {string} file
+ * @param {string} lines
+ * @returns {void}
+ */
+function appendSpoolLines(file, lines) {
+  const fd = fs.openSync(file, "a", 0o600);
+  try {
+    fs.writeSync(fd, lines);
+    fs.fdatasyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** Timing-safe: == leaks the length and the first wrong byte to a client that
  * can measure a wide bind. */
 /**
@@ -601,14 +633,15 @@ const server = http.createServer((req, res) => {
   ) =>
     respond(code, problem(code, slug, title, detail), detail, "application/problem+json");
   try {
+    const managed = req.url === "/ingest/v1";
     if (req.method !== "POST") {
       respondProblem(
         405, "method-not-allowed", "Method not allowed",
-        "this route is write-only: POST /ingest/session",
+        "this route is write-only: POST /ingest/session or /ingest/v1",
       );
       return;
     }
-    if (req.url !== "/ingest/session") {
+    if (!managed && req.url !== "/ingest/session") {
       respondProblem(404, "not-found", "Not found", "unknown path");
       return;
     }
@@ -644,13 +677,75 @@ const server = http.createServer((req, res) => {
       let rows;
       try {
         const parsed = JSON.parse(text);
-        rows = Array.isArray(parsed) ? parsed : [parsed];
+        if (managed) {
+          const records = Array.isArray(parsed) ? parsed : parsed?.records;
+          if (!Array.isArray(records)) {
+            respondProblem(
+              400, "interface-error", "Interface error", "the body needs a records array",
+            );
+            return;
+          }
+          rows = records;
+        } else {
+          rows = Array.isArray(parsed) ? parsed : [parsed];
+        }
       } catch {
         respondProblem(400, "interface-error", "Interface error", "invalid json");
         return;
       }
       if (rows.length > MAX_ROWS) {
         respondProblem(413, "payload-too-large", "Payload too large", "too many rows");
+        return;
+      }
+      if (managed) {
+        /** @type {Record<string, unknown>[]} */
+        const appended = [];
+        /** @type {string[]} */
+        const appendIds = [];
+        for (const row of rows) {
+          if (
+            !row || typeof row !== "object" || Array.isArray(row) ||
+            typeof row.source !== "string" || row.source.trim() === "" ||
+            typeof row.kind !== "string" || row.kind.trim() === ""
+          ) {
+            respondProblem(
+              400, "interface-error", "Interface error",
+              "each record needs a non-empty source and kind",
+            );
+            return;
+          }
+          const id = crypto.randomUUID();
+          appended.push({
+            ...row,
+            append: { id, received_at: new Date().toISOString() },
+          });
+          appendIds.push(id);
+        }
+        const lines = appended.length === 0
+          ? ""
+          : `${appended.map((row) => JSON.stringify(row)).join("\n")}\n`;
+        if (lines !== "") {
+          try {
+            appendSpoolLines(managedSpool, lines);
+          } catch (error) {
+            process.stderr.write(
+              "agent-warehouse-daemon: cannot append to " + managedSpool + ": " +
+                messageOf(error) + "\n",
+            );
+            respondProblem(
+              500, "store-error", "Store error", "cannot append to the managed log",
+            );
+            return;
+          }
+        }
+        // No dedupe and no fold here: the server appends, the trusted fold owns
+        // duplicates (docs/d291). The managed log is not the legacy spool, so a
+        // session fold cannot consume it before its plan exists.
+        respond(
+          200,
+          { accepted: appended.length, append_ids: appendIds },
+          `accepted=${appended.length}`,
+        );
         return;
       }
       const fresh = [];
@@ -677,24 +772,7 @@ const server = http.createServer((req, res) => {
       if (fresh.length > 0) {
         const lines = `${fresh.map((item) => JSON.stringify(item.row)).join("\n")}\n`;
         try {
-          // WHY append-by-path, never a held fd: the sender rotates the spool by
-          // renaming it (mv spool spool.rm.<pid>). Because this open targets the PATH on
-          // every append, the next write creates a fresh spool and the daemon follows the
-          // rotation with no signal. A persistent fs.createWriteStream would keep writing
-          // the renamed inode and silently break the sender's delete-after-consume.
-          //
-          // WHY fdatasync before the ack: appendFileSync only reaches the page
-          // cache, so a power loss could leave the key durable in the ledger and
-          // the row gone from the spool — a permanent loss the replay would then
-          // be answered as a duplicate. One sync per request covers the whole
-          // batch, which is the cost of a durable ack and not one per row.
-          const fd = fs.openSync(spool, "a", 0o600);
-          try {
-            fs.writeSync(fd, lines);
-            fs.fdatasyncSync(fd);
-          } finally {
-            fs.closeSync(fd);
-          }
+          appendSpoolLines(spool, lines);
         } catch (error) {
           process.stderr.write(
             "agent-warehouse-daemon: cannot append to " + spool + ": " +

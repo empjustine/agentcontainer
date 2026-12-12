@@ -24,6 +24,7 @@ references:
     d288,
     d289,
     d290,
+    d291,
   ]
 tags: [atuin, motherduck, duckdb, sync]
 ---
@@ -111,6 +112,20 @@ What it cannot do is what the native path is made of: the endpoint bans local
 file reads (`read_json`, `COPY … TO`), temp tables, `SET` and sqlite
 attachments, so the session sender's local staging stays local and only
 finished rows would cross the wire (a pending seam, not a shipped path).
+
+### Managed ingress
+
+The managed plane is one append-only ingress for the coding-agent and atuin
+flows (d291). `agent-warehouse-daemon.mjs` answers `POST /ingest/v1` with
+`{records:[...]}`; `ingest-client.mjs` is the shared producer client, and the
+server appends every record to `AGENT_WAREHOUSE_MANAGED_SPOOL` with a
+server-assigned `append.id`. The route does not dedupe: a repeated record is
+appended again, and the trusted fold owns collision handling.
+
+The legacy `/ingest/session` route keeps its `seen.sqlite` dedupe and its own
+spool until the fold learns the atuin plan. Atuin is a producer in that target,
+not a direct MotherDuck uploader; the browser plane stays on nogon/hister for
+now and is not part of this ingress.
 
 ### Source resolution
 
