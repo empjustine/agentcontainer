@@ -142,13 +142,12 @@ out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SC
 has 'spool rows are counted on their own' "$out" 'spool=1'
 has 'spool rows are not parsed as file entries' "$out" 'entries=5'
 
-# 10 - route mode: the sync posts to the daemon sink, and the daemon dedupes a
-# re-run instead of appending the same rows twice (docs/d181).
+# 10 - route mode: the sync posts records to the managed sink; a re-post
+# appends again because the server does not dedupe (docs/d291).
 daemon="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/agent-warehouse-daemon.sh"
-rspool="$tmp/route-spool.ndjson"
 mspool="$tmp/route-managed.ndjson"
 port=$((18000 + ($$ % 1000)))
-AGENT_INGEST_ADDR="127.0.0.1:$port" AGENT_WAREHOUSE_SPOOL="$rspool" \
+AGENT_INGEST_ADDR="127.0.0.1:$port" \
 	AGENT_WAREHOUSE_MANAGED_SPOOL="$mspool" \
 	bash "$daemon" >"$tmp/daemon.log" 2>&1 &
 daemon_pid=$!
@@ -180,23 +179,6 @@ if [ "$ready" = 1 ]; then
 		--session-dir "$sessdir" --agent-dir "$agentdir" --route "$route" >/dev/null
 	n2=$(wc -l <"$mspool")
 	if [ "$n2" -gt "$n1" ]; then ok 'a route re-post appends again'; else bad 'a route re-post did not append'; fi
-	# 12 - the dedupe key is the session id, not the file path: the SAME session
-	# has a different path inside a sandbox and on the host.
-	resp=$(curl -s -X POST -H 'content-type: application/json' \
-		--data '[{"session_id":"sid-A","id":"e1","session_file":"/sandbox/a.jsonl"},{"session_id":"sid-A","id":"e1","session_file":"/host/b.jsonl"}]' \
-		"http://127.0.0.1:$port/ingest/session")
-	has 'same session id, different path, deduped' "$resp" '"duplicates":1'
-	# 20 - a foreign row is keyed with its source (docs/d221): two harnesses mint
-	# ids independently, so the same id under two sources is two rows, and only a
-	# true re-post is a duplicate.
-	resp=$(curl -s -X POST -H 'content-type: application/json' \
-		--data '[{"source":"vibe_legacy","session_id":"v1","message_id":"m1","role":"user"},{"source":"opencode_v2","session_id":"v1","message_id":"m1","role":"user"}]' \
-		"http://127.0.0.1:$port/ingest/session")
-	has 'same id under two sources is two rows' "$resp" '"accepted":2'
-	resp=$(curl -s -X POST -H 'content-type: application/json' \
-		--data '{"source":"vibe_legacy","session_id":"v1","message_id":"m1","role":"user"}' \
-		"http://127.0.0.1:$port/ingest/session")
-	has 'a foreign re-post is a duplicate' "$resp" '"duplicates":1'
 	# 14 - --rm removes a processed file only after the ack, and only outside the
 	# grace window; a just-written file is kept as possibly live.
 	rmroot="$tmp/rm-sessions"

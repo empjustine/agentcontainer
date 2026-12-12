@@ -30,9 +30,10 @@ surface has a useful read or write path.
 The managed path is now the default: `atuin-warehouse-sync.sh` posts through
 `ingest-client.mjs` and the cursor checkpoint, while `--direct` keeps the
 pre-d291 upload for parity checks and pruning. The parity test compares the
-native and managed row sets and `row_hash` values on one fixture. The sync
-route now posts records to `/ingest/v1`; the legacy `/ingest/session`
-adapter and its `seen.sqlite` ledger remain for older producers to retire.
+native and managed row sets and `row_hash` values on one fixture. The legacy
+`/ingest/session` adapter and its `seen.sqlite` ledger are retired; the daemon
+has one append path, `/ingest/v1`. The direct atuin SQL generator remains the
+last pre-managed path.
 
 ## Problem
 
@@ -139,16 +140,11 @@ this record.
 
 The first implementation slice adds:
 
-- a managed raw log beside the legacy session spool, written only by
-  `/ingest/v1`;
+- one managed raw log, written only by `/ingest/v1`;
 - a shared client whose CLI can post NDJSON records;
 - a server ack that names the appended records and carries a server-assigned
   append identity;
-- tests for repeated records, token handling and the untouched legacy route.
-
-The legacy `/ingest/session` endpoint still dedupes and still folds its own
-spool. That is intentional: it is the compatibility path until the fold can
-consume atuin records without misrouting them.
+- tests for repeated records and token handling.
 
 ## Migration
 
@@ -158,8 +154,8 @@ consume atuin records without misrouting them.
 3. Teach the fold the atuin plan and add a managed-log sender (landed:
    `agent-warehouse-spool-send.sh --managed`); `--direct` remains the admin
    fallback for parity and pruning.
-4. The session client route is on `/ingest/v1`; retire the legacy
-   `/ingest/session` adapter and its `seen.sqlite` dedupe.
+4. The session client route is on `/ingest/v1`; the legacy adapter and its
+   `seen.sqlite` dedupe are retired.
 5. Remove the direct atuin token path and the second SQL generator.
 6. Decide whether the browser plane gets a service profile; until then, leave
    nogon/hister alone.
@@ -169,10 +165,10 @@ consume atuin records without misrouting them.
 - The client's unit tests cover record validation, batching and a duplicate
   record being sent twice rather than dropped.
 - The daemon's shell test covers `/ingest/v1` appending repeated records, the
-  server-assigned append metadata, a malformed record, and the legacy
-  `/ingest/session` dedupe still answering a replay as duplicates. The sync
-  route tests post session rows to `/ingest/v1` and prove a re-post appends
-  again instead of reporting a duplicate.
+  server-assigned append metadata, a malformed record, and a retired
+  `/ingest/session` answering 404. The sync route tests post session rows to
+  `/ingest/v1` and prove a re-post appends again instead of reporting a
+  duplicate.
 - The atuin reader has its own unit test (bigint timestamp preservation, the
   record envelope, cursor selection, a missing history table) and the
   managed-ingress shell test drives it through `atuin-warehouse-sync.sh

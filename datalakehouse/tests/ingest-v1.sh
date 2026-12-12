@@ -30,7 +30,6 @@ start_daemon() {
 		env -i PATH="$PATH" HOME="$tmp/home" \
 			AGENT_INGEST_ADDR="127.0.0.1:$port" \
 			AGENT_INGEST_TOKEN=secret \
-			AGENT_WAREHOUSE_SPOOL="$tmp/spool.ndjson" \
 			AGENT_WAREHOUSE_MANAGED_SPOOL="$tmp/managed.ndjson" \
 			AGENT_WAREHOUSE_SPOOL_MAX_BYTES=0 \
 			"$NODE_BIN" "$DAEMON" >"$tmp/daemon.log" 2>&1 &
@@ -80,14 +79,9 @@ out=$(printf '%s\n' "$record" |
 check 'a replay is appended again, not deduped' 3 "$(wc -l <"$tmp/managed.ndjson")"
 check 'the replay reports its append' 1 "$(printf '%s' "$out" | jq -r '.accepted')"
 
-legacy='{"source":"pi","kind":"entry","session_id":"s","id":"e","payload":{}}'
-first=$(curl -sS -X POST -H 'content-type: application/json' -H 'x-ingest-token: secret' \
-	--data-binary "[$legacy]" "http://127.0.0.1:$port/ingest/session")
-second=$(curl -sS -X POST -H 'content-type: application/json' -H 'x-ingest-token: secret' \
-	--data-binary "[$legacy]" "http://127.0.0.1:$port/ingest/session")
-check 'the legacy route still accepts the first row' 1 "$(printf '%s' "$first" | jq -r '.accepted')"
-check 'the legacy route still answers a replay as a duplicate' 1 "$(printf '%s' "$second" | jq -r '.duplicates')"
-check 'legacy and managed logs are separate' 1 "$(wc -l <"$tmp/spool.ndjson")"
+status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-ingest-token: secret' \
+	--data-binary '{"session_id":"s"}' "http://127.0.0.1:$port/ingest/session")
+check 'the legacy /ingest/session route is retired' 404 "$status"
 
 status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' \
 	--data-binary "{\"records\":[{\"source\":\"\",\"kind\":\"history\"}]}" \

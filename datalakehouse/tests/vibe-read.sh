@@ -256,9 +256,8 @@ has 'the environment layer outranks the TOML' "$out" "vibe_save_dir=$tmp/env-win
 # 7 - --rm: the legacy folder is the unit and is removed past the grace window;
 # the unified store is never a candidate (docs/d221).
 daemon="$UNIT/agent-warehouse-daemon.sh"
-rspool="$tmp/route-spool.ndjson"
 port=$((19000 + ($$ % 500)))
-AGENT_INGEST_ADDR="127.0.0.1:$port" AGENT_WAREHOUSE_SPOOL="$rspool" \
+AGENT_INGEST_ADDR="127.0.0.1:$port" \
 	bash "$daemon" >"$tmp/daemon.log" 2>&1 &
 daemon_pid=$!
 trap 'kill "$daemon_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT

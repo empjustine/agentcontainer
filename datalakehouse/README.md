@@ -131,8 +131,7 @@ server appends every record to `AGENT_WAREHOUSE_MANAGED_SPOOL` with a
 server-assigned `append.id`. The route does not dedupe: a repeated record is
 appended again, and the trusted fold owns collision handling.
 
-The legacy `/ingest/session` route keeps its `seen.sqlite` dedupe and its own
-spool until the session route moves onto the managed fold. Atuin is a producer in that target,
+Atuin is a producer in that target,
 not a direct MotherDuck uploader: `atuin-read.mjs` reads `history.db` with
 node:sqlite and posts through `ingest-client.mjs`, reachable as
 `atuin-warehouse-sync.sh --managed`. `agent-warehouse-spool-send.sh --managed`
@@ -237,8 +236,7 @@ still cheap to query here. The cloud-side copy is not that task — it is the
 snapshot below (d275), and it ships.
 
 The daemon is the host-side, write-only ingress of d181/d291: `/ingest/v1`
-takes managed records, and `/ingest/session` remains the legacy adapter for
-older producers. Neither has read-back or delete, so a sandbox hands over
+takes managed records and has no read-back or delete, so a sandbox hands over
 events without holding write access to the archive.
 
 The daemon runs in the foreground and does not fork itself; backgrounding is the
@@ -249,37 +247,35 @@ input answers an RFC 9457 `application/problem+json` document (a `400` names
 `interface-error`), so a client branches on `type` rather than on prose.
 
 The managed route appends every record without dedupe; the managed sender folds
-first-write-wins and quarantines a changed-row collision (d274/d291). The legacy
-`/ingest/session` adapter still keeps its `seen.sqlite` key ledger and its old
-spool until that route is retired; the sync's default route already uses
-`/ingest/v1`.
+first-write-wins and quarantines a changed-row collision (d274/d291). The sync's
+default route uses `/ingest/v1`.
 
 A row also says what it is (d221). `source` names the harness and `kind` splits a
 session row from an entry; absent `source` means `pi`, so rows written before the
 field exist stay valid. pi rows keep `mdw.pi.*`; any other source lands in
 `mdw.harness.session`/`mdw.harness.entry` with the row verbatim until its reader
-defines the promoted shape over those rows (d167). An unidentified row is keyed
-by the SHA-256 of its canonical JSON, not by the spool file and line: the sender
-renames the live tail to `.rm.<pid>` and a direct fold renumbers the same row on
-every run, so a file/line key minted a new primary key and the warehouse stored a
-duplicate each time. The daemon keys a foreign row by source and accepts
-`message_id` as an entry id, because two harnesses mint ids independently.
+defines the promoted shape over those rows (d167). The sender gives an
+unidentified row the SHA-256 of its canonical JSON, not the spool file and line:
+the sender renames the live tail to `.rm.<pid>` and a direct fold renumbers the
+same row on every run, so a file/line key would mint a new primary key. The
+sender keys a foreign row by source and accepts `message_id` as an entry id,
+because two harnesses mint ids independently.
 
 When the process holds `motherduck_token` (the usual `./vault/environment.sh` start),
-the daemon also folds its own spool: it runs `agent-warehouse-spool-send.sh` at
-`AGENT_WAREHOUSE_SPOOL_MAX_BYTES` (default 32 MiB; `0` disables it), at startup for
-whatever tail an earlier run left (a frozen `spool.rm.*` included) and after an append
-that crosses the threshold. The sender owns one shared `<spool>.lock`: the
-daemon, an operator run and a sync `--direct` leg all take it, so a second sender
-exits `75` (temporary failure) and the daemon treats that as busy, not as a
-failed fold. With `flock` the kernel releases the lock when the process dies; the
-POSIX `mkdir` fallback checks the recorded pid and reclaims a dead owner. A failed
-fold backs off `AGENT_WAREHOUSE_SPOOL_SEND_RETRY` ms (default 60000) and retries
-from a timer, so an idle daemon does not wait for the next POST. The pending count
-is measured from the files at startup and around every fold, and a non-numeric
-numeric variable warns and falls back to its default. Without the token it only
-spools and says so at startup; the spool then grows without a ceiling until an
-operator runs the sender (docs/d217).
+the daemon also folds its managed log: it runs `agent-warehouse-spool-send.sh
+--managed` at `AGENT_WAREHOUSE_SPOOL_MAX_BYTES` (default 32 MiB; `0` disables
+it), at startup for whatever tail an earlier run left (a frozen
+`managed.ndjson.rm.*` included) and after an append that crosses the threshold.
+The sender owns one shared `<managed>.lock`: the daemon and an operator run all
+take it, so a second sender exits `75` (temporary failure) and the daemon treats
+that as busy, not as a failed fold. With `flock` the kernel releases the lock when
+the process dies; the POSIX `mkdir` fallback checks the recorded pid and reclaims
+a dead owner. A failed fold backs off `AGENT_WAREHOUSE_SPOOL_SEND_RETRY` ms
+(default 60000) and retries from a timer, so an idle daemon does not wait for the
+next POST. The pending count is measured from the files at startup and around
+every fold, and a non-numeric numeric variable warns and falls back to its
+default. Without the token it only appends and says so at startup; the log then
+grows without a ceiling until an operator runs the sender (docs/d217).
 
 **The route is the sync's default transport** — `POST /ingest/v1` at
 `http://127.0.0.1:8787` or `AGENT_WAREHOUSE_ROUTE` — needing no
