@@ -30,8 +30,9 @@ surface has a useful read or write path.
 The managed path is now the default: `atuin-warehouse-sync.sh` posts through
 `ingest-client.mjs` and the cursor checkpoint, while `--direct` keeps the
 pre-d291 upload for parity checks and pruning. The parity test compares the
-native and managed row sets and `row_hash` values on one fixture. The legacy
-`/ingest/session` route and its `seen.sqlite` dedupe remain the next slice.
+native and managed row sets and `row_hash` values on one fixture. The sync
+route now posts records to `/ingest/v1`; the legacy `/ingest/session`
+adapter and its `seen.sqlite` ledger remain for older producers to retire.
 
 ## Problem
 
@@ -157,8 +158,8 @@ consume atuin records without misrouting them.
 3. Teach the fold the atuin plan and add a managed-log sender (landed:
    `agent-warehouse-spool-send.sh --managed`); `--direct` remains the admin
    fallback for parity and pruning.
-4. Move the session route onto `/ingest/v1` and retire the daemon's `seen.sqlite`
-   dedupe from the trust boundary.
+4. The session client route is on `/ingest/v1`; retire the legacy
+   `/ingest/session` adapter and its `seen.sqlite` dedupe.
 5. Remove the direct atuin token path and the second SQL generator.
 6. Decide whether the browser plane gets a service profile; until then, leave
    nogon/hister alone.
@@ -169,7 +170,9 @@ consume atuin records without misrouting them.
   record being sent twice rather than dropped.
 - The daemon's shell test covers `/ingest/v1` appending repeated records, the
   server-assigned append metadata, a malformed record, and the legacy
-  `/ingest/session` dedupe still answering a replay as duplicates.
+  `/ingest/session` dedupe still answering a replay as duplicates. The sync
+  route tests post session rows to `/ingest/v1` and prove a re-post appends
+  again instead of reporting a duplicate.
 - The atuin reader has its own unit test (bigint timestamp preservation, the
   record envelope, cursor selection, a missing history table) and the
   managed-ingress shell test drives it through `atuin-warehouse-sync.sh

@@ -236,33 +236,23 @@ keeps the backup. It is optimized for IO, so a session too old for the spool is
 still cheap to query here. The cloud-side copy is not that task — it is the
 snapshot below (d275), and it ships.
 
-The daemon is the host-side, write-only `POST /ingest/session` sink of d181: no
-read-back and no delete, appending to the same spool the sync already reads, so a
-sandbox hands over events without holding write access to the archive.
+The daemon is the host-side, write-only ingress of d181/d291: `/ingest/v1`
+takes managed records, and `/ingest/session` remains the legacy adapter for
+older producers. Neither has read-back or delete, so a sandbox hands over
+events without holding write access to the archive.
 
 The daemon runs in the foreground and does not fork itself; backgrounding is the
-orchestration layer's job. Its dedupe is a conditional insert (`INSERT OR IGNORE`
-against a SQLite primary key), so a re-posted row is skipped durably and the sync
-re-posting every run appends nothing new. The key is recorded only **after** the
-line is appended, and the append is synced (`fdatasync`) before the ack: a key
-that outlived its row on a power loss would answer the replay as a duplicate, so
-the one ordering rule this path has is only real once the bytes are on the disk.
-The ledger's inserts share one transaction per request instead of one commit per
-row. On startup the
-ledger is reseeded from every tail the sender still globs, streamed line by line,
-so a pre-upgrade or crash-damaged ledger repairs itself without reading a
-hundreds-of-MiB spool into memory. It is then vacuumed and WAL-checkpointed on
-every start (`PRAGMA optimize`, `VACUUM`, `wal_checkpoint(TRUNCATE)`), so the
-append-only key table does not carry its freelist into the next run. Identity is the transcript's own **session id**
-(pi's header id) and, per entry, the entry id; the file path is stored as a
-location attribute, never as the key, because the same session has a different
-path inside a sandbox and on the host. A pi header is recognized by its `type`,
-not its line position, so a file that concatenates two sessions splits back into
-two by their own ids. `AGENT_INGEST_TOKEN` is optional on loopback, where any
-local process can already reach the route; a non-loopback bind without it refuses
-to start, because the write gate is the whole boundary there. Invalid input
-answers an RFC 9457 `application/problem+json` document (a `400` names
+orchestration layer's job. `AGENT_INGEST_TOKEN` is optional on loopback, where
+any local process can already reach the route; a non-loopback bind without it
+refuses to start, because the write gate is the whole boundary there. Invalid
+input answers an RFC 9457 `application/problem+json` document (a `400` names
 `interface-error`), so a client branches on `type` rather than on prose.
+
+The managed route appends every record without dedupe; the managed sender folds
+first-write-wins and quarantines a changed-row collision (d274/d291). The legacy
+`/ingest/session` adapter still keeps its `seen.sqlite` key ledger and its old
+spool until that route is retired; the sync's default route already uses
+`/ingest/v1`.
 
 A row also says what it is (d221). `source` names the harness and `kind` splits a
 session row from an entry; absent `source` means `pi`, so rows written before the
@@ -291,8 +281,8 @@ numeric variable warns and falls back to its default. Without the token it only
 spools and says so at startup; the spool then grows without a ceiling until an
 operator runs the sender (docs/d217).
 
-**The route is the sync's default
-transport** — `http://127.0.0.1:8787` or `AGENT_WAREHOUSE_ROUTE` — needing no
+**The route is the sync's default transport** — `POST /ingest/v1` at
+`http://127.0.0.1:8787` or `AGENT_WAREHOUSE_ROUTE` — needing no
 MotherDuck token and no duckdb; the route's own `AGENT_INGEST_TOKEN` may still be
 required. A plaintext route off loopback is refused because it would carry that
 key in the clear; `--direct` is the alternative that uploads straight to
@@ -301,7 +291,7 @@ MotherDuck.
 file is older than `AGENT_WAREHOUSE_RM_GRACE` seconds (default 300); it is meant for
 postmortem runs and the historical pile, never for a live session, and a
 just-modified file is kept and reported as possibly live. A **route** ack only
-proves the row reached the host spool, not the warehouse: `--rm` in route mode
+proves the row reached the host managed log, not the warehouse: `--rm` in route mode
 warns that the source is then the last copy only until the next fold. Use
 `--direct` when the source must not be the last copy.
 The collector is its own tool: `agent-warehouse-spool-send.sh` folds an existing

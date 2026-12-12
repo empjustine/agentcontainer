@@ -62,6 +62,22 @@ else
 	ok 'the token stays out of duckdb argv'
 fi
 
+
+# A session record from the /ingest/v1 adapter keeps the row shape: the
+# envelope's payload is spread back out, not nested under a second payload.
+session_managed="$tmp/session.ndjson"
+printf '%s\n' '{"schema":1,"source":"pi","kind":"session","payload":{"session_file":"f","store":"s","session_id":"sid"}}' \
+	'{"schema":1,"source":"pi","kind":"entry","payload":{"session_id":"sid","id":"e1","payload":{"x":1}}}' \
+	>"$session_managed"
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --managed --spool "$session_managed" --print-rows 2>/dev/null)
+has 'a managed pi session keeps its row shape' "$out" '"session_id":"sid"'
+has 'a managed pi entry keeps its payload' "$out" '"payload":{"x":1}'
+if printf '%s' "$out" | grep -q '"payload":{"schema"'; then
+	bad 'a managed session row must not be wrapped twice'
+else
+	ok 'a managed session row is not wrapped twice'
+fi
+
 if [ "$fails" -gt 0 ]; then
 	printf '%s managed-send test(s) FAILED\n' "$fails" >&2
 	exit 1

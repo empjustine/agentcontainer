@@ -567,25 +567,34 @@ if [ -n "$route" ]; then
 	# The route post is batched under a byte budget: one row can hold a whole
 	# message content array (docs/d167's v2 note), so a single array of every row
 	# is exactly what overflows the daemon's body limit (HTTP 413).
+	#
+	# The managed route takes records, not raw rows (docs/d291): the envelope
+	# names the source/kind and carries the row verbatim, so a re-post is a new
+	# append and the trusted fold owns first-write-wins.
+	records="$tmp/records.ndjson"
+	jq -c --arg kind session '{schema:1, source:(.source // "pi"), kind:(.kind // $kind),
+		key:(.id // .message_id // .session_id // null), payload:.}' \
+		"$sessions_rows" >"$records"
+	jq -c --arg kind entry '{schema:1, source:(.source // "pi"), kind:(.kind // $kind),
+		key:(.id // .message_id // .session_id // null), payload:.}' \
+		"$entries_rows" >>"$records"
 	batch="$tmp/batch.ndjson"
 	batch_json="$tmp/batch.json"
 	: >"$batch"
 	accepted_total=0
-	duplicates_total=0
 	bytes=0
 	post_batch() {
 		[ -s "$batch" ] || return 0
-		jq -s -c '.' "$batch" >"$batch_json"
+		jq -s -c '{records:.}' "$batch" >"$batch_json"
 		set -- curl -sS -f --connect-timeout 10 --max-time 120 \
 			-X POST -H 'content-type: application/json'
 		[ -z "$ingest_token" ] || set -- "$@" -H "x-ingest-token: $ingest_token"
-		set -- "$@" --data-binary "@$batch_json" "$route/ingest/session"
+		set -- "$@" --data-binary "@$batch_json" "$route/ingest/v1"
 		if ! resp=$("$@"); then
 			printf 'agent-warehouse-sync: route post to %s failed (%s bytes; raise AGENT_INGEST_MAX_BODY on the daemon)\n' "$route" "$(wc -c <"$batch_json")" >&2
 			return 1
 		fi
 		accepted_total=$((accepted_total + $(printf '%s' "$resp" | jq -r '.accepted // 0')))
-		duplicates_total=$((duplicates_total + $(printf '%s' "$resp" | jq -r '.duplicates // 0')))
 		: >"$batch"
 		bytes=0
 	}
@@ -603,13 +612,14 @@ if [ -n "$route" ]; then
 		fi
 		printf '%s\n' "$line" >>"$batch"
 		bytes=$((bytes + len + 1))
-	done < <(cat "$sessions_rows" "$entries_rows")
+	done <"$records"
 	post_batch || exit 1
 	remove_processed
 	remove_vibe_folders
-	jq -n --arg route "$route" --argjson accepted "$accepted_total" --argjson duplicates "$duplicates_total" \
-		'{route:$route, accepted:$accepted, duplicates:$duplicates}'
+	jq -n --arg route "$route" --argjson accepted "$accepted_total" \
+		'{route:$route, accepted:$accepted}'
 	exit 0
+
 fi
 
 if [ -z "$TOKEN" ]; then

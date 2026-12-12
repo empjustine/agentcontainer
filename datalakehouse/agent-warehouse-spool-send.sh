@@ -770,7 +770,7 @@ process_line() { # $1 raw line, $2 line number
 		  if .source == "atuin" then
 		    {source:"atuin", kind:(.kind // "history"), payload:.payload}
 		  else
-		    (.payload // .) + {source:(.source // "pi"), kind:(.kind // "entry"), payload:(.payload // .)}
+		    (.payload // .) + {source:(.source // "pi"), kind:(.kind // "entry")}
 		  end' 2>"$tmp/jq.err"); then
 			dead_letter "$raw" "$n" "malformed managed record: $(head -n 1 "$tmp/jq.err")"
 			return 0

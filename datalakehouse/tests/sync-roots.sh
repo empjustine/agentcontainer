@@ -146,8 +146,10 @@ has 'spool rows are not parsed as file entries' "$out" 'entries=5'
 # re-run instead of appending the same rows twice (docs/d181).
 daemon="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/agent-warehouse-daemon.sh"
 rspool="$tmp/route-spool.ndjson"
+mspool="$tmp/route-managed.ndjson"
 port=$((18000 + ($$ % 1000)))
 AGENT_INGEST_ADDR="127.0.0.1:$port" AGENT_WAREHOUSE_SPOOL="$rspool" \
+	AGENT_WAREHOUSE_MANAGED_SPOOL="$mspool" \
 	bash "$daemon" >"$tmp/daemon.log" 2>&1 &
 daemon_pid=$!
 trap 'kill "$daemon_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
@@ -168,12 +170,16 @@ if [ "$ready" = 1 ]; then
 	has 'route post accepted rows' "$out" '"accepted"'
 	out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 		--session-dir "$sessdir" --agent-dir "$agentdir" --route "$route")
-	has 'route re-post reports duplicates' "$out" '"duplicates"'
-	n1=$(wc -l <"$rspool")
+	if printf '%s' "$out" | jq -e '.accepted > 0' >/dev/null; then
+		ok 'a route re-post is accepted again'
+	else
+		bad 'a route re-post was not accepted'
+	fi
+	n1=$(wc -l <"$mspool")
 	env -i PATH="$PATH" AGENT_WAREHOUSE_NODE=node HOME="$tmp/nohome" bash "$SCRIPT" \
 		--session-dir "$sessdir" --agent-dir "$agentdir" --route "$route" >/dev/null
-	n2=$(wc -l <"$rspool")
-	check 'dedupe keeps the spool stable' "$n1" "$n2"
+	n2=$(wc -l <"$mspool")
+	if [ "$n2" -gt "$n1" ]; then ok 'a route re-post appends again'; else bad 'a route re-post did not append'; fi
 	# 12 - the dedupe key is the session id, not the file path: the SAME session
 	# has a different path inside a sandbox and on the host.
 	resp=$(curl -s -X POST -H 'content-type: application/json' \
@@ -221,8 +227,8 @@ if [ "$ready" = 1 ]; then
 	else
 		bad 'files removed without --rm'
 	fi
-	if [ -s "$rspool" ]; then
-		ok 'route --rm leaves the spool for the host run'
+	if [ -s "$mspool" ]; then
+		ok 'route --rm leaves the managed log for the fold'
 	else
 		bad 'route --rm must not clear the spool'
 	fi
