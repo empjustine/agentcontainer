@@ -414,7 +414,7 @@ final class SessionSpool {
 		Path directory = java.util.Objects.requireNonNull(file.getParent(), "spool directory");
 		Files.createDirectories(directory);
 		Path name = directory.getFileName();
-		if (name != null && "agent-warehouse".equals(name.toString())) {
+		if (name != null && "managed-warehouse".equals(name.toString())) {
 			Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
 		}
 	}

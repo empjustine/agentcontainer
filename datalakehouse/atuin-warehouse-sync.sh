@@ -40,7 +40,7 @@
 # Env:   motherduck_token   MotherDuck access token (MOTHERDUCK_TOKEN accepted too)
 #        ATUIN_WAREHOUSE_DB target database (default: atuin)
 #        MOTHERDUCK_PG_HOST endpoint host for --pg (default: the us-east-1 AWS one)
-#        AGENT_WAREHOUSE_ROUTE / AGENT_INGEST_TOKEN  managed ingress (default)
+#        MANAGED_INGEST_ROUTE / MANAGED_INGEST_TOKEN  managed ingress (default)
 #        ATUIN_WAREHOUSE_CURSOR_DIR  managed cursor checkpoint directory
 #        ATUIN_HOME / ATUIN_CONFIG_DIR / XDG_DATA_HOME / XDG_CONFIG_HOME
 #                          source discovery only — the atuin precedence mirror
@@ -166,14 +166,12 @@ resolve_sources() { # the existing candidates, precedence order, deduplicated; 6
 
 PRUNE=0
 PRINT_SOURCE=0
-PG=0
 MANAGED=1
 sources=()
 for arg in "$@"; do
 	case "$arg" in
 	--prune) PRUNE=1 ;;
-	--pg) PG=1; MANAGED=0 ;;
-	--managed) MANAGED=1 ;;
+	--pg) MANAGED=0 ;;
 	--print-source) PRINT_SOURCE=1 ;;
 	-h | --help)
 		usage
@@ -213,10 +211,6 @@ if [ "$PRINT_SOURCE" = 1 ]; then
 fi
 
 if [ "$MANAGED" = 1 ]; then
-	if [ "$PG" = 1 ]; then
-		echo 'atuin-warehouse-sync: --managed and --pg are different transports' >&2
-		exit 64
-	fi
 	if [ "$PRUNE" = 1 ]; then
 		echo 'atuin-warehouse-sync: --prune needs --pg' >&2
 		exit 64
@@ -224,9 +218,9 @@ if [ "$MANAGED" = 1 ]; then
 	unit=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 	node_run="$(dirname "$unit")/node-run.sh"
 	[ -x "$node_run" ] || node_run=node
-	route=${AGENT_WAREHOUSE_ROUTE:-http://127.0.0.1:8787}
-	ingest_token=${AGENT_INGEST_TOKEN:-}
-	cursor_dir=${ATUIN_WAREHOUSE_CURSOR_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/agent-warehouse/atuin}
+	route=${MANAGED_INGEST_ROUTE:-http://127.0.0.1:8787}
+	ingest_token=${MANAGED_INGEST_TOKEN:-}
+	cursor_dir=${ATUIN_WAREHOUSE_CURSOR_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/managed-warehouse/atuin}
 	for src in "${sources[@]}"; do
 		args=(--db "$src" --route "$route" --cursor-dir "$cursor_dir")
 		[ -z "$ingest_token" ] || args+=(--token "$ingest_token")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# agent-warehouse-sync — coding-harness session JSONL -> MotherDuck (md:agent).
+# harness-warehouse-sync — coding-harness session JSONL -> MotherDuck (md:agent).
 #
 # WHY the sweep IS the read path (docs/d184): the live ingest route (docs/d181)
 # only captures what an emitter sent. A route that was down, a harness with no
@@ -19,7 +19,7 @@
 # wrote, because a reader that reshapes private data is a second, silent
 # formatter.
 #
-# Usage: agent-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
+# Usage: harness-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
 #                                [--vibe-dir DIR] [--spool FILE] [--route URL]
 #                                [--print-roots] [--dry] [--report-orphans]
 #
@@ -34,10 +34,10 @@
 # to it keeps the archive host-written and needs no MotherDuck token or duckdb;
 # --direct is the alternative for a host that uploads without a daemon running.
 # Env:   motherduck_token   MotherDuck access token (MOTHERDUCK_TOKEN accepted)
-#        AGENT_WAREHOUSE_DB target md: database (default: agent)
+#        MANAGED_WAREHOUSE_DB target md: database (default: agent)
 #        PI_CODING_AGENT_SESSION_DIR / PI_CODING_AGENT_DIR / XDG_DATA_HOME
 #        VIBE_HOME / VIBE_SESSION_LOGGING__SAVE_DIR (resolved by harness-read.mjs)
-#        AGENT_WAREHOUSE_NODE  the reader's interpreter (default: ./node-run.sh)
+#        HARNESS_READ_NODE  the reader's interpreter (default: ./node-run.sh)
 # Needs: duckdb (the host's binary, d287), jq.
 set -euo pipefail
 umask 077
@@ -59,7 +59,7 @@ acquire_lock() { # $1 = spool path
 	if command -v flock >/dev/null 2>&1; then
 		exec 9>"$path.lock"
 		if ! flock -n 9; then
-			echo "agent-warehouse-sync: another sender holds $path.lock" >&2
+			echo "harness-warehouse-sync: another sender holds $path.lock" >&2
 			exit 75
 		fi
 		return 0
@@ -73,7 +73,7 @@ acquire_lock() { # $1 = spool path
 	# `-f` test in front of it can only add a window (docs/d228).
 	pid=$(cat "$dir/pid" 2>/dev/null || true)
 	if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-		echo "agent-warehouse-sync: another sender (pid $pid) holds $dir" >&2
+		echo "harness-warehouse-sync: another sender (pid $pid) holds $dir" >&2
 		exit 75
 	fi
 	rm -rf "$dir"
@@ -82,49 +82,49 @@ acquire_lock() { # $1 = spool path
 		lock_dir="$dir"
 		return 0
 	fi
-	echo "agent-warehouse-sync: another sender holds $dir" >&2
+	echo "harness-warehouse-sync: another sender holds $dir" >&2
 	exit 75
 }
 
 UNIT=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 # The sender is the unit's only uploader (docs/d221): this script reads sources
 # and hands rows over, so no schema or insert lives here.
-SENDER="$UNIT/agent-warehouse-spool-send.sh"
+SENDER="$UNIT/managed-warehouse-fold.sh"
 # The vibe reader is node (docs/d221). node-run.sh is the repo-root pin (d138); a
 # folder copied out of the tree keeps the code and not the runner, so a bare node
 # is the fallback rather than a hard failure.
 READER="$UNIT/harness-read.mjs"
 NODE_RUN="$(dirname "$UNIT")/node-run.sh"
 [ -x "$NODE_RUN" ] || NODE_RUN=node
-# AGENT_WAREHOUSE_NODE names the interpreter outright. A test runs under env -i
+# HARNESS_READ_NODE names the interpreter outright. A test runs under env -i
 # with a throwaway HOME, where the pinned runner would install node into that
 # HOME on every case; a host without mise needs the same escape.
-READER_NODE=$(printenv AGENT_WAREHOUSE_NODE 2>/dev/null || true)
+READER_NODE=$(printenv HARNESS_READ_NODE 2>/dev/null || true)
 [ -n "$READER_NODE" ] || READER_NODE="$NODE_RUN"
 
 usage() {
 	cat >&2 <<'EOF'
-usage: agent-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
+usage: harness-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
           [--spool FILE] [--print-roots] [--dry] [--report-orphans]
   --session-dir      pi session root (default PI_CODING_AGENT_SESSION_DIR, else ~/.pi/agent/sessions)
   --agent-dir        pi agent dir; its delegation/ subdir is the second root
                      (default PI_CODING_AGENT_DIR, else ~/.pi/agent)
   --vibe-dir         mistral-vibe save directory (default: read by
                      harness-read.mjs from VIBE_HOME and config.toml)
-  --spool            pushed rows from the daemon route (default XDG data dir/agent-warehouse/spool.ndjson)
+  --spool            pushed rows from the daemon route (default XDG data dir/managed-warehouse/spool.ndjson)
   --route URL        daemon sink base URL; the default transport, needing no token
-                     or duckdb (default env AGENT_WAREHOUSE_ROUTE, else http://127.0.0.1:8787)
+                     or duckdb (default env MANAGED_INGEST_ROUTE, else http://127.0.0.1:8787)
   --direct           upload straight to MotherDuck instead of the route, and clear
                      the consumed spool (needs motherduck_token and the host's duckdb)
   --rm               after the transport ack, also remove the processed session files
                      (a route run removes nothing)
                      (postmortem and historical piles only; a file modified within
-                     AGENT_WAREHOUSE_RM_GRACE seconds is kept as possibly live)
+                     HARNESS_RM_GRACE seconds is kept as possibly live)
   --print-roots      print the resolved roots, then exit (no token needed)
   --dry              parse and count, write nothing (no token needed)
   --report-orphans   print sessions whose cwd is gone (the postmortem view)
   --print-rows       print the parsed NDJSON rows, then exit (no token; for tests)
-env: motherduck_token · AGENT_WAREHOUSE_DB (default: agent)
+env: motherduck_token · MANAGED_WAREHOUSE_DB (default: agent)
 EOF
 }
 
@@ -145,7 +145,7 @@ env_int() { # $1 = var name, $2 = default
 	fi
 	case "$v" in
 	*[!0-9]*)
-		echo "agent-warehouse-sync: $1=$v is not an integer; using $2" >&2
+		echo "harness-warehouse-sync: $1=$v is not an integer; using $2" >&2
 		printf '%s' "$2"
 		;;
 	*) printf '%s' "$v" ;;
@@ -199,24 +199,24 @@ AGENT_ROOT="$AGENT_DIR"
 [ -n "$AGENT_ROOT" ] || AGENT_ROOT="$HOME/.pi/agent"
 DELEGATION_ROOT="$AGENT_ROOT/delegation"
 spool_base="$SPOOL"
-[ -n "$spool_base" ] || spool_base=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/spool.ndjson
+[ -n "$spool_base" ] || spool_base=$(env_or XDG_DATA_HOME "$HOME/.local/share")/managed-warehouse/spool.ndjson
 # The route is the default transport; --direct turns it off and takes the
 # MotherDuck leg instead.
 if [ "$DIRECT" = 1 ]; then
 	route=""
 else
 	route="$ROUTE"
-	[ -n "$route" ] || route=$(env_or AGENT_WAREHOUSE_ROUTE "http://127.0.0.1:8787")
+	[ -n "$route" ] || route=$(env_or MANAGED_INGEST_ROUTE "http://127.0.0.1:8787")
 	route=$(printf '%s' "$route" | sed 's:/*$::')
 fi
 # --rm grace: a file modified within this many seconds is treated as live and kept.
-GRACE=$(env_int AGENT_WAREHOUSE_RM_GRACE 300)
-BATCH_MAX=$(env_int AGENT_WAREHOUSE_BATCH_BYTES 4194304)
+GRACE=$(env_int HARNESS_RM_GRACE 300)
+BATCH_MAX=$(env_int HARNESS_BATCH_BYTES 4194304)
 if [ "$RM" = 1 ] && [ "$GRACE" -eq 0 ]; then
-	printf 'agent-warehouse-sync: AGENT_WAREHOUSE_RM_GRACE=0 disables the live-file check; --rm may delete a session still being written\n' >&2
+	printf 'harness-warehouse-sync: HARNESS_RM_GRACE=0 disables the live-file check; --rm may delete a session still being written\n' >&2
 fi
 if [ "$RM" = 1 ] && [ -n "$route" ]; then
-	printf 'agent-warehouse-sync: --rm after a route ack removes the source while the row is only in the host spool; use --direct when the source is the last copy\n' >&2
+	printf 'harness-warehouse-sync: --rm after a route ack removes the source while the row is only in the host spool; use --direct when the source is the last copy\n' >&2
 fi
 TOKEN=$(env_or motherduck_token "")
 [ -n "$TOKEN" ] || TOKEN=$(env_or MOTHERDUCK_TOKEN "")
@@ -293,12 +293,12 @@ remove_processed() {
 		fi
 		if [ -n "$recent" ]; then
 			kept=$((kept + 1))
-			printf 'agent-warehouse-sync: --rm kept %s (modified within %ss; live?)\n' "$f" "$GRACE" >&2
+			printf 'harness-warehouse-sync: --rm kept %s (modified within %ss; live?)\n' "$f" "$GRACE" >&2
 		else
 			rm -f "$f" && removed=$((removed + 1))
 		fi
 	done <"$removable"
-	printf 'agent-warehouse-sync: --rm removed %s file(s), kept %s\n' "$removed" "$kept" >&2
+	printf 'harness-warehouse-sync: --rm removed %s file(s), kept %s\n' "$removed" "$kept" >&2
 }
 
 # A vibe legacy session is a directory, so --rm removes the folder as one unit
@@ -317,12 +317,12 @@ remove_vibe_folders() {
 		age=$((now - newest / 1000))
 		if [ "$GRACE" -gt 0 ] && [ "$age" -lt "$GRACE" ]; then
 			kept=$((kept + 1))
-			printf 'agent-warehouse-sync: --rm kept %s (modified within %ss; live?)\n' "$dir" "$GRACE" >&2
+			printf 'harness-warehouse-sync: --rm kept %s (modified within %ss; live?)\n' "$dir" "$GRACE" >&2
 			continue
 		fi
 		rm -rf -- "$dir" && removed=$((removed + 1))
 	done <"$vibe_removable"
-	printf 'agent-warehouse-sync: --rm removed %s vibe folder(s), kept %s\n' "$removed" "$kept" >&2
+	printf 'harness-warehouse-sync: --rm removed %s vibe folder(s), kept %s\n' "$removed" "$kept" >&2
 }
 
 # One jq pass and one awk split for a single-header transcript, with the exact
@@ -368,7 +368,7 @@ parse_file_fast() { # $1 = file, $2 = store, $3 = session id
 		END { print n + 0 }' "$parsed")
 	rm -f "$parsed"
 	if [ "${dropped:-0}" -gt 0 ]; then
-		printf 'agent-warehouse-sync: %s line(s) without an id in %s\n' "$dropped" "$file" >&2
+		printf 'harness-warehouse-sync: %s line(s) without an id in %s\n' "$dropped" "$file" >&2
 		file_skipped=$((file_skipped + dropped))
 	fi
 	return 0
@@ -420,12 +420,12 @@ parse_file() { # $1 = file, $2 = base store (session|delegation)
 			if [ "$base" = session ] && [ -n "$cwd" ] && [ -f "$cwd/.git" ]; then store=worktree; fi
 			if ! row=$(printf '%s' "$line" | jq -c --arg f "$file" --arg s "$store" \
 				'select(.id != null) | {session_file:$f, store:$s, session_id:.id, cwd:(.cwd // null), version:(.version // null), parent_session:(.parentSession // null), started_at:(.timestamp // null)}'); then
-				printf 'agent-warehouse-sync: unparseable session header at %s:%s\n' "$file" "$n" >&2
+				printf 'harness-warehouse-sync: unparseable session header at %s:%s\n' "$file" "$n" >&2
 				file_skipped=$((file_skipped + 1))
 			elif [ -n "$row" ]; then
 				printf '%s\n' "$row" >>"$sessions_rows"
 			else
-				printf 'agent-warehouse-sync: session header without an id at %s:%s\n' "$file" "$n" >&2
+				printf 'harness-warehouse-sync: session header without an id at %s:%s\n' "$file" "$n" >&2
 				file_skipped=$((file_skipped + 1))
 			fi
 			continue
@@ -434,12 +434,12 @@ parse_file() { # $1 = file, $2 = base store (session|delegation)
 		# content parts is a v2 design (docs/d167), so one row can hold 100 KB+.
 		if ! row=$(printf '%s' "$line" | jq -c --arg sid "$sid" --arg f "$file" --arg s "$store" --argjson n "$n" \
 			'select(.id != null) | {session_id:$sid, session_file:$f, store:$s, line_no:$n, id:.id, parent_id:(.parentId // null), type:(.type // null), ts:(.timestamp // null), payload:.}'); then
-			printf 'agent-warehouse-sync: unparseable entry at %s:%s\n' "$file" "$n" >&2
+			printf 'harness-warehouse-sync: unparseable entry at %s:%s\n' "$file" "$n" >&2
 			file_skipped=$((file_skipped + 1))
 		elif [ -n "$row" ]; then
 			printf '%s\n' "$row" >>"$entries_rows"
 		else
-			printf 'agent-warehouse-sync: entry without an id at %s:%s\n' "$file" "$n" >&2
+			printf 'harness-warehouse-sync: entry without an id at %s:%s\n' "$file" "$n" >&2
 			file_skipped=$((file_skipped + 1))
 		fi
 	done <"$file"
@@ -453,7 +453,7 @@ while IFS= read -r f; do
 	# fragment, so it is skipped, never ingested, and never a --rm candidate: a
 	# foreign file must not become junk rows or be deleted.
 	if ! printf '%s' "$(head -n1 "$f")" | jq -e '.type == "session"' >/dev/null 2>&1; then
-		printf 'agent-warehouse-sync: skipping non-pi %s (no session header)\n' "$f" >&2
+		printf 'harness-warehouse-sync: skipping non-pi %s (no session header)\n' "$f" >&2
 		continue
 	fi
 	found=$((found + 1))
@@ -468,9 +468,9 @@ while IFS= read -r f; do
 	if jq . "$f" >/dev/null 2>&1 && [ "$file_skipped" = 0 ]; then
 		[ "$RM" = 1 ] && printf '%s\n' "$f" >>"$removable"
 	elif [ "$file_skipped" -gt 0 ]; then
-		printf 'agent-warehouse-sync: kept %s (%s line(s) unparseable or without an id)\n' "$f" "$file_skipped" >&2
+		printf 'harness-warehouse-sync: kept %s (%s line(s) unparseable or without an id)\n' "$f" "$file_skipped" >&2
 	else
-		printf 'agent-warehouse-sync: invalid JSON, keeping %s (valid lines were ingested)\n' "$f" >&2
+		printf 'harness-warehouse-sync: invalid JSON, keeping %s (valid lines were ingested)\n' "$f" >&2
 	fi
 done < <(find "$SESSION_ROOT" "$DELEGATION_ROOT" -type f -name '*.jsonl' 2>/dev/null || true)
 
@@ -510,7 +510,7 @@ done
 [ "$spool_seen" = 0 ] || found=$((found + 1))
 
 if [ "$found" -eq 0 ]; then
-	printf 'agent-warehouse-sync: no session files under %s, %s or the vibe save directory\n' "$SESSION_ROOT" "$DELEGATION_ROOT" >&2
+	printf 'harness-warehouse-sync: no session files under %s, %s or the vibe save directory\n' "$SESSION_ROOT" "$DELEGATION_ROOT" >&2
 	exit 66
 fi
 
@@ -555,15 +555,15 @@ if [ -n "$route" ]; then
 	https://*) ;;
 	http://127.0.0.1:* | http://localhost:* | "http://[::1]:"*) ;;
 	http://*)
-		echo 'agent-warehouse-sync: a plaintext route off loopback would carry the ingest token in the clear; use https or loopback' >&2
+		echo 'harness-warehouse-sync: a plaintext route off loopback would carry the ingest token in the clear; use https or loopback' >&2
 		exit 64
 		;;
 	*)
-		echo 'agent-warehouse-sync: AGENT_WAREHOUSE_ROUTE must be an http(s) URL' >&2
+		echo 'harness-warehouse-sync: MANAGED_INGEST_ROUTE must be an http(s) URL' >&2
 		exit 64
 		;;
 	esac
-	ingest_token=$(env_or AGENT_INGEST_TOKEN "")
+	ingest_token=$(env_or MANAGED_INGEST_TOKEN "")
 	# The route post is batched under a byte budget: one row can hold a whole
 	# message content array (docs/d167's v2 note), so a single array of every row
 	# is exactly what overflows the daemon's body limit (HTTP 413).
@@ -591,7 +591,7 @@ if [ -n "$route" ]; then
 		[ -z "$ingest_token" ] || set -- "$@" -H "x-ingest-token: $ingest_token"
 		set -- "$@" --data-binary "@$batch_json" "$route/ingest/v1"
 		if ! resp=$("$@"); then
-			printf 'agent-warehouse-sync: route post to %s failed (%s bytes; raise AGENT_INGEST_MAX_BODY on the daemon)\n' "$route" "$(wc -c <"$batch_json")" >&2
+			printf 'harness-warehouse-sync: route post to %s failed (%s bytes; raise MANAGED_INGEST_MAX_BODY on the daemon)\n' "$route" "$(wc -c <"$batch_json")" >&2
 			return 1
 		fi
 		accepted_total=$((accepted_total + $(printf '%s' "$resp" | jq -r '.accepted // 0')))
@@ -604,7 +604,7 @@ if [ -n "$route" ]; then
 		# already larger than the daemon's byte cap.
 		len=$(printf '%s' "$line" | wc -c)
 		if [ "$len" -gt "$BATCH_MAX" ]; then
-			printf 'agent-warehouse-sync: a %s-byte row exceeds the %s-byte budget; raise AGENT_INGEST_MAX_BODY on the daemon\n' "$len" "$BATCH_MAX" >&2
+			printf 'harness-warehouse-sync: a %s-byte row exceeds the %s-byte budget; raise MANAGED_INGEST_MAX_BODY on the daemon\n' "$len" "$BATCH_MAX" >&2
 			exit 1
 		fi
 		if [ "$bytes" -gt 0 ] && [ $((bytes + len)) -gt "$BATCH_MAX" ]; then
@@ -623,7 +623,7 @@ if [ -n "$route" ]; then
 fi
 
 if [ -z "$TOKEN" ]; then
-	echo 'agent-warehouse-sync: set motherduck_token (MotherDuck access token; see README)' >&2
+	echo 'harness-warehouse-sync: set motherduck_token (MotherDuck access token; see README)' >&2
 	exit 1
 fi
 
@@ -648,7 +648,7 @@ done
 # that produced them (the direct fold's temp path is deleted by the cleanup trap).
 if ! bash "$SENDER" --spool "$direct" --deadlog "$spool_base.dead.ndjson" \
 	--changedlog "$spool_base.changed.ndjson"; then
-	printf 'agent-warehouse-sync: the sender refused the direct fold\n' >&2
+	printf 'harness-warehouse-sync: the sender refused the direct fold\n' >&2
 	exit 1
 fi
 remove_processed
@@ -658,7 +658,7 @@ remove_vibe_folders
 while IFS= read -r sp; do
 	[ -n "$sp" ] && rm -f "$sp"
 done <"$rotated"
-jq -n --arg db "md:$(env_or AGENT_WAREHOUSE_DB agent)" \
+jq -n --arg db "md:$(env_or MANAGED_WAREHOUSE_DB agent)" \
 	--argjson sessions "$session_count" --argjson entries "$entry_count" \
 	'{database:$db, parsed_sessions:$sessions, parsed_entries:$entries}'
 exit 0

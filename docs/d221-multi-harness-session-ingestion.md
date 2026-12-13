@@ -269,7 +269,7 @@ tombstone is ever written. The unified store is the first source that needs it.
 ### What the sweep keeps in bash
 
 The lock, the spool rotation and its delete-after-ack, the route post and the
-`--rm` bookkeeping stay in `agent-warehouse-sync.sh`: they are the already-tested
+`--rm` bookkeeping stay in `harness-warehouse-sync.sh`: they are the already-tested
 side-effecting edge, and a reader that owns no side effect cannot lose a tail.
 
 ## The launcher (the landed leg outside this unit)
@@ -283,8 +283,8 @@ none of that — it reads the host's own directory — but a sandbox path does.
 
 ## The sender and the daemon: a language port, studied
 
-The question is whether `agent-warehouse-spool-send.sh` (bash, 577 lines) and
-`agent-warehouse-daemon.mjs` (node, 763 lines) should move to python, the
+The question is whether `managed-warehouse-fold.sh` (bash, 577 lines) and
+`managed-ingest-daemon.mjs` (node, 763 lines) should move to python, the
 language of the unit's long-lived browsing server and its landing zone
 (`browse-daemon.py`, `elt/*.py`).
 
@@ -352,14 +352,14 @@ language of the unit's long-lived browsing server and its landing zone
 
 ## Verification
 
-- `datalakehouse/tests/spool-send.sh` pins the foreign envelope, the session
+- `datalakehouse/tests/fold-send.sh` pins the foreign envelope, the session
   detection for all three shapes, the generation-scoped synthetic id, and the pi
   pass-through.
-- `datalakehouse/tests/sync-roots.sh` pins the spool accounting change and the
+- `datalakehouse/tests/harness-sync-roots.sh` pins the spool accounting change and the
   daemon's source-aware dedupe (same id under two sources is two rows), and its
   non-pi case pins that a foreign `.jsonl` outside its source's path shape
   contributes no rows.
-- `datalakehouse/tests/spool-self-send.sh` pins the fold path the delegation
+- `datalakehouse/tests/managed-self-send.sh` pins the fold path the delegation
   reuses.
 - `datalakehouse/tests/vibe-read.sh` builds both generations the way their writer
   does (journal digest chain and chunk pool included) and pins the per-source

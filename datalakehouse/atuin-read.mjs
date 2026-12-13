@@ -207,8 +207,8 @@ export function historyRecords(dbPath, since = null) {
 function parseArgs(argv) {
   const options = {
     db: "",
-    route: process.env.AGENT_WAREHOUSE_ROUTE || "http://127.0.0.1:8787",
-    token: process.env.AGENT_INGEST_TOKEN || "",
+    route: process.env.MANAGED_INGEST_ROUTE || "http://127.0.0.1:8787",
+    token: process.env.MANAGED_INGEST_TOKEN || "",
     cursorDir: process.env.ATUIN_WAREHOUSE_CURSOR_DIR || "",
     dry: false,
     print: false,

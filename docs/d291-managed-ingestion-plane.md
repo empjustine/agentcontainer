@@ -147,10 +147,10 @@ The first implementation slice adds:
 ## Migration
 
 1. Land the managed client and the append-only `/ingest/v1` raw log.
-2. Land the atuin reader (`atuin-read.mjs`, `--managed`) on the shared client;
+2. Land the atuin reader (`atuin-read.mjs`) on the shared client;
    it has no warehouse token and no SQL of its own.
 3. Teach the fold the atuin plan and add a managed-log sender (landed:
-   `agent-warehouse-spool-send.sh --managed`); the native direct SQL generator
+   `managed-warehouse-fold.sh --managed`); the native direct SQL generator
    is retired, and `--pg` remains the explicit admin path for pruning.
 4. The session client route is on `/ingest/v1`; the legacy adapter and its
    `seen.sqlite` dedupe are retired.
@@ -170,10 +170,9 @@ The first implementation slice adds:
   duplicate.
 - The atuin reader has its own unit test (bigint timestamp preservation, the
   record envelope, cursor selection, a missing history table) and the
-  managed-ingress shell test drives it through `atuin-warehouse-sync.sh
-  --managed` into the live log, then proves the cursor suppresses a second
+  managed-ingress shell test drives it through `atuin-warehouse-sync.sh` into the live log, then proves the cursor suppresses a second
   full re-post.
-- The managed-send shell test drives an atuin record through the atuin staging
+- The managed-fold shell test drives an atuin record through the atuin staging
   and insert SQL, asserts the fold consumes the log, and checks the token stays
   out of argv. The self-send shell test covers the daemon handing a `/ingest/v1`
   append to the `--managed` sender. Parity was proven before the native direct

@@ -36,8 +36,8 @@ class ListenerConfig {
 			Addresses.parse(properties.promnesiaAddress(), "BROWSE_PROMNESIA_ADDR"),
 			"BROWSE_PROMNESIA_ADDR", properties.browseToken());
 		requireKeyOrLoopback(
-			Addresses.parse(properties.agentAddress(), "AGENT_INGEST_ADDR"),
-			"AGENT_INGEST_ADDR", properties.ingestToken());
+			Addresses.parse(properties.agentAddress(), "MANAGED_INGEST_ADDR"),
+			"MANAGED_INGEST_ADDR", properties.ingestToken());
 		TomcatServletWebServerFactory factory = new TomcatServletWebServerFactory(hister.port());
 		factory.setAddress(address(hister, "BROWSE_HISTER_ADDR"));
 		factory.addAdditionalConnectors(extra.promnesia(), extra.agent());
@@ -69,7 +69,7 @@ class ListenerConfig {
 	@Bean
 	ExtraConnectors extraConnectors(LakehouseProperties properties) {
 		Addresses promnesia = Addresses.parse(properties.promnesiaAddress(), "BROWSE_PROMNESIA_ADDR");
-		Addresses agent = Addresses.parse(properties.agentAddress(), "AGENT_INGEST_ADDR");
+		Addresses agent = Addresses.parse(properties.agentAddress(), "MANAGED_INGEST_ADDR");
 		return new ExtraConnectors(
 			connector(promnesia, properties.maxWorkers()),
 			connector(agent, properties.maxWorkers()));

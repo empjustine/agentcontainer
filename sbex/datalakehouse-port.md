@@ -25,7 +25,7 @@ This note is the contract for the service the example carries beside the order t
 
 ## Status
 
-Active. The inventory was extracted from `browse-daemon.py`, `agent-warehouse-daemon.mjs`, the unit's README and its HTTP-level test suites, and the browse-facing slices plus the session route are implemented in `sbex-lakehouse/`. The unit's own suite passes against the Java service (see Conformance), with the Python canonicaliser assertion replaced by `CanonicalUrlTest`'s golden pairs and the process-specific wide-bind check reported as the external start-up contract. The groundwork already enforced the append-only and security rules the port must not regress (see What the groundwork already guarantees); the port is a rewrite of the mechanism, not a licence to reopen the gaps. Retention, erasure and admission control stay pending (see Deferred and dropped), and the cold tier stays unimplemented in both the daemon and the port. That is the port's sequencing rule, not a gap in it: the daemons' interfaces are still moving under it — the local store's tier split is d203's pending task and the browse store's cold generations are d173's — so the port follows the shape once it settles instead of freezing a guess and re-porting it twice.
+Active. The inventory was extracted from `browse-daemon.py`, `managed-ingest-daemon.mjs`, the unit's README and its HTTP-level test suites, and the browse-facing slices plus the session route are implemented in `sbex-lakehouse/`. The unit's own suite passes against the Java service (see Conformance), with the Python canonicaliser assertion replaced by `CanonicalUrlTest`'s golden pairs and the process-specific wide-bind check reported as the external start-up contract. The groundwork already enforced the append-only and security rules the port must not regress (see What the groundwork already guarantees); the port is a rewrite of the mechanism, not a licence to reopen the gaps. Retention, erasure and admission control stay pending (see Deferred and dropped), and the cold tier stays unimplemented in both the daemon and the port. That is the port's sequencing rule, not a gap in it: the daemons' interfaces are still moving under it — the local store's tier split is d203's pending task and the browse store's cold generations are d173's — so the port follows the shape once it settles instead of freezing a guess and re-porting it twice.
 
 ## What the port keeps and what it replaces
 
@@ -95,7 +95,7 @@ Cross-cutting: CORS is echoed for `moz-extension://`, `chrome-extension://` and 
 
 ### The agent ingest
 
-`POST /ingest/session` and nothing else on that route. The body is one JSON row or an array of rows, keyed on the transcript's own session id and entry id, inserted conditionally so a re-posted row is skipped durably, and spooled for the warehouse sync to read. The daemon answers `405` on any other method and `404` on a `POST` to another path. The body carries `AGENT_INGEST_MAX_BODY` (default 8 MiB) and `AGENT_INGEST_MAX_ROWS` (default 10000) ceilings. A row without an identity is keyed by the SHA-256 of its canonical JSON, never by the spool line, because the sender renames the live tail to `.rm.<pid>` and a direct fold renumbers the same line on every run.
+`POST /ingest/session` and nothing else on that route. The body is one JSON row or an array of rows, keyed on the transcript's own session id and entry id, inserted conditionally so a re-posted row is skipped durably, and spooled for the warehouse sync to read. The daemon answers `405` on any other method and `404` on a `POST` to another path. The body carries `MANAGED_INGEST_MAX_BODY` (default 8 MiB) and `MANAGED_INGEST_MAX_ROWS` (default 10000) ceilings. A row without an identity is keyed by the SHA-256 of its canonical JSON, never by the spool line, because the sender renames the live tail to `.rm.<pid>` and a direct fold renumbers the same line on every run.
 
 ## What each protocol needs from the Java stack
 
@@ -130,7 +130,7 @@ This is the first workload that earns the SQLite leg of the engine matrix: the w
 
 The store's schema is the daemon's (`lakehouse-schema.sql`), so an existing `browse.sqlite` opens without a migration, and the index is the service's own, rebuildable state (`lakehouse-index.sql`, tables `lakehouse_doc`, `lakehouse_posting`, `lakehouse_term`, `lakehouse_stats`, mark `meta['lakehouse.index_schema']`). Timestamps are stored in UTC as ISO text so the read faces can compare them, and the wire conversion back to the host offset happens in `Moments.promnesia`.
 
-The session leg keeps its own transport: `spool.ndjson` is the append tail, `seen.sqlite` the durable dedupe ledger, and the shared `<spool>.lock` belongs to the shell sender. The Java route appends by path, records a key only after the append, replays the tails into the ledger at startup, and folds through the same sender at `AGENT_WAREHOUSE_SPOOL_MAX_BYTES`. The cold side — Parquet generations, ClickHouse-shaped postings, the MotherDuck fold — stays out of the port's scope and keeps its pending items in the unit's records.
+The session leg keeps its own transport: `spool.ndjson` is the append tail, `seen.sqlite` the durable dedupe ledger, and the shared `<spool>.lock` belongs to the shell sender. The Java route appends by path, records a key only after the append, replays the tails into the ledger at startup, and folds through the same sender at `MANAGED_INGEST_MAX_BYTES`. The cold side — Parquet generations, ClickHouse-shaped postings, the MotherDuck fold — stays out of the port's scope and keeps its pending items in the unit's records.
 
 ## The cold boundary
 
@@ -178,7 +178,7 @@ tmp=$(mktemp -d); app=$(mktemp -d)
 (cd "$app" && "$JAVA_HOME/bin/jar" xf "$repo/sbex/sbex-lakehouse/target/sbex-lakehouse-1.0.0-SNAPSHOT.jar")
 BROWSE_DB="$tmp/browse.sqlite" BROWSE_TOKEN=secret TZ=UTC-2 \
   BROWSE_HISTER_ADDR=127.0.0.1:25433 BROWSE_PROMNESIA_ADDR=127.0.0.1:25434 \
-  AGENT_INGEST_ADDR=127.0.0.1:25435 \
+  MANAGED_INGEST_ADDR=127.0.0.1:25435 \
   java -cp "$app/BOOT-INF/classes:$app/BOOT-INF/lib/*" \
   com.example.sbex.lakehouse.LakehouseApplication &
 BROWSE_TEST_EXTERNAL=1 BROWSE_DB="$tmp/browse.sqlite" \
@@ -217,7 +217,7 @@ The current daemons were audited against the example's persistence, observabilit
 | errors are RFC 9457          | invalid values answer `application/problem+json` with a stable `type`, `title` and `status`                                                                                                                | answer `{"error": "…"}` with a framework or SQL string         |
 | token off argv               | the token is exported as `motherduck_token`; no `SET` literal and no connection-string parameter                                                                                                           | put the token in `duckdb` argv or SQL                          |
 | bounded allocations          | body, row, PDF, visited-URL, form-field and batch byte/row ceilings                                                                                                                                        | accept an unbounded body, form or PDF                          |
-| fail closed on a wide bind   | the session route refuses a non-loopback bind without `AGENT_INGEST_TOKEN`; the browse daemon refuses a non-loopback bind without `BROWSE_TOKEN`                                                           | bind `0.0.0.0` with writes open                                |
+| fail closed on a wide bind   | the session route refuses a non-loopback bind without `MANAGED_INGEST_TOKEN`; the browse daemon refuses a non-loopback bind without `BROWSE_TOKEN`                                                           | bind `0.0.0.0` with writes open                                |
 | private store                | spool, ledger, lock and SQLite store are created `0600` in a `0700` directory                                                                                                                              | leave browsing history or transcripts world-readable           |
 | one log line per request     | status, duration and accepted/duplicate counts on stdout; store errors stay in the log                                                                                                                     | return a `SQLException` message to the client                  |
 | UTC storage                  | timestamps are normalised to UTC and compared as instants                                                                                                                                                  | store a numeric offset and compare the strings                 |
@@ -239,6 +239,6 @@ The shared sender lock, the dead-letter queue, the immutable `visit` row and the
 ## References
 
 - Protocol contracts: [d204](../docs/d204-firefox-slurp-extension-requirements.md), [d205](../docs/d205-hister-shaped-backend-requirements.md), [d181](../docs/d181-session-ingest-route.md), [d184](../docs/d184-postmortem-session-sweep.md)
-- The daemons: `datalakehouse/browse-daemon.py`, `datalakehouse/agent-warehouse-daemon.mjs`, `datalakehouse/cannon.py`, `datalakehouse/tests/`
+- The daemons: `datalakehouse/browse-daemon.py`, `datalakehouse/managed-ingest-daemon.mjs`, `datalakehouse/cannon.py`, `datalakehouse/tests/`
 - The port: `sbex/sbex-lakehouse/src/main/java/com/example/sbex/lakehouse/` (`SurfaceFilter`, `SlurpIngest`, `PromnesiaService`, `HisterService`, `SearchIndex`, `CanonicalUrl`, `SessionSpool`) and its `LakehouseApiTest`
 - Sibling notes: [sbex-persistence-engines](persistence-engines.md), [sbex-optimisation-findings](optimisation-findings.md), [sbex-sqlite-replication](sqlite-replication.md), [sbex-servlet-vs-reactive](servlet-vs-reactive.md)

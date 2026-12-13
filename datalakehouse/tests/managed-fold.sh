@@ -4,7 +4,7 @@
 # this needs no duckdb, token or network.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -e
-SCRIPT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/agent-warehouse-spool-send.sh"
+SCRIPT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/managed-warehouse-fold.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 repo="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)"
@@ -79,7 +79,7 @@ else
 fi
 
 if [ "$fails" -gt 0 ]; then
-	printf '%s managed-send test(s) FAILED\n' "$fails" >&2
+	printf '%s managed-fold test(s) FAILED\n' "$fails" >&2
 	exit 1
 fi
-printf 'all managed-send tests passed\n'
+printf 'all managed-fold tests passed\n'

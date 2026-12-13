@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @fileoverview agent-warehouse-daemon — the write-only managed ingest route
+ * @fileoverview managed-ingest-daemon — the write-only managed ingest route
  * (docs/d181, docs/d291).
  *
  * WHY write-only: a sandboxed harness, or its extension, must be able to hand
@@ -10,7 +10,7 @@
  * which is the diode property.
  *
  * WHY the process is host-side: the managed log below is the archive's
- * append-only tail, and agent-warehouse-spool-send.sh --managed folds it into
+ * append-only tail, and managed-warehouse-fold.sh --managed folds it into
  * MotherDuck. If this ran inside the sandbox it would be under the adversary's
  * control, which is worse than no route because it looks like one.
  *
@@ -29,13 +29,13 @@
  * threshold. Rotation stays safe because the sender freezes the tail by
  * renaming it and this process appends by path, never a held fd.
  *
- * Env: AGENT_INGEST_ADDR (default 127.0.0.1:8787), AGENT_INGEST_TOKEN,
- *      AGENT_INGEST_MAX_BODY (default 8 MiB), AGENT_INGEST_MAX_ROWS (default
- *      10000), AGENT_WAREHOUSE_MANAGED_SPOOL,
+ * Env: MANAGED_INGEST_ADDR (default 127.0.0.1:8787), MANAGED_INGEST_TOKEN,
+ *      MANAGED_INGEST_MAX_BODY (default 8 MiB), MANAGED_INGEST_MAX_ROWS (default
+ *      10000), MANAGED_INGEST_SPOOL,
  *      motherduck_token / MOTHERDUCK_TOKEN (enables the self-send),
- *      AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default 32 MiB; 0 disables the
- *      self-send), AGENT_WAREHOUSE_SPOOL_SEND_RETRY (default 60000 ms),
- *      AGENT_WAREHOUSE_SENDER (default the sender script beside this file).
+ *      MANAGED_INGEST_MAX_BYTES (default 32 MiB; 0 disables the
+ *      self-send), MANAGED_INGEST_RETRY_MS (default 60000 ms),
+ *      MANAGED_INGEST_SENDER (default the sender script beside this file).
  *      A non-numeric value for any of the numeric variables is reported and
  *      replaced by its default: NaN defeats every guard built on the number.
  */
@@ -54,27 +54,27 @@ process.umask(0o077);
 const args = process.argv.slice(2);
 if (args.includes("-h") || args.includes("--help")) {
   process.stdout.write(
-    "usage: agent-warehouse-daemon.sh\n" +
+    "usage: managed-ingest-daemon.sh\n" +
       "  POST /ingest/v1   append {records:[...]}; every record is appended\n" +
-      "env: AGENT_INGEST_ADDR (default 127.0.0.1:8787), AGENT_INGEST_TOKEN,\n" +
-      "     AGENT_WAREHOUSE_MANAGED_SPOOL, motherduck_token/MOTHERDUCK_TOKEN\n" +
-      "     (enables the self-send), AGENT_WAREHOUSE_SPOOL_MAX_BYTES (default\n" +
-      "     32 MiB; 0 off), AGENT_WAREHOUSE_SPOOL_SEND_RETRY (ms),\n" +
-      "     AGENT_WAREHOUSE_SENDER, AGENT_INGEST_MAX_BODY (default 8 MiB),\n" +
-      "     AGENT_INGEST_MAX_ROWS (default 10000)\n",
+      "env: MANAGED_INGEST_ADDR (default 127.0.0.1:8787), MANAGED_INGEST_TOKEN,\n" +
+      "     MANAGED_INGEST_SPOOL, motherduck_token/MOTHERDUCK_TOKEN\n" +
+      "     (enables the self-send), MANAGED_INGEST_MAX_BYTES (default\n" +
+      "     32 MiB; 0 off), MANAGED_INGEST_RETRY_MS (ms),\n" +
+      "     MANAGED_INGEST_SENDER, MANAGED_INGEST_MAX_BODY (default 8 MiB),\n" +
+      "     MANAGED_INGEST_MAX_ROWS (default 10000)\n",
   );
   process.exit(0);
 }
 
-const addr = process.env.AGENT_INGEST_ADDR || "127.0.0.1:8787";
+const addr = process.env.MANAGED_INGEST_ADDR || "127.0.0.1:8787";
 const sep = addr.lastIndexOf(":");
 const host = sep > 0 ? addr.slice(0, sep) : "127.0.0.1";
 const port = Number(sep > 0 ? addr.slice(sep + 1) : addr);
-const token = process.env.AGENT_INGEST_TOKEN || "";
+const token = process.env.MANAGED_INGEST_TOKEN || "";
 const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
 const managedSpool =
-  process.env.AGENT_WAREHOUSE_MANAGED_SPOOL ||
-  path.join(dataHome, "agent-warehouse", "managed.ndjson");
+  process.env.MANAGED_INGEST_SPOOL ||
+  path.join(dataHome, "managed-warehouse", "managed.ndjson");
 
 /**
  * An env number, or the default when the variable is absent or not a number.
@@ -88,24 +88,24 @@ function envNumber(name, fallback) {
   const value = Number(raw);
   if (Number.isFinite(value)) { return value; }
   process.stderr.write(
-    "agent-warehouse-daemon: " + name + "=" + JSON.stringify(raw) +
+    "managed-ingest-daemon: " + name + "=" + JSON.stringify(raw) +
       " is not a number; using " + fallback + "\n",
   );
   return fallback;
 }
 
-const maxBodyEnv = envNumber("AGENT_INGEST_MAX_BODY", 8 * 1024 * 1024);
+const maxBodyEnv = envNumber("MANAGED_INGEST_MAX_BODY", 8 * 1024 * 1024);
 const MAX_BODY = maxBodyEnv > 0 ? maxBodyEnv : 8 * 1024 * 1024;
-const maxRowsEnv = envNumber("AGENT_INGEST_MAX_ROWS", 10_000);
+const maxRowsEnv = envNumber("MANAGED_INGEST_MAX_ROWS", 10_000);
 const MAX_ROWS = maxRowsEnv > 0 ? maxRowsEnv : 10_000;
 
 const warehouseToken =
   process.env.motherduck_token || process.env.MOTHERDUCK_TOKEN || "";
-const spoolMaxBytes = envNumber("AGENT_WAREHOUSE_SPOOL_MAX_BYTES", 32 * 1024 * 1024);
-const sendRetryMs = envNumber("AGENT_WAREHOUSE_SPOOL_SEND_RETRY", 60_000);
+const spoolMaxBytes = envNumber("MANAGED_INGEST_MAX_BYTES", 32 * 1024 * 1024);
+const sendRetryMs = envNumber("MANAGED_INGEST_RETRY_MS", 60_000);
 const senderScript =
-  process.env.AGENT_WAREHOUSE_SENDER ||
-  fileURLToPath(new URL("./agent-warehouse-spool-send.sh", import.meta.url));
+  process.env.MANAGED_INGEST_SENDER ||
+  fileURLToPath(new URL("./managed-warehouse-fold.sh", import.meta.url));
 
 /**
  * A caught value's message, for the stderr lines below.
@@ -135,7 +135,7 @@ function repairPartialTail(file) {
   if (last[0] !== 0x0a) {
     fs.appendFileSync(file, "\n", { mode: 0o600 });
     process.stderr.write(
-      "agent-warehouse-daemon: " + file + " ended mid-line; appended a newline so" +
+      "managed-ingest-daemon: " + file + " ended mid-line; appended a newline so" +
         " the partial row is reported rather than merged\n",
     );
   }
@@ -202,7 +202,7 @@ function sendManagedSpool(foldAnyTail = false) {
   sending = true;
   const bytesAtStart = pendingBytes;
   process.stdout.write(
-    "agent-warehouse-daemon: managed spool is " + pendingBytes +
+    "managed-ingest-daemon: managed spool is " + pendingBytes +
       " bytes, folding it into the warehouse\n",
   );
   const child = spawn("bash", [senderScript, "--managed", "--spool", managedSpool], {
@@ -219,12 +219,12 @@ function sendManagedSpool(foldAnyTail = false) {
     pendingBytes = tailBytes(managedSpool);
     if (code === 0) {
       retryPending = false;
-      process.stdout.write("agent-warehouse-daemon: managed spool folded\n");
+      process.stdout.write("managed-ingest-daemon: managed spool folded\n");
       if (pendingBytes < bytesAtStart) {
         sendManagedSpool();
       } else if (pendingBytes > 0) {
         process.stderr.write(
-          "agent-warehouse-daemon: managed spool folded but " + pendingBytes +
+          "managed-ingest-daemon: managed spool folded but " + pendingBytes +
             " bytes remain; not folding again until the next append\n",
         );
       }
@@ -232,7 +232,7 @@ function sendManagedSpool(foldAnyTail = false) {
       retryPending = true;
       retryAt = Date.now() + sendRetryMs;
       process.stderr.write(
-        "agent-warehouse-daemon: another sender holds " + managedSpool +
+        "managed-ingest-daemon: another sender holds " + managedSpool +
           ".lock; retry in " + sendRetryMs + " ms\n",
       );
       armRetry();
@@ -240,7 +240,7 @@ function sendManagedSpool(foldAnyTail = false) {
       retryPending = true;
       retryAt = Date.now() + sendRetryMs;
       process.stderr.write(
-        "agent-warehouse-daemon: managed spool send failed (" + code +
+        "managed-ingest-daemon: managed spool send failed (" + code +
           "); spool kept, retry in " + sendRetryMs + " ms\n",
       );
       armRetry();
@@ -248,7 +248,7 @@ function sendManagedSpool(foldAnyTail = false) {
   };
   child.on("error", (error) => {
     process.stderr.write(
-      "agent-warehouse-daemon: cannot run " + senderScript +
+      "managed-ingest-daemon: cannot run " + senderScript +
         " (--managed: " + messageOf(error) + ")\n",
     );
     done(1);
@@ -325,7 +325,7 @@ function tokenMatches(given) {
  */
 function logRequest(req, code, started, detail) {
   process.stdout.write(
-    "agent-warehouse-daemon: " + req.method + " " + (req.url || "") + " " + code +
+    "managed-ingest-daemon: " + req.method + " " + (req.url || "") + " " + code +
       " " + (Date.now() - started) + "ms" + (detail ? ` ${detail}` : "") + "\n",
   );
 }
@@ -438,7 +438,7 @@ const server = http.createServer((req, res) => {
           appendManagedLines(lines);
         } catch (error) {
           process.stderr.write(
-            "agent-warehouse-daemon: cannot append to " + managedSpool + ": " +
+            "managed-ingest-daemon: cannot append to " + managedSpool + ": " +
               messageOf(error) + "\n",
           );
           respondProblem(
@@ -457,7 +457,7 @@ const server = http.createServer((req, res) => {
     });
   } catch (error) {
     process.stderr.write(
-      "agent-warehouse-daemon: handler failed: " +
+      "managed-ingest-daemon: handler failed: " +
         (error instanceof Error ? (error.stack ?? messageOf(error)) : String(error)) +
         "\n",
     );
@@ -468,20 +468,20 @@ const server = http.createServer((req, res) => {
 const loopbackHost = host === "127.0.0.1" || host === "::1" ||
   host === "localhost" || host === "[::1]";
 if (!Number.isInteger(port) || port < 0 || port > 65_535) {
-  process.stderr.write(`agent-warehouse-daemon: bad AGENT_INGEST_ADDR ${JSON.stringify(addr)}\n`);
+  process.stderr.write(`managed-ingest-daemon: bad MANAGED_INGEST_ADDR ${JSON.stringify(addr)}\n`);
   process.exit(64);
 }
 if (!loopbackHost && !token) {
   process.stderr.write(
-    "agent-warehouse-daemon: AGENT_INGEST_ADDR=" + JSON.stringify(addr) +
-      " binds a non-loopback address without AGENT_INGEST_TOKEN; refusing to" +
+    "managed-ingest-daemon: MANAGED_INGEST_ADDR=" + JSON.stringify(addr) +
+      " binds a non-loopback address without MANAGED_INGEST_TOKEN; refusing to" +
       " expose an unauthenticated write route\n",
   );
   process.exit(78);
 }
 if (!token) {
   process.stdout.write(
-    "agent-warehouse-daemon: no AGENT_INGEST_TOKEN - any local process can post" +
+    "managed-ingest-daemon: no MANAGED_INGEST_TOKEN - any local process can post" +
       " to this route; set one whenever the bind is wider than loopback\n",
   );
 }
@@ -491,23 +491,23 @@ server.keepAliveTimeout = 5000;
 server.maxHeadersCount = 100;
 server.maxConnections = 64;
 server.on("error", (error) => {
-  process.stderr.write(`agent-warehouse-daemon: server error: ${messageOf(error)}\n`);
+  process.stderr.write(`managed-ingest-daemon: server error: ${messageOf(error)}\n`);
   process.exit(1);
 });
 server.listen(port, host, () => {
   process.stdout.write(
-    "agent-warehouse-daemon listening on http://" + host + ":" + port +
+    "managed-ingest-daemon listening on http://" + host + ":" + port +
       " managed_spool=" + managedSpool + " max_body=" + MAX_BODY +
       " max_rows=" + MAX_ROWS + "\n",
   );
   if (!warehouseToken) {
     process.stdout.write(
-      "agent-warehouse-daemon: no motherduck_token — managed self-send is off; run" +
-        " agent-warehouse-spool-send.sh --managed\n",
+      "managed-ingest-daemon: no motherduck_token — managed self-send is off; run" +
+        " managed-warehouse-fold.sh --managed\n",
     );
   } else if (spoolMaxBytes <= 0) {
     process.stdout.write(
-      "agent-warehouse-daemon: AGENT_WAREHOUSE_SPOOL_MAX_BYTES=0 — managed self-send is off\n",
+      "managed-ingest-daemon: MANAGED_INGEST_MAX_BYTES=0 — managed self-send is off\n",
     );
   } else {
     sendManagedSpool(pendingBytes > 0);
@@ -521,7 +521,7 @@ server.listen(port, host, () => {
 function shutdown(signal) {
   if (shuttingDown) { return; }
   shuttingDown = true;
-  process.stdout.write(`agent-warehouse-daemon: ${signal} - draining\n`);
+  process.stdout.write(`managed-ingest-daemon: ${signal} - draining\n`);
   const finish = () => process.exit(0);
   server.close(() => {
     if (activeChild && activeChild.exitCode === null && activeChild.signalCode === null) {

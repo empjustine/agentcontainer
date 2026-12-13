@@ -133,7 +133,7 @@ rather than in a second export format.
 - **Retention of the snapshots.** Nothing prunes them; the directory grows by one
   full copy per run, and the rule that removes an old one is the operator's.
 - **Where they live.** The default is
-  `$XDG_DATA_HOME/agent-warehouse/exports`; a second host or an offsite copy is a
+  `$XDG_DATA_HOME/managed-warehouse/exports`; a second host or an offsite copy is a
   transport decision this record leaves open.
 - **The changed queue and the dead letter in the snapshot.** They are beside the
   spool, not in the warehouse, and nothing exports them yet.

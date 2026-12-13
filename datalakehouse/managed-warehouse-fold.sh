@@ -1,5 +1,5 @@
 #!/bin/bash
-# agent-warehouse-spool-send — the spool collector: spool -> MotherDuck, streamed.
+# managed-warehouse-fold — the spool collector: spool -> MotherDuck, streamed.
 #
 # WHY its own tool, not a sync flag (d180/d181): generating spool rows (a session
 # sweep over the filesystem, from the daemon's route or a host walk) and folding the
@@ -23,16 +23,16 @@
 # the mdw.harness envelope with its object verbatim; d167's per-source tables are
 # defined over those rows when the reader lands.
 #
-# Usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
+# Usage: managed-warehouse-fold.sh [--spool FILE] [--db NAME] [--batch-rows N]
 #                                      [--keep] [--dry] [--print-rows] [--managed]
-# Env: motherduck_token · AGENT_WAREHOUSE_DB (default agent)
-#      AGENT_WAREHOUSE_SPOOL (default XDG data dir/agent-warehouse/spool.ndjson)
-#      AGENT_WAREHOUSE_MANAGED_SPOOL (the --managed default, beside it)
-#      AGENT_WAREHOUSE_BATCH_ROWS (default 5000)
-#      AGENT_WAREHOUSE_BATCH_BYTES (default 32 MiB; a row cap alone is no bound
+# Env: motherduck_token · MANAGED_WAREHOUSE_DB (default agent)
+#      MANAGED_FOLD_SPOOL (default XDG data dir/managed-warehouse/spool.ndjson)
+#      MANAGED_INGEST_SPOOL (the --managed default, beside it)
+#      MANAGED_FOLD_BATCH_ROWS (default 5000)
+#      MANAGED_FOLD_BATCH_BYTES (default 32 MiB; a row cap alone is no bound
 #      when one row can carry a whole message content array)
-#      AGENT_WAREHOUSE_DEADLOG (default <spool>.dead.ndjson)
-#      AGENT_WAREHOUSE_DLQ_CONTEXT (default 3 lines before and after a bad line)
+#      MANAGED_FOLD_DEADLOG (default <spool>.dead.ndjson)
+#      MANAGED_FOLD_DLQ_CONTEXT (default 3 lines before and after a bad line)
 # Needs: duckdb (the host's binary, d287), jq.
 set -euo pipefail
 umask 077
@@ -58,7 +58,7 @@ acquire_lock() { # $1 = spool path
 	if command -v flock >/dev/null 2>&1; then
 		exec 9>"$path.lock"
 		if ! flock -n 9; then
-			echo "agent-warehouse-spool-send: another sender holds $path.lock" >&2
+			echo "managed-warehouse-fold: another sender holds $path.lock" >&2
 			exit 75
 		fi
 		return 0
@@ -72,7 +72,7 @@ acquire_lock() { # $1 = spool path
 	# `-f` test in front of it can only add a window (docs/d228).
 	pid=$(cat "$dir/pid" 2>/dev/null || true)
 	if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-		echo "agent-warehouse-spool-send: another sender (pid $pid) holds $dir" >&2
+		echo "managed-warehouse-fold: another sender (pid $pid) holds $dir" >&2
 		exit 75
 	fi
 	# A killed fallback lock has no kernel owner; its pid is gone.
@@ -82,19 +82,19 @@ acquire_lock() { # $1 = spool path
 		lock_dir="$dir"
 		return 0
 	fi
-	echo "agent-warehouse-spool-send: another sender holds $dir" >&2
+	echo "managed-warehouse-fold: another sender holds $dir" >&2
 	exit 75
 }
 
 usage() {
 	cat >&2 <<'EOF'
-usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
+usage: managed-warehouse-fold.sh [--spool FILE] [--db NAME] [--batch-rows N]
                                      [--keep] [--dry] [--print-rows] [--managed]
-  --spool FILE       spool to consume (default AGENT_WAREHOUSE_SPOOL)
-  --db NAME          target MotherDuck database (default AGENT_WAREHOUSE_DB, else agent)
+  --spool FILE       spool to consume (default MANAGED_FOLD_SPOOL)
+  --db NAME          target MotherDuck database (default MANAGED_WAREHOUSE_DB, else agent)
   --batch-rows N     rows per apply batch (default 5000)
   --managed          consume managed records (docs/d291): the default spool is
-                     AGENT_WAREHOUSE_MANAGED_SPOOL, and atuin rows land in
+                     MANAGED_INGEST_SPOOL, and atuin rows land in
                      mdw.atuin.history. Without --spool this is the managed log.
   --deadlog FILE     dead-letter queue for an unfixable line (default
                      <spool>.dead.ndjson)
@@ -107,10 +107,10 @@ usage: agent-warehouse-spool-send.sh [--spool FILE] [--db NAME] [--batch-rows N]
                      narrow upsert on NULL rows, once; use --dry to see the count)
   a row's source decides its target: absent or "pi" -> mdw.pi, atuin ->
   mdw.atuin, anything else -> mdw.harness (docs/d221/d291)
-env: motherduck_token · AGENT_WAREHOUSE_DB · AGENT_WAREHOUSE_SPOOL
-     AGENT_WAREHOUSE_MANAGED_SPOOL · AGENT_WAREHOUSE_BATCH_ROWS
-     AGENT_WAREHOUSE_BATCH_BYTES · AGENT_WAREHOUSE_DEADLOG
-     AGENT_WAREHOUSE_DLQ_CONTEXT · AGENT_WAREHOUSE_CHANGEDLOG
+env: motherduck_token · MANAGED_WAREHOUSE_DB · MANAGED_FOLD_SPOOL
+     MANAGED_INGEST_SPOOL · MANAGED_FOLD_BATCH_ROWS
+     MANAGED_FOLD_BATCH_BYTES · MANAGED_FOLD_DEADLOG
+     MANAGED_FOLD_DLQ_CONTEXT · MANAGED_FOLD_CHANGEDLOG
 notes: --backfill-hash takes the shared <spool>.lock and never rotates a spool;
        run it with the daemon's self-fold off, then check `remaining=0`
 EOF
@@ -131,7 +131,7 @@ env_int() { # $1 = var name, $2 = default
 	fi
 	case "$v" in
 	*[!0-9]*)
-		echo "agent-warehouse-spool-send: $1=$v is not an integer; using $2" >&2
+		echo "managed-warehouse-fold: $1=$v is not an integer; using $2" >&2
 		printf '%s' "$2"
 		;;
 	*) printf '%s' "$v" ;;
@@ -171,32 +171,32 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-default_spool=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/spool.ndjson
-spool=$(env_or AGENT_WAREHOUSE_SPOOL "")
+default_spool=$(env_or XDG_DATA_HOME "$HOME/.local/share")/managed-warehouse/spool.ndjson
+spool=$(env_or MANAGED_FOLD_SPOOL "")
 [ -n "$SPOOL" ] && spool="$SPOOL"
 [ -n "$spool" ] || spool="$default_spool"
 if [ "$MANAGED" = 1 ] && [ -z "$SPOOL" ]; then
-	spool=$(env_or AGENT_WAREHOUSE_MANAGED_SPOOL "")
+	spool=$(env_or MANAGED_INGEST_SPOOL "")
 	[ -n "$spool" ] || spool="$(dirname "$default_spool")/managed.ndjson"
 fi
-warehouse=$(env_or AGENT_WAREHOUSE_DB agent)
+warehouse=$(env_or MANAGED_WAREHOUSE_DB agent)
 [ -n "$DB" ] && warehouse="$DB"
-batch_rows=$(env_int AGENT_WAREHOUSE_BATCH_ROWS 5000)
+batch_rows=$(env_int MANAGED_FOLD_BATCH_ROWS 5000)
 [ -n "$BATCH_ROWS" ] && batch_rows="$BATCH_ROWS"
-batch_bytes_max=$(env_int AGENT_WAREHOUSE_BATCH_BYTES 33554432)
-dlq_context=$(env_int AGENT_WAREHOUSE_DLQ_CONTEXT 3)
+batch_bytes_max=$(env_int MANAGED_FOLD_BATCH_BYTES 33554432)
+dlq_context=$(env_int MANAGED_FOLD_DLQ_CONTEXT 3)
 deadlog="$DEADLOG"
-[ -n "$deadlog" ] || deadlog=$(env_or AGENT_WAREHOUSE_DEADLOG "")
+[ -n "$deadlog" ] || deadlog=$(env_or MANAGED_FOLD_DEADLOG "")
 [ -n "$deadlog" ] || deadlog="$spool.dead.ndjson"
 # A row the archive declined for a reason worth keeping keeps it here. The same
 # rule as the dead-letter queue: beside the spool, never consumed automatically.
 changedlog="$CHANGEDLOG"
-[ -n "$changedlog" ] || changedlog=$(env_or AGENT_WAREHOUSE_CHANGEDLOG "")
+[ -n "$changedlog" ] || changedlog=$(env_or MANAGED_FOLD_CHANGEDLOG "")
 [ -n "$changedlog" ] || changedlog="$spool.changed.ndjson"
 
 case "$warehouse" in
 "" | *[!A-Za-z0-9_]*)
-	echo "agent-warehouse-spool-send: --db/AGENT_WAREHOUSE_DB must be a simple database name" >&2
+	echo "managed-warehouse-fold: --db/MANAGED_WAREHOUSE_DB must be a simple database name" >&2
 	exit 64
 	;;
 esac
@@ -322,10 +322,10 @@ ensure_db() { # DuckDB has no CREATE DATABASE; connecting is the create route.
 ensure_done=0
 prepare_warehouse() {
 	if [ -z "$token" ]; then
-		echo 'agent-warehouse-spool-send: set motherduck_token (MotherDuck access token; see README)' >&2
+		echo 'managed-warehouse-fold: set motherduck_token (MotherDuck access token; see README)' >&2
 		exit 1
 	fi
-	ensure_db || { echo 'agent-warehouse-spool-send: cannot reach the warehouse' >&2; exit 1; }
+	ensure_db || { echo 'managed-warehouse-fold: cannot reach the warehouse' >&2; exit 1; }
 	ensure_done=1
 }
 
@@ -409,9 +409,9 @@ SELECT
 	result=$(duckdb -json -c "$sql") || exit 1
 	printf '%s' "$result" | jq -r '.[0] as $r
 		| "pi_session","pi_entry","harness_session","harness_entry"
-		| "agent-warehouse-spool-send: backfill \(.) null=\($r[. + "_before"]) remaining=\($r[. + "_left"])"' >&2
+		| "managed-warehouse-fold: backfill \(.) null=\($r[. + "_before"]) remaining=\($r[. + "_left"])"' >&2
 	if [ "$DRY" = 1 ]; then
-		printf 'agent-warehouse-spool-send: dry run, nothing written\n' >&2
+		printf 'managed-warehouse-fold: dry run, nothing written\n' >&2
 	fi
 	exit 0
 fi
@@ -595,7 +595,7 @@ $summary;"
 	# a batch of rewritten entries would paste multi-mebibytes into the log the
 	# operator reads. Those rows are written to the changed log, which is their
 	# home (quarantine_changed).
-	printf 'agent-warehouse-spool-send: batch ok %s\n' \
+	printf 'managed-warehouse-fold: batch ok %s\n' \
 		"$(printf '%s' "$result" | jq -c 'if type == "array" then map(del(.changed_rows)) else . end' 2>/dev/null ||
 			printf '%s' "$result")" >&2
 	account_gain "$result" || return 1
@@ -624,7 +624,7 @@ account_gain() { # $1 = the -json result of the batch
 		# the key (`staged - keys`, identical content by construction).
 		intra=$((staged - keys))
 		accounted=$((same + intra))
-		printf 'agent-warehouse-spool-send: %s staged=%s added=%s same=%s changed=%s dropped=%s\n' \
+		printf 'managed-warehouse-fold: %s staged=%s added=%s same=%s changed=%s dropped=%s\n' \
 			"$target" "$staged" "$added" "$same" "$changed" "$dropped" >&2
 		# Anything beyond those two was declined for a reason this batch
 		# cannot name, which is the one outcome the archive must never
@@ -638,7 +638,7 @@ account_gain() { # $1 = the -json result of the batch
 		# the tails is the only way not to delete what the warehouse did not
 		# take. This should never fire — the duplicate cases above are
 		# accounted — so it is reported as the anomaly it is.
-		printf 'agent-warehouse-spool-send: %s row(s) were declined with no key to explain it; keeping the tails\n' "$unexplained" >&2
+		printf 'managed-warehouse-fold: %s row(s) were declined with no key to explain it; keeping the tails\n' "$unexplained" >&2
 		return 1
 	fi
 	if [ "$side_effects" = 1 ] && printf '%s' "$1" | jq -e 'any(.[]; ((.changed_rows // []) | length) > 0)' >/dev/null 2>&1; then
@@ -685,7 +685,7 @@ quarantine_changed() { # $1 = the batch summary
 		return 1
 	fi
 	chmod 600 "$changedlog" 2>/dev/null || true
-	printf 'agent-warehouse-spool-send: a declined-but-changed row is kept in %s\n' "$changedlog" >&2
+	printf 'managed-warehouse-fold: a declined-but-changed row is kept in %s\n' "$changedlog" >&2
 	return 0
 }
 
@@ -693,7 +693,7 @@ flush_batch() {
 	[ "$batched" -gt 0 ] || return 0
 	[ "$ensure_done" = 1 ] || prepare_warehouse
 	if ! send_batch; then
-		echo 'agent-warehouse-spool-send: batch failed; spool kept' >&2
+		echo 'managed-warehouse-fold: batch failed; spool kept' >&2
 		exit 1
 	fi
 	batched=0
@@ -719,7 +719,7 @@ quarantine() { # $1 line, $2 line number, $3 reason
 	# grep on an absent file already answers "not there" (exit 2), and it is the
 	# one read that has to happen anyway (docs/d228).
 	if grep -qF "\"id\":\"$qid\"" "$deadlog" 2>/dev/null; then
-		printf 'agent-warehouse-spool-send: %s:%s already quarantined\n' "$f" "$n" >&2
+		printf 'managed-warehouse-fold: %s:%s already quarantined\n' "$f" "$n" >&2
 		return 0
 	fi
 	mkdir -p "$(dirname -- "$deadlog")" || return 1
@@ -739,7 +739,7 @@ quarantine() { # $1 line, $2 line number, $3 reason
 		return 1
 	fi
 	chmod 600 "$deadlog" 2>/dev/null || true
-	printf 'agent-warehouse-spool-send: quarantined %s:%s -> %s (%s)\n' \
+	printf 'managed-warehouse-fold: quarantined %s:%s -> %s (%s)\n' \
 		"$f" "$n" "$deadlog" "$reason" >&2
 	return 0
 }
@@ -750,13 +750,13 @@ dead_letter() { # $1 line, $2 n, $3 reason
 			file_quarantined=$((file_quarantined + 1))
 			quarantined=$((quarantined + 1))
 		else
-			printf 'agent-warehouse-spool-send: cannot quarantine %s:%s; keeping the tail\n' \
+			printf 'managed-warehouse-fold: cannot quarantine %s:%s; keeping the tail\n' \
 				"$f" "$2" >&2
 			quarantine_failed=1
 			failed=1
 		fi
 	else
-		printf 'agent-warehouse-spool-send: %s:%s %s\n' "$f" "$2" "$3" >&2
+		printf 'managed-warehouse-fold: %s:%s %s\n' "$f" "$2" "$3" >&2
 		file_skipped=$((file_skipped + 1))
 		skipped=$((skipped + 1))
 		failed=1
@@ -876,28 +876,28 @@ while IFS= read -r f; do
 	if [ "$DRY" = 0 ] && [ "$PRINT_ROWS" = 0 ] && [ "$side_effects" = 1 ]; then
 		flush_batch
 		if [ "$quarantine_failed" = 1 ]; then
-			printf 'agent-warehouse-spool-send: kept %s (quarantine failed)\n' "$f" >&2
+			printf 'managed-warehouse-fold: kept %s (quarantine failed)\n' "$f" >&2
 			continue
 		fi
 		if [ "$file_quarantined" -gt 0 ]; then
-			printf 'agent-warehouse-spool-send: %s quarantined line(s) from %s\n' \
+			printf 'managed-warehouse-fold: %s quarantined line(s) from %s\n' \
 				"$file_quarantined" "$f" >&2
 		fi
 		if [ "$KEEP" = 0 ]; then
 			rm -f "$f"
 		fi
 	elif [ "$file_skipped" -gt 0 ]; then
-		printf 'agent-warehouse-spool-send: %s:%s malformed line(s) in report mode\n' \
+		printf 'managed-warehouse-fold: %s:%s malformed line(s) in report mode\n' \
 			"$f" "$file_skipped" >&2
 		failed=1
 	fi
 done < <(printf '%s\n' "$candidates" | sort -u)
 
 if [ "$failed" -ne 0 ]; then
-	printf 'agent-warehouse-spool-send: %s malformed line(s) left unread\n' "$skipped" >&2
+	printf 'managed-warehouse-fold: %s malformed line(s) left unread\n' "$skipped" >&2
 	exit 1
 fi
 if [ "$quarantined" -gt 0 ]; then
-	printf 'agent-warehouse-spool-send: %s line(s) quarantined to %s\n' "$quarantined" "$deadlog" >&2
+	printf 'managed-warehouse-fold: %s line(s) quarantined to %s\n' "$quarantined" "$deadlog" >&2
 fi
-printf 'agent-warehouse-spool-send: %s file(s), %s line(s)\n' "$files" "$lines" >&2
+printf 'managed-warehouse-fold: %s file(s), %s line(s)\n' "$files" "$lines" >&2

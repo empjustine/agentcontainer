@@ -34,9 +34,9 @@
 # Usage: cold-export.sh [--out DIR] [--dataset NAME]... [--dry]
 #        cold-export.sh [--out DIR] [--db NAME] --table SCHEMA.TABLE... [--dry]
 # Env:   motherduck_token (MOTHERDUCK_TOKEN accepted)
-#        AGENT_WAREHOUSE_DB (default agent)
+#        MANAGED_WAREHOUSE_DB (default agent)
 #        ATUIN_WAREHOUSE_DB (default atuin)
-#        AGENT_WAREHOUSE_EXPORT_DIR (default $XDG_DATA_HOME/agent-warehouse/exports)
+#        MANAGED_EXPORT_DIR (default $XDG_DATA_HOME/managed-warehouse/exports)
 # Needs: duckdb (the host's binary, d287), jq, sha256sum.
 set -euo pipefail
 umask 077
@@ -45,17 +45,17 @@ usage() {
 	cat >&2 <<'EOF'
 usage: cold-export.sh [--out DIR] [--dataset NAME]... [--dry]
        cold-export.sh [--out DIR] [--db NAME] --table SCHEMA.TABLE... [--dry]
-  --out DIR        where the snapshots land (default AGENT_WAREHOUSE_EXPORT_DIR)
+  --out DIR        where the snapshots land (default MANAGED_EXPORT_DIR)
   --dataset NAME   export a built-in dataset: agent or atuin (repeatable;
                    default: both)
-  --db NAME        database for explicit --table names (default AGENT_WAREHOUSE_DB)
+  --db NAME        database for explicit --table names (default MANAGED_WAREHOUSE_DB)
   --table T        export only this SCHEMA.TABLE from --db (repeatable)
   --dry            print what would be exported, per table, and write nothing
   writes <out>/snapshot-<UTC stamp>-<pid>/{<db>/<schema>.<table>.parquet,manifest.json}
   and replaces <out>/current with a symlink to the new snapshot only after every
   table exported and verified.
-env: motherduck_token · AGENT_WAREHOUSE_DB · ATUIN_WAREHOUSE_DB ·
-     AGENT_WAREHOUSE_EXPORT_DIR
+env: motherduck_token · MANAGED_WAREHOUSE_DB · ATUIN_WAREHOUSE_DB ·
+     MANAGED_EXPORT_DIR
 EOF
 }
 
@@ -97,11 +97,11 @@ if [ -n "$DB" ] && [ "${#TABLES[@]}" -eq 0 ]; then
 	exit 64
 fi
 
-agent_db=$(env_or AGENT_WAREHOUSE_DB agent)
+agent_db=$(env_or MANAGED_WAREHOUSE_DB agent)
 atuin_db=$(env_or ATUIN_WAREHOUSE_DB atuin)
-out=$(env_or AGENT_WAREHOUSE_EXPORT_DIR "")
+out=$(env_or MANAGED_EXPORT_DIR "")
 [ -n "$OUT" ] && out="$OUT"
-[ -n "$out" ] || out=$(env_or XDG_DATA_HOME "$HOME/.local/share")/agent-warehouse/exports
+[ -n "$out" ] || out=$(env_or XDG_DATA_HOME "$HOME/.local/share")/managed-warehouse/exports
 
 TARGETS=()
 add_target() { # $1 = database, $2 = schema.table

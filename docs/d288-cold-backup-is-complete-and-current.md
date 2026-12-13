@@ -38,7 +38,7 @@ parquet is a complete export of an empty table.
 `cold-export.sh` exports two built-in datasets by default:
 
 - `agent` — `pi.session`, `pi.entry`, `harness.session`, `harness.entry` in
-  `AGENT_WAREHOUSE_DB` (default `agent`).
+  `MANAGED_WAREHOUSE_DB` (default `agent`).
 - `atuin` — `main.history` in `ATUIN_WAREHOUSE_DB` (default `atuin`).
 
 `--dataset agent` or `--dataset atuin` narrows the run. `--db NAME --table

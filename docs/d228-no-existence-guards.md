@@ -162,10 +162,10 @@ farm walk is named with a leading dot, so the walk cannot count it as a mirror.
 - **`llm-local-bench/bench.mjs`** — `maybeRead` classifies ENOENT instead of
   testing first, so an unreadable step artifact is no longer reported as one the
   step never wrote.
-- **`datalakehouse/agent-warehouse-daemon.mjs`** — `seedSeen` takes the
+- **`datalakehouse/managed-ingest-daemon.mjs`** — `seedSeen` takes the
   stream's own ENOENT for a frozen tail rotation already removed.
-- **`datalakehouse/agent-warehouse-spool-send.sh`,
-  `agent-warehouse-sync.sh`** — the pid read, the tail-freeze `mv` in both
+- **`datalakehouse/managed-warehouse-fold.sh`,
+  `harness-warehouse-sync.sh`** — the pid read, the tail-freeze `mv` in both
   senders and the dead-letter `grep` ask the act instead of a test in front of
   it: `cat … || true`, `mv … || :`, `grep … 2>/dev/null`.
 - **`sbex/.../SessionSpool.java`** — `Append` sized the spool by path and
@@ -222,7 +222,7 @@ is the path to hand back;
 `coding-agent/run.mjs`'s credential-warning filter;
 `datalakehouse/atuin-warehouse-sync.sh`'s `atuin_config_file`,
 `atuin_history_files` and `resolve_sources`, which compute the dbs atuin itself
-could be using; `agent-warehouse-sync.sh`'s worktree-versus-session classifier;
+could be using; `harness-warehouse-sync.sh`'s worktree-versus-session classifier;
 `vault/environment.sh`'s file-or-PATH target resolution and its `-x` binary search;
 the `[ -f x ] || continue` loops over a discovered list in `test.sh`,
 `lint.sh`, `freshness.sh` and the datalakehouse senders.
@@ -268,8 +268,8 @@ spawn can be classified without reading the child's message.
   free after a `SIGTERM` this Android kernel delivers differently). Both fail
   identically with these changes stashed.
 - `llm-local-inference`: 31 tests pass, `serving-set.test.sh` passes.
-- `datalakehouse`: `spool-send.sh` (36 assertions), `spool-self-send.sh`,
-  `sync-roots.sh` and `resolve-source.sh` pass; `browse-daemon.sh` fails
+- `datalakehouse`: `fold-send.sh` (36 assertions), `managed-self-send.sh`,
+  `harness-sync-roots.sh` and `atuin-resolve-source.sh` pass; `browse-daemon.sh` fails
   identically with these changes stashed (it needs a browser daemon this host
   does not run).
 - `sbex` was **not compiled**: this host has no JDK. The `SessionSpool` change
@@ -293,7 +293,7 @@ spawn can be classified without reading the child's message.
   - tsc `-p tsconfig.json`: 27 diagnostics, all `TS2307` in the `pi-*` entries —
     `pnpm` is not installed here, so the extensions' host types cannot resolve.
     One real diagnostic in the changed code was found and fixed:
-    `agent-warehouse-daemon.mjs` read `error?.code` off `unknown`, now a typed
+    `managed-ingest-daemon.mjs` read `error?.code` off `unknown`, now a typed
     cast on the caught value.
   - oxlint: the pinned pair cannot load on an Android host at all — the
     npm binding `@oxlint/binding-android-arm64` dies with SIGILL (132) inside

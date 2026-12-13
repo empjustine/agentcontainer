@@ -115,16 +115,16 @@ finished rows would cross the wire (a pending seam, not a shipped path).
 ### Managed ingress
 
 The managed plane is one append-only ingress for the coding-agent and atuin
-flows (d291). `agent-warehouse-daemon.mjs` answers `POST /ingest/v1` with
+flows (d291). `managed-ingest-daemon.mjs` answers `POST /ingest/v1` with
 `{records:[...]}`; `ingest-client.mjs` is the shared producer client, and the
-server appends every record to `AGENT_WAREHOUSE_MANAGED_SPOOL` with a
+server appends every record to `MANAGED_INGEST_SPOOL` with a
 server-assigned `append.id`. The route does not dedupe: a repeated record is
 appended again, and the trusted fold owns collision handling.
 
 Atuin is a producer in that target,
 not a direct MotherDuck uploader: `atuin-read.mjs` reads `history.db` with
 node:sqlite and posts through `ingest-client.mjs`, reachable as
-`atuin-warehouse-sync.sh --managed`. `agent-warehouse-spool-send.sh --managed`
+`atuin-warehouse-sync.sh`. `managed-warehouse-fold.sh --managed`
 folds those records into `mdw.atuin.history`, and the daemon self-sends the
 managed log when it holds the token; `--pg` remains the explicit admin fallback.
 The browser plane stays on nogon/hister for now and is
@@ -164,13 +164,13 @@ relies on those must pass the path explicitly.
 ### Coding-harness sessions
 
 ```sh
-./vault/environment.sh ./datalakehouse/agent-warehouse-sync.sh \
+./vault/environment.sh ./datalakehouse/harness-warehouse-sync.sh \
   [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--spool FILE] [--dry] \
   [--print-rows] [--report-orphans]
-./vault/environment.sh ./datalakehouse/agent-warehouse-daemon.sh   # the write-only ingest route; folds both logs when it holds the token
-./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh   # fold the spool into the warehouse, streamed
-./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --managed   # fold the managed log, atuin history
-./vault/environment.sh ./datalakehouse/agent-warehouse-spool-send.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
+./vault/environment.sh ./datalakehouse/managed-ingest-daemon.sh   # the write-only ingest route; folds the managed log when it holds the token
+./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh   # fold the spool into the warehouse, streamed
+./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --managed   # fold the managed log, atuin history
+./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
 ./vault/environment.sh ./datalakehouse/cold-export.sh [--dry] [--out DIR] [--dataset NAME]...   # agent + atuin snapshot; <out>/current moves only on success
 ```
 
@@ -216,7 +216,7 @@ the path resolved — reports counts per source on `--dry`, and writes rows the
 sender lands in `mdw.harness`. `--rm` removes a legacy `session_*/` folder as one
 unit past the grace window, and never touches a unified store: that store is the
 harness's authoritative private state, and the sweep exists to preserve what it
-could lose. `AGENT_WAREHOUSE_NODE` names the reader's interpreter when
+could lose. `HARNESS_READ_NODE` names the reader's interpreter when
 `./node-run.sh` is not the one to use (a test under `env -i`, or a host without
 mise).
 The local cold tier is a pending task of this unit (d203): the spool is the hot
@@ -230,7 +230,7 @@ takes managed records and has no read-back or delete, so a sandbox hands over
 events without holding write access to the archive.
 
 The daemon runs in the foreground and does not fork itself; backgrounding is the
-orchestration layer's job. `AGENT_INGEST_TOKEN` is optional on loopback, where
+orchestration layer's job. `MANAGED_INGEST_TOKEN` is optional on loopback, where
 any local process can already reach the route; a non-loopback bind without it
 refuses to start, because the write gate is the whole boundary there. Invalid
 input answers an RFC 9457 `application/problem+json` document (a `400` names
@@ -252,15 +252,15 @@ sender keys a foreign row by source and accepts `message_id` as an entry id,
 because two harnesses mint ids independently.
 
 When the process holds `motherduck_token` (the usual `./vault/environment.sh` start),
-the daemon also folds its managed log: it runs `agent-warehouse-spool-send.sh
---managed` at `AGENT_WAREHOUSE_SPOOL_MAX_BYTES` (default 32 MiB; `0` disables
+the daemon also folds its managed log: it runs `managed-warehouse-fold.sh
+--managed` at `MANAGED_INGEST_MAX_BYTES` (default 32 MiB; `0` disables
 it), at startup for whatever tail an earlier run left (a frozen
 `managed.ndjson.rm.*` included) and after an append that crosses the threshold.
 The sender owns one shared `<managed>.lock`: the daemon and an operator run all
 take it, so a second sender exits `75` (temporary failure) and the daemon treats
 that as busy, not as a failed fold. With `flock` the kernel releases the lock when
 the process dies; the POSIX `mkdir` fallback checks the recorded pid and reclaims
-a dead owner. A failed fold backs off `AGENT_WAREHOUSE_SPOOL_SEND_RETRY` ms
+a dead owner. A failed fold backs off `MANAGED_INGEST_RETRY_MS` ms
 (default 60000) and retries from a timer, so an idle daemon does not wait for the
 next POST. The pending count is measured from the files at startup and around
 every fold, and a non-numeric numeric variable warns and falls back to its
@@ -268,35 +268,35 @@ default. Without the token it only appends and says so at startup; the log then
 grows without a ceiling until an operator runs the sender (docs/d217).
 
 **The route is the sync's default transport** — `POST /ingest/v1` at
-`http://127.0.0.1:8787` or `AGENT_WAREHOUSE_ROUTE` — needing no
-MotherDuck token and no duckdb; the route's own `AGENT_INGEST_TOKEN` may still be
+`http://127.0.0.1:8787` or `MANAGED_INGEST_ROUTE` — needing no
+MotherDuck token and no duckdb; the route's own `MANAGED_INGEST_TOKEN` may still be
 required. A plaintext route off loopback is refused because it would carry that
 key in the clear; `--direct` is the alternative that uploads straight to
 MotherDuck.
 `--rm` removes a processed file only after the transport ack, and only when the
-file is older than `AGENT_WAREHOUSE_RM_GRACE` seconds (default 300); it is meant for
+file is older than `HARNESS_RM_GRACE` seconds (default 300); it is meant for
 postmortem runs and the historical pile, never for a live session, and a
 just-modified file is kept and reported as possibly live. A **route** ack only
 proves the row reached the host managed log, not the warehouse: `--rm` in route mode
 warns that the source is then the last copy only until the next fold. Use
 `--direct` when the source must not be the last copy.
-The collector is its own tool: `agent-warehouse-spool-send.sh` folds an existing
-spool into the warehouse by reading batches bounded by both rows (`AGENT_WAREHOUSE_BATCH_ROWS`) and bytes
-(`AGENT_WAREHOUSE_BATCH_BYTES`), so a hundreds-of-MiB pending spool never has to
+The collector is its own tool: `managed-warehouse-fold.sh` folds an existing
+spool into the warehouse by reading batches bounded by both rows (`MANAGED_FOLD_BATCH_ROWS`) and bytes
+(`MANAGED_FOLD_BATCH_BYTES`), so a hundreds-of-MiB pending spool never has to
 fit in the engine at once and one 100-KB row cannot make a 5000-row batch. It
 freezes the live tail first and deletes a frozen file only after it is fully
 consumed and acked; a recreated live tail is never read or deleted in the same
 pass, because rows appended between the last read and the `rm` would be lost. A
 malformed or unidentifiable line is a dead letter: it is appended to
-`<spool>.dead.ndjson` (or `AGENT_WAREHOUSE_DEADLOG`) with its last session
-header, the lines before it and the lines after it (`AGENT_WAREHOUSE_DLQ_CONTEXT`,
+`<spool>.dead.ndjson` (or `MANAGED_FOLD_DEADLOG`) with its last session
+header, the lines before it and the lines after it (`MANAGED_FOLD_DLQ_CONTEXT`,
 default 3), so it can be repaired
 without the live tail blocking forever. The dead-letter queue is append-only and
 never consumed automatically; a record is keyed by the content hash of the bad
 line, so re-reading a rotated tail does not duplicate it. A line that cannot be
 quarantined keeps its tail instead. A row the warehouse **declined** — its key is
 taken by different content — goes to `<spool>.changed.ndjson`
-(`AGENT_WAREHOUSE_CHANGEDLOG`) under the same rules, carrying the row, its target
+(`MANAGED_FOLD_CHANGEDLOG`) under the same rules, carrying the row, its target
 and a content hash, because that copy is then the only one (d274). Each batch
 reports what it staged, added, found already there and declined; the gain is
 measured from the target's own row count, never assumed from what was staged.
@@ -325,9 +325,9 @@ per-line pass, because there the session a line belongs to changes mid-file.
 A vibe session is read by its own path shape instead —
 `session_*/{meta.json,messages.jsonl}` under the save directory — so a
 `messages.jsonl` that merely sits in a pi tree stays skipped.
-The route post is batched under `AGENT_WAREHOUSE_BATCH_BYTES` (default 4 MiB) so a
-row's large content array cannot overflow the daemon's `AGENT_INGEST_MAX_BODY`
-(default 8 MiB) or its `AGENT_INGEST_MAX_ROWS` (default 10000) in a single
+The route post is batched under `HARNESS_BATCH_BYTES` (default 4 MiB) so a
+row's large content array cannot overflow the daemon's `MANAGED_INGEST_MAX_BODY`
+(default 8 MiB) or its `MANAGED_INGEST_MAX_ROWS` (default 10000) in a single
 request.
 
 ### The browsing endpoint (Promnesia and hister)
@@ -351,7 +351,7 @@ canonicaliser is Promnesia's own `cannon.py`, vendored (MIT) because
   listener serves the document query dialect, the Promnesia listener serves the
   visit search, and the Promnesia path also answers a hister-shaped request
   because the two protocols share that path upstream (d205).
-- `BROWSE_DB` (default `$XDG_DATA_HOME/agent-warehouse/browse.sqlite`) and
+- `BROWSE_DB` (default `$XDG_DATA_HOME/managed-warehouse/browse.sqlite`) and
   `BROWSE_TOKEN`.
 - `BROWSE_TOKEN` gates the **write** faces (`/ingest/slurp`, `/api/add`,
   `/api/add_pdf`, `/api/delete`, `/api/label`, `POST /api/rules`,
@@ -641,7 +641,7 @@ somewhere, and `key`/`output-capture` stay out by design.
   session table's `failsafe_bytes` can exceed its live bytes by an order of
   magnitude (d203). The atuin sync and the spool sender use first-write-wins
   (`ON CONFLICT DO NOTHING`), so an unchanged row is not rewritten.
-- `tests/resolve-source.sh` covers the atuin resolution order without a token
+- `tests/atuin-resolve-source.sh` covers the atuin resolution order without a token
   or the network; the managed ingress and atuin reader tests cover the producer
   path.
 

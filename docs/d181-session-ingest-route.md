@@ -21,8 +21,8 @@ property of the route.
 
 ## Status
 
-Active — the route is implemented at `datalakehouse/agent-warehouse-daemon.mjs` and
-its self-fold at `agent-warehouse-spool-send.sh` (d217). It ships independently of
+Active — the route is implemented at `datalakehouse/managed-ingest-daemon.mjs` and
+its self-fold at `managed-warehouse-fold.sh` (d217). It ships independently of
 d026 and composes with it. Two decision details landed with a narrower shape than
 this record first stated: the token is optional, but a non-loopback bind without
 it refuses to start, and the route has no rate limit yet. A row without a

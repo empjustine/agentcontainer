@@ -30,7 +30,7 @@ the warehouse stores no ThinkRail-specific field.
 
 ## Status
 
-Active — the sweep is `datalakehouse/agent-warehouse-sync.sh`, which walks the roots instead of trusting a push.
+Active — the sweep is `datalakehouse/harness-warehouse-sync.sh`, which walks the roots instead of trusting a push.
 
 ## Why a postmortem sweep
 

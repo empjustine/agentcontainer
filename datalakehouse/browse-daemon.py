@@ -37,7 +37,7 @@ client already defaults to:
 
 Env: BROWSE_HISTER_ADDR (default 127.0.0.1:4433) - BROWSE_PROMNESIA_ADDR
      (default 127.0.0.1:13131) - BROWSE_DB (default XDG data
-     dir/agent-warehouse/browse.sqlite) - BROWSE_TOKEN (static key, disabled by
+     dir/managed-warehouse/browse.sqlite) - BROWSE_TOKEN (static key, disabled by
      default; reads are never gated).
 
 Usage: browse-daemon.sh [--print-config]
@@ -85,7 +85,7 @@ PROMNESIA_ADDR = os.environ.get("BROWSE_PROMNESIA_ADDR") or "127.0.0.1:13131"
 _data_home = os.environ.get("XDG_DATA_HOME") or os.path.join(
     os.path.expanduser("~"), ".local", "share"
 )
-DB_PATH = os.environ.get("BROWSE_DB") or os.path.join(_data_home, "agent-warehouse", "browse.sqlite")
+DB_PATH = os.environ.get("BROWSE_DB") or os.path.join(_data_home, "managed-warehouse", "browse.sqlite")
 TOKEN = os.environ.get("BROWSE_TOKEN") or ""
 
 
@@ -250,7 +250,7 @@ def init_store() -> None:
     # The default store directory is this daemon's own; tighten an older 0755
     # one. A caller-chosen directory keeps its mode, because chmod on a shared
     # parent such as /tmp is not this process's decision.
-    if os.path.basename(os.path.abspath(directory)) == "agent-warehouse":
+    if os.path.basename(os.path.abspath(directory)) == "managed-warehouse":
         try:
             os.chmod(directory, 0o700)
         except OSError:

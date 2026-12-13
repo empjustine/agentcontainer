@@ -6,7 +6,7 @@
 [ -n "$BASH_VERSION" ] || exec bash "$0" "$@"
 set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
-SCRIPT="$UNIT/agent-warehouse-sync.sh"
+SCRIPT="$UNIT/harness-warehouse-sync.sh"
 READER="$UNIT/harness-read.mjs"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -169,14 +169,14 @@ JSON
 # 2 - the unified generation.
 build_unified "$save" unified-1 10
 
-out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--vibe-dir "$save" --dry 2>/dev/null)
 has 'the report names both vibe sources' "$out" 'source=vibe_legacy sessions=1 entries=3'
 has 'the unified store reports its own count' "$out" 'source=vibe_unified sessions=1 entries=4'
 has 'the totals include the vibe rows' "$out" 'sessions=2 entries=7'
 
-rows=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+rows=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--vibe-dir "$save" --print-rows 2>/dev/null)
 has 'the legacy session row is source-tagged' "$rows" '"source":"vibe_legacy","kind":"session"'
@@ -203,11 +203,11 @@ printf '%s' '{"session_id":"emptyok","total_messages":0}' >"$save/session_emptyo
 : >"$save/session_emptyok/messages.jsonl"
 printf '%s' '{"session_id":"emptybad","total_messages":3}' >"$save/session_emptybad/meta.json"
 : >"$save/session_emptybad/messages.jsonl"
-out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--vibe-dir "$save" --dry 2>/dev/null)
 has 'an empty log of a recorded empty session is read' "$out" 'source=vibe_legacy sessions=2 entries=3'
-skipped=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+skipped=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 	"$READER" --vibe-dir "$save" --dry 2>/dev/null)
 has 'an unreadable line is reported' "$skipped" 'line 1 is not JSON'
 has 'a folder without metadata is reported' "$skipped" 'meta.json and messages.jsonl are required'
@@ -218,7 +218,7 @@ has 'an empty log of a recorded non-empty session is reported' "$skipped" 'empty
 gated="$tmp/gated"
 mkdir -p "$gated"
 build_unified "$gated" unified-2 12
-out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 	"$READER" --vibe-dir "$gated" --dry 2>/dev/null)
 has 'a newer minor is refused' "$out" 'store minor 12 needs a newer reader'
 has 'a refused store contributes no rows' "$out" '"vibe_unified":{"sessions":0,"entries":0}'
@@ -232,7 +232,7 @@ for chunk in "$corrupt"/unified/unified-3/chunks/*; do
 	printf 'x' >"$chunk"
 	break
 done
-out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 	"$READER" --vibe-dir "$corrupt" --dry 2>/dev/null)
 has 'a corrupt chunk is refused' "$out" 'is corrupt'
 has 'a corrupt store contributes no entries' "$out" '"vibe_unified":{"sessions":0,"entries":0}'
@@ -245,19 +245,19 @@ cat >"$tmp/home/.vibe/config.toml" <<'TOML'
 [session_logging]
 save_dir = "~/.vibe/logs/session/odd-config"
 TOML
-out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/home" \
+out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/home" \
 	"$READER" --print-roots)
 has 'the default is the vibe home' "$out" "vibe_home=$tmp/home/.vibe"
 has 'the config save_dir wins over the default' "$out" "vibe_save_dir=$tmp/home/.vibe/logs/session/odd-config"
-out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/home" \
+out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/home" \
 	VIBE_SESSION_LOGGING__SAVE_DIR="$tmp/env-wins" "$READER" --print-roots)
 has 'the environment layer outranks the TOML' "$out" "vibe_save_dir=$tmp/env-wins"
 
 # 7 - --rm: the legacy folder is the unit and is removed past the grace window;
 # the unified store is never a candidate (docs/d221).
-daemon="$UNIT/agent-warehouse-daemon.sh"
+daemon="$UNIT/managed-ingest-daemon.sh"
 port=$((19000 + ($$ % 500)))
-AGENT_INGEST_ADDR="127.0.0.1:$port" \
+MANAGED_INGEST_ADDR="127.0.0.1:$port" \
 	bash "$daemon" >"$tmp/daemon.log" 2>&1 &
 daemon_pid=$!
 trap 'kill "$daemon_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
@@ -272,8 +272,8 @@ while [ "$i" -lt 25 ]; do
 	sleep 0.2
 done
 if [ "$ready" = 1 ]; then
-	out=$(env -i PATH="$PATH" AGENT_WAREHOUSE_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-		AGENT_WAREHOUSE_RM_GRACE=0 bash "$SCRIPT" --session-dir "$tmp/no-pi" \
+	out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
+		HARNESS_RM_GRACE=0 bash "$SCRIPT" --session-dir "$tmp/no-pi" \
 		--agent-dir "$tmp/no-pi-agent" --vibe-dir "$save" --route "http://127.0.0.1:$port" --rm)
 	has 'the route accepted the vibe rows' "$out" '"accepted": 10'
 	if [ -d "$save/session-legacy-1" ]; then

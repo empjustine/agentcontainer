@@ -20,9 +20,9 @@ that remain. It changes no source's write pattern and adds no retention rule.
 
 ## Status
 
-Active. `agent-warehouse-spool-send.sh` measures its gain per target, keeps the
+Active. `managed-warehouse-fold.sh` measures its gain per target, keeps the
 rows it declined but could not hold in `<spool>.changed.ndjson`, and reads a
-producer revision as text; `agent-warehouse-daemon.mjs` keys a rewritten entry by
+producer revision as text; `managed-ingest-daemon.mjs` keys a rewritten entry by
 that revision and syncs its spool append before acking.
 
 ## Problem
@@ -97,7 +97,7 @@ migration to its own change.
 The transition has one gap, and it has a repair rather than a plan. A row landed
 before the `row_hash` column existed carries NULL, which the change check reads
 as unknown rather than as differing, so a revision of it could never be noticed.
-`agent-warehouse-spool-send.sh --backfill-hash` fills those once: one narrow
+`managed-warehouse-fold.sh --backfill-hash` fills those once: one narrow
 upsert per table on `row_hash IS NULL`, using the expression the insert itself
 uses, so a hashed row keeps its version and the cost is one version per repaired
 row. The agreement that makes it safe is not obvious and is the reason the
@@ -120,11 +120,11 @@ rather than quarantining every legacy row.
 
 ## Verification
 
-`datalakehouse/tests/spool-send.sh` asserts the accounting against a canned
+`datalakehouse/tests/fold-send.sh` asserts the accounting against a canned
 engine summary and, when a duckdb binary is present, against a local database
 with the `md:` attach rewritten — including the batch that carries two revisions
 of one key, the unparsable revision, and the identical repeat that must not be
-quarantined. `datalakehouse/tests/spool-self-send.sh` asserts the daemon's
+quarantined. `datalakehouse/tests/managed-self-send.sh` asserts the daemon's
 revision key. Measured on the reference host: the sender's parse path fell from
 6.2 ms per row to a single pass per transcript, and the daemon's 2 020-row post
 from 223 ms to 37 ms once its ledger writes one transaction per request.

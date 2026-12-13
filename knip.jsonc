@@ -65,10 +65,10 @@
 		// is imported by anything, and both are the unit's published surface
 		"llm-local-bench/roofline/extract.mjs",
 		"llm-local-bench/roofline/report.mjs",
-		// the ingest daemon: exec'd by agent-warehouse-daemon.sh, whose tests
+		// the ingest daemon: exec'd by managed-ingest-daemon.sh, whose tests
 		// are shell — no import graph reaches either
-		"datalakehouse/agent-warehouse-daemon.mjs",
-		// the vibe reader (docs/d221): agent-warehouse-sync.sh execs it, and the
+		"datalakehouse/managed-ingest-daemon.mjs",
+		// the vibe reader (docs/d221): harness-warehouse-sync.sh execs it, and the
 		// tests that reach it are shell, so no import graph exists
 		"datalakehouse/harness-read.mjs",
 		// the managed producer client (docs/d291): shell producers exec its CLI,

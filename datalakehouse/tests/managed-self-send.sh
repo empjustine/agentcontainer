@@ -6,7 +6,7 @@
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
-DAEMON_MJS="$UNIT/agent-warehouse-daemon.mjs"
+DAEMON_MJS="$UNIT/managed-ingest-daemon.mjs"
 tmp=$(mktemp -d)
 daemon_pid=""
 cleanup() {
@@ -43,9 +43,9 @@ start_daemon() { # $1 = log file, rest = env assignments
 	shift
 	local tries=0 ready i
 	while [ "$tries" -lt 5 ]; do
-		env -i PATH="$PATH" HOME="$tmp/home" AGENT_INGEST_ADDR="127.0.0.1:$port" \
-			AGENT_WAREHOUSE_MANAGED_SPOOL="$tmp/managed.ndjson" \
-			AGENT_WAREHOUSE_SENDER="$stub" \
+		env -i PATH="$PATH" HOME="$tmp/home" MANAGED_INGEST_ADDR="127.0.0.1:$port" \
+			MANAGED_INGEST_SPOOL="$tmp/managed.ndjson" \
+			MANAGED_INGEST_SENDER="$stub" \
 			"$@" "$NODE_BIN" "$DAEMON_MJS" >"$log" 2>&1 &
 		daemon_pid=$!
 		ready=0
@@ -111,7 +111,7 @@ post() { # $1 = JSON body
 record='{"records":[{"source":"pi","kind":"entry","session_id":"s1","id":"e1","payload":{"x":1}}]}'
 
 # 1 - a token plus a crossed threshold folds the managed tail.
-if start_daemon "$tmp/d1.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1; then
+if start_daemon "$tmp/d1.log" motherduck_token=test MANAGED_INGEST_MAX_BYTES=1; then
 	post "$record" >/dev/null
 	if wait_for "$marker"; then
 		ok 'threshold + token runs the sender'
@@ -133,7 +133,7 @@ stop_daemon
 # 2 - no token: the daemon appends and never spawns a sender.
 port=$((port + 1))
 rm -f "$tmp/managed.ndjson"* "$marker"
-if start_daemon "$tmp/d2.log" AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1; then
+if start_daemon "$tmp/d2.log" MANAGED_INGEST_MAX_BYTES=1; then
 	post "$record" >/dev/null
 	sleep 1
 	if [ -e "$marker" ]; then bad 'no token must not spawn the sender'; else ok 'no token leaves the sender alone'; fi
@@ -146,7 +146,7 @@ stop_daemon
 # 3 - a token but the tail is under the threshold: nothing is folded yet.
 port=$((port + 1))
 rm -f "$tmp/managed.ndjson"* "$marker"
-if start_daemon "$tmp/d3.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
+if start_daemon "$tmp/d3.log" motherduck_token=test MANAGED_INGEST_MAX_BYTES=100000; then
 	post "$record" >/dev/null
 	sleep 1
 	if [ -e "$marker" ]; then bad 'a small tail must stay in the log'; else ok 'a small tail stays in the log'; fi
@@ -170,11 +170,11 @@ stop_daemon
 # 5 - a non-numeric ceiling falls back to the default.
 port=$((port + 1))
 rm -f "$tmp"/managed.ndjson* "$marker"
-if start_daemon "$tmp/d5.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=32MB; then
+if start_daemon "$tmp/d5.log" motherduck_token=test MANAGED_INGEST_MAX_BYTES=32MB; then
 	post "$record" >/dev/null
 	sleep 1
 	if [ -e "$marker" ]; then bad 'a non-numeric ceiling must not fold on every append'; else ok 'a non-numeric ceiling falls back to the default'; fi
-	if grep -q 'AGENT_WAREHOUSE_SPOOL_MAX_BYTES="32MB" is not a number' "$tmp/d5.log"; then ok 'the bad value is reported'; else bad 'no bad-value warning'; fi
+	if grep -q 'MANAGED_INGEST_MAX_BYTES="32MB" is not a number' "$tmp/d5.log"; then ok 'the bad value is reported'; else bad 'no bad-value warning'; fi
 else
 	bad 'bad-ceiling daemon did not start'
 fi
@@ -189,8 +189,8 @@ cat >"$retry_stub" <<STUB
 printf '%s\\n' "\$*" >>"$marker"
 [ "\$(wc -l <"$marker")" -gt 1 ]
 STUB
-if start_daemon "$tmp/d6.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1 \
-	AGENT_WAREHOUSE_SENDER="$retry_stub" AGENT_WAREHOUSE_SPOOL_SEND_RETRY=200; then
+if start_daemon "$tmp/d6.log" motherduck_token=test MANAGED_INGEST_MAX_BYTES=1 \
+	MANAGED_INGEST_SENDER="$retry_stub" MANAGED_INGEST_RETRY_MS=200; then
 	post "$record" >/dev/null
 	if wait_for_lines "$marker" 2; then ok 'a failed fold retries on its own timer'; else bad 'no retry happened without a further POST'; fi
 	sleep 1
@@ -203,7 +203,7 @@ stop_daemon
 # 7 - no dedupe: the same record posted twice is appended twice.
 port=$((port + 1))
 rm -f "$tmp"/managed.ndjson* "$marker"
-if start_daemon "$tmp/d7.log" AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
+if start_daemon "$tmp/d7.log" MANAGED_INGEST_MAX_BYTES=100000; then
 	first=$(post "$record" | jq -r '.accepted')
 	second=$(post "$record" | jq -r '.accepted')
 	check 'a duplicate record is accepted again' 1 "$second"
@@ -217,7 +217,7 @@ stop_daemon
 # 8 - bad input and an oversized body are refused before append.
 port=$((port + 1))
 rm -f "$tmp"/managed.ndjson* "$marker"
-if start_daemon "$tmp/d8.log" AGENT_INGEST_MAX_BODY=100 AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
+if start_daemon "$tmp/d8.log" MANAGED_INGEST_MAX_BODY=100 MANAGED_INGEST_MAX_BYTES=100000; then
 	big=$(head -c 200 /dev/zero | tr '\0' 'a')
 	code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' \
 		--data-binary "$big" "http://127.0.0.1:$port/ingest/v1")
@@ -238,8 +238,8 @@ stop_daemon
 # 9 - permissions are private, and a wide bind without a token is refused.
 port=$((port + 1))
 rm -rf "$tmp/private"
-if start_daemon "$tmp/d9.log" AGENT_WAREHOUSE_MANAGED_SPOOL="$tmp/private/managed.ndjson" \
-	AGENT_WAREHOUSE_SPOOL_MAX_BYTES=100000; then
+if start_daemon "$tmp/d9.log" MANAGED_INGEST_SPOOL="$tmp/private/managed.ndjson" \
+	MANAGED_INGEST_MAX_BYTES=100000; then
 	post "$record" >/dev/null
 	check 'the managed directory is private' 700 "$(stat -c %a "$tmp/private")"
 	check 'the managed file is private' 600 "$(stat -c %a "$tmp/private/managed.ndjson")"
@@ -250,7 +250,7 @@ stop_daemon
 
 rc=0
 timeout 5 env -i PATH="$PATH" HOME="$tmp/home" \
-	AGENT_INGEST_ADDR="0.0.0.0:$((port + 1))" \
+	MANAGED_INGEST_ADDR="0.0.0.0:$((port + 1))" \
 	"$NODE_BIN" "$DAEMON_MJS" >/dev/null 2>&1 || rc=$?
 check 'a wide bind without a token is refused' 78 "$rc"
 
@@ -263,8 +263,8 @@ cat >"$busy_stub" <<'STUB'
 echo 'another sender holds the lock' >&2
 exit 75
 STUB
-if start_daemon "$tmp/d10.log" motherduck_token=test AGENT_WAREHOUSE_SPOOL_MAX_BYTES=1 \
-	AGENT_WAREHOUSE_SENDER="$busy_stub" AGENT_WAREHOUSE_SPOOL_SEND_RETRY=200; then
+if start_daemon "$tmp/d10.log" motherduck_token=test MANAGED_INGEST_MAX_BYTES=1 \
+	MANAGED_INGEST_SENDER="$busy_stub" MANAGED_INGEST_RETRY_MS=200; then
 	post "$record" >/dev/null
 	if wait_for_text "$tmp/d10.log" 'another sender holds'; then ok 'a busy sender is reported as busy'; else bad 'a busy sender was not reported'; fi
 	if [ -s "$tmp/managed.ndjson" ]; then ok 'a busy fold keeps the log'; else bad 'a busy fold lost the log'; fi

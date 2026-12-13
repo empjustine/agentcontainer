@@ -277,8 +277,8 @@ export async function postRecords({
  */
 function parseArgs(argv) {
   const options = {
-    route: process.env.AGENT_WAREHOUSE_ROUTE || "http://127.0.0.1:8787",
-    token: process.env.AGENT_INGEST_TOKEN || "",
+    route: process.env.MANAGED_INGEST_ROUTE || "http://127.0.0.1:8787",
+    token: process.env.MANAGED_INGEST_TOKEN || "",
     producer: "",
     path: DEFAULT_PATH,
     maxBytes: DEFAULT_MAX_BYTES,

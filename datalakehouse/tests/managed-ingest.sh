@@ -8,7 +8,7 @@
 set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
 REPO="$(dirname "$UNIT")"
-DAEMON="$UNIT/agent-warehouse-daemon.mjs"
+DAEMON="$UNIT/managed-ingest-daemon.mjs"
 CLIENT="$UNIT/ingest-client.mjs"
 tmp=$(mktemp -d)
 daemon_pid=""
@@ -28,10 +28,10 @@ start_daemon() {
 	local tries=0 ready i
 	while [ "$tries" -lt 5 ]; do
 		env -i PATH="$PATH" HOME="$tmp/home" \
-			AGENT_INGEST_ADDR="127.0.0.1:$port" \
-			AGENT_INGEST_TOKEN=secret \
-			AGENT_WAREHOUSE_MANAGED_SPOOL="$tmp/managed.ndjson" \
-			AGENT_WAREHOUSE_SPOOL_MAX_BYTES=0 \
+			MANAGED_INGEST_ADDR="127.0.0.1:$port" \
+			MANAGED_INGEST_TOKEN=secret \
+			MANAGED_INGEST_SPOOL="$tmp/managed.ndjson" \
+			MANAGED_INGEST_MAX_BYTES=0 \
 			"$NODE_BIN" "$DAEMON" >"$tmp/daemon.log" 2>&1 &
 		daemon_pid=$!
 		ready=0
@@ -104,9 +104,9 @@ db.exec("create table history(id text primary key, timestamp integer, command te
 db.prepare("insert into history values(?,?,?)").run("atuin-entry", 1712345678901000000n, "ls");
 db.close();
 JS
-out=$(AGENT_WAREHOUSE_ROUTE="http://127.0.0.1:$port" AGENT_INGEST_TOKEN=secret \
+out=$(MANAGED_INGEST_ROUTE="http://127.0.0.1:$port" MANAGED_INGEST_TOKEN=secret \
 	ATUIN_WAREHOUSE_CURSOR_DIR="$tmp/cursor" \
-	bash "$UNIT/atuin-warehouse-sync.sh" --managed "$tmp/history.db")
+	bash "$UNIT/atuin-warehouse-sync.sh" "$tmp/history.db")
 check 'the atuin reader posts through the managed client' 1 "$(printf '%s' "$out" | jq -r '.accepted')"
 check 'the atuin row reaches the managed log' 4 "$(wc -l <"$tmp/managed.ndjson")"
 check 'the managed record names its atuin source' atuin \
@@ -116,9 +116,9 @@ check 'the atuin key is the source id' atuin-entry \
 check 'the exact timestamp survives as text' 1712345678901000000 \
 	"$(tail -1 "$tmp/managed.ndjson" | jq -r '.payload.timestamp')"
 
-out=$(AGENT_WAREHOUSE_ROUTE="http://127.0.0.1:$port" AGENT_INGEST_TOKEN=secret \
+out=$(MANAGED_INGEST_ROUTE="http://127.0.0.1:$port" MANAGED_INGEST_TOKEN=secret \
 	ATUIN_WAREHOUSE_CURSOR_DIR="$tmp/cursor" \
-	bash "$UNIT/atuin-warehouse-sync.sh" --managed "$tmp/history.db")
+	bash "$UNIT/atuin-warehouse-sync.sh" "$tmp/history.db")
 check 'a second reader run sends nothing after the cursor' 0 "$(printf '%s' "$out" | jq -r '.accepted')"
 check 'the cursor prevents a duplicate managed row' 4 "$(wc -l <"$tmp/managed.ndjson")"
 

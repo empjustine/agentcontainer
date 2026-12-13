@@ -4,7 +4,7 @@
 # WHY a shim and not a shell service: the daemon needs HTTP framing, URL
 # canonicalisation and SQLite, which the pinned python (via uv) owns;
 # this layer only execs that entry so the daemon starts the repo's way, exactly
-# as agent-warehouse-daemon.sh does for the session route.
+# as managed-ingest-daemon.sh does for the session route.
 #
 # Needs: uv. The store and port are env, not flags, so an
 # orchestration file holds one contract: BROWSE_ADDR, BROWSE_DB, BROWSE_TOKEN.

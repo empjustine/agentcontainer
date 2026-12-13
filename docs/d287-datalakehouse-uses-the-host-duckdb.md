@@ -38,8 +38,8 @@ in `uv.lock` is a type-checking copy, not a runtime client.
 
 ## Consequences
 
-- `atuin-warehouse-sync.sh`, `agent-warehouse-spool-send.sh`,
-  `agent-warehouse-sync.sh` and `cold-export.sh` run the host's binary.
+- `atuin-warehouse-sync.sh`, `managed-warehouse-fold.sh`,
+  `harness-warehouse-sync.sh` and `cold-export.sh` run the host's binary.
 - `./dev-tools.sh duckdb` no longer exists. `duckdb` stays runtime tooling in
   d226's list, acquired by the host package manager rather than mise.
 - A Termux/bioniclibc host runs its own duckdb build; a dev host runs whatever
@@ -63,7 +63,7 @@ in `uv.lock` is a type-checking copy, not a runtime client.
 ## Verification status
 
 - `shellcheck -x` on the four scripts and the three datalakehouse tests: clean.
-- `datalakehouse/tests/sync-sources.sh` and `spool-send.sh`: pass; the sender's
+- `datalakehouse/tests/sync-sources.sh` and `fold-send.sh`: pass; the sender's
   real-engine leg skips loudly on a host with no duckdb.
 - `uv lock --upgrade-package duckdb`: the unpinned gate dependency resolves
   DuckDB 2.0.1, and the lock diff changes only that package and its metadata.

@@ -2,7 +2,7 @@
 # Sender tests: row normalisation and no-side-effect reports, no token, no duckdb.
 [ -n "$BASH_VERSION" ] || exec bash "$0" "$@"
 set -e
-SCRIPT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/agent-warehouse-spool-send.sh"
+SCRIPT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/managed-warehouse-fold.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # A mise shim resolves its tool from $HOME, and every case below hands the sender
@@ -295,7 +295,7 @@ env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --db 'bad-name; DROP TABLE
 check 'a non-identifier database name is refused' 64 "$rc"
 
 if [ "$fails" -gt 0 ]; then
-	printf '%s spool-send test(s) FAILED\n' "$fails" >&2
+	printf '%s fold-send test(s) FAILED\n' "$fails" >&2
 	exit 1
 fi
 
@@ -369,7 +369,7 @@ $row3" "$real/c2.ndjson")
 	has 'a row lands with a hash' "$out" 'harness.entry staged=1 added=1'
 	backfill_local() {
 		env -i PATH="$real/bin:$PATH" HOME="$tmp/nohome" LOCALDB="$real/wh.db" \
-			AGENT_WAREHOUSE_SPOOL="$real/no-such-spool.ndjson" \
+			MANAGED_FOLD_SPOOL="$real/no-such-spool.ndjson" \
 			DUCKDB_BIN="$duckdb_bin" motherduck_token=stub \
 			bash "$SCRIPT" --backfill-hash "$@" 2>&1
 	}
@@ -395,8 +395,8 @@ else
 fi
 
 if [ "$fails" -gt 0 ]; then
-	printf '%s spool-send test(s) FAILED\n' "$fails" >&2
+	printf '%s fold-send test(s) FAILED\n' "$fails" >&2
 	exit 1
 fi
-printf 'all spool-send tests passed\n'
+printf 'all fold-send tests passed\n'
 

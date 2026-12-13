@@ -11,9 +11,9 @@ tags: [datalakehouse, sessions, ingest, spool, motherduck, duckdb]
 
 # d217 — the daemon folds its own spool
 
-**Status: landed.** `agent-warehouse-daemon.mjs` runs
-`agent-warehouse-spool-send.sh` itself once the spool tail crosses
-`$AGENT_WAREHOUSE_SPOOL_MAX_BYTES` (default 32 MiB), and for whatever tail an
+**Status: landed.** `managed-ingest-daemon.mjs` runs
+`managed-warehouse-fold.sh` itself once the spool tail crosses
+`$MANAGED_INGEST_MAX_BYTES` (default 32 MiB), and for whatever tail an
 earlier run left when the process starts, whenever the process holds a MotherDuck
 token.
 
@@ -29,12 +29,12 @@ the design says why the process that owns the tail cannot fold it.
 ## Decision
 
 - **The daemon runs the SAME sender, not a second uploader.** It spawns
-  `bash agent-warehouse-spool-send.sh --spool <spool>` with its own
+  `bash managed-warehouse-fold.sh --spool <spool>` with its own
   environment. That script owns the streaming, the rotation, the batching and
   the first-write-wins insert (d203); implementing any of it in node would be a
   second upload contract that can drift from the operator's (d176's rule).
 - **Trigger: bytes pending since the last successful fold**, checked after an
-  append that crosses `AGENT_WAREHOUSE_SPOOL_MAX_BYTES`, once at startup (which
+  append that crosses `MANAGED_INGEST_MAX_BYTES`, once at startup (which
   folds whatever tail an earlier run left, over the ceiling or not, because a
   restart is the one moment nobody is appending), and when the failure backoff
   expires. `0` sets the self-send off explicitly.
@@ -63,7 +63,7 @@ the design says why the process that owns the tail cannot fold it.
   guard keeps a sender that exits 0 without consuming the tail from calling
   itself forever.
 - **Failure is not fatal and not a fork bomb.** On a non-zero exit the sender
-  keeps the spool; the daemon backs off for `AGENT_WAREHOUSE_SPOOL_SEND_RETRY`
+  keeps the spool; the daemon backs off for `MANAGED_INGEST_RETRY_MS`
   (default 60 s) and retries from an unref'd timer, so an idle daemon folds the
   kept tail instead of waiting for the next POST, and the timer cannot hold the
   process open. Ingest keeps accepting rows throughout.
@@ -72,7 +72,7 @@ the design says why the process that owns the tail cannot fold it.
   against `NaN`: an unparseable ceiling folds on every accepted row and an
   unparseable delay never waits. One `envNumber` helper owns the check and the
   warning, because `NaN` reaching the guards is the failure mode.
-- **`AGENT_WAREHOUSE_SENDER`** overrides the script path; it exists so the
+- **`MANAGED_INGEST_SENDER`** overrides the script path; it exists so the
   test can stub the sender.
 
 ## Consequences
@@ -80,7 +80,7 @@ the design says why the process that owns the tail cannot fold it.
 - **The spool is bounded by the ceiling plus one request body plus the appends
   that land during a fold**, not by whether anyone ran the sender. The threshold
   is checked after an append, so a single POST overshoots it by up to
-  `AGENT_INGEST_MAX_BODY` (8 MiB default), and the fold is no lock on ingest.
+  `MANAGED_INGEST_MAX_BODY` (8 MiB default), and the fold is no lock on ingest.
   A long idle daemon folds at startup and on the retry timer, not only on
   traffic.
 - **The daemon needs bash and the sender beside it at its own folder path** (the
@@ -99,13 +99,13 @@ the design says why the process that owns the tail cannot fold it.
 ## Corrections from review
 
 A review of this design against the code found four points it left open; each
-rule below is enforced in `agent-warehouse-daemon.mjs` and covered by
-`tests/spool-self-send.sh`.
+rule below is enforced in `managed-ingest-daemon.mjs` and covered by
+`tests/managed-self-send.sh`.
 
 - **A non-numeric ceiling or delay bypasses its own guards.** `NaN <= 0` and
   `bytes < NaN` are both false, so a typo inverted the two behaviours the
   design depends on. Every numeric variable (the two self-send ones and
-  `AGENT_INGEST_MAX_BODY`) passes through one `envNumber`.
+  `MANAGED_INGEST_MAX_BODY`) passes through one `envNumber`.
 - **A backoff with no timer waits for traffic.** The retry belongs to the tail,
   not to the next request, so a failed fold ends in an unref'd `setTimeout`.
 - **The count must cover the files the sender globs.** Reading only the live
@@ -131,8 +131,8 @@ rule below is enforced in `agent-warehouse-daemon.mjs` and covered by
 
 ## References
 
-- `datalakehouse/agent-warehouse-daemon.mjs` — the self-send and its state.
-- `datalakehouse/agent-warehouse-spool-send.sh` — the sender it runs.
+- `datalakehouse/managed-ingest-daemon.mjs` — the self-send and its state.
+- `datalakehouse/managed-warehouse-fold.sh` — the sender it runs.
 - docs/d181 — the route contract this does not change.
 - docs/d203 — first-write-wins, which makes frequent folds cheap.
 - docs/d184 — the sweep that still reads the spool as a third source.

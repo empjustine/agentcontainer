@@ -50,7 +50,7 @@ replacement for the file sweep.
 
 The daemon dedupes on the row's own identity; the warehouse keys are
 `(session_id)` for the header and `(session_id, id)` for entries (d203). Mirror
-the sync's shapes (`datalakehouse/agent-warehouse-sync.sh`):
+the sync's shapes (`datalakehouse/harness-warehouse-sync.sh`):
 
 - header: `{session_file, store:"session", session_id, cwd, version,
   parent_session, started_at}`
@@ -70,13 +70,13 @@ own path (d216).
 ## Transport and credentials
 
 - **Route.** `127.0.0.1:8787` by default; the launcher runs `--network=host`,
-  so the sandbox's loopback is the host's. `AGENT_WAREHOUSE_ROUTE` overrides it.
-- **Token.** `AGENT_INGEST_TOKEN`, sent as `x-ingest-token`. The daemon accepts
+  so the sandbox's loopback is the host's. `MANAGED_INGEST_ROUTE` overrides it.
+- **Token.** `MANAGED_INGEST_TOKEN`, sent as `x-ingest-token`. The daemon accepts
   an empty token (loopback only), so the extension works either way; a token is
   the d181 contract. It reaches the sandbox only through the vault chain, so
-  `AGENT_INGEST_TOKEN` must join `run.mjs`'s `vaultEnv` allowlist — an
+  `MANAGED_INGEST_TOKEN` must join `run.mjs`'s `vaultEnv` allowlist — an
   outside-the-folder change.
-- **Batching.** The daemon caps a body at `AGENT_INGEST_MAX_BODY` (default 8 MiB)
+- **Batching.** The daemon caps a body at `MANAGED_INGEST_MAX_BODY` (default 8 MiB)
   and one message entry can exceed 100 KB, so batch by BYTES, not count. The
   sync's 4 MiB budget is the proven shape.
 - **Retry.** No durable buffer inside the sandbox is trustworthy (d181); keep a
@@ -158,8 +158,8 @@ upstream.
 
 ## What must change outside this folder
 
-1. `coding-agent/run.mjs`: add `AGENT_INGEST_TOKEN` (and, if it is a vault key,
-   `AGENT_WAREHOUSE_ROUTE`) to `vaultEnv`, or the sandbox has no token.
+1. `coding-agent/run.mjs`: add `MANAGED_INGEST_TOKEN` (and, if it is a vault key,
+   `MANAGED_INGEST_ROUTE`) to `vaultEnv`, or the sandbox has no token.
 2. The host route must be running whenever a sandbox runs; a sandbox that starts
    first loses emissions it cannot buffer (d181).
 3. An install step or a read-only mount, per Placement above.

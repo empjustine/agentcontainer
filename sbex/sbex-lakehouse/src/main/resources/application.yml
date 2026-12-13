@@ -39,12 +39,12 @@ management:
 lakehouse:
   hister-address: ${BROWSE_HISTER_ADDR:127.0.0.1:4433}
   promnesia-address: ${BROWSE_PROMNESIA_ADDR:127.0.0.1:13131}
-  agent-address: ${AGENT_INGEST_ADDR:127.0.0.1:8787}
+  agent-address: ${MANAGED_INGEST_ADDR:127.0.0.1:8787}
   # The one hot store. Its directory is created 0700 and the file 0600:
   # browsing history is private to the user.
-  store: ${BROWSE_DB:${XDG_DATA_HOME:${user.home}/.local/share}/agent-warehouse/browse.sqlite}
+  store: ${BROWSE_DB:${XDG_DATA_HOME:${user.home}/.local/share}/managed-warehouse/browse.sqlite}
   token: ${BROWSE_TOKEN:}
-  agent-token: ${AGENT_INGEST_TOKEN:}
+  agent-token: ${MANAGED_INGEST_TOKEN:}
   max-body: ${BROWSE_MAX_BODY:8388608}
   max-form-fields: ${BROWSE_MAX_FORM_FIELDS:10000}
   max-pdf-bytes: ${BROWSE_MAX_PDF_BYTES:33554432}
@@ -60,13 +60,13 @@ lakehouse:
   # (browse-daemon.py's BROWSE_PDF_RUNNER).
   pdf-runner: ${BROWSE_PDF_RUNNER:}
   # The session leg's append tail and durable dedupe ledger.
-  spool: ${AGENT_WAREHOUSE_SPOOL:${XDG_DATA_HOME:${user.home}/.local/share}/agent-warehouse/spool.ndjson}
-  ingest-max-body: ${AGENT_INGEST_MAX_BODY:8388608}
-  ingest-max-rows: ${AGENT_INGEST_MAX_ROWS:10000}
+  spool: ${MANAGED_FOLD_SPOOL:${XDG_DATA_HOME:${user.home}/.local/share}/managed-warehouse/spool.ndjson}
+  ingest-max-body: ${MANAGED_INGEST_MAX_BODY:8388608}
+  ingest-max-rows: ${MANAGED_INGEST_MAX_ROWS:10000}
   # The fold is the shell sender the sync and the Node daemon share; an unset
   # sender disables the self-fold and the spool then waits for an operator
   # (docs/d217).
-  sender: ${AGENT_WAREHOUSE_SENDER:}
+  sender: ${MANAGED_INGEST_SENDER:}
   warehouse-token: ${motherduck_token:${MOTHERDUCK_TOKEN:}}
-  spool-max-bytes: ${AGENT_WAREHOUSE_SPOOL_MAX_BYTES:33554432}
-  spool-send-retry: ${AGENT_WAREHOUSE_SPOOL_SEND_RETRY:60s}
+  spool-max-bytes: ${MANAGED_INGEST_MAX_BYTES:33554432}
+  spool-send-retry: ${MANAGED_INGEST_RETRY_MS:60s}
