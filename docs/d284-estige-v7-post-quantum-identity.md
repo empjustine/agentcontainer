@@ -70,8 +70,11 @@ one-certificate, no-CA shape v5 uses.
   runs phase A. A node in the other phase is refused by the camouflage 404, the
   same fail-closed shape every generation mismatch already takes.
 
-`estige keygen` keeps Ed25519 as its default until phase A ships and gains
-`-key mldsa65`; a key minted against an old binary is never a surprise.
+`estige keygen` mints ML-DSA-65 by default and keeps `-key ed25519` for a peer
+still pinning a v5 key, so the mint that provisions a new node is the v7
+identity and a v5 key is only ever an explicit choice. `-principal` is required
+(d132): the principal is the name a peer pins, so a bare `estige keygen` writes
+nothing and prints its usage instead of deriving an identity from the hostname.
 
 ## Incompatibility
 

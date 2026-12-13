@@ -207,6 +207,21 @@ func TestKeygenRejectsUnknownKeyType(t *testing.T) {
 	}
 }
 
+// TestKeygenDefaultIsPostQuantum: the mint that provisions a node must be the
+// v7 identity (d284). A regression here hands every new deployment a signature
+// algorithm NIST IR 8547 retires, and Ed25519 stays reachable only as the
+// explicit `-key ed25519` a rotation window asks for.
+func TestKeygenDefaultIsPostQuantum(t *testing.T) {
+	priv, err := generateHostKey(defaultKeySpec)
+	if err != nil {
+		t.Fatalf("generateHostKey(%q): %v", defaultKeySpec, err)
+	}
+	pub, ok := priv.Public().(*mldsa.PublicKey)
+	if !ok || pub.Parameters() != mldsa.MLDSA65() {
+		t.Fatalf("default identity = %T, want ML-DSA-65", priv.Public())
+	}
+}
+
 func TestKeygenRejectsUnsafePrincipal(t *testing.T) {
 	for _, principal := range []string{"", "a/b", "..", "a.b", "bad name", "café", strings.Repeat("a", principalMaxLen+1)} {
 		if _, _, _, err := keygen(t.TempDir(), principal, "ed25519", false); err == nil {

@@ -21,6 +21,7 @@ var proxyEnvLoopback = []string{"127.0.0.1", localhostName, "::1"}
 // printed (self-chain refusal lives in relayConfigFromEnv).
 func runProxyEnv(args []string) {
 	fs := flag.NewFlagSet("proxy-env", flag.ExitOnError)
+	fs.Usage = func() { verbUsage(fs, "proxy-env") }
 	proxyAddr := fs.String("proxy-listen", "127.0.0.1:3128", "relay role: loopback HTTP CONNECT listener")
 	socksAddr := fs.String("socks-listen", "127.0.0.1:1080", "relay role: loopback SOCKS5 listener")
 	_ = fs.Parse(args)

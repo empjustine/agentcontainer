@@ -13,7 +13,8 @@
 // A node with no store — or one that does not parse — refuses to boot rather
 // than binding a port that answers 404 to everything (docs/d084's kill switch).
 // The operator's own verbs are `keygen`, `public` and `key check` for that
-// store, plus `proxy-env` for the shell chain step (docs/d095).
+// store, plus `proxy-env` for the shell chain step (docs/d095); `estige -h`
+// names all four, because a verb the help omits is one nobody discovers.
 //
 // The v2 host-allowlist reverse proxy (docs/d047, legacy allowlist relay) is gone
 // (docs/d108): a TLS-terminating edge sees plaintext provider keys, and no
@@ -33,6 +34,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -404,29 +407,118 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // `-ldflags=-X main.version=...`; the committed source reads "dev".
 var version = "dev"
 
+// verb is one print-and-exit subcommand: its argv words (so `key check` is one
+// verb, not a `key` verb with an argument), the flags it takes, and the function
+// that runs it.
+type verb struct {
+	words    []string
+	args     string
+	synopsis string
+	run      func([]string)
+}
+
+// verbTable is the print-and-exit surface in help order, and the ONE spelling
+// of each verb: dispatch, `estige -h` and each verb's own `-h` all read it, so a
+// verb cannot be reachable but undiscoverable, or listed but unrunnable (d132's
+// one-spelling rule, applied to argv).
+//
+// WHY a function rather than a package variable: the table holds the verbs' run
+// functions, and those bodies read the table back through verbUsage, which Go's
+// initialization analysis sees as a cycle for a variable initializer.
+func verbTable() []verb {
+	return []verb{
+		{
+			words:    []string{"keygen"},
+			args:     "-principal NAME [-key mldsa65|ed25519] [-dir DIR] [-force]",
+			synopsis: "mint this host's identity key and its certificate, and print the {name, public} row a peer pastes into its store (d132/d236/d284)",
+			run:      runKeygen,
+		},
+		{
+			words:    []string{"public"},
+			args:     "-f PRIVATE_KEY.der",
+			synopsis: "reprint that row from an existing host key — the mirror of ssh-keygen -y (d132)",
+			run:      runPublic,
+		},
+		{
+			words:    []string{"key", "check"},
+			args:     "[-dir DIR]",
+			synopsis: "load the role stores and compile their egress tables the way boot does (d236)",
+			run:      runKeyCheck,
+		},
+		{
+			words:    []string{"proxy-env"},
+			args:     "[-proxy-listen ADDR] [-socks-listen ADDR]",
+			synopsis: "print the loopback proxy exports for the operator's shell chain step (d095)",
+			run:      runProxyEnv,
+		},
+	}
+}
+
+// name is the verb's argv spelling: the identity dispatch matches and both help
+// surfaces print.
+func (v verb) name() string { return strings.Join(v.words, " ") }
+
+// dispatchVerb runs the verb whose words prefix argv and reports whether it
+// found one. Every verb prints and exits, so a caller never continues past a
+// match.
+func dispatchVerb(argv []string) bool {
+	for _, v := range verbTable() {
+		if len(argv) >= len(v.words) && slices.Equal(argv[:len(v.words)], v.words) {
+			v.run(argv[len(v.words):])
+			return true
+		}
+	}
+	return false
+}
+
+// verbUsage is a verb's own `-h`, built from the same row printUsage reads.
+func verbUsage(fs *flag.FlagSet, name string) {
+	for _, v := range verbTable() {
+		if v.name() == name {
+			_, _ = fmt.Fprintf(fs.Output(), "usage: estige %s %s\n\n%s\n\nflags:\n", v.name(), v.args, v.synopsis)
+			fs.PrintDefaults()
+			return
+		}
+	}
+}
+
+// printUsage is `estige -h`. flag's default prints "Usage of <argv[0]>" and
+// the node's flags only, which made every verb invisible from the one place an
+// operator looks for them.
+func printUsage() {
+	verbs := verbTable()
+	out := flag.CommandLine.Output()
+	lines := make([]string, 0, 3+2*len(verbs)+4)
+	lines = append(lines,
+		"usage:",
+		"\testige [-mode exit] [-status-listen ADDR] [flags]",
+		"\testige -mode relay [-exit NAME] [-L FWD] [flags]",
+	)
+	for _, v := range verbs {
+		lines = append(lines, "\testige "+v.name()+" "+v.args)
+	}
+	lines = append(lines, "", "verbs (print and exit):")
+	for _, v := range verbs {
+		lines = append(lines, fmt.Sprintf("  %-10s %s", v.name(), v.synopsis))
+	}
+	lines = append(lines, "", "flags (configure the node a -mode starts):")
+	for _, line := range lines {
+		_, _ = fmt.Fprintln(out, line)
+	}
+	flag.PrintDefaults()
+}
+
 func main() {
-	// Four subcommands remain, each print-and-exit: `proxy-env` prints the
-	// loopback proxy spelling for the operator's shell (docs/d095); `keygen`
-	// mints the host identity key material, `public` derives a peer-ready
-	// config entry and `key check` validates the role stores (d104/d132/d236).
-	// `generate`
-	// went with the allowlist it emitted (docs/d108) and `smoke-test` went
-	// with the reverse-proxy behaviour it checked; the installed service units
-	// own everything else. Role selection stays `-mode`.
-	if len(os.Args) > 1 && os.Args[1] == "proxy-env" {
-		runProxyEnv(os.Args[2:])
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "keygen" {
-		runKeygen(os.Args[2:])
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "public" {
-		runPublic(os.Args[2:])
-		return
-	}
-	if len(os.Args) > 2 && os.Args[1] == "key" && os.Args[2] == "check" {
-		runKeyCheck(os.Args[3:])
+	// Four subcommands remain, each print-and-exit and each dispatched from the
+	// verbs table: `proxy-env` prints the loopback proxy spelling for the
+	// operator's shell (docs/d095); `keygen` mints the host identity key
+	// material, `public` derives a peer-ready config entry and `key check`
+	// validates the role stores (d104/d132/d236). `generate` went with the
+	// allowlist it emitted (docs/d108) and `smoke-test` went with the
+	// reverse-proxy behaviour it checked; the installed service units own
+	// everything else. Role selection stays `-mode`.
+	flag.Usage = printUsage
+	if dispatchVerb(os.Args[1:]) {
 		return
 	}
 
@@ -465,6 +557,9 @@ func main() {
 	// is the relay node's per-dial ranking of the endpoint (docs/d093) — a
 	// knob here could only ever degrade it.
 	flag.Parse()
+	if flag.NArg() > 0 {
+		fatalLine("[estige] unknown argument %q; estige -h lists the verbs and flags", flag.Arg(0))
+	}
 
 	if *showVersion {
 		fmt.Printf("estige %s\n", version)

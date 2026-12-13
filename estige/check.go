@@ -17,6 +17,7 @@ import (
 func runKeyCheck(args []string) {
 	log.SetFlags(0)
 	fs := flag.NewFlagSet("key check", flag.ExitOnError)
+	fs.Usage = func() { verbUsage(fs, "key check") }
 	dir := fs.String("dir", "", "store root (default $XDG_DATA_HOME/estige or ~/.local/share/estige)")
 	_ = fs.Parse(args)
 	resolved, err := resolveStoreDir(*dir)

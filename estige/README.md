@@ -43,15 +43,18 @@ end to end and never trust the node in the middle.
 > (v6) remains a design on record.
 
 > **Key store (docs/d236).** `estige keygen -principal <name>` mints the host
-> key — Ed25519 by default, `-key mldsa65` for the generation's ML-DSA-65
-> identity (d284) — and its self-signed certificate in `prv/<principal>.der`
-> and `<principal>.crt`, printing the `{name, public}` row to paste into the
-> peer's `relay.json`/`exit.json`. `estige public -f <key>` reprints that row from an
+> key — ML-DSA-65, the v7 identity (d284), with `-key ed25519` minting a v5 key
+> for a peer whose pin has not rotated — and its self-signed certificate in
+> `prv/<principal>.der` and `<principal>.crt`, printing the `{name, public}` row
+> to paste into the peer's `relay.json`/`exit.json`. The principal is required:
+> it is the name a peer pins, so a bare `estige keygen` writes nothing.
+> `estige public -f <key>` reprints that row from an
 > existing key; `estige key check` loads the role stores with the same strict
 > parser boot uses _and_ compiles their egress tables the way boot does, so the
 > pre-enable gate cannot answer "ok" for a store the node then refuses.
 >
-> A re-mint is a pin change, not an in-place rotation.
+> A re-mint is a pin change, not an in-place rotation. `estige -h` lists the two
+> node shapes and all four verbs.
 
 Historical reference for the deleted proxy: llama-swap,
 github.com/mostlygeek/llama-swap (`internal/router/peer.go`) — estige was
@@ -95,7 +98,8 @@ reads `exit.json` and binds `PORT` (plus optional `PORT_CLOUDFLARE`); the relay
 reads `relay.json` and binds only loopback listeners (docs/d090/d236). Both
 units set `XDG_DATA_HOME=/var/lib/estige/.local/share` and own `/var/lib/estige`
 as their `StateDirectory`, so provision the store under `/var/lib/estige` as the
-`estige` user (`estige keygen`, then `estige key check`). Both env files are
+`estige` user (`estige keygen -principal <name>`, then `estige key check`). Both
+env files are
 conffiles, so `rpm -U` never overwrites operator edits. The units are
 left disabled, so installing starts nothing. The unit has an empty
 `CapabilityBoundingSet`; a `PORT` below 1024 needs an operator
@@ -173,7 +177,7 @@ $XDG_DATA_HOME/estige/          0700
 ├── relay.json                  relay role: the pinned exit certificate(s), each with the endpoint it answers at
 ├── exit.json                   exit role: admitted relays (+ per-relay egress) + the process egress table
 └── prv/
-    ├── <principal>.der         0600   this host's key (PKCS#8 DER: Ed25519 or ML-DSA-65)
+    ├── <principal>.der         0600   this host's key (PKCS#8 DER: ML-DSA-65, or Ed25519 for a v5 pin)
     └── <principal>.crt         0600   its self-signed certificate — derived, pinned by peers
 ```
 

@@ -21,7 +21,8 @@ import (
 func runPublic(args []string) {
 	log.SetFlags(0)
 	fs := flag.NewFlagSet("public", flag.ExitOnError)
-	keyFile := fs.String("f", "", "private key file (PKCS#8 DER: Ed25519 or ML-DSA-65)")
+	fs.Usage = func() { verbUsage(fs, "public") }
+	keyFile := fs.String("f", "", "private key file (PKCS#8 DER: ML-DSA-65 or Ed25519)")
 	_ = fs.Parse(args)
 	if *keyFile == "" {
 		log.Fatalf("[estige] public: pass -f <private-key-file>")

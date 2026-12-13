@@ -40,6 +40,18 @@ const (
 	principalMaxLen = 64
 )
 
+// The two key spellings, and which one `estige keygen` mints when the operator
+// does not say. ML-DSA-65 is the default because d284 makes it the v7
+// identity: a default that mints a signature algorithm NIST IR 8547 deprecates
+// after 2030 is how a v5 pin gets created by accident, and the packaged binary
+// is what provisions every new node. Ed25519 stays mintable because a peer
+// holding a v5 pin cannot verify ML-DSA until that row rotates (d133).
+const (
+	keySpecMLDSA65 = "mldsa65"
+	keySpecEd25519 = "ed25519"
+	defaultKeySpec = keySpecMLDSA65
+)
+
 // principalEntry is d132's key entry — the one fact cluster both helpers hold,
 // {"name", "public"} — so the JSON printed here pastes into a relay.json exit
 // array or an exit.json relays array without translation.
@@ -55,22 +67,28 @@ type principalEntry struct {
 func runKeygen(args []string) {
 	log.SetFlags(0)
 	fs := flag.NewFlagSet("keygen", flag.ExitOnError)
+	fs.Usage = func() { verbUsage(fs, "keygen") }
 	dir := fs.String("dir", "", "store root (default $XDG_DATA_HOME/estige or ~/.local/share/estige)")
-	principal := fs.String("principal", "", "this host's security principal (default the OS hostname)")
-	keySpec := fs.String("key", "ed25519", "identity key type: ed25519 or mldsa65")
+	principal := fs.String("principal", "", "this host's security principal, required: it is the name a peer's store pins (d132)")
+	keySpec := fs.String("key", defaultKeySpec, "identity key type: mldsa65 (the v7 identity) or ed25519 (a v5 pin, rotation window only)")
 	force := fs.Bool("force", false, "overwrite the existing private key")
 	_ = fs.Parse(args)
+
+	// WHY -principal carries no hostname default: the principal is trust
+	// config a peer pins by name, and the hostname the OS happens to report
+	// would silently choose the identity — and mint a key — the operator never
+	// asked for. A bare `estige keygen` must write nothing and say so (d215's
+	// fail-closed rule, applied to a verb that mutates the store).
+	if *principal == "" {
+		log.Fatalf("[estige] keygen: pass -principal <name>; it is the identity a peer's store pins (estige keygen -h)")
+	}
 
 	resolvedDir, err := resolveStoreDir(*dir)
 	if err != nil {
 		log.Fatalf("[estige] keygen: %v", err)
 	}
-	resolvedPrincipal, err := resolvePrincipal(*principal)
-	if err != nil {
-		log.Fatalf("[estige] keygen: %v", err)
-	}
 
-	privPath, entry, fingerprint, err := keygen(resolvedDir, resolvedPrincipal, *keySpec, *force)
+	privPath, entry, fingerprint, err := keygen(resolvedDir, *principal, *keySpec, *force)
 	if err != nil {
 		log.Fatalf("[estige] keygen: %v", err)
 	}
@@ -80,7 +98,10 @@ func runKeygen(args []string) {
 	if err != nil {
 		log.Fatalf("[estige] keygen: %v", err)
 	}
-	log.Printf("[estige] keygen: wrote %s (fingerprint %s, key id %s)", privPath, fingerprint, keyIDForCert(certDER))
+	log.Printf("[estige] keygen: wrote %s (%s identity, fingerprint %s, key id %s)", privPath, *keySpec, fingerprint, keyIDForCert(certDER))
+	// The row is the reason the verb exists and it lands on stdout unlabelled,
+	// so say what the reader is looking at before it appears.
+	log.Print("[estige] keygen: the {name, public} row for the peer's store follows on stdout")
 	writePrincipalEntry(entry)
 }
 
@@ -129,25 +150,26 @@ func keygen(dir, principal, keySpec string, force bool) (privPath string, entry 
 	return privPath, entry, principalFingerprint(priv.Public()), nil
 }
 
-// generateHostKey mints the identity one -key spelling asks for. Ed25519 stays
-// the default while v5 peers hold Ed25519 pins; ML-DSA-65 is the generation's
-// identity (d284) and the only parameter set this tree accepts.
+// generateHostKey mints the identity one -key spelling asks for. Both
+// algorithms the store and proof layer accept are mintable here: ML-DSA-65 as
+// the generation's identity (d284) and Ed25519 for a peer whose pin has not
+// moved yet.
 func generateHostKey(keySpec string) (crypto.Signer, error) {
 	switch keySpec {
-	case "ed25519":
+	case keySpecEd25519:
 		_, priv, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
 			return nil, fmt.Errorf("generate Ed25519 key: %w", err)
 		}
 		return priv, nil
-	case "mldsa65":
+	case keySpecMLDSA65:
 		priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
 		if err != nil {
 			return nil, fmt.Errorf("generate ML-DSA-65 key: %w", err)
 		}
 		return priv, nil
 	default:
-		return nil, fmt.Errorf("unknown key type %q: use ed25519 or mldsa65", keySpec)
+		return nil, fmt.Errorf("unknown key type %q: use %s (default) or %s", keySpec, keySpecMLDSA65, keySpecEd25519)
 	}
 }
 
@@ -240,27 +262,11 @@ func resolveStoreDir(dir string) (string, error) {
 	return filepath.Join(home, ".local", "share", "estige"), nil
 }
 
-// resolvePrincipal defaults to the OS hostname but refuses a name the wire
-// grammar would reject rather than silently rewriting it (docs/d132): a
-// hostname carrying dots or an exotic character is passed through unchanged,
-// and the operator is sent to -principal to choose one deliberately.
-func resolvePrincipal(principal string) (string, error) {
-	if principal == "" {
-		h, err := os.Hostname()
-		if err != nil || h == "" {
-			return "", errors.New("cannot resolve the hostname; pass -principal")
-		}
-		principal = h
-	}
-	if err := validPrincipal(principal); err != nil {
-		return "", err
-	}
-	return principal, nil
-}
-
 // validPrincipal is d132's name grammar, shared by every spelling of a
 // principal: [A-Za-z0-9_-]{1,64}. The certificate SAN and ServerName reuse it
-// (docs/d169), so disk, wire and certificate agree by construction.
+// (docs/d169), so disk, wire and certificate agree by construction. There is no
+// hostname fallback: the principal is the name a peer pins, so the operator
+// chooses it — a derived default would name trust config by accident (d215).
 func validPrincipal(name string) error {
 	if len(name) == 0 || len(name) > principalMaxLen {
 		return fmt.Errorf("principal %q must be 1..%d characters", name, principalMaxLen)
