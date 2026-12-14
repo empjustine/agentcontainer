@@ -107,8 +107,10 @@ endpoint.
   also carry `--spec-draft-p-min 0.8`: draft while the drafter stays confident,
   stop when it does not, with the ceiling only bounding a run that never loses
   confidence; a DSpark drafter whose head has no confidence output takes no
-  gate. The KV cache follows the same split: values may be quantized and the
-  drafter's cache quantizes with them, keys never are (KLD). The two spans the
+  gate. The KV cache keeps both types as row facts: values quantize freely and
+  the drafter's cache quantizes with them, keys only on the family a record
+  measured — the `Qwen3.8-27B` rows at `q8_0`, every other row `f16`, and either
+  type reaches the drafter in the same edit (docs/d206, d292). The two spans the
   cards argue about are seven each (d285); the three that encode a measurement of
   a specific head keep it.
 - **A row can declare its drafter and not launch it** (d206's Inkling

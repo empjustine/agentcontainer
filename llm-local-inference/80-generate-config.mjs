@@ -504,8 +504,11 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 			}
 			cmd += ` -ot ${m["override-tensor"]}`;
 		}
-		// Keys are never quantized: the key cache is the KLD-bearing half of the
-		// trade, so it stays at llama.cpp's f16 default with no flag at all.
+		// Both cache types are stated on every row, in llama.cpp's own K-then-V order,
+		// so the served layer says what it allocates instead of inheriting a default.
+		// Keys stay f16 unless a record measured the row (docs/d292): the key cache is
+		// the KLD-bearing half of the trade (docs/d206).
+		cmd += ` --cache-type-k ${m["cache-type-k"]}`;
 		cmd += ` --cache-type-v ${m["cache-type-v"]}`;
 		cmd += ` --ctx-size ${ctxSize}`;
 		// The spec type is a per-ENTRY fact (docs/d206): a sidecar names its own
@@ -531,10 +534,13 @@ function generateLocalInference(scriptDir, hubHost, ggufFacts, manifests) {
 		const speculates = launchesSpeculation && (baked.draftPath !== null || m["spec-type"]);
 		if (speculates) {
 			cmd += ` --spec-type ${m["spec-type"] || DEFAULT_SPEC_TYPE}`;
-			// The drafter's cache follows the entry's value quant (docs/d206): one
-			// entry decides both contexts, and a entry left at f16 needs no flag
-			// because llama.cpp's draft default is f16 too. Self-speculation gets
-			// this as well — the draft context exists either way.
+			// The drafter's caches follow the entry's types (docs/d206): one entry
+			// decides both contexts, and a type left at f16 needs no flag because
+			// llama.cpp's draft default is f16 too. Self-speculation gets this as
+			// well — the draft context exists either way.
+			if (m["cache-type-k"] !== "f16") {
+				cmd += ` --spec-draft-type-k ${m["cache-type-k"]}`;
+			}
 			if (m["cache-type-v"] !== "f16") {
 				cmd += ` --spec-draft-type-v ${m["cache-type-v"]}`;
 			}

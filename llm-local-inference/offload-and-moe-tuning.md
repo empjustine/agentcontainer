@@ -65,9 +65,12 @@ Drafter weights are in the committed manifests, so that term needs no probing:
 | dflash `Q4_K_M` (blend)  | 3    | 1.14 GB        |
 
 The `draft_kv` term is the one worth measuring rather than trusting: at 262144
-context it dominates the weights for a single MTP layer, and `--spec-draft-type-v`
-(we set it to `q8_0` on the families that quantize values) is the knob that
-shrinks it — again a throughput lever, never a quality one (d206).
+context it dominates the weights for a single MTP layer, and the row's cache types
+are the knob that shrinks it — `--spec-draft-type-k`/`--spec-draft-type-v` follow
+the entry, so the `Qwen3.8-27B` rows draft through a `q8_0` cache on both halves
+and the families that quantize values only through a `q8_0` value cache. A
+throughput lever, never a quality one: the pair moves in one edit so the drafter
+never reads a finer cache than its target (d206, d292).
 
 **When the pin is worth it.** A drafter that spills to CPU costs host memory
 bandwidth on every draft step, and the draft step is on the critical path of
@@ -81,6 +84,7 @@ the drafter only proposes.
 | ------------- | ---------------------------------------------------------------------------- |
 | drafter kind  | MTP-BF16 (gemma-4-E4B), MTP-Q4_0 (Qwen3.8-27B:Q4_K_M), dflash-Q4_K_M (blend) |
 | draft offload | default (`auto`), `--n-gpu-layers-draft all`                                 |
+| key cache     | the row's own (`q8_0` on the 27B, `f16` elsewhere) vs `f16` (d292)           |
 | value cache   | the row's own (`q8_0`) vs `f16` (isolates the draft KV term)                 |
 
 **What to record**, per cell, from one instrumented run:
@@ -264,7 +268,8 @@ decode-only), `--cache-ram`, `--defrag-thold`, `--parallel 1` vs `2`
 (aggregate tokens/s at the same KV budget), `--lazy-mode`, `--load-mode`.
 
 **Quality-affecting (tag the cell; only comparable within its class):**
-`--cache-type-v f16` vs `q8_0`, `--spec-draft-type-v`, `--flash-attn on` vs
+`--cache-type-k f16` vs `q8_0`, `--cache-type-v f16` vs `q8_0`,
+`--spec-draft-type-k`/`--spec-draft-type-v`, `--flash-attn on` vs
 `off`, `--no-kv-offload`, and the target quant itself. The guard is cheap:
 with `temperature 0`, fixed seed and identical weights, greedy output must match
 the reference config exactly; a diff means the knob moved numerics, and the cell

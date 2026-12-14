@@ -392,6 +392,7 @@ const FIXTURE_TABLE = {
 		row("unknown/single-row-gguf", "BF16", "unknown-single-row-BF16.gguf"),
 		row("spec/sidecar-repo", "Q4_K_M", "spec-sidecar-Q4_K_M.gguf", {
 			"model-draft": "mtp-spec-sidecar.gguf",
+			"cache-type-k": "q8_0",
 			"cache-type-v": "q8_0",
 			__argv: SPEC_DRAFT_ARGV,
 		}),
@@ -753,19 +754,22 @@ test("window: the advertised context is the served one, and the card has the las
 	}
 });
 
-test("cache: keys are never quantized, values mirror into the drafter", () => {
-	// The key cache is the KLD-bearing half of the KV trade, so no row can
-	// quantize it; a value quant reaches the drafter's own cache in the same edit.
+test("cache: both types are stated, and the drafter's caches mirror them", () => {
+	// Keys are the KLD-bearing half of the KV trade, so a row quantizes them only
+	// where a record measured the win (d292); values quantize freely. Either way the
+	// drafter's own cache follows in the same edit.
 	const quantized = fixtureLayer["spec/sidecar-repo:Q4_K_M"]?.cmd ?? "";
+	assert.deepEqual(flagValues(quantized, "--cache-type-k"), ["q8_0"]);
 	assert.deepEqual(flagValues(quantized, "--cache-type-v"), ["q8_0"]);
+	assert.deepEqual(flagValues(quantized, "--spec-draft-type-k"), ["q8_0"]);
 	assert.deepEqual(flagValues(quantized, "--spec-draft-type-v"), ["q8_0"]);
-	assert.deepEqual(flagValues(quantized, "--cache-type-k"), []);
 
 	const f16 = fixtureLayer["spec/builtin-repo:Q4_K_M"]?.cmd ?? "";
+	assert.deepEqual(flagValues(f16, "--cache-type-k"), ["f16"]);
 	assert.deepEqual(flagValues(f16, "--cache-type-v"), ["f16"]);
 	// llama.cpp's draft default is f16 too: no flag, no drift.
+	assert.deepEqual(flagValues(f16, "--spec-draft-type-k"), []);
 	assert.deepEqual(flagValues(f16, "--spec-draft-type-v"), []);
-	assert.deepEqual(flagValues(f16, "--cache-type-k"), []);
 });
 
 test("cache: an invisible hub root is a generation failure, not a silent bake", async () => {
@@ -785,15 +789,31 @@ test("cache: an invisible hub root is a generation failure, not a silent bake", 
 	}
 });
 
-test("cache: the committed catalog keeps the pair together", () => {
+test("cache: the committed catalog states both types and mirrors them into the drafter", () => {
+	// Every row names its KV allocation, so no launch inherits a default it does not
+	// state, and a type at f16 passes no draft flag (llama.cpp's draft default is
+	// f16 too, so a flag would restate it and no drift can hide behind one).
+	/** @type {string[]} */
+	const keyQuantized = [];
 	for (const [id, model] of Object.entries(committedLayer)) {
-		assert.deepEqual(flagValues(model.cmd, "--cache-type-k"), [], id);
-		if (flagValues(model.cmd, "--cache-type-v")[0] === "q8_0") {
-			assert.deepEqual(flagValues(model.cmd, "--spec-draft-type-v"), ["q8_0"], id);
-		} else {
-			assert.deepEqual(flagValues(model.cmd, "--spec-draft-type-v"), [], id);
+		const k = flagValues(model.cmd, "--cache-type-k");
+		const v = flagValues(model.cmd, "--cache-type-v");
+		assert.equal(k.length, 1, `${id} names no key type`);
+		assert.equal(v.length, 1, `${id} names no value type`);
+		assert.deepEqual(flagValues(model.cmd, "--spec-draft-type-k"), k[0] === "f16" ? [] : k, id);
+		assert.deepEqual(flagValues(model.cmd, "--spec-draft-type-v"), v[0] === "f16" ? [] : v, id);
+		if (k[0] !== "f16") {
+			keyQuantized.push(id);
 		}
 	}
+	// The measured family only (docs/d292). A blanket quantized key cache is what this
+	// set refuses to become, so a new id here is a decision to re-measure, not drift.
+	assert.deepEqual(
+		keyQuantized.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+		committedIds
+			.filter((id) => /Qwen3\.8-27B/.test(id))
+			.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+	);
 });
 
 // --- the committed catalog ---------------------------------------------------
@@ -949,13 +969,27 @@ test("the committed table carries a key only when it deviates", () => {
 	// The manifest is the deviation log: a key equal to DEFAULTS restates it and
 	// hides which rows actually differ, and a key nothing may deviate on is not a
 	// key at all. `parallel` is the second kind — the fleet serves one slot per
-	// model and the generator owns the flag; the key cache is the same (d206).
+	// model and the generator owns the flag. `cache-type-k` is the first: the one
+	// family a record measured writes it (docs/d292) and every other row inherits f16.
 	const table = JSON.parse(readFileSync(join(unitRoot, "07-model-entries.json"), "utf-8"));
 	for (const row of table.models) {
 		assert.equal(row.parallel, undefined, row["hf-repo"]);
-		assert.equal(row["cache-type-k"], undefined, row["hf-repo"]);
 		assert.notEqual(row["cache-type-v"], "f16", row["hf-repo"]);
+		assert.ok(
+			row["cache-type-k"] === undefined || row["cache-type-k"] === "q8_0",
+			`${row["hf-repo"]} quantizes keys past the measured type`,
+		);
 	}
+	const keyQuantized = table.models
+		.filter(
+			(/** @type {{"hf-repo": string, "cache-type-k"?: string}} */ row) =>
+				row["cache-type-k"] !== undefined,
+		)
+		.map((/** @type {{"hf-repo": string}} */ row) => row["hf-repo"].replace(/:.*$/, ""));
+	assert.deepEqual(
+		[...new Set(keyQuantized)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+		["byteshape/Qwen3.8-27B-GGUF", "unsloth/Qwen3.8-27B-GGUF"],
+	);
 });
 
 test("the committed catalog never loses a repo to the rules", () => {

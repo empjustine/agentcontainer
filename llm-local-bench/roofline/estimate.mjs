@@ -241,6 +241,8 @@ function at(values, i) {
  * @property {number[]} layerKvElemsV
  * @property {number[]} layerCtxCap
  * @property {number} servedContext
+ * @property {string} [cacheTypeK] the entry's key-cache type; absent from an
+ *   artifact probed before the key existed, which reads as f16 (docs/d292)
  * @property {string} cacheTypeV
  * @property {boolean} speculative
  * @property {DraftFacts | null} draft
@@ -297,7 +299,8 @@ function passesOf(model) {
 
 /**
  * The per-pass KV bytes at one context, honouring each layer's sliding window
- * and the two cache types separately (K is f16; V follows --cache-type-v).
+ * and the two cache types separately (K follows --cache-type-k, V
+ * --cache-type-v; both default f16).
  * @param {{model: ModelFacts, passes: Pass[], ctx: number, bpeK: number, bpeV: number}} args
  * @returns {number[]}
  */
@@ -1051,7 +1054,7 @@ function contextArms(model, options) {
 function geometryAt(model, ctx, options) {
 	const host = options.host ?? HOST;
 	const r = rates(host);
-	const bpeK = KV_BYTES[options.cacheTypeK ?? "f16"] ?? 2;
+	const bpeK = KV_BYTES[options.cacheTypeK ?? model.cacheTypeK ?? "f16"] ?? 2;
 	const bpeV = KV_BYTES[options.cacheTypeV ?? model.cacheTypeV] ?? 2;
 	const decoder = model.layers - model.nextnPredictLayers;
 	const passes = passesOf(model);

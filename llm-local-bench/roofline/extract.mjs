@@ -518,7 +518,7 @@ function factsOf(header, fileBytes) {
 		layerBytes: perLayer.map((l) => Math.round(l.bytes * scale)),
 		/** @type {number[]} per-layer routed-expert bytes (0 for a dense layer) */
 		layerExpertBytes: perLayer.map((l) => Math.round(l.expertBytes * scale)),
-		/** @type {number[]} K elements each layer writes per token (K stays f16) */
+		/** @type {number[]} K elements each layer writes per token (--cache-type-k lever) */
 		layerKvElemsK: headKv.map((heads, i) =>
 			hasCache(i) ? heads * (swaPerLayer[i] ? keySwa : keyLength) : 0,
 		),
@@ -729,6 +729,7 @@ function main() {
 			quant: quant ?? null,
 			file,
 			servedContext: servedCtx[entry["hf-repo"]] ?? facts.ctxNative ?? 8192,
+			cacheTypeK: entry["cache-type-k"] ?? "f16",
 			cacheTypeV: entry["cache-type-v"] ?? "f16",
 			speculative:
 				(entry.__argv ?? "").includes("SPEC_MTP") ||

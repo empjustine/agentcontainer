@@ -82,14 +82,15 @@ against the target, so a weaker drafter costs throughput, never output quality.
   block token below the threshold. DSpark uses `p-min` as its confidence-head
   cutoff and refuses `--spec-draft-p-min > 0` when the drafter has no confidence
   head, so a DSpark row needs its own type and, absent a head, `p-min 0`.
-- **The key cache is never quantized; the value cache quantizes both contexts.**
-  Quantizing keys is the half of the KV trade that moves KLD, so every entry
-  keeps llama.cpp's `f16` key cache and the generator emits no
-  `--cache-type-k` at all — the knob is gone, not defaulted. Values may be
-  quantized (`cache-type-v`), and an entry that quantizes them quantizes the
-  drafter's cache from the same key (`--spec-draft-type-v`), because a drafter
-  reading a finer cache than its target predicts nothing useful: the pair is one
-  decision, one edit.
+- **The key cache quantizes only against a measurement; the value cache quantizes
+  both contexts.** Quantizing keys is the half of the KV trade that moves KLD, so
+  this record quantized values only and the generator emitted no `--cache-type-k`
+  at all. d292 narrows that for the one family whose KV cache is what fills its
+  card: the `Qwen3.8-27B` rows set `cache-type-k: q8_0`. Values may be quantized
+  (`cache-type-v`), and an entry that quantizes either type quantizes the
+  drafter's cache from the same key (`--spec-draft-type-k` /
+  `--spec-draft-type-v`), because a drafter reading a finer cache than its target
+  predicts nothing useful: the pair is one decision, one edit.
 
 ## Consequences
 
@@ -157,7 +158,8 @@ why a re-entry reads the per-position accepted counts before it trusts the vendo
 table again.
 
 - **The switch is the row's, and it only switches off.** `speculation: false` in
-  the entry suppresses `--spec-type`, `--model-draft` and `--spec-draft-type-v`;
+  the entry suppresses `--spec-type`, `--model-draft`, `--spec-draft-type-k` and
+  `--spec-draft-type-v`;
   any other value stops generation, because a truthy value restates the default
   and a typo must not be the reason a row nobody expected to draft keeps drafting.
 - **The drafter stays a declared artifact.** The rows keep `model-draft` and
@@ -172,6 +174,19 @@ table again.
 - **No fleet-wide acceptance floor.** One family's two numbers do not make a
   threshold that binds the next drafter; d285's rule already sends span policy to
   the measurement that produced it, and this stays that measurement's consequence.
+
+## Amendment: the key cache gains one measured home
+
+d292 narrows the KV rule above. `cache-type-k` exists again, defaults to `f16`,
+and the eight `Qwen3.8-27B` rows write `q8_0`, because on a 16 GiB card their KV
+cache — not their window — is the constraint: 3.91 GiB of `f16` keys becomes 2.08
+at the served 128000. Everything else here still holds: no row quantizes keys off
+a value-quant blanket, the entry key mirrors `cache-type-v` in shape and default
+and is written only where it deviates, and the drafter's cache still follows its
+target in the same edit — the new key included, as `--spec-draft-type-k`.
+
+The Consequences above ("no cmd carries `--cache-type-k`") are this record's own
+dated resolution; d292 reopens exactly that sentence for those eight rows.
 
 ## Alternatives rejected
 
@@ -201,7 +216,9 @@ table again.
   this record corrects: those rows self-speculate against the target model.
 - **Keep a `cache-type-k` knob with an `f16` default.** A default invites the
   override that costs quality, and the table already carried three of them; a
-  knob that must never move is not a knob.
+  knob that must never move is not a knob. d292 reopens this one rung at a time —
+  the key exists, the default is still `f16`, and one family writes it on a
+  measurement.
 - **A dflash block at the trained maximum (16).** The pass is paid up front, so a
   block the confidence head abandons after two tokens buys nothing and costs the
   batch it was decoded in.

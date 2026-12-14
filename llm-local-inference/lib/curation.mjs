@@ -31,13 +31,15 @@ import {
  * GGUF header via lib/gguf-facts.json, capped by the fleet's window policy
  * (CTX_CAP, KV_BOUND_WEIGHT_SHARE; docs/d197, d285).
  *
- * There is no `cache-type-k` on purpose: the KEY cache stays at llama.cpp's f16
- * default for every entry, because quantizing keys is the half of the KV-cache
- * trade that moves KLD (docs/d206). Only values may be quantized, and an entry
- * that quantizes them quantizes the drafter's cache with them.
+ * Both cache types default to llama.cpp's f16. `cache-type-k` exists only for the
+ * family whose KV cache is what fills the card (docs/d292): quantizing keys is
+ * the half of the KV trade that moves KLD, so a row writes the key it measured
+ * and every other row inherits f16 (docs/d206). An entry that quantizes either
+ * type quantizes the drafter's cache with it.
  * @type {Record<string, number|string>}
  */
 export const DEFAULTS = {
+	"cache-type-k": "f16",
 	"cache-type-v": "f16",
 	parallel: 1,
 };
@@ -404,8 +406,9 @@ export const CTX_CAP = 262_144;
 /**
  * Share of `FLEET_VRAM_GIB` a row's served weights may claim and still serve the
  * window its header states. Past this line the card is the constraint, not the
- * header: the KV cache is what fills it (the 27B families pay ~48 KiB per token,
- * i.e. 12 GiB at 262144), and nothing in the launch halves the window.
+ * header: the KV cache is what fills it (the `Qwen3.8-27B` rows pay 34 KiB per
+ * token at the served quantized caches, 8.6 GiB at 262144 — 49 KiB and 12 GiB
+ * with `f16` keys, docs/d292), and nothing in the launch halves the window.
  * @type {number}
  */
 export const KV_BOUND_WEIGHT_SHARE = 0.5;
