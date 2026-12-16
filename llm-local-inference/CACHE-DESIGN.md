@@ -16,12 +16,12 @@ tags:
 > audit/table/estimator tooling here is retired outright: the
 > footprint/order pass (`model-sizes.mjs`) and the VRAM-fit generator
 > (`generate_vram_fit_tables.py` + `gguf-vram-fit-estimates.md`) are gone,
-> and the committed HF manifests stay in `lib/hf-manifests/` — now the
+> and the committed HF manifests stay in `lib/hf-manifests/` — the
 > param-count/quant-display source (d170). Only cache provisioning
 > (`40-provision-models.py`) and upkeep (`upkeep.py`) remain load-bearing.
 >
-> **Folded flat (docs/d113).** This pipeline used to be the sibling folder
-> `local-llm/`, importing the shared repo-level lib. It now lives _in_ this
+> **Folded flat (docs/d113).** This pipeline is the folded `local-llm/`
+> sibling; it lives _in_ this
 > folder, one level under the serving unit it feeds, and reads its `lib/` — the
 > same `lib/` the generator and `run.py` use. Nothing about the workflow
 > changed; the folder boundary that forced the shared model manifest into the old
@@ -84,8 +84,8 @@ tooling left in this unit (docs/d212).
   own copy** (its manifest-refresh workflow is
   `llm-local-inference/refresh-llm-local-inference-manifest.md`). The pipeline
   never edits it — entries are hand-edited per the runbook (the one sanctioned
-  write the retired `generate_vram_fit_tables.py` used to make is gone, d170).
-- The folder boundary that used to separate this pipeline from its consumer is
+  write the retired `generate_vram_fit_tables.py` made is gone, d170).
+- The folder boundary that separated this pipeline from its consumer is
   gone (docs/d113): it is a sub-spec of the unit, so the "consumed read-only
   here / owned there" split is an intra-folder rule about which script may
   write the model manifest, not a cross-unit contract.

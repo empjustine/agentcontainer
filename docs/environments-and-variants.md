@@ -101,7 +101,7 @@ So there is no llama-swap here at all: the host serves the tunnel only, via a
   runit service execs the binary against `${PORT:-8080}` (the only bind
   spelling, docs/d110) — no podman/docker, no GPU detection, no image pull, no
   generation step, no shell launcher (docs/d120).
-- The service serves the tunnel; there is no allowlist to generate any more
+- The service serves the tunnel; there is no allowlist to generate
   (docs/d108 — `estige generate` and the shared provider fact table's
   allowlist role are gone). Neither node injects keys; clients keep the
   provider keys themselves.
@@ -145,14 +145,14 @@ RSS, no model routing and no secrets, installed as a service from the `.rpm`
 (docs/d120), so the 1 GB budget is not a constraint.
 
 - **Serving** (`estige/`): just `./estige/build.mjs` and the installed
-  `estige.service` (no generate step — estige has no generator since
+  `estige.service` (no generate step — estige has no generator,
   docs/d108) — the exit
   node serves the tunnel namespace on LAN
   `${PORT:-8080}` (host-network container or native binary; one port, one knob,
-  docs/d110). The allowlist route table it used to generate is gone with the
+  docs/d110). The allowlist route table it generated is gone with the
   reverse proxy (docs/d108).
 - **Usage** (`coding-agent/`): static provider config; there are no
-  path-routes to point at any more (docs/d108).
+  path-routes to point at (docs/d108).
 - **Keys**: the proxy injects nothing — clients carry the provider keys
   (`OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `CLINE_API_KEY`,
   `HYPER_API_KEY`, `GEMINI_API_KEY`, …) themselves, from Infisical via
@@ -161,7 +161,7 @@ RSS, no model routing and no secrets, installed as a service from the `.rpm`
 This is the relay-only deployment documented as a first-class environment —
 the realistic option for hosts that can't afford the `unified-vulkan` image
 or the local GPU/VRAM (local-inference generation simply fails there — there
-is no peers-only llama-swap mode anymore).
+is no peers-only llama-swap mode).
 
 > Note: `local-inference-host`, `termux`, and `small-cloud-vm` are **static**
 > reference hosts with known hostnames and hardware. `wsl2` is **dynamic** —

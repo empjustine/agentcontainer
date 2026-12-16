@@ -66,8 +66,8 @@ host's models: a host without the container backend + GPU cannot serve local
 inference and generation fails hard
 (the gate's probes are a parameter — `main(deps)` — so a caller states its
 host's answer rather than exporting an override; docs/d060). No shell lives in
-`config.d/` anymore — the former in-container `launch-gguf.sh` resolver was
-replaced by generation-time path baking (`docs/d029` option B).
+`config.d/` — generation-time path baking
+(`docs/d029` option B) replaced the in-container `launch-gguf.sh` resolver.
 
 **Termux leaf**: removed. Termux can neither serve local inference (no
 container backend, no GPU) nor reach anything through this module once
@@ -94,7 +94,7 @@ endpoint.
   provisioning belongs to `40-provision-models.py` and is never
   duplicated as a launch-time download. A cache changed since generation
   surfaces as a llama-server 127 at swap time — the `.paths` preflight that
-  used to catch it at launch is retired (d170), and its offline re-verify is
+  caught it at launch is retired (d170), and its offline re-verify is
   an open follow-up on `upkeep.py`.
 - **Speculation is baked per row, tuned per fleet** (d206): the row owns the
   spec type (`draft-mtp` by default, `draft-dflash` for a dflash sidecar,
@@ -173,7 +173,7 @@ Copy unit = this folder alone (`docs/architecture.md`, docs/d113): it carries
 its own `lib/` copy — `log.mjs`/`log.py`, `artifact.mjs` +
 `canonical-json.mjs`, `host-capabilities.mjs`, and the data tables it reads
 (`07-model-entries.json`, `hf-manifests/`). The HF-cache provisioning and
-audit tooling that used to be the sibling `local-llm/` folder lives FLAT in
+audit tooling of the folded `local-llm/` folder lives FLAT in
 this folder too (`CACHE-DESIGN.md` is its sub-spec), so there is no separate
 cache unit to reach into. It does NOT carry `cloud-providers.mjs`,
 `models.dev.api.json` or `route-probe.mjs` — the modules this unit does not

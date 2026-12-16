@@ -2,7 +2,7 @@
 id: vault
 type: module-design
 status: active
-title: "vault — where a secret comes from: the CLI, the pinned identity, the one loader, and the sealed store to come"
+title: "vault — where a secret comes from: the CLI, the pinned identity, the one loader"
 parent: architecture
 references: [d046, d059, d113, d139, d226, d228, d255]
 tags: [secrets, infisical, tpm, termux]
@@ -29,7 +29,7 @@ loader, reads plain env, and never loads a secret itself.
 | `lib/log.sh`             | this unit's pruned copy of the shell log kernel (docs/d151)                                    |
 | `tests/`                 | the chain's contract, driven through a stub CLI (no vault, no network)                         |
 
-## Running it
+## Run it
 
 ```sh
 ./vault/environment.sh ./node-run.sh coding-agent/run.mjs     # a script, with the vault
@@ -48,8 +48,8 @@ infisical binary anywhere", and a vault failure is the CLI's own status.
 change to them is a change to secrets management, not to any consumer.
 `INFISICAL_ENVIRONMENT` picks the vault environment (default `prod`; the
 CLI's own name for that choice, so a host's ambient setting for direct CLI use
-now reaches the chain too), `INFISICAL_BIN` names an explicit binary.
-`INFISICAL_ENV` — the shorter name this loader used before 2026-12-03 — is
+reaches the chain too), `INFISICAL_BIN` names an explicit binary.
+`INFISICAL_ENV` — the shorter name an earlier chain read — is
 inert here: the flag is always passed, so this unit's parameter is the one
 that decides.
 

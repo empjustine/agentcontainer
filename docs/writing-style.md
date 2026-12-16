@@ -374,7 +374,7 @@ sweep for that rule has landed, the check skips fenced code, inline code and
 block quotes, and its finding code is pinned by a fixture in
 `docs/tests/spec-check.test.mjs` (`docs/d140`).
 
-## Adding to this contract
+## Add to this contract
 
 A rule arrives here the way the current eight did. A measurement over this
 tree's own prose shows the fault at scale, a vendored source states the

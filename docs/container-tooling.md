@@ -50,7 +50,7 @@ devices and emits the layers it can into
   with SELinux means every writable bind mount gets `:z,U` (or `:Z,U`) relabel +
   chown, and the containers run as the host UID via `--userns=keep-id` +
   `--user $(id -u):$(id -g)`. Two rootless constraints shape what this env can
-  express (full survey in `d020` §1.1): no ports < 1024 (no
+  express (full survey in d020's isolation ladder): no ports < 1024 (no
   `CAP_NET_BIND_SERVICE` — all publishes are high ports) and no device-node
   creation (no `CAP_MKNOD` — GPUs pass through as _existing_ nodes via
   `--device`; group access to `/dev/dri`/`/dev/kfd` decides what the
@@ -86,10 +86,10 @@ the active backend — podman or docker — No
 `cd "$(dirname "$0")"` path-guessing leak into the run scripts.
 
 > **PRoot backend removed.** A PRoot backend (`detect_proot` / `workload_native`
-> / `proot_run`) used to confine host binaries on Termux. It is gone: PRoot is
+> / `proot_run`) confined host binaries on Termux. It is gone: PRoot is
 > ptrace-based path translation, not isolation — no kernel namespaces, no
 > cgroups, no real root, no GPU passthrough, no read-only binds — so calling it
-> a "supported workload" was a lie the tree no longer tells. The native termux
+> a "supported workload" was a lie the tree does not tell. The native termux
 > serving variant is retired (see the termux-serving.md banner); termux runs
 > `coding-agent/` plus estige's installed service today (docs/d120).
 > For a stronger-than-container option on capable hosts, see
@@ -163,7 +163,7 @@ The vocabulary keeps the two halves the description has:
   means “not set”**: the renderer omits the flag entirely rather than passing
   an empty value.
 - **Lists** — mounts, env names and command words, appended one
-  mutator call at a time, because these are the values that used to be
+  mutator call at a time, because these are the values that would otherwise be
   `eval`-emulated arrays or space-joined strings word-split at render time.
   Word-splitting an unquoted expansion is a bash/dash behaviour, not a shell
   one — zsh does not do it — so that form was silently dialect-dependent.
@@ -218,8 +218,8 @@ description API (the renderer emits podman/docker dialects keyed on
 
 Net: mounts/user/cmd translate cleanly, but the **image** and port publishing
 have no bwrap equivalent — the two the serving path
-(`llm-local-inference/run.py`) needs. (Prior art found
-since this verdict was written softens the second blocker only: fence and
+(`llm-local-inference/run.py`) needs. Prior art softens
+the second blocker only: fence and
 srt publish from an isolated netns via per-port unix-socket/socat bridges,
 not from bwrap itself — surveyed in
 [workload-sandboxing-prior-art.md](workload-sandboxing-prior-art.md).
@@ -298,13 +298,13 @@ layers, and only the layers that work on the current host land in `config.d/`
   container always listens on 8080 internally, the image's own default; the
   host-side publish is the only number a client sees. llama-server's ports are
   llama-swap's business (`startPort` + the `${PORT}` macro), so llama.cpp's
-  own default never surfaces. The world used to reach the same catalog via
-  the tailscale funnel → estige's host-allowlist row for llama-swap's tsnet
-  serve hostname (docs/d070) — that route is deleted with the reverse proxy
+  own default never surfaces. No funnel route reaches that catalog: the
+  tailscale funnel → estige's host-allowlist row for llama-swap's tsnet
+  serve hostname (docs/d070) is deleted with the reverse proxy
   (docs/d108); estige (env `PORT`, default 8080, docs/d110) is the funnel
   front for the tunnel namespace only. The legacy local-inference
-  port 18080 is deprecated — nothing listens on it since the two-instance
-  squash.
+  port 18080 is deprecated — nothing listens on it (the two-instance
+  squash).
 
 - **Termux (archived serving variant)**: the native termux llama-swap serving
   variant is retired (see the [termux-serving.md](termux-serving.md) banner).
@@ -358,4 +358,4 @@ aborts.
   SSL-VPN tunnel namespace at `/vpn` (docs/d073/d077/d105), LAN 8080 by
   default, env `PORT` when steered (docs/d110). The `/<upstream-host>/<path>`
   allowlist routes are deleted (docs/d108); nothing renders a container argv
-  for this unit any more.
+  for this unit.

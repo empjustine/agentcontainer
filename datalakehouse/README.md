@@ -127,7 +127,7 @@ node:sqlite and posts through `ingest-client.mjs`, reachable as
 `atuin-warehouse-sync.sh`. `managed-warehouse-fold.sh --managed`
 folds those records into `mdw.atuin.history`, and the daemon self-sends the
 managed log when it holds the token; `--pg` remains the explicit admin fallback.
-The browser plane stays on nogon/hister for now and is
+The browser plane stays on nogon/hister and is
 not part of this ingress.
 
 ### Source resolution

@@ -153,7 +153,7 @@ Note: the console endpoint is key-gated (401 without a key). The inference endpo
 
 The console and inference endpoints are not interchangeable views: the console opencode view lists only the free tier, while the inference lists carry the full catalog — and, with the key, the filtered availability view.
 
-## Filtering available models — what is and is not possible
+## Model filtering — what is and is not possible
 
 The builtin openrouter behaviour — with a key, pi lists only the models that key may use, personalized from `GET /models/user` — is emulated in principle by the inference endpoints: sent with the `Authorization: Bearer` key, `inference/v1/models` returns the 32 models the key may use (the full catalog minus the 79 the key may not use) and `inference/go/v1/models` returns the 24 (minus 12). Filtering is real and is a plain subset of the full list.
 
@@ -161,7 +161,7 @@ The console endpoint adds no availability of its own. It is key-gated (401 witho
 
 Emulating the openrouter filter would need pi to fetch the filtered list at runtime and replace its catalog — which is exactly the catalog-data behavior that this folder must not carry (no fetch, no catalog watchdog, no model data; docs/d235). pi-coding-agent therefore stays baseUrl-only: it registers the provider and carries no filtered catalog. pi does not consume the opencode inference endpoints for opencode either — its catalog stays the builtin one, rendered as-is. The filter is documented here so that the data exists and is known, not because the extension uses it.
 
-## Building a catalog from these endpoints
+## A catalog from these endpoints
 
 models.dev is not a second source: on every row the two share it is the same catalog, and a builder needs nothing beyond the endpoint. Across the 84 zen and 30 go chat rows they have in common, context window, output limit, base price and the per-model `provider.api`/`provider.npm` pair agree in every row, and `reasoning_options` restates `capabilities.reasoning.effort`. The endpoint says more than that in four places.
 
@@ -170,7 +170,7 @@ models.dev is not a second source: on every row the two share it is the same cat
 - **Row `type`.** Every row states one (chat, decision, embedding, image, realtime, transcription, video). models.dev types 3 zen decision rows and no go row at all, and lists no embedding, image, realtime, transcription or video row for either surface.
 - **Per-surface wiring.** `api.<surface>.base_url` plus `sdk.aisdk` plus `compatibility.reasoning_field` and the surface's own `capabilities.tools.choice` — one entry per surface the model is served on, against models.dev's single `provider.api`.
 
-models.dev adds history and identity instead: its all-types catalog (`https://models.dev/api.json?type=all`) still lists 66 zen and 18 go chat ids the live catalog no longer serves (claude-sonnet-4, glm-4.7, gemini-3-pro on `.../inference/google/v1beta`, …), and its per-model page carries the cross-provider join (lab, other providers) that no opencode endpoint offers.
+models.dev adds history and identity instead: its all-types catalog (`https://models.dev/api.json?type=all`) lists 66 zen and 18 go chat ids the live catalog does not serve (claude-sonnet-4, glm-4.7, gemini-3-pro on `.../inference/google/v1beta`, …), and its per-model page carries the cross-provider join (lab, other providers) that no opencode endpoint offers.
 
 ### Not every model is on every surface
 

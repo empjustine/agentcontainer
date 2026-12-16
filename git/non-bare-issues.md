@@ -155,10 +155,10 @@ pass (docs/d060).
                   [--only GLOB]... [--exclude GLOB]
 ```
 
-Farm roots WSL2 mishandles (non-NTFS filesystems, non-local UNC paths) used to
-have a Windows-side entry, `git\maintain.ps1` (docs/d062). It was deleted
-(docs/d162) after measuring poor throughput and worse space efficiency against
-the same maintenance inside WSL2, so `./git/maintain.sh` is the only entry; the
+Farm roots WSL2 mishandles (non-NTFS filesystems, non-local UNC paths) had a
+Windows-side entry, `git\maintain.ps1` (docs/d062) — deleted
+after measuring poor throughput and worse space efficiency against
+the same maintenance inside WSL2 (docs/d162), so `./git/maintain.sh` is the only entry; the
 deleted script is recoverable from this repository's history.
 
 1. **Align**: `git remote update --prune` (mirror refspec ⇒ exact replica).

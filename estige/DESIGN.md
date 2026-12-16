@@ -137,10 +137,10 @@ mistaken for a complete one.
 
 ## Deployment boundary: packages, not launchers
 
-The deployment used to be two POSIX launchers plus a 328-line workload
-description library and six jq filters. That surface did jobs the service
-manager already does better — select a container or native shape, start a
-process, restart it, wait for readiness, hand it an environment — while
+The deleted deployment — two POSIX launchers plus a 328-line workload
+description library and six jq filters — duplicated jobs the service manager
+already does better (select a container or native shape, start a
+process, restart it, wait for readiness, hand it an environment), while
 putting a second copy of the workload API in this unit, making `node`/`jq`
 prerequisites for a Go service, and forcing the operator to read shell to
 learn which credential a role reads.

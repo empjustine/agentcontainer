@@ -189,7 +189,7 @@ through the environment proxy.
   (`tests/artifact-urls.test.mjs` is its regression set). It is not a launch
   gate (docs/d227): the agent dir is host state, so a route-form leftover there
   is a diagnostic, not a refused launch — and there is no committed artifact to
-  review for it any more (docs/d278).
+  review for it (docs/d278).
 - **Route building is gone** (docs/d027, removed as insecure by docs/d108):
   cloud routes were `<base>/<upstream-host>` on the reverse proxy; clients
   reach upstreams through the tunnel's proxy env instead (v3 transports, d104
@@ -238,9 +238,10 @@ emits.
   are vocabulary (the api-shape enum, docs/d048), not dependencies.
 
 The per-provider listings (hyper `/provider`, synthetic and verboo `/models`)
-and the transcribed hyper compat table used to be legs here; both left with the
-full rows, because a provider that reads its own listing ships the reader
-(docs/d239). Nothing in this folder is a behavioral copy any more, so no mirror
+and the transcribed hyper compat table are not legs here; both live with the
+full rows in the reading extensions, because a provider that reads its own
+listing ships the reader
+(docs/d239). Nothing in this folder is a behavioral copy, so no mirror
 here can rot against an upstream — the extension folders carry that caveat
 individually, each in its own Provenance section.
 

@@ -105,7 +105,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 - **FR-S3** — The instance is published on LAN :9292 (upstream llama-swap's own
   example port, docs/d224) and reachable from outside the host only through its
   tsnet `tailscale serve` hostname, which maps onto that port (a tailnet-only
-  endpoint; the allowlist row that used to front it is deleted, docs/d108).
+  endpoint; the allowlist row that fronted it is deleted, docs/d108).
   Port 8080 belongs to estige. Backend ports are internal: llama-swap assigns
   each llama-server its port (`startPort` plus the `${PORT}` macro), so
   llama.cpp's own default (9931) is never part of this surface. The credential
@@ -136,7 +136,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   gated on local inference: generation emits what the host can serve itself,
   and every other provider routes through the fleet's relay (proxy-only,
   docs/d063) — a failed generation fails closed rather than falling back to a
-  committed artifact (docs/d070 §6).
+  committed artifact (docs/d070's `SKIP_GEN` retirement).
 - **FR-U3** — Scoped models: the agent uses pi's own model catalog; generators
   emit provider overrides (base URLs, key refs), never client-side model
   catalogs.

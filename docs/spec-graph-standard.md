@@ -43,11 +43,11 @@ _Which rules are whose_).
 
 | field                                    | required         | rule                                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                     | yes              | Unique across the whole tree. Lowercase kebab-case (`gguf-model-tooling`) or a `dNNN` record handle (`d104`, `d114`). **Stable** — never renumber, never reuse; every link in the tree points at it. A bare `dNNN` only: no suffixed variants, ever (see [Colliding numbers](#colliding-numbers)).                                                                                    |
+| `id`                                     | yes              | Unique across the whole tree. Lowercase kebab-case (`gguf-model-tooling`) or a `dNNN` record handle (`d104`, `d114`). **Stable** — never renumber, never reuse; every link in the tree points at it. A bare `dNNN` only: no suffixed variants, ever (see [Number collisions](#number-collisions)).                                                                                    |
 | `type`                                   | yes              | One of the five types below. Nothing else ever.                                                                                                                                                                                                                                                                                                                                       |
 | `title`                                  | yes              | One line, human sentence — the node's name in prose. A node without one is incomplete; the gate reports it (`title-missing`).                                                                                                                                                                                                                                                         |
 | `status`                                 | yes              | One of the five lifecycle values below. Nothing else ever. Absence is drift, not a default — the gate reports it (`status-missing`).                                                                                                                                                                                                                                                  |
-| `parent`                                 | all but the root | One id — the tree edge. A **code unit** only: `goal`, `architecture`, a module node, a submodule node (see [Nesting](#nesting-the-expected-shape)). Exempt by design: the graph root, and any node under `.agents/` — the vendored spec's package nodes ship with the workflow package, so an edge there would dangle (d111; see [Where specs live](#where-specs-live-in-this-tree)). |
+| `parent`                                 | all but the root | One id — the tree edge. A **code unit** only: `goal`, `architecture`, a module node, a submodule node (see [Nesting](#the-expected-nesting-shape)). Exempt by design: the graph root, and any node under `.agents/` — the vendored spec's package nodes ship with the workflow package, so an edge there would dangle (d111; see [Where specs live](#where-specs-live-in-this-tree)). |
 | `depends-on`, `references`, `implements` | optional         | Lists of **ids**, not paths: `[d073, d077]`. Every value here must resolve to a node; the gate reports one that does not (`edge-unresolved`).                                                                                                                                                                                                                                         |
 | `covers`                                 | optional         | Unused in this tree: prefer `references` for the edge you mean. Nothing here resolves it and the gate does not read it, so a value there is silent drift.                                                                                                                                                                                                                             |
 | `tags`                                   | optional         | Free-form list. Genre words live here, not in `type` (`bugfix`, `research`).                                                                                                                                                                                                                                                                                                          |
@@ -65,7 +65,7 @@ Two rules the frontmatter cannot bend:
   the file. Renaming a file does not change its id, and an id must never be
   silently re-spelled — retarget every reference instead.
 
-## Colliding numbers
+## Number collisions
 
 Two records that claim the same number are two identities wearing one name, and
 a letter suffix (`d090b`) is worse than the collision: it invents a second
@@ -86,7 +86,7 @@ merely misfiled, poorly scoped, or superseded keeps its number and earns a
 `status:` change instead — this is the one carve-out from the stability rule in
 the frontmatter table, and it is bounded by it.
 
-## Nesting: the expected shape
+## The expected nesting shape
 
 `parent` is not a topic index and not an ordering of decisions: the standard
 makes it a **mirror of the code structure** — a document sits beside the code
@@ -262,7 +262,7 @@ Three constraints bind the placement, and the first one decides:
 - the **numbering constraint** — no numbered sections and no `§` cites in
   records; use named headings.
 
-## Adding a document
+## Add a document
 
 1. Pick the type by scope, then the `status` it actually has (usually `active`
    for reference, `draft` for a proposal).
@@ -287,7 +287,7 @@ Three constraints bind the placement, and the first one decides:
    forms for how binding a statement is. A living doc keeps its prose timeless;
    a record stays true to its own moment instead (`docs/d142`, `docs/d143`).
 
-## Changing a document
+## Change a document
 
 - Superseding a decision → new record + `status: deprecated` on the old one +
   a body `## Status` line naming the successor.

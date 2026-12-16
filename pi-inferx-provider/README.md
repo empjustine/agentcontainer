@@ -106,7 +106,8 @@ list), and it answers the reasoning question differently:
   `models` list plus a disk model cache.
 
 None of that is adopted: the family toggle is a wire-level claim nothing in this
-repo can verify (d280), the static list is the remembered lineup d190 removed,
+repo can verify (d280), the static list is the remembered lineup that d190
+removed,
 and pi persists the verified read itself. `AGENTS.md` carries the one-command
 procedure for upgrading the reasoning stance should a key ever be available.
 

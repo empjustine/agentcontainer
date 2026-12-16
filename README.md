@@ -77,8 +77,8 @@ without the chain. No `.env` files, no in-script loaders, no emergency
 paths — a failed vault round-trip is fatal at the chain, never a silent
 half-configured run.
 
-There is no Termux/peers-only variant of llm-local-inference anymore —
-cloud relay moved to estige.
+There is no Termux/peers-only variant of llm-local-inference —
+cloud relay is estige's.
 
 ## Folder layout
 
@@ -126,16 +126,16 @@ agentcontainer/
 │   ├── config.d/                        #   → generated split config (loaded via -config-dir)
 │   ├── 05-repos.json / 07-model-entries.json # → the numbered hand-edited surfaces (d254): the repos kept (facts refreshed, bytes kept) · the entries served
 │   ├── lib/                             #   → THIS FOLDER's own copy (d113): log.mjs/log.py, artifact.mjs, canonical-json.mjs, model-entries.mjs, host-capabilities.mjs, curated/ (per-repo provisioning input), hf-manifests/ (repo facts); the interpreter runner is repo-root, not per-folder (d138)
-│   ├── CACHE-DESIGN.md                  #   → HF cache pipeline (the folded local-llm/ tooling, flat here since d113), table-write rule
+│   ├── CACHE-DESIGN.md                  #   → HF cache pipeline (the folded local-llm/ tooling, flat here — d113), table-write rule
 │   ├── DESIGN.md                        #   → llama-swap config.d layers, generation-time path baking, capability gating, bearer auth
 │   └── *.md                             #   → this unit's own living docs (d117): hf-cache-upkeep / refresh-...-manifest runbooks, gguf-model-tooling
 │
-├── estige/                              # SSL-VPN tunnel node (Go, one binary, two roles: exit + relay), v5 since d236/d241, installed as a package (d073/d077/d120)
+├── estige/                              # SSL-VPN tunnel node (Go, one binary, two roles: exit + relay), v5 (d236/d241), installed as a package (d073/d077/d120)
 │   ├── main.go                          #   → dispatches the two roles (`-mode exit` tunnel server / `-mode relay`) and the three operator verbs: `keygen`, `public`, `key check` (the store, d236), plus `proxy-env` and `-version`
 │   ├── packaging/                       #   → the deb/rpm writers (pure Go) + termux/ and ol/ format inputs; `out/` is gitignored (docs/d120)
 │   ├── build.mjs                        #   → this folder's own build (d083/d113): go-build probe + target selection (native · packages), no root builder; `./node-run.sh estige/build.mjs`. The image is Go: `go build .` then `go run build.go` (d236)
 │   ├── *.go / *_test.go                 #   → egress policy, the three tunnel carriers, the inner TLS channel, the role store, the relay node, `proxy-env`, VPN end-to-end tests (go test ./...)
-│   ├── lib/                             #   → THIS FOLDER's own copy (d113), now one module: go-build.mjs (no shell, no jq — docs/d120)
+│   ├── lib/                             #   → THIS FOLDER's own copy (d113): one module, go-build.mjs (no shell, no jq — docs/d120)
 │   ├── README.md                        #   → operations: package install, service units, the store as the config surface (d236), `proxy-env`, build, port model
 │   └── DESIGN.md                        #   → deployment boundary (binary/supervisor/package), tunnel-transport rationale, 404, error taxonomy
 │
@@ -147,7 +147,7 @@ agentcontainer/
 │   ├── generate-opencode.mjs            #   → opencode overlay config (provider SINGULAR key; skipped on Termux w/o OPENCODE_CONFIG_DIR)
 │   ├── gen-lib.mjs                      #   → pi shaping shared by both generators (d039, d233)
 │   ├── route-probe.mjs                  #   → HTTP route/probe toolkit (renamed peer-probe.mjs, d071; folded out of the root lib, d039)
-│   ├── check-canonical-artifacts.mjs    #   → committed artifacts carry canonical upstreams — a generation/test gate, no longer a launch one (d070, d227)
+│   ├── check-canonical-artifacts.mjs    #   → committed artifacts carry canonical upstreams — a generation/test gate, not a launch one (d070, d227)
 │   ├── catalog-facts.mjs                #   → the two catalog reads: per-provider listings + catwalk, both fetched per run, nothing cached or committed (d191)
 │   ├── refresh-models-dev.mjs           #   → the run's models.dev catalog fetch into its own output dir (d039/d191)
 │   ├── settings.json                    #   → static pi settings (generator installs into PI_CODING_AGENT_DIR)

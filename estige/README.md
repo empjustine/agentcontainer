@@ -169,7 +169,7 @@ $ ./node-run.sh coding-agent/run.mjs
 There is **no file the binary reads that the operator does not own**, and no
 credential in the environment. The store under `$XDG_DATA_HOME/estige`
 (default `~/.local/share/estige`; the packaged units use
-`/var/lib/estige/.local/share`) holds every fact that used to arrive as `VPN_*`
+`/var/lib/estige/.local/share`) supplies every fact instead of any `VPN_*`
 env (docs/d236):
 
 ```
@@ -279,7 +279,7 @@ $ estige key check                       # load the role files and compile their
 ## Build & run
 
 Building is **this folder's own** `./node-run.sh estige/build.mjs` (docs/d083/d113 —
-there is no root builder any more; each folder is a copy unit). Targets:
+there is no root builder; each folder is a copy unit). Targets:
 
 - `estige-native` — the host binary (`estige-android` on Termux; `GOOS=android`
   is required so DNS resolves via Android's resolver — flag presets in this
@@ -309,9 +309,8 @@ two deployments are named by network position, not protocol role: the **exit
 node** has free, unblocked internet plus tsnet connectivity to the actual LLM
 endpoints, and traffic exits the local environment through it; the **relay
 node** (the loopback CONNECT/SOCKS5 proxy feeding the tunnel transports;
-docs/d073 §7) runs locally on a restricted-internet environment, without
-direct tsnet to the endpoints. The code speaks the same names (d088 phase 2
-landed).
+docs/d073's tunnel-client section) runs locally on a restricted-internet environment, without
+direct tsnet to the endpoints. The code speaks the same names (d088, phase 2).
 
 Exit node: listening on `${PORT:-8080}` (docs/d110), plus `PORT_CLOUDFLARE`
 when a second edge's connector points at this exit (docs/d222). Its store's
@@ -413,8 +412,8 @@ travels with its name, so a staged rotation stages policy too.
 ### Port model (the single knob, docs/d110)
 
 The tailscale funnel serves the whole `https://bazzite…/<funnel-id>` route on
-host port **8080**, so the exit node must own 8080. The path table it used to
-serve is down to one mount:
+host port **8080**, so the exit node must own 8080. The path table it serves
+is down to one mount:
 
 | path under the funnel                                      | backend                                       |
 | ---------------------------------------------------------- | --------------------------------------------- |
@@ -429,7 +428,7 @@ h2-post-unbounded is refused at request initiation and the windowed carriers
 serve (docs/d222). Both are bare port numbers; the exit refuses a
 `PORT_CLOUDFLARE` that repeats `PORT`.
 
-The suite that used to run against this table (`estige smoke-test`, 34 checks
+The suite that ran against this table (`estige smoke-test`, 34 checks
 including the badssl TLS taxonomy) is deleted with it (docs/d108). What
 survives is the in-process tunnel suite — `go test ./...`, hermetic, no
 outbound internet required.
