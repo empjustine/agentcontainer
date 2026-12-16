@@ -171,12 +171,8 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 					// The peer is still reachable, so it must learn why this
 					// session is ending rather than see a bare close.
 					sendAbort(s, abortIdle)
-				case errors.Is(err, errResumeExpired), errors.Is(err, errResumeRefused):
-					setOutcome(outcomeCarrierLost, err)
-				case errors.Is(err, errWSClosed), errors.Is(err, io.EOF), errors.Is(err, net.ErrClosed):
-					setOutcome(outcomePeerDisconnect, err)
 				default:
-					setOutcome(outcomeProtocolError, err)
+					setOutcome(streamEndOutcome(err), err)
 				}
 				stop()
 				return
@@ -249,7 +245,7 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 			if n > 0 {
 				if werr := sendFrame(s, frameData, buf[:n]); werr != nil {
 					if !aborted() {
-						setOutcome(outcomePeerDisconnect, werr)
+						setOutcome(streamEndOutcome(werr), werr)
 						stop()
 					}
 					return
@@ -292,7 +288,7 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 			case <-ticker.C:
 				if err := sendFrame(s, framePing, nil); err != nil {
 					if !aborted() {
-						setOutcome(outcomePeerDisconnect, err)
+						setOutcome(streamEndOutcome(err), err)
 						stop()
 					}
 					return
@@ -310,6 +306,20 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 		stats.outcome = outcomeClosed
 	}
 	return stats, errFinal
+}
+
+// streamEndOutcome maps a session-layer terminal error to the lifecycle token
+// both the read and write paths record: a resume that never came back is not
+// a peer that vanished.
+func streamEndOutcome(err error) string {
+	switch {
+	case errors.Is(err, errResumeExpired), errors.Is(err, errResumeRefused):
+		return outcomeCarrierLost
+	case errors.Is(err, errWSClosed), errors.Is(err, io.EOF), errors.Is(err, net.ErrClosed):
+		return outcomePeerDisconnect
+	default:
+		return outcomeProtocolError
+	}
 }
 
 // sendFrame encodes and writes one protocol frame on any carrier: the

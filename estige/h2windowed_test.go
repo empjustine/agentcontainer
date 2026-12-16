@@ -145,6 +145,17 @@ func TestH2WindowedEndToEnd(t *testing.T) {
 	if n := strings.Count(logBuf.String(), `method=POST uri="/vpn" proto=HTTP/1.1`); n < 3 {
 		t.Fatalf("exit logged %d windows, want at least 3; log:\n%s", n, logBuf.String())
 	}
+	_ = resp.Body.Close()
+	_ = conn.Close()
+	waitForLog(t, logBuf, "role=exit event=close")
+	waitForLog(t, logBuf, "role=relay event=close")
+	dumped := logBuf.String()
+	if strings.Contains(dumped, "carrier lost") {
+		t.Fatalf("a clean windowed close looked like a carrier break:\n%s", dumped)
+	}
+	if !strings.Contains(dumped, "outcome=closed") {
+		t.Fatalf("a clean windowed close was not recorded as clean:\n%s", dumped)
+	}
 }
 
 // TestH2WindowedSlowTargetBackpressures holds the target's reads still while

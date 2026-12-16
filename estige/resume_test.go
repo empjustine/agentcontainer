@@ -304,6 +304,44 @@ func readSessionFrame(s tunnelStream) (byte, string, error) {
 	}
 }
 
+// TestAbortWaitsForInFlightWriteInsteadOfDropping: an ABORT that arrives while a
+// checkpoint or keepalive holds the session's write lock must wait for its turn,
+// not be dropped into a bare carrier EOF that makes the peer hold the session.
+func TestAbortWaitsForInFlightWriteInsteadOfDropping(t *testing.T) {
+	relayCarrier, exitCarrier := newTestCarriers()
+	exit := newResumeStreamExit("testsession", "keyid", exitCarrier)
+	relay := newResumeStreamRelay("testsession", relayCarrier, func() {}, nil)
+
+	// Hold the lock the way an in-flight frame write does.
+	relay.wmu.Lock()
+	sent := make(chan struct{})
+	go func() {
+		sendAbort(relay, abortLocalError)
+		close(sent)
+	}()
+	select {
+	case <-sent:
+		t.Fatal("sendAbort returned while the write lock was held — the abort was dropped")
+	case <-time.After(50 * time.Millisecond):
+	}
+	relay.wmu.Unlock()
+
+	select {
+	case <-sent:
+	case <-time.After(2 * time.Second):
+		t.Fatal("sendAbort never completed after the lock was released")
+	}
+	typ, payload, err := readSessionFrame(exit)
+	if err != nil {
+		t.Fatalf("exit read: %v", err)
+	}
+	if typ != frameAbort || len(payload) != 1 || payload[0] != abortLocalError {
+		t.Fatalf("exit got frame %d payload %v, want ABORT(local-error)", typ, []byte(payload))
+	}
+	_ = exit.Close()
+	_ = relay.Close()
+}
+
 // ---------------------------------------------------------------------------
 // The exit, through its real carriers
 // ---------------------------------------------------------------------------

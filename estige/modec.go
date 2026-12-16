@@ -157,7 +157,7 @@ func (c *relayNode) openH2Unbounded(dialCtx context.Context, id string, skipVeri
 		tr.CloseIdleConnections()
 		return nil, fmt.Errorf("h2-post-unbounded negotiated %s, not h2", resp.Proto)
 	}
-	return &h2UnboundedStream{body: resp.Body, pipe: pw, tr: tr, id: id}, nil
+	return &h2UnboundedStream{body: resp.Body, pipe: pw, tr: tr, id: id, bodyDone: make(chan struct{})}, nil
 }
 
 // h2UnboundedStream is h2-post-unbounded's carrier on the relay-node side (d077 §5):
@@ -176,14 +176,66 @@ type h2UnboundedStream struct {
 	closeOnce sync.Once
 	readTimer *time.Timer
 	timedOut  atomic.Bool
+
+	// Closing the response body before the request body's EOF cancels the h2
+	// stream and discards frames still queued in the client transport, so the
+	// terminal CLOSE/ABORT vanished and the peer held the session (d271).
+	// readMu makes Close wait for the peer to end the response after that EOF,
+	// or take over draining when no read is in flight.
+	readMu       sync.Mutex
+	readInFlight bool
+	closing      bool
+	drainStarted bool
+	bodyDone     chan struct{}
+	bodyDoneOnce sync.Once
 }
 
 func (p *h2UnboundedStream) readTunnelMsg() ([]byte, error) {
+	p.readMu.Lock()
+	if p.closing {
+		p.readMu.Unlock()
+		return nil, errWSClosed
+	}
+	p.readInFlight = true
+	p.readMu.Unlock()
+
 	msg, err := readFrameFromStream(p.body)
+
+	p.readMu.Lock()
+	p.readInFlight = false
+	if err != nil {
+		p.noteBodyDone()
+	}
+	if p.closing && !p.drainStarted && !p.bodyEndedLocked() {
+		p.drainStarted = true
+		go p.drainBody()
+	}
+	p.readMu.Unlock()
+
 	if err != nil && p.timedOut.Load() {
 		return nil, os.ErrDeadlineExceeded
 	}
 	return msg, err
+}
+
+func (p *h2UnboundedStream) noteBodyDone() {
+	p.bodyDoneOnce.Do(func() { close(p.bodyDone) })
+}
+
+func (p *h2UnboundedStream) bodyEndedLocked() bool {
+	select {
+	case <-p.bodyDone:
+		return true
+	default:
+		return false
+	}
+}
+
+// drainBody consumes the response until the peer ends it, so the response body
+// can close after the peer has already processed the request's terminal frame.
+func (p *h2UnboundedStream) drainBody() {
+	_, _ = io.Copy(io.Discard, p.body)
+	p.noteBodyDone()
 }
 
 func (p *h2UnboundedStream) writeTunnelMsg(msg []byte) error {
@@ -225,6 +277,12 @@ func (p *h2UnboundedStream) transport() string { return carrierH2Unbounded }
 
 func (p *h2UnboundedStream) sessionID() string { return p.id }
 
+// carrierCloseGrace bounds how long a closing h2-post-unbounded carrier waits
+// for the peer to end the response after the request's EOF. A peer that read
+// the terminal frame ends it in one round trip; past the bound the carrier is
+// treated as gone instead of parked.
+const carrierCloseGrace = 2 * time.Second
+
 func (p *h2UnboundedStream) Close() error {
 	p.closeOnce.Do(func() {
 		p.timerMu.Lock()
@@ -233,14 +291,35 @@ func (p *h2UnboundedStream) Close() error {
 			p.readTimer = nil
 		}
 		p.timerMu.Unlock()
-		_ = p.body.Close() // unblocks a pending read
+
+		p.readMu.Lock()
+		p.closing = true
+		p.readMu.Unlock()
 		// EOF, not CloseWithError: the request body's reader is the h2 client
 		// transport, which turns a read ERROR into RST_STREAM and discards the
 		// DATA frames it had queued — the last frames of the session (a CLOSE, a
 		// terminal ABORT) would vanish and the peer would see a break where the
 		// session ended on purpose (d271). A plain close ends the body with
-		// END_STREAM after those frames, and a pending write unblocks either way.
+		// END_STREAM after those frames.
 		_ = p.pipe.Close()
+
+		// Closing the response body cancels the whole h2 stream, so wait for the
+		// peer to end it after reading the request EOF first. Without this wait
+		// the frames still queued in the h2 client transport are discarded and
+		// the peer pauses on a session that has already ended (d271).
+		if !p.timedOut.Load() {
+			p.readMu.Lock()
+			if !p.readInFlight && !p.drainStarted && !p.bodyEndedLocked() {
+				p.drainStarted = true
+				go p.drainBody()
+			}
+			p.readMu.Unlock()
+			select {
+			case <-p.bodyDone:
+			case <-time.After(carrierCloseGrace):
+			}
+		}
+		_ = p.body.Close() // unblocks a pending read
 		p.tr.CloseIdleConnections()
 	})
 	return nil

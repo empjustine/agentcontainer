@@ -597,17 +597,22 @@ func (w *resumeStream) doneCh() <-chan struct{} { return w.done }
 // replay ring: the ring's turn may never come (a paused session) and the frame
 // has nothing behind it to preserve the order of.
 func (w *resumeStream) sendAbortNow(msg []byte) {
-	if !w.wmu.TryLock() {
-		// A frame is mid-write; that write fails on the dead carrier and the
-		// pause machinery ends the session without the reason. Losing the
-		// reason costs a diagnosis, never safety.
-		return
-	}
-	defer w.wmu.Unlock()
 	w.mu.Lock()
 	c := w.cur
 	w.mu.Unlock()
 	if c == nil {
+		return
+	}
+	// Wait for the in-flight frame instead of dropping the ABORT on TryLock
+	// contention: a checkpoint or keepalive holding wmu for a few bytes must
+	// not turn a terminal abort into a bare carrier EOF that makes the peer
+	// hold the session for its pause window. Carrier writes are deadline-bounded.
+	w.wmu.Lock()
+	defer w.wmu.Unlock()
+	w.mu.Lock()
+	live := !w.closed && w.cur == c
+	w.mu.Unlock()
+	if !live {
 		return
 	}
 	_ = c.writeTunnelMsg(msg)

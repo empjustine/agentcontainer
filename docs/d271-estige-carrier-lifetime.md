@@ -110,8 +110,15 @@ fails its in-flight requests, while a clean EOF finishes them.
 - **The last frames must survive the close.** A carrier that ends its write
   side with an error rather than an end-of-stream discards the frames still
   queued under it, and the peer then sees a break where the session ended on
-  purpose. The h2 unbounded carrier's close therefore ends its request body
-  with EOF, not with an error.
+  purpose. The h2 POST carriers' close therefore ends the request body with
+  EOF, not with an error, and waits (bounded) for the peer to end the response
+  before closing the response body: closing that first cancels the h2 stream
+  and discards the queued terminal frames just as an errored write does.
+- **The cleartext forward adapter speaks the same vocabulary.** Its
+  byte-stream wrapper maps a clean local end to CLOSE, a local error or
+  cancellation to ABORT, answers the peer's ABORT as terminal, and waits for
+  the peer's CLOSE before closing the carrier; a bare carrier Close there was
+  the same defect as closing the h2 response first.
 - **Both halves drain before teardown.** Once both directions have half-closed,
   the session drains until both ends are done; the read side is not closed at
   the first FIN.

@@ -269,6 +269,8 @@ type h2WindowedStream struct {
 	resp        io.ReadCloser
 	sent        int64 // bytes already in the current window's body
 	err         error
+	closing     bool
+	reading     bool
 
 	closed    chan struct{}
 	closeOnce sync.Once
@@ -493,6 +495,9 @@ func (w *h2WindowedStream) readTunnelMsg() ([]byte, error) {
 		}
 		conn := w.conn
 		body := w.resp
+		if conn != nil {
+			w.reading = true
+		}
 		w.mu.Unlock()
 		if conn == nil {
 			if err := w.openNextWindow(); err != nil {
@@ -501,10 +506,17 @@ func (w *h2WindowedStream) readTunnelMsg() ([]byte, error) {
 			continue
 		}
 		msg, err := readFrameFromStream(conn)
+		w.mu.Lock()
+		w.reading = false
 		if err == nil {
+			closing := w.closing
+			ended := w.windowEnded
+			w.mu.Unlock()
+			if closing && body != nil && ended != nil {
+				go w.drainWindow(body, ended)
+			}
 			return msg, nil
 		}
-		w.mu.Lock()
 		if w.conn == conn {
 			w.conn = nil
 		}
@@ -533,6 +545,18 @@ func (w *h2WindowedStream) readTunnelMsg() ([]byte, error) {
 			return nil, err
 		}
 	}
+}
+
+// drainWindow consumes the current response after Close ended the request side
+// but no read loop remained to observe the response's end.
+func (w *h2WindowedStream) drainWindow(body io.ReadCloser, ended chan struct{}) {
+	_, _ = io.Copy(io.Discard, body)
+	w.mu.Lock()
+	if w.windowEnded == ended {
+		close(ended)
+		w.windowEnded = nil
+	}
+	w.mu.Unlock()
 }
 
 func (w *h2WindowedStream) setReadDeadline(t time.Time) error {
@@ -572,18 +596,39 @@ func (w *h2WindowedStream) sessionID() string { return w.id }
 func (w *h2WindowedStream) Close() error {
 	w.closeOnce.Do(func() {
 		w.mu.Lock()
+		w.closing = true
 		w.err = errWSClosed
 		close(w.closed)
 		body := w.body
 		w.body = nil
 		resp := w.resp
+		ended := w.windowEnded
+		reading := w.reading
+		w.mu.Unlock()
+		// End the request body with EOF so frames queued in the current
+		// window (CLOSE/ABORT) leave before the response body closes cancels
+		// the h2 stream, the same rule the h2-post-unbounded carrier keeps
+		// (d271).
+		if body != nil {
+			_ = body.Close()
+		}
+		if !w.timedOut.Load() && resp != nil && ended != nil {
+			if !reading {
+				go w.drainWindow(resp, ended)
+			}
+			timer := time.NewTimer(carrierCloseGrace)
+			select {
+			case <-ended:
+			case <-timer.C:
+			}
+			timer.Stop()
+		}
+		w.mu.Lock()
+		resp = w.resp
 		w.resp = nil
 		conn := w.conn
 		w.conn = nil
 		w.mu.Unlock()
-		if body != nil {
-			_ = body.Close()
-		}
 		if resp != nil {
 			_ = resp.Close()
 		}

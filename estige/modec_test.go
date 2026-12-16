@@ -10,7 +10,9 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +22,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // newHTTP2Front is E2 in miniature: TLS + HTTP/2 at the edge, HTTP/1.1 to
@@ -143,6 +146,77 @@ func TestH2PostUnboundedEndToEndOverHTTP2Front(t *testing.T) {
 	cancel()
 	if err := <-relayDone; err != nil {
 		t.Fatalf("runRelayNode: %v", err)
+	}
+}
+
+// TestH2UnboundedCloseFlushesQueuedFrames: a frame still queued in the h2
+// client transport when the session ends must reach the peer before the
+// carrier closes; otherwise the peer sees EOF instead of the terminal frame
+// and holds the session for its pause window (d271).
+func TestH2UnboundedCloseFlushesQueuedFrames(t *testing.T) {
+	gotBody := make(chan []byte, 1)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = http.NewResponseController(w).EnableFullDuplex()
+		w.WriteHeader(http.StatusOK)
+		_ = http.NewResponseController(w).Flush()
+		body, err := io.ReadAll(r.Body)
+		if err == nil {
+			gotBody <- body
+		}
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	srv.TLS.Certificates = []tls.Certificate{testTLSCert}
+	t.Cleanup(srv.Close)
+
+	tr := &http.Transport{
+		ForceAttemptHTTP2: true,
+		TLSClientConfig:   tunnelTLSConfig("127.0.0.1", []string{"h2", protoHTTP11}, false),
+	}
+	t.Cleanup(tr.CloseIdleConnections)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pr, pw := io.Pipe()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL, pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respCh := make(chan *http.Response, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		resp, err := (&http.Client{Transport: tr}).Do(req)
+		if err != nil {
+			errCh <- err
+			return
+		}
+		respCh <- resp
+	}()
+	var resp *http.Response
+	select {
+	case resp = <-respCh:
+	case err := <-errCh:
+		t.Fatalf("POST session: %v", err)
+	}
+
+	carrier := &h2UnboundedStream{body: resp.Body, pipe: pw, tr: tr, id: "close-flush", bodyDone: make(chan struct{})}
+	payload := make([]byte, maxFramePayload)
+	for i := range payload {
+		payload[i] = byte(i * 7)
+	}
+	if err := carrier.writeTunnelMsg(payload); err != nil {
+		t.Fatalf("write queued frame: %v", err)
+	}
+	if err := carrier.Close(); err != nil {
+		t.Fatalf("close carrier: %v", err)
+	}
+
+	select {
+	case got := <-gotBody:
+		if !bytes.Equal(got, payload) {
+			t.Fatalf("peer received %d bytes, want the full %d-byte queued frame", len(got), len(payload))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("peer never received the queued frame before the carrier closed")
 	}
 }
 

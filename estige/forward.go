@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"sync"
 	"time"
 )
 
@@ -68,12 +69,13 @@ func (c *relayNode) handleForward(w http.ResponseWriter, r *http.Request) {
 	// One request, one stream: ReverseProxy returns only after the
 	// response (or the upgrade pump) finishes, so closing here cannot cut a
 	// live exchange — and it is what stops this tunnel from outliving the
-	// request that pinned it.
-	conn := &tunnelByteConn{stream: tun, target: target}
-	defer func() { _ = conn.Close() }()
+	// request that pinned it. Close runs before finish so the close record
+	// sees the terminal outcome the exchange reached.
+	conn := newTunnelByteConn(r.Context(), tun, target)
 	live, finish := c.beginRelaySession(tun, target, viaHTTP, accessURI(r))
 	conn.live = live
-	outcome := outcomeClosed
+	defer func() { finish(conn.outcome()) }()
+	defer func() { _ = conn.Close() }()
 
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
@@ -110,7 +112,7 @@ func (c *relayNode) handleForward(w http.ResponseWriter, r *http.Request) {
 			// A failure after the tunnel opened still answers locally in
 			// the tunnel's vocabulary — there is no fallback dial
 			// (VPN-R26) and no vocabulary of its own to invent.
-			outcome = outcomeLocalError
+			conn.markFailed()
 			status, code, title := httpStatusForTunnelErr(err)
 			writeProblem(w, r, status, code, title, err)
 		},
@@ -130,8 +132,18 @@ func (c *relayNode) handleForward(w http.ResponseWriter, r *http.Request) {
 			},
 		},
 	}
-	rp.ServeHTTP(w, r)
-	finish(outcome)
+	// A response-copy failure panics with ErrAbortHandler under an HTTP server
+	// (net/http recovers it); mark the local failure before the deferred Close
+	// runs so that teardown sends ABORT rather than a clean CLOSE.
+	func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				conn.markFailed()
+				panic(rec)
+			}
+		}()
+		rp.ServeHTTP(w, r)
+	}()
 }
 
 // forwardTarget is the tunnel's CONNECT address for an absolute-form
@@ -144,6 +156,10 @@ func forwardTarget(u *url.URL) string {
 	return net.JoinHostPort(u.Hostname(), "80")
 }
 
+// errPeerAborted is the error Read reports after the peer's terminal ABORT
+// frame; a reset is not an EOF the HTTP client may read as a complete message.
+var errPeerAborted = errors.New("peer aborted the tunnel session")
+
 // tunnelByteConn is the byte-stream view of one established tunnel stream
 // for an ordinary http.Transport: DATA frames become Read/Write bytes,
 // PING/PONG answer each other exactly as relay() does so the exit's idle
@@ -151,41 +167,152 @@ func forwardTarget(u *url.URL) string {
 // rides the carrier's own — the only deadline a stream has. The frame
 // framing here is what keeps this a client of the tunnel protocol instead
 // of a second implementation of it.
+//
+// Since d271 this adapter also owns the session close vocabulary: a clean
+// local end sends CLOSE and waits for the peer's CLOSE, an error sends ABORT,
+// and only then does the carrier close. A bare carrier Close made the exit
+// read EOF without a terminal frame and hold the target for its pause window
+// exactly as the h2 carrier close did.
 type tunnelByteConn struct {
-	stream  tunnelStream
-	target  string // CONNECT address — the RemoteAddr diagnostics show
-	pending []byte // unread tail of an oversized DATA frame
-	live    *liveSession
+	stream     tunnelStream
+	target     string // CONNECT address — the RemoteAddr diagnostics show
+	pending    []byte // unread tail of an oversized DATA frame
+	live       *liveSession
+	requestCtx context.Context // client-disconnect evidence the transport Close arrives before
+
+	mu           sync.Mutex
+	changed      chan struct{}
+	reading      bool
+	drainStarted bool
+	peerClosed   bool
+	peerAborted  bool
+	localClosed  bool
+	localAborted bool
+	failed       bool
+	closing      bool
+	closed       bool
+
+	writeMu   sync.Mutex
+	closeOnce sync.Once
+}
+
+func newTunnelByteConn(ctx context.Context, stream tunnelStream, target string) *tunnelByteConn {
+	return &tunnelByteConn{stream: stream, target: target, requestCtx: ctx, changed: make(chan struct{})}
+}
+
+// notifyLocked broadcasts a state change to Close's await loop; callers hold mu.
+func (c *tunnelByteConn) notifyLocked() {
+	close(c.changed)
+	c.changed = make(chan struct{})
+}
+
+func (c *tunnelByteConn) markFailed() {
+	c.mu.Lock()
+	c.failed = true
+	c.notifyLocked()
+	c.mu.Unlock()
+}
+
+func (c *tunnelByteConn) outcome() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case c.peerAborted:
+		return outcomePeerAbort
+	case c.failed:
+		return outcomeLocalError
+	default:
+		return outcomeClosed
+	}
 }
 
 func (c *tunnelByteConn) Read(p []byte) (int, error) {
-	for len(c.pending) == 0 {
+	if len(c.pending) > 0 {
+		return c.readPending(p)
+	}
+	c.mu.Lock()
+	switch {
+	case c.peerClosed:
+		c.mu.Unlock()
+		return 0, io.EOF
+	case c.peerAborted:
+		c.mu.Unlock()
+		return 0, errPeerAborted
+	case c.closing || c.closed || c.localAborted:
+		c.mu.Unlock()
+		return 0, net.ErrClosed
+	}
+	c.reading = true
+	c.notifyLocked()
+	c.mu.Unlock()
+
+	for {
 		_ = c.stream.setReadDeadline(time.Now().Add(tunnelIdleTimeout))
 		msg, err := c.stream.readTunnelMsg()
 		if err != nil {
+			c.mu.Lock()
+			c.reading = false
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
 			return 0, err
 		}
 		typ, _, payload, err := decodeFrame(msg)
 		if err != nil {
+			c.mu.Lock()
+			c.reading = false
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
 			c.stream.protocolViolation()
 			return 0, err
 		}
 		switch typ {
 		case frameData:
+			c.mu.Lock()
+			c.reading = false
 			c.pending = payload
+			c.notifyLocked()
+			c.mu.Unlock()
+			return c.readPending(p)
 		case frameClose:
+			c.mu.Lock()
+			c.reading = false
+			c.peerClosed = true
+			c.notifyLocked()
+			c.mu.Unlock()
 			return 0, io.EOF
+		case frameAbort:
+			c.mu.Lock()
+			c.reading = false
+			c.peerAborted = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			return 0, errPeerAborted
 		case framePing:
 			if err := sendFrame(c.stream, framePong, payload); err != nil {
+				c.mu.Lock()
+				c.reading = false
+				c.failed = true
+				c.notifyLocked()
+				c.mu.Unlock()
 				return 0, err
 			}
 		case framePong:
 			// Activity evidence only; the deadline above consumed it.
 		default:
+			c.mu.Lock()
+			c.reading = false
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
 			c.stream.protocolViolation()
 			return 0, errors.New("session control frame during cleartext exchange")
 		}
 	}
+}
+
+func (c *tunnelByteConn) readPending(p []byte) (int, error) {
 	n := copy(p, c.pending)
 	c.pending = c.pending[n:]
 	if c.live != nil {
@@ -197,10 +324,27 @@ func (c *tunnelByteConn) Read(p []byte) (int, error) {
 // Write frames at most one frame per chunk, the same bound relay() uses —
 // an unbounded net.Conn write must not exceed maxFramePayload.
 func (c *tunnelByteConn) Write(p []byte) (int, error) {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	c.mu.Lock()
+	switch {
+	case c.closing || c.closed || c.localClosed || c.localAborted:
+		c.mu.Unlock()
+		return 0, net.ErrClosed
+	case c.peerAborted:
+		c.mu.Unlock()
+		return 0, errPeerAborted
+	}
+	c.mu.Unlock()
+
 	total := 0
 	for len(p) > 0 {
 		n := min(len(p), maxFramePayload)
 		if err := sendFrame(c.stream, frameData, p[:n]); err != nil {
+			c.mu.Lock()
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
 			return total, err
 		}
 		if c.live != nil {
@@ -212,7 +356,184 @@ func (c *tunnelByteConn) Write(p []byte) (int, error) {
 	return total, nil
 }
 
-func (c *tunnelByteConn) Close() error { return c.stream.Close() }
+// CloseWrite is the half-close the upgrade copier calls when the local side
+// reaches EOF: send CLOSE once and keep the read direction (and the carrier)
+// alive until the peer's terminal frame or Close.
+func (c *tunnelByteConn) CloseWrite() error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	c.mu.Lock()
+	if c.localClosed || c.localAborted || c.peerAborted || c.closing || c.closed {
+		c.mu.Unlock()
+		return nil
+	}
+	c.localClosed = true
+	c.notifyLocked()
+	c.mu.Unlock()
+	if err := sendFrame(c.stream, frameClose, nil); err != nil {
+		c.mu.Lock()
+		c.failed = true
+		c.notifyLocked()
+		c.mu.Unlock()
+		return err
+	}
+	return nil
+}
+
+// Close ends the session with the vocabulary the exit understands: a clean
+// exchange sends CLOSE and waits (bounded) for the peer's CLOSE so the exit's
+// target can finish; any error or cancellation sends ABORT so the target is
+// reset instead of read as a complete stream. Only then is the carrier closed.
+func (c *tunnelByteConn) Close() error {
+	c.closeOnce.Do(func() {
+		c.mu.Lock()
+		c.closing = true
+		c.notifyLocked()
+		c.mu.Unlock()
+
+		c.writeMu.Lock()
+		c.mu.Lock()
+		// The transport can call Close as soon as the client-facing request
+		// context cancels, before ReverseProxy returns with the copy error; a
+		// canceled exchange is an abort even when Close is the first observer.
+		if c.requestCtx != nil && c.requestCtx.Err() != nil {
+			c.failed = true
+		}
+		failed := c.failed
+		peerAborted := c.peerAborted
+		localClosed := c.localClosed
+		localAborted := c.localAborted
+		c.mu.Unlock()
+		switch {
+		case localAborted || peerAborted:
+		case failed:
+			c.mu.Lock()
+			c.localAborted = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			sendAbort(c.stream, abortLocalError)
+		case !localClosed:
+			c.mu.Lock()
+			c.localClosed = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			if err := sendFrame(c.stream, frameClose, nil); err != nil {
+				c.mu.Lock()
+				c.failed = true
+				c.notifyLocked()
+				c.mu.Unlock()
+			}
+		}
+		c.writeMu.Unlock()
+
+		c.mu.Lock()
+		wait := !c.failed && !c.peerClosed && !c.peerAborted && !c.localAborted
+		c.mu.Unlock()
+		if wait {
+			c.awaitPeerClose()
+		}
+
+		c.mu.Lock()
+		c.closed = true
+		c.notifyLocked()
+		c.mu.Unlock()
+		_ = c.stream.Close()
+	})
+	return nil
+}
+
+// awaitPeerClose waits for the peer's terminal frame after our CLOSE, draining
+// frames when no Read is in flight so a reader parked at the transport layer
+// cannot make the exit look like a truncated carrier. The bound is the same
+// close grace the h2 carrier uses; past it the carrier is treated as gone.
+func (c *tunnelByteConn) awaitPeerClose() {
+	timer := time.NewTimer(carrierCloseGrace)
+	defer timer.Stop()
+	for {
+		c.mu.Lock()
+		if c.peerClosed || c.peerAborted || c.failed || c.closed {
+			c.mu.Unlock()
+			return
+		}
+		startDrain := !c.reading && !c.drainStarted
+		if startDrain {
+			c.drainStarted = true
+			c.reading = true
+		}
+		changed := c.changed
+		c.mu.Unlock()
+		if startDrain {
+			go c.drainPeer()
+		}
+		select {
+		case <-changed:
+		case <-timer.C:
+			return
+		}
+	}
+}
+
+func (c *tunnelByteConn) drainPeer() {
+	defer func() {
+		c.mu.Lock()
+		c.reading = false
+		c.notifyLocked()
+		c.mu.Unlock()
+	}()
+	for {
+		_ = c.stream.setReadDeadline(time.Now().Add(tunnelIdleTimeout))
+		msg, err := c.stream.readTunnelMsg()
+		if err != nil {
+			c.mu.Lock()
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			return
+		}
+		typ, _, payload, err := decodeFrame(msg)
+		if err != nil {
+			c.mu.Lock()
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			c.stream.protocolViolation()
+			return
+		}
+		switch typ {
+		case frameData:
+			// The local HTTP exchange already completed; trailing bytes are
+			// drained rather than delivered to a transport that closed.
+		case frameClose:
+			c.mu.Lock()
+			c.peerClosed = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			return
+		case frameAbort:
+			c.mu.Lock()
+			c.peerAborted = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			return
+		case framePing:
+			if err := sendFrame(c.stream, framePong, payload); err != nil {
+				c.mu.Lock()
+				c.failed = true
+				c.notifyLocked()
+				c.mu.Unlock()
+				return
+			}
+		case framePong:
+		default:
+			c.mu.Lock()
+			c.failed = true
+			c.notifyLocked()
+			c.mu.Unlock()
+			c.stream.protocolViolation()
+			return
+		}
+	}
+}
 
 func (c *tunnelByteConn) LocalAddr() net.Addr               { return tunnelAddr("tunnel") }
 func (c *tunnelByteConn) RemoteAddr() net.Addr              { return tunnelAddr(c.target) }
