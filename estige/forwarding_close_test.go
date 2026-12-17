@@ -165,10 +165,77 @@ func TestLocalForwardTCPResetSendsAbort(t *testing.T) {
 	waitForLog(t, logBuf, "role=exit event=close")
 	dumped := logBuf.String()
 	if !strings.Contains(dumped, "outcome=peer-abort") ||
-		!strings.Contains(dumped, "the peer aborted the session (local-error)") {
+		!strings.Contains(dumped, "abort=local-error") {
 		t.Fatalf("the exit did not record the relay's abort:\n%s", dumped)
 	}
 	if strings.Contains(dumped, "carrier lost") {
 		t.Fatalf("the abort was mistaken for a carrier break:\n%s", dumped)
+	}
+}
+
+// The peer's CLOSE means every byte of its direction arrived, so a reset the
+// client sends while tearing down that finished socket is a completed
+// exchange: a pooled TLS client destroys a socket whose peer closed first with
+// the close_notify still unread, and the kernel resets it. Before this case
+// existed, every completed CONNECT made the relay send ABORT(local-error) and
+// the exit log a peer abort (d271).
+func TestLocalForwardTCPResetAfterPeerCloseIsClean(t *testing.T) {
+	ln, err := new(net.ListenConfig).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	upPort := portOf(t, ln.Addr().String())
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		req := make([]byte, len("hello"))
+		if _, err := io.ReadFull(conn, req); err != nil {
+			return
+		}
+		_, _ = conn.Write([]byte("world"))
+	}()
+
+	fwdPort := freePort(t)
+	_, logBuf := wireForwardFixture(t, upPort, []forwardSpec{{
+		bind: "127.0.0.1", port: fwdPort, host: testTargetAlias, dest: upPort,
+	}})
+
+	conn := rawDial(t, net.JoinHostPort("127.0.0.1", strconv.Itoa(int(fwdPort))))
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	mustWrite(t, conn, "hello")
+	reply, err := io.ReadAll(bufio.NewReader(conn))
+	if err != nil {
+		t.Fatalf("read forward reply: %v", err)
+	}
+	if string(reply) != "world" {
+		t.Fatalf("reply = %q, want %q", reply, "world")
+	}
+	tcp, ok := conn.(*net.TCPConn)
+	if !ok {
+		t.Fatalf("forward conn is %T, want *net.TCPConn", conn)
+	}
+	// Resetting now, after the FIN, is the client's own teardown of a
+	// complete exchange; the target behind the exit already closed.
+	if err := tcp.SetLinger(0); err != nil {
+		t.Fatalf("set linger 0: %v", err)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close client: %v", err)
+	}
+
+	waitForLog(t, logBuf, "role=exit event=close")
+	waitForLog(t, logBuf, "role=relay event=close")
+	dumped := logBuf.String()
+	if strings.Contains(dumped, "peer-abort") ||
+		strings.Contains(dumped, "abort=") ||
+		strings.Contains(dumped, "local-error") {
+		t.Fatalf("a reset after the peer's CLOSE was recorded as an abort:\n%s", dumped)
+	}
+	if n := strings.Count(dumped, "outcome=closed"); n != 2 {
+		t.Fatalf("got %d clean close records, want the relay's and the exit's:\n%s", n, dumped)
 	}
 }

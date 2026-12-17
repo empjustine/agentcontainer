@@ -199,9 +199,11 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 				}
 			case frameClose:
 				// Peer will send nothing more; drain still works: the
-				// remaining tunnel→local direction stays open.
-				halfCloseWrite(local)
+				// remaining tunnel→local direction stays open. The flag
+				// precedes the FIN so a local reset answering that FIN is
+				// read as the completed exchange it is.
 				peerClosed.Store(true)
+				halfCloseWrite(local)
 				bothClosed()
 			case framePing:
 				if err := sendFrame(s, framePong, payload); err != nil {
@@ -263,6 +265,19 @@ func relay(s tunnelStream, local net.Conn, meter relayMeter) (relayStats, error)
 					// Clean end of our direction: half-close, keep reading
 					// the other direction (VPN-R18's request-body-done,
 					// response-still-coming case).
+					_ = sendFrame(s, frameClose, nil)
+					localEOF.Store(true)
+					bothClosed()
+					return
+				}
+				// The peer half-closes only after sending every byte of its
+				// direction, so a local error arriving afterwards is the client
+				// ending a completed exchange, not the truncated stream the abort
+				// vocabulary exists to mark (d271). A pooled TLS client destroys
+				// a socket whose peer closed first while the close_notify is still
+				// unread, and the kernel turns that close into a reset; calling it
+				// local-error made every completed CONNECT log as a peer abort.
+				if peerClosed.Load() {
 					_ = sendFrame(s, frameClose, nil)
 					localEOF.Store(true)
 					bothClosed()
@@ -413,16 +428,6 @@ func resumeErrName(payload []byte) string {
 	default:
 		return "unknown"
 	}
-}
-
-// logSessionAbort names a peer's ABORT reason once, beside the record that
-// carries the outcome token: the outcome stays the stable vocabulary, the
-// sentence carries the byte that explains it.
-func logSessionAbort(prefix, id string, stats relayStats) {
-	if stats.abort == "" {
-		return
-	}
-	logLine(sevWarn, "[%s] tunnel session %s: the peer aborted the session (%s)", prefix, id, stats.abort)
 }
 
 // writeAll loops past partial writes (net.Conn.Write is allowed to write

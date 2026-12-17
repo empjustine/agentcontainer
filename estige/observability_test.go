@@ -92,6 +92,39 @@ func TestSessionRecordPairsIDAndOmitsSecrets(t *testing.T) {
 	}
 }
 
+// The close record carries the peer's abort reason as a field: d271 says the
+// receiver logs outcome=peer-abort plus the reason's name, and d106 says a
+// session fact belongs on the record, not in a sentence beside it.
+func TestCloseRecordCarriesThePeerAbortReason(t *testing.T) {
+	rec := sessionRecord{
+		Role: roleExit, Event: eventClose, ID: strings.Repeat("ab", 16), Key: "default",
+		Via: viaConnect, Transport: carrierH2Unbounded, Target: "api.example:443",
+		Outcome: outcomePeerAbort, Abort: abortReasonName(abortLocalError), Duration: 5,
+	}
+	line := rec.text()
+	if !strings.Contains(line, "outcome=peer-abort abort=local-error") {
+		t.Fatalf("outcome and reason must share the close record: %s", line)
+	}
+	got := map[string]string{}
+	for _, f := range rec.fields() {
+		got[f.name] = f.value
+	}
+	if got["ABORT"] != "local-error" || got["OUTCOME"] != outcomePeerAbort {
+		t.Fatalf("journal fields lost the reason: %v", got)
+	}
+	// Only a close carries a reason: nothing else has received one.
+	open := rec
+	open.Event = eventOpen
+	if strings.Contains(open.text(), "abort=") {
+		t.Fatalf("open record carries an abort reason: %s", open.text())
+	}
+	for _, f := range open.fields() {
+		if f.name == "ABORT" {
+			t.Fatalf("open record carries the journal ABORT field: %v", open.fields())
+		}
+	}
+}
+
 // captureTo installs a sink that appends to buf. The stream sink would need
 // log.SetOutput, but this is also the hook the journal tests use.
 func captureTo(buf *strings.Builder) func() {

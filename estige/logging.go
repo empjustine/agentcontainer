@@ -135,10 +135,15 @@ type sessionRecord struct {
 	Target    string // host:port the operator asked for
 	URL       string // relay only: the URL form the client spoke
 	Outcome   string // close only
-	Reason    string // refused only
-	Up        int64  // client -> origin
-	Down      int64  // origin -> client
-	Duration  int64  // milliseconds
+	// Abort is the peer's ABORT reason name, close only: the byte the peer
+	// put on the wire, rendered for the log (d271). It rides the close record
+	// rather than a sentence of its own, so outcome and reason share one line
+	// and one id (d106).
+	Abort    string
+	Reason   string // refused only
+	Up       int64  // client -> origin
+	Down     int64  // origin -> client
+	Duration int64  // milliseconds
 }
 
 // emit sends the record at the severity its event class owns.
@@ -201,6 +206,9 @@ func (r sessionRecord) text() string {
 		b.add("bytes_down", strconv.FormatInt(r.Down, 10))
 		b.add("duration_ms", strconv.FormatInt(r.Duration, 10))
 		b.add("outcome", r.Outcome)
+		if r.Abort != "" {
+			b.add("abort", r.Abort)
+		}
 	}
 	if r.Reason != "" {
 		b.add("reason", r.Reason)
@@ -288,6 +296,9 @@ func (r sessionRecord) fields() []journalField {
 	add("TARGET", r.Target)
 	add("URL", r.URL)
 	add("OUTCOME", r.Outcome)
+	if r.Event == eventClose {
+		add("ABORT", r.Abort)
+	}
 	add("REASON", r.Reason)
 	if r.Event == eventClose {
 		add("BYTES_UP", strconv.FormatInt(r.Up, 10))

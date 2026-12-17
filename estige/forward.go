@@ -74,7 +74,7 @@ func (c *relayNode) handleForward(w http.ResponseWriter, r *http.Request) {
 	conn := newTunnelByteConn(r.Context(), tun, target)
 	live, finish := c.beginRelaySession(tun, target, viaHTTP, accessURI(r))
 	conn.live = live
-	defer func() { finish(conn.outcome()) }()
+	defer func() { finish(conn.stats()) }()
 	defer func() { _ = conn.Close() }()
 
 	rp := &httputil.ReverseProxy{
@@ -186,6 +186,7 @@ type tunnelByteConn struct {
 	drainStarted bool
 	peerClosed   bool
 	peerAborted  bool
+	abort        string // the peer's abort reason name, once its ABORT arrived
 	localClosed  bool
 	localAborted bool
 	failed       bool
@@ -213,17 +214,19 @@ func (c *tunnelByteConn) markFailed() {
 	c.mu.Unlock()
 }
 
-func (c *tunnelByteConn) outcome() string {
+func (c *tunnelByteConn) stats() relayStats {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	s := relayStats{abort: c.abort}
 	switch {
 	case c.peerAborted:
-		return outcomePeerAbort
+		s.outcome = outcomePeerAbort
 	case c.failed:
-		return outcomeLocalError
+		s.outcome = outcomeLocalError
 	default:
-		return outcomeClosed
+		s.outcome = outcomeClosed
 	}
+	return s
 }
 
 func (c *tunnelByteConn) Read(p []byte) (int, error) {
@@ -286,6 +289,12 @@ func (c *tunnelByteConn) Read(p []byte) (int, error) {
 			c.mu.Lock()
 			c.reading = false
 			c.peerAborted = true
+			// The reason byte is vocabulary, not payload (VPN-R19), and it is
+			// the only thing that explains the outcome: keep it for the close
+			// record rather than dropping it here (d271).
+			if len(payload) == 1 {
+				c.abort = abortReasonName(payload[0])
+			}
 			c.notifyLocked()
 			c.mu.Unlock()
 			return 0, errPeerAborted

@@ -61,7 +61,9 @@ vocabulary sit under it to fix exactly that. `relay()` still owns:
   `outcomeClosed`.
 - **A local socket errors.** An `ECONNRESET` from the target, or any read or
   write error that is neither EOF nor `net.ErrClosed`, is
-  `outcomeLocalError`.
+  `outcomeLocalError` — except on the relay after the peer's CLOSE, where the
+  error can only be the client tearing down a direction the peer has already
+  finished.
 - **The carrier breaks.** Under a resumable carrier this no longer reaches
   `relay()`: the wrapper parks the read, re-dials, and the read returns the
   next frame. It surfaces only when the pause expires or the exit refuses.
@@ -83,6 +85,14 @@ fails its in-flight requests, while a clean EOF finishes them.
   half-close meaning and carries no payload. `frameAbort` is terminal, carries
   one reason byte, ends the session where it arrives, and is never replayed and
   never followed by data.
+- **A reset after the peer's CLOSE is a clean end.** The peer half-closes only
+  after sending every byte of its direction, so the local error that follows is
+  the client's teardown of a finished exchange, not a truncation: a pooled TLS
+  client destroys a socket whose peer closed first while the `close_notify` is
+  still unread, and the kernel turns that close into a reset. The session
+  records `closed` and answers with `frameClose`, so a completed exchange never
+  reaches the exit as `peer-abort` and its already-finished target is left
+  alone.
 - **The reason vocabulary records only what a sender can observe.** Two reasons
   exist: `local-error` (the target reset, refused or errored) and `idle` (the
   reap fired). A third — `carrier-lost` — was removed rather than shipped: the
@@ -94,9 +104,9 @@ fails its in-flight requests, while a clean EOF finishes them.
   this record a broken carrier produced a plain local `Close()`, which a
   client could read as a clean end — worse than what the record first assumed.
   `degradedGuard.SetLinger` carries the knob.
-- **The reason reaches the log, not the app.** The receiver logs
-  `outcome=peer-abort` plus the reason's name; reason bytes never reach a
-  payload-free log line (VPN-R19), so the wire carries bytes and the log
+- **The reason reaches the log, not the app.** The receiver's close record
+  carries `outcome=peer-abort abort=<reason>`; reason bytes never reach a
+  payload-free log line (VPN-R19), so the wire carries bytes and the record
   carries names.
 - **A refused resume says why.** `frameResumeErr` carries `unknown-session` or
   `session-busy`, which is what lets the relay stop retrying instead of burning

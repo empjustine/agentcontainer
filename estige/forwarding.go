@@ -160,9 +160,5 @@ func (c *relayNode) runForwardConn(runCtx context.Context, conn net.Conn, spec f
 	}
 	live, finish := c.beginRelaySession(s, target, viaForward, "")
 	stats, _ := relay(s, conn, live)
-	finish(stats.outcome)
-	// stats.abort is the peer's abort REASON, and logSessionAbort is its only
-	// reader: the close record above carries the outcome, not why the peer
-	// aborted.
-	logSessionAbort("vpn-relay", s.sessionID(), stats)
+	finish(stats)
 }

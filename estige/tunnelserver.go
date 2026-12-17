@@ -464,6 +464,7 @@ func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, ke
 		if live != nil {
 			rec.Event = eventClose
 			rec.Outcome = stats.outcome
+			rec.Abort = stats.abort
 		} else {
 			rec.Event = eventRefused
 			rec.Reason = outcome
@@ -557,7 +558,6 @@ func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, ke
 	}.emit()
 	stats, _ = relay(session, upConn, swappedMeter{live})
 	outcome = stats.outcome
-	logSessionAbort("estige", s.sessionID(), stats)
 }
 
 // registerResumable makes a session attachable, and unregisterResumable takes

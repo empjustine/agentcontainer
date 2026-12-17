@@ -565,8 +565,8 @@ func TestExitAbortResetsTheTargetSocket(t *testing.T) {
 	if !strings.Contains(logBuf.String(), "outcome=peer-abort") {
 		t.Fatalf("expected the abort outcome in the record:\n%s", logBuf.String())
 	}
-	if !strings.Contains(logBuf.String(), "the peer aborted the session (local-error)") {
-		t.Fatalf("expected the abort reason in the log:\n%s", logBuf.String())
+	if !strings.Contains(logBuf.String(), "abort=local-error") {
+		t.Fatalf("expected the peer's abort reason on the close record:\n%s", logBuf.String())
 	}
 	resumed := dialExitCarrier(t, u, true)
 	_ = resumed.setReadDeadline(time.Now().Add(10 * time.Second))

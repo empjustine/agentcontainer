@@ -170,11 +170,75 @@ func TestCleartextForwardClientAbortResetsTarget(t *testing.T) {
 	waitForLog(t, logBuf, "role=exit event=close")
 	dumped := logBuf.String()
 	if !strings.Contains(dumped, "outcome=peer-abort") ||
-		!strings.Contains(dumped, "the peer aborted the session (local-error)") {
+		!strings.Contains(dumped, "abort=local-error") {
 		t.Fatalf("the exit did not record the relay's abort:\n%s", dumped)
 	}
 	if strings.Contains(dumped, "carrier lost") {
 		t.Fatalf("the abort was mistaken for a carrier break:\n%s", dumped)
+	}
+}
+
+// The other direction on the same door: the exit's target resets mid-response,
+// so the exit sends ABORT and the relay's parsed exchange must record the
+// reason it received. Before the reason byte reached the adapter, this line
+// could only say outcome=peer-abort (d271's "the receiver logs the reason").
+func TestCleartextForwardPeerAbortCarriesItsReason(t *testing.T) {
+	originReset := make(chan struct{}, 1)
+	upstream := newHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "partial")
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			t.Error("the test origin is not a hijacker")
+			return
+		}
+		conn, _, err := hj.Hijack()
+		if err != nil {
+			t.Errorf("hijack: %v", err)
+			return
+		}
+		// Linger 0 turns the origin's close into a reset, which the exit reads
+		// as a broken target rather than a finished response.
+		if tcp, ok := conn.(*net.TCPConn); ok {
+			_ = tcp.SetLinger(0)
+		}
+		_ = conn.Close()
+		originReset <- struct{}{}
+	}))
+	upPort := portOf(t, upstream.Listener.Addr().String())
+	httpAddr, logBuf := wireForwardFixture(t, upPort, nil)
+
+	conn := rawDial(t, httpAddr)
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+	target := forwardTargetForTest(upPort)
+	mustWrite(t, conn, "GET http://"+target+"/reset HTTP/1.1\r\nHost: "+target+"\r\n\r\n")
+	select {
+	case <-originReset:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the origin handler never ran")
+	}
+
+	waitForLog(t, logBuf, "role=relay event=close")
+	waitForLog(t, logBuf, "role=exit event=close")
+	dumped := logBuf.String()
+	var relayLine, exitLine string
+	for line := range strings.SplitSeq(dumped, "\n") {
+		switch {
+		case strings.Contains(line, "role=relay event=close"):
+			relayLine = line
+		case strings.Contains(line, "role=exit event=close"):
+			exitLine = line
+		}
+	}
+	if !strings.Contains(relayLine, "outcome=peer-abort abort=local-error") {
+		t.Fatalf("the relay did not record the reason it received:\n%s", dumped)
+	}
+	// The sender names its own outcome and has received no reason to report.
+	if !strings.Contains(exitLine, "outcome=local-error") || strings.Contains(exitLine, "abort=") {
+		t.Fatalf("the exit's record claims a reason it did not receive:\n%s", dumped)
 	}
 }
 

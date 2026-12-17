@@ -627,7 +627,7 @@ func (c *relayNode) refusedRecord(target, via, url, reason string) {
 // beginRelaySession registers an admitted tunnel for the open/close records
 // and the status surface. The finish func emits the close from the live
 // counters, so both the pump and the cleartext exchange report the same way.
-func (c *relayNode) beginRelaySession(s tunnelStream, target, via, url string) (*liveSession, func(string)) {
+func (c *relayNode) beginRelaySession(s tunnelStream, target, via, url string) (*liveSession, func(relayStats)) {
 	start := time.Now()
 	live := &liveSession{
 		id: s.sessionID(), label: c.cfg.label, via: via, target: target,
@@ -641,11 +641,12 @@ func (c *relayNode) beginRelaySession(s tunnelStream, target, via, url string) (
 	open := identity
 	open.Event = eventOpen
 	open.emit()
-	return live, func(outcome string) {
+	return live, func(stats relayStats) {
 		c.live.unregister(live)
 		closeRec := identity
 		closeRec.Event = eventClose
-		closeRec.Outcome = outcome
+		closeRec.Outcome = stats.outcome
+		closeRec.Abort = stats.abort
 		closeRec.Up = live.up.Load()
 		closeRec.Down = live.down.Load()
 		closeRec.Duration = time.Since(start).Milliseconds()
@@ -1172,8 +1173,7 @@ func (c *relayNode) handleConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	live, finish := c.beginRelaySession(ws, target, viaConnect, "connect://"+target)
 	stats, _ := relay(ws, conn, live)
-	finish(stats.outcome)
-	logSessionAbort("vpn-relay", ws.sessionID(), stats)
+	finish(stats)
 }
 
 // connectTarget extracts the CONNECT authority (r.Host for HTTP/1.1
@@ -1337,8 +1337,7 @@ func (c *relayNode) handleSOCKS(connCtx context.Context, conn net.Conn) {
 	}
 	live, finish := c.beginRelaySession(ws, target, viaSOCKS, "")
 	stats, _ := relay(ws, appConn, live)
-	finish(stats.outcome)
-	logSessionAbort("vpn-relay", ws.sessionID(), stats)
+	finish(stats)
 }
 
 func socksReply(conn net.Conn, rep byte) {
