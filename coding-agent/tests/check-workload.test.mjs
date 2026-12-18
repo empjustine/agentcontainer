@@ -136,7 +136,7 @@ test("coding-agent shape, podman", () => {
 	);
 	description = workload_env(
 		description,
-		"CLINE_API_KEY",
+		"SYNTHETIC_API_KEY",
 		"MISTRAL_API_KEY",
 		"TLALOCAYOTL_API_KEY",
 		"OPENROUTER_API_KEY",
@@ -177,7 +177,7 @@ ARG[<TMP>/src/a workspace with spaces:/mnt/a guest with spaces:z,U]
 ARG[-v]
 ARG[<REPO>/README.md:/opt/present:z,U,ro]
 ARG[--env]
-ARG[CLINE_API_KEY]
+ARG[SYNTHETIC_API_KEY]
 ARG[--env]
 ARG[MISTRAL_API_KEY]
 ARG[--env]

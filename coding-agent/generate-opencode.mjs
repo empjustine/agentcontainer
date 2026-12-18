@@ -12,7 +12,7 @@
  * (`generate-pi-coding-agent.mjs`) because it emits a different schema and
  * consumes a different input set — the merge is BY CODING AGENT: all pi
  * config in one generator, all opencode config in this one. Its provider
- * subset is lib/cloud-providers.mjs minus cline-pass/hyper.
+ * subset is the rows opencode ships natively (opencode, opencode-go, openrouter).
  *
  * Lineup cascade: live listing → models.dev catalog slice (d049 modality
  * gate, then the provider's filter) → an empty lineup, still emitted
@@ -77,9 +77,8 @@ import {
 
 /**
  * The providers opencode ships natively, from the shared fact table
- * (docs/d024). ClinePass is deliberately absent: opencode has no built-in
- * cline-pass provider, and its layer belongs to pi-cline-pass-provider
- * (docs/d022).
+ * (docs/d024) — the extension-owned rows (hyper, verboo, synthetic, inferx)
+ * are deliberately absent: opencode has no built-in provider for them.
  * @type {readonly string[]}
  */
 const CLOUD_PROVIDER_IDS = ["opencode", "opencode-go", "openrouter"];

@@ -21,13 +21,6 @@
 		"support": "first-class"
 	},
 	{
-		"id": "cline-pass",
-		"label": "ClinePass",
-		"apiKeyEnv": "CLINE_API_KEY",
-		"baseUrl": "https://api.cline.bot/api/v1",
-		"support": "first-class"
-	},
-	{
 		"id": "hyper",
 		"label": "Charm Hyper",
 		"apiKeyEnv": "HYPER_API_KEY",

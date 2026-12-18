@@ -161,7 +161,6 @@ const EXIT_RENDER = 92;
  * @type {readonly string[]}
  */
 const providerKeyEnv = Object.freeze([
-	"CLINE_API_KEY",
 	"MISTRAL_API_KEY",
 	"TLALOCAYOTL_API_KEY",
 	"OPENROUTER_API_KEY",
@@ -217,12 +216,6 @@ export const vaultEnv = [
 	...providerKeyEnv,
 	...providerBaseUrlEnv,
 	"HF_TOKEN",
-	// pi-cline-pass-provider reads this at RUNTIME (sources.mjs), not at
-	// generation time: it pins the docs table on a host where
-	// raw.githubusercontent.com is unreachable, and the pin is only useful if
-	// the sandboxed extension can see it. The pinned file itself arrives
-	// through the DIRECTORY mounts.
-	"CLINE_PASS_MDX",
 	"HTTP_PROXY",
 	"HTTPS_PROXY",
 	"NO_PROXY",

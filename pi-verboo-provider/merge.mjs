@@ -23,7 +23,7 @@
  *     may reject.
  *
  * The two projections differ in exactly one place, because pi's schemas
- * differ (the same divergence pi-synthetic-provider and pi-cline-pass-provider document):
+ * differ (the same divergence pi-synthetic-provider documents):
  * `cost` is OPTIONAL in models.json and MANDATORY on a registered model.
  *
  * No modality gate here, on purpose: the listing publishes a boolean vision

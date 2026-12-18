@@ -176,14 +176,6 @@ agentcontainer/
 │   ├── tests/                           # → the rules, network-free (injected fetch) — never today's keyed lineup
 │   ├── AGENTS.md / README.md            # → folder rules · install + the surface table and the deferrals (decision, embedding, multipliers)
 
-├── pi-cline-pass-provider/              # ClinePass as a pi package (d040/d189): the published docs table as the lineup (models.dev only prices it) as ONE source pair + ONE loadable extension
-│   ├── sources.mjs                      #   → the two published sources: the docs table (which ids) + models.dev (what they cost), both throw-on-failure, the cline-pass/ billing-prefix guard
-│   ├── merge.mjs                        #   → the ONE shaping step + both projections (pi models.json entry, pi-ai extension entry)
-│   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)
-│   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── tests/                           #   → this folder's own tests
-│   ├── AGENTS.md / README.md            #   → folder rules · install + the lineup contract + the docs MCP reference
-│
 ├── pi-hyper-provider/                   # Charm Hyper as a pi package (d100): ONE source pair + ONE loadable extension — the provider's /provider catalog is PUBLIC
 │   ├── sources.mjs / merge.mjs          #   → the ONE source read (the provider's /provider document) · the ONE shaping step + both projections (incl. the transcribed compat mirror, d033)
 │   ├── package.json                     #   → the script table; its `generate` is a stub that states there is nothing to generate — `refreshModels` is the only source, and no artifact is committed (d190, d273)

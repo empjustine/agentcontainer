@@ -84,7 +84,6 @@
 		// loads it from package.json's pi.extensions (no import graph can see
 		// that), and its tests import it as well — entry status states the
 		// contract rather than relying on the test reachability.
-		"pi-cline-pass-provider/index.mjs",
 		"pi-synthetic-provider/index.mjs",
 		"pi-hyper-provider/index.mjs",
 		"pi-verboo-provider/index.mjs",

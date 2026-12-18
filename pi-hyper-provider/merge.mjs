@@ -14,8 +14,7 @@
  *
  * One field is added at the projection, because the registration schema
  * requires it and this record may not carry it: `cost` is MANDATORY on a
- * registered model, and pi dereferences it (pi-synthetic-provider and pi-cline-pass-provider
- * document the same rule).
+ * registered model, and pi dereferences it (pi-synthetic-provider documents the same rule).
  *
  * No modality gate here, on purpose: hyper's records publish a boolean
  * attachment flag, not modality arrays, so every row is text or text+image —

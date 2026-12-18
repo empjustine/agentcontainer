@@ -183,8 +183,8 @@ const MODEL_SCOPES = {
  * Provider spec rows: ONE emission unit each, and every one of them an
  * override (docs/d037). The table is deliberate and short. A provider that
  * reads its own live listing ships an extension that reads it
- * (pi-cline-pass-provider, pi-hyper-provider, pi-verboo-provider,
- * pi-synthetic-provider, pi-inferx-provider), so what remains here is exactly
+ * (pi-hyper-provider, pi-verboo-provider, pi-synthetic-provider,
+ * pi-inferx-provider), so what remains here is exactly
  * what pi itself cannot deliver: its own native providers, whose layer is a
  * reroute with a lineup (docs/d280, d281).
  * @typedef {object} CloudProviderSpec
@@ -208,8 +208,7 @@ const MODEL_SCOPES = {
 
 /**
  * The opencode-go provider id — simultaneously the pi provider key and the
- * models.dev key (its api.json slice is keyed bare, unlike cline-pass's
- * prefixed keys).
+ * models.dev key (its api.json slice is keyed bare).
  */
 const OPENCODE_GO_ID = "opencode-go";
 
@@ -293,8 +292,8 @@ function parseDocsModelIds(mdx) {
  * `git show`; the first readable mirror wins. A missing mirror is the normal
  * container case, so candidates are tried silently and only a TOTAL failure
  * warns (once, with every candidate listed).
- * @param {string|undefined} envMirror explicit mirror override (CLINE_MIRROR,
- *   OPENCODE_MIRROR, ...) — tried first, but a broken override still falls
+ * @param {string|undefined} envMirror explicit mirror override (OPENCODE_MIRROR,
+ *   ...) — tried first, but a broken override still falls
  *   through to the farm defaults rather than failing the read
  * @param {string} orgRepo "<org>/<repo>" both farm layouts key on
  * @param {string|string[]} refPath the in-repo path handed to `git show
