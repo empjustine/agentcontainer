@@ -118,8 +118,11 @@ environment. A per-user tmpfs answers the runtime directory and `HOME`; the bus
 address a unit would use answers to a workload identity, so it arrives with the
 vault's work rather than before it.
 
-Sequencing within the vault is its own to decide. What this record fixes is that
-no part of the module claims a secret boundary it does not have.
+Sequencing within the vault is its own to decide. One part of that work is still
+research rather than a chosen shape: how to prevent both an evil-maid tamper and
+whole-system theft from leaking credentials. Until that research answers, the
+vault owes no narrow answer and this record fixes that no part of the module
+claims a secret boundary it does not have.
 
 ## Consequences
 

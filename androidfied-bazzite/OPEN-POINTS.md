@@ -67,10 +67,12 @@ Asking for and revoking a capability is one verb rather than two: the workload
 connects and asks for what its uid is entitled to, and revoking is the issuer
 answering nothing. That is why neither has an entry of its own.
 
-**What settles it:** the vault scoping an answer to one workload, then the
-behavioural checks on this side — a second uid cannot open the socket, a request
-naming another workload obtains nothing, no secret appears in the workload's
-environment or its home, and an ungranted workload reaches no store at all.
+**What settles it:** research into preventing both an evil-maid tamper and
+whole-system theft from leaking credentials, then the vault scoping an answer to
+one workload, then the behavioural checks on this side — a second uid cannot open
+the socket, a request naming another workload obtains nothing, no secret appears
+in the workload's environment or its home, and an ungranted workload reaches no
+store at all.
 
 ## What the image carries
 
