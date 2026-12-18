@@ -31,6 +31,7 @@ const {
 } = await import("../sources.mjs");
 const {
 	CHAT_COMPAT,
+	FLEX_TIERS,
 	THINKING_KWARGS,
 	thinkingKwargsFor,
 	thinkingTokenBudgetFieldFor,
@@ -53,8 +54,10 @@ const levels = (/** @type {any} */ block) => thinkingLevelMapFor(block);
 const FACT_BASE_URL = "https://api.neuralwatt.com/v1";
 const FACT_API_KEY_ENV = "NEURALWATT_API_KEY";
 const FACT_PROVIDER_IDS = {
-	flex: "neuralwatt-flex",
 	standard: "neuralwatt-standard",
+	"flex-10": "neuralwatt-flex-10",
+	"flex-35": "neuralwatt-flex-35",
+	"flex-50": "neuralwatt-flex-50",
 };
 
 /**
@@ -131,11 +134,19 @@ const reasoning = (over = {}) => ({
 	...over,
 });
 
-test("the fact-table row is pinned: one upstream, one key env, two provider ids", () => {
+test("the fact-table row is pinned: one upstream, one key env, four provider ids and three Flex tiers", () => {
 	assert.equal(NEURALWATT_BASE_URL, FACT_BASE_URL);
 	assert.equal(NEURALWATT_API_KEY_ENV, FACT_API_KEY_ENV);
 	assert.deepEqual({ ...PROVIDER_IDS }, FACT_PROVIDER_IDS);
 	assert.equal(listingUrl(), `${FACT_BASE_URL}/models`);
+	assert.deepEqual(
+		FLEX_TIERS.map((/** @type {any} */ tier) => ({ ...tier })),
+		[
+			{ id: "flex-10", serviceTier: "flex-10", multiplier: 0.9 },
+			{ id: "flex-35", serviceTier: "flex-35", multiplier: 0.65 },
+			{ id: "flex-50", serviceTier: "flex-50", multiplier: 0.5 },
+		],
+	);
 });
 
 test("a base-url override is absolute-http(s), trailing-slash-trimmed, loud when malformed", () => {
@@ -174,22 +185,32 @@ test("non-chat rows are dropped: decision/embedding task, deprecated, placeholde
 });
 
 test("tier-suffix rows are dropped and a flex twin is recognised by its own price marker", () => {
-	const rows = [row("m"), flexTwin("m"), row("m-fast"), row("m-speed")];
+	const rows = [
+		row("m"),
+		flexTwin("m"),
+		row("m-flex-10"),
+		row("m-flex-35"),
+		row("m-flex-50"),
+		row("m-fast"),
+		row("m-speed"),
+	];
 	const { standard, flex } = lineups(rows);
 	assert.deepEqual(
 		standard.map((/** @type {any} */ model) => model.id),
 		["m"],
 		"the suffix rows never reach a lineup",
 	);
-	assert.deepEqual(
-		flex.map((/** @type {any} */ model) => model.id),
-		["m"],
-	);
+	for (const tier of FLEX_TIERS) {
+		assert.deepEqual(
+			flex[tier.id].map((/** @type {any} */ model) => model.id),
+			["m"],
+		);
+	}
 	assert.equal(isFlexRow(rows[1]), true);
 	assert.equal(isFlexRow(rows[0]), false);
 });
 
-test("the two lineups share the model ids; a row without a twin is standard-only", () => {
+test("all lineups share the model ids; a row without a twin is standard-only", () => {
 	const rows = [
 		row("twin"),
 		flexTwin("twin"),
@@ -200,14 +221,16 @@ test("the two lineups share the model ids; a row without a twin is standard-only
 		standard.map((/** @type {any} */ model) => model.id),
 		["loner", "twin"],
 	);
-	assert.deepEqual(
-		flex.map((/** @type {any} */ model) => model.id),
-		["twin"],
-		"no twin means no Flex capability, never a guess",
-	);
+	for (const tier of FLEX_TIERS) {
+		assert.deepEqual(
+			flex[tier.id].map((/** @type {any} */ model) => model.id),
+			["twin"],
+			"no twin means no Flex capability, never a guess",
+		);
+	}
 });
 
-test("the flex lineup publishes the STANDARD id and name at the twin's prices, with service_tier in the body", () => {
+test("each flex tier publishes the STANDARD id and name with its service_tier and own prices", () => {
 	const rows = [
 		row("m", {
 			display_name: "Model M",
@@ -219,27 +242,45 @@ test("the flex lineup publishes the STANDARD id and name at the twin's prices, w
 	];
 	const { standard, flex } = lineups(rows);
 	const standardModel = standard[0];
-	const flexModel = flex[0];
-	assert.equal(flexModel.id, "m");
-	assert.equal(flexModel.name, "Model M");
-	assert.deepEqual(flexModel.cost, {
-		input: 0.65,
-		output: 1.3,
-		cacheRead: 0.065,
-		cacheWrite: 0,
-	});
 	assert.deepEqual(standardModel.cost, {
 		input: 1,
 		output: 2,
 		cacheRead: 0.1,
 		cacheWrite: 0,
 	});
-	assert.equal(flexModel.samplingParams.service_tier, "flex");
 	assert.equal(
 		"samplingParams" in standardModel,
 		false,
 		"absence of the field IS the standard tier",
 	);
+	/** @type {Record<string, any>} */
+	const expected = {
+		"flex-10": {
+			input: 0.9,
+			output: 1.8,
+			cacheRead: 0.09,
+			cacheWrite: 0,
+		},
+		"flex-35": {
+			input: 0.65,
+			output: 1.3,
+			cacheRead: 0.065,
+			cacheWrite: 0,
+		},
+		"flex-50": {
+			input: 0.5,
+			output: 1,
+			cacheRead: 0.05,
+			cacheWrite: 0,
+		},
+	};
+	for (const tier of FLEX_TIERS) {
+		const flexModel = flex[tier.id][0];
+		assert.equal(flexModel.id, "m");
+		assert.equal(flexModel.name, "Model M");
+		assert.deepEqual(flexModel.cost, expected[tier.id]);
+		assert.equal(flexModel.samplingParams.service_tier, tier.serviceTier);
+	}
 });
 
 test("maxTokens: a published cap is kept, null and 0 fall back to the context window", () => {
@@ -488,10 +529,12 @@ test("the thinking-preservation kwarg is keyed by huggingface_id, so a tracking 
 	assert.deepEqual(standard[0].samplingParams, {
 		chat_template_kwargs: { drop_thinking: false },
 	});
-	assert.deepEqual(flex[0].samplingParams, {
-		service_tier: "flex",
-		chat_template_kwargs: { drop_thinking: false },
-	});
+	for (const tier of FLEX_TIERS) {
+		assert.deepEqual(flex[tier.id][0].samplingParams, {
+			service_tier: tier.serviceTier,
+			chat_template_kwargs: { drop_thinking: false },
+		});
+	}
 });
 
 test("the store TTL is the refresh gate, not an absolute clock", () => {
@@ -538,7 +581,7 @@ test("fetchListing composes the caller signal and throws on a bad answer", async
 	);
 });
 
-test("the extension registers two providers, one per tier, with no remembered lineup", async () => {
+test("the extension registers four providers, one per tier, with no remembered lineup", async () => {
 	const entry = await import("../index.mjs");
 	/** @type {any[]} */
 	const registered = [];
@@ -549,14 +592,24 @@ test("the extension registers two providers, one per tier, with no remembered li
 			},
 		}),
 	);
-	assert.equal(registered.length, 2, "two tiers, two registrations");
+	assert.equal(registered.length, 4, "three flex tiers and standard");
 	assert.deepEqual(
 		registered.map((registration) => registration.id),
-		[PROVIDER_IDS.flex, PROVIDER_IDS.standard],
+		[
+			PROVIDER_IDS["flex-10"],
+			PROVIDER_IDS["flex-35"],
+			PROVIDER_IDS["flex-50"],
+			PROVIDER_IDS.standard,
+		],
 	);
 	assert.deepEqual(
 		registered.map((registration) => registration.config.name),
-		["Neuralwatt Flex", "Neuralwatt Standard"],
+		[
+			"Neuralwatt Flex 10",
+			"Neuralwatt Flex 35",
+			"Neuralwatt Flex 50",
+			"Neuralwatt Standard",
+		],
 	);
 	for (const { config } of registered) {
 		// A list on the registration outlives the provider's own catalog, which
@@ -646,21 +699,34 @@ test("a successful refresh serves each tier from the SAME listing", async () => 
 			// persists through it is asserted on its own below.
 			publish: async () => true,
 		});
-		const flexModels = await byId.get(PROVIDER_IDS.flex).refreshModels(context());
+		/** @type {Record<string, number>} */
+		const expectedInput = {
+			"flex-10": 0.9,
+			"flex-35": 0.65,
+			"flex-50": 0.5,
+		};
+		for (const tier of FLEX_TIERS) {
+			const flexModels = await byId
+				.get(PROVIDER_IDS[tier.id])
+				.refreshModels(context());
+			assert.deepEqual(
+				flexModels.map((/** @type {any} */ model) => model.id),
+				["m"],
+				"only the row with a twin is Flex-capable",
+			);
+			assert.equal(
+				flexModels[0].samplingParams.service_tier,
+				tier.serviceTier,
+			);
+			assert.equal(flexModels[0].cost.input, expectedInput[tier.id]);
+		}
 		const standardModels = await byId
 			.get(PROVIDER_IDS.standard)
 			.refreshModels(context());
 		assert.deepEqual(
-			flexModels.map((/** @type {any} */ model) => model.id),
-			["m"],
-			"only the row with a twin is Flex-capable",
-		);
-		assert.deepEqual(
 			standardModels.map((/** @type {any} */ model) => model.id),
 			["loner", "m"],
 		);
-		assert.equal(flexModels[0].samplingParams.service_tier, "flex");
-		assert.equal(flexModels[0].cost.input, 0.65, "the flex price, from the twin");
 		assert.equal(standardModels[1].cost.input, 1, "the list price");
 	} finally {
 		globalThis.fetch = realFetch;
@@ -678,9 +744,9 @@ test("a fresh store short-circuits the fetch, and a stale one does not", async (
 			},
 		}),
 	);
-	// The flex provider has no twin in this payload, so its lineup is empty by
-	// rule; the standard provider is the one that must refetch and serve.
-	const config = registered[1].config;
+	const config = registered.find(
+		(registration) => registration.id === PROVIDER_IDS.standard,
+	).config;
 	const realFetch = globalThis.fetch;
 	let calls = 0;
 	globalThis.fetch = /** @type {any} */ (

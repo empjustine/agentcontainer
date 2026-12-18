@@ -4,13 +4,16 @@ Folder-local rules. Repo-wide rules are in `../AGENTS.md`, the standalone rule i
 `../docs/architecture.md`, and the design record in `README.md`. What follows is
 only what is specific here.
 
-## The folder is the package, and it registers TWO providers
+## The folder is the package, and it registers FOUR providers
 
 `pi install ./pi-neuralwatt-provider -l`, a copy into
 `~/.pi/agent/extensions/pi-neuralwatt-provider/`, or `pi -e ./pi-neuralwatt-provider/index.mjs`.
-One entry registers `neuralwatt-flex` and `neuralwatt-standard` (docs/d100's
-two-registration shape in docs/d100) because they share the key
-env, the listing and the shaping, and differ only in the tier they request.
+One entry registers `neuralwatt-flex-10`, `neuralwatt-flex-35`,
+`neuralwatt-flex-50` and `neuralwatt-standard` (docs/d100's registration
+shape) because they share the key env, the listing and the shaping, and differ
+only in the tier they request. `flex-35` is plain Flex and the default when a
+Flex request carries no named tier; `flex-10` has a 60-second wait ceiling and
+`flex-50` a one-hour ceiling.
 
 ## One source of truth, and it is the provider
 
@@ -31,19 +34,24 @@ env, the listing and the shaping, and differ only in the tier they request.
   rejects `/v1/chat/completions` with a 400) and pi's `cost` block needs real
   numbers.
 - **Tier suffixes are dropped, and the list is policy.** `-flex` is derivable
-  (the twin's `pricing.service_tier`); `-speed` and `-fast` are not, so their
+  (the twin's `pricing.service_tier`); `-flex-10`/`-flex-35`/`-flex-50` are the
+  documented named-tier spellings, and `-speed`/`-fast` are policy, so their
   comment in `merge.mjs` carries the reason. They are the only remembered
-  strings in the folder; do not add a third without one.
-- **Flex capability and flex price come from the twin row**, never from an
-  assumption and never from `flex_discount_multiplier` arithmetic.
+  strings in the folder; do not add a tier without one.
+- **Flex capability comes from the twin row**, never from an assumption. The
+  twin's four prices are the default plain-Flex (`flex-35`) quote and
+  `neuralwatt-flex-35` publishes them directly; the `flex-10`/`flex-50` costs
+  are estimates from the documented tier multiplier over the twin's undiscounted
+  alias price, because the provider publishes no row for those tiers.
 
 ## The tier is a request field, not a model name
 
-Both lineups publish the **standard** id; the flex provider adds
-`samplingParams: { service_tier: "flex" }`. That keeps the wire model name —
-and the server-side prefix cache — stable across a tier switch, and keeps the
-suffix out of the picker. Do not switch the flex lineup to `-flex` ids: it would
-surface the tier in every name for nothing.
+Every lineup publishes the **standard** id; each flex provider adds its own
+`samplingParams: { service_tier: "flex-10" | "flex-35" | "flex-50" }`. That
+keeps the wire model name — and the server-side prefix cache — stable across a
+tier switch, and keeps the suffix out of the picker. Do not switch a flex
+lineup to `-flex` or `-flex-50` ids: it would surface the tier in every name
+for nothing.
 
 ## Aliases are how legacy picks stay working
 

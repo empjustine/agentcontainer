@@ -5,6 +5,8 @@
  * Two kinds live here, and the split is why the file exists:
  *   - `CHAT_COMPAT`, the provider-wide fields: a statement about how the
  *     gateway handles a request, not about a model (the docs' own framing).
+ *   - `FLEX_TIERS`, the named Flex ladder: the wire `service_tier` value and
+ *     documented price multiplier for each tier (/guides/flex-tier).
  *   - The per-family tables, keyed by `metadata.huggingface_id` rather than
  *     by model id because the `nw-*` rows are tracking aliases that move
  *     between models (/guides/tracking-aliases): a table keyed by id would
@@ -50,6 +52,25 @@ export const CHAT_COMPAT = Object.freeze({
 	requiresReasoningContentOnAssistantMessages: false,
 	maxTokensField: "max_completion_tokens",
 });
+
+/**
+ * The named Flex tiers (/guides/flex-tier#named-tiers and #pricing): each tier
+ * is its own provider id and its own `service_tier` wire value, in ladder
+ * order. `flex-35` is plain Flex and the default when a Flex request carries
+ * no named tier; `flex-10` has a one-minute wait ceiling and a 10% discount;
+ * `flex-50` has a one-hour ceiling and a 50% discount.
+ *
+ * The listing publishes only the default plain-Flex (`flex-35`) rates on its
+ * `-flex` twin rows — a non-default named tier uses a request-scoped quote —
+ * so `merge.mjs` derives the other tiers' cost estimates from these documented
+ * multipliers over the twin's undiscounted alias price.
+ * @type {readonly Readonly<{id: string, serviceTier: string, multiplier: number}>[]}
+ */
+export const FLEX_TIERS = Object.freeze([
+	Object.freeze({ id: "flex-10", serviceTier: "flex-10", multiplier: 0.9 }),
+	Object.freeze({ id: "flex-35", serviceTier: "flex-35", multiplier: 0.65 }),
+	Object.freeze({ id: "flex-50", serviceTier: "flex-50", multiplier: 0.5 }),
+]);
 
 /**
  * Reasoning history survives a turn boundary only if the client echoes prior

@@ -207,8 +207,8 @@ agentcontainer/
 │   ├── README.md                        #   → the folder's spec node: the keyless measurement, the documentation table, and why the Aperture CLI's own Pi launcher leaves no extension to register
 │   ├── AGENTS.md                        #   → folder rules: no model data, no credential, tailnet-only claims, the contract if code lands
 │
-│   ├── index.mjs / package.json          #   → the entry: two registerProvider calls (docs/d100's two-registration shape) + refreshModels per tier — the folder IS the package
-│   ├── sources.mjs / merge.mjs / compat.mjs # → the ONE listing read (/v1/models) · the ONE shaping step (one listing in, both lineups out) · the documented compat + huggingface_id-keyed thinking kwargs
+│   ├── index.mjs / package.json          #   → the entry: four registerProvider calls (flex-10/flex-35/flex-50 + standard, docs/d100's shape) + refreshModels per tier — the folder IS the package
+│   ├── sources.mjs / merge.mjs / compat.mjs # → the ONE listing read (/v1/models) · the ONE shaping step (one listing in, standard + three named-Flex lineups out) · the documented compat, named-Flex tier table + huggingface_id-keyed thinking kwargs
 │   ├── tests/                           #   → the rules, network-free (injected fetch) — never today's lineup
 │   ├── AGENTS.md / README.md            #   → folder rules · the design record: row/tier filters, the flex pick, alias-expanded thinking levels, registered open items
 │

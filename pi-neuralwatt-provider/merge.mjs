@@ -1,11 +1,11 @@
 /**
  * @fileoverview merge.mjs — the ONE place a listing row becomes a pi model
- * record, for BOTH registered providers.
+ * record, for EVERY registered provider.
  *
  * `shapeListing` is the whole shaping step: it decides which rows are chat
- * models at all, drops the tier-suffix rows, and returns the two lineups as one
- * value, so the two `registerProvider` calls cannot disagree about a model's
- * price, limits, compat or reasoning map.
+ * models at all, drops the tier-suffix rows, and returns the standard plus
+ * named-Flex lineups as one value, so the `registerProvider` calls cannot
+ * disagree about a model's price, limits, compat or reasoning map.
  *
  * The rules, each with the reason it exists:
  *
@@ -14,12 +14,16 @@
  *     rejects /v1/chat/completions with a 400"), `metadata.deprecated`, or
  *     `metadata.pricing.pricing_tbd` (placeholder prices — pi needs real
  *     numbers for its mandatory `cost` block).
- *   - TIER rows (dropped): `-flex`, `-speed`, `-fast`. The tier is the
+ *   - TIER rows (dropped): `-flex`, its named-tier spellings `-flex-10`,
+ *     `-flex-35`, `-flex-50`, plus `-speed` and `-fast`. The tier is the
  *     extension's own pick (see `TIER_SUFFIX`), so a suffix that encodes it in
  *     the model name is noise in `/model`.
  *   - FLEX capability is read, never assumed: a standard row has Flex iff a
  *     sibling `<id>-flex` row exists with `pricing.service_tier: "flex"`, and
- *     that twin's own four prices are the ones the flex lineup publishes.
+ *     that twin's own four prices are the default plain-Flex (`flex-35`) rates.
+ *     The non-default named tiers derive their cost estimates from that twin's
+ *     undiscounted alias price and the documented tier multiplier, because the
+ *     listing publishes only the default quote.
  *   - `maxTokens`: `metadata.limits.max_output_tokens`, or the context window
  *     when the provider publishes `null`/0 — "no separate cap applies, prompt
  *     and output share max_context_length". pi clamps the request to the room
@@ -37,6 +41,7 @@
 
 import {
 	CHAT_COMPAT,
+	FLEX_TIERS,
 	thinkingKwargsFor,
 	thinkingTokenBudgetFieldFor,
 } from "./compat.mjs";
@@ -67,8 +72,9 @@ const PI_THINKING_LEVELS = Object.freeze([
 
 /**
  * The tier suffixes this extension refuses to publish. `-flex` is derivable
- * (the sibling row's `pricing.service_tier`), but the other two are this
- * folder's policy and the only remembered strings in it:
+ * (the sibling row's `pricing.service_tier`), and `/guides/flex-tier#named-tiers`
+ * also names the `-flex-10`, `-flex-35`, `-flex-50` spellings; the other two
+ * are this folder's policy and the only remembered strings in it:
  *   - `-speed` is the Speed lane: energy-billed only, and an account billed at
  *     listed token prices is refused with `403
  *     speed_tier_requires_energy_accounting` (/guides/speed-tier). It also
@@ -79,7 +85,7 @@ const PI_THINKING_LEVELS = Object.freeze([
  *     row publishes `"none"` in `accepted_efforts`, so the `off` level
  *     reaches exactly that state — nothing is lost by dropping the row.
  */
-const TIER_SUFFIX = /-(?:flex|speed|fast)$/u;
+const TIER_SUFFIX = /-(?:flex(?:-(?:10|35|50))?|speed|fast)$/u;
 
 /** @type {string} the body field that picks the tier. */
 const SERVICE_TIER_FIELD = "service_tier";
@@ -132,6 +138,39 @@ export function isChatRow(row) {
  */
 export function isFlexRow(row) {
 	return row?.metadata?.pricing?.service_tier === "flex";
+}
+
+/**
+ * The pricing block for one named Flex tier. The listing publishes only the
+ * default plain-Flex (`flex-35`) quote on its twin row; a non-default named
+ * tier is billed from a request-scoped quote, so the cost estimate is the
+ * documented tier multiplier over the undiscounted alias price (the twin's
+ * price divided by the plain-Flex multiplier, or the twin itself when no
+ * discount is in force). Rounded to six decimal places so arithmetic noise
+ * never reaches pi's usage display.
+ * @param {import("./sources.mjs").ListingPricing} pricing
+ * @param {{id: string, multiplier: number}} tier
+ * @returns {import("./sources.mjs").ListingPricing}
+ */
+function flexTierPricing(pricing, tier) {
+	if (tier.id === "flex-35") {
+		return pricing;
+	}
+	const plainFlexMultiplier = positive(pricing.flex_discount_multiplier) ?? 1;
+	/** @param {unknown} value @returns {number|null} */
+	const scaled = (value) => {
+		const n = num(value);
+		return n === undefined
+			? null
+			: Math.round((n / plainFlexMultiplier) * tier.multiplier * 1e6) /
+					1e6;
+	};
+	return {
+		...pricing,
+		input_per_million: scaled(pricing.input_per_million),
+		output_per_million: scaled(pricing.output_per_million),
+		cached_input_per_million: scaled(pricing.cached_input_per_million),
+	};
 }
 
 /**
@@ -239,18 +278,18 @@ function imageLimits(limits) {
  * thinking-preservation kwarg. Absent when neither applies, so a standard-tier
  * model with no kwarg sends no `samplingParams` at all.
  * @param {string|null|undefined} huggingfaceId
- * @param {boolean} flex
+ * @param {string|undefined} serviceTier
  * @returns {Record<string, unknown>|undefined}
  */
-function samplingParamsFor(huggingfaceId, flex) {
+function samplingParamsFor(huggingfaceId, serviceTier) {
 	const kwargs = thinkingKwargsFor(huggingfaceId);
-	if (!flex && !kwargs) {
+	if (!serviceTier && !kwargs) {
 		return;
 	}
 	/** @type {Record<string, unknown>} */
 	const params = {};
-	if (flex) {
-		params[SERVICE_TIER_FIELD] = "flex";
+	if (serviceTier) {
+		params[SERVICE_TIER_FIELD] = serviceTier;
 	}
 	if (kwargs) {
 		params.chat_template_kwargs = kwargs;
@@ -272,7 +311,7 @@ function displayName(row) {
  * Shape one row, or undefined when it carries nothing publishable (no metadata,
  * no usable context window).
  * @param {ListingRow} row
- * @param {{id?: string, name?: string, flex?: boolean}} [overrides]
+ * @param {{id?: string, name?: string, tier?: {id: string, serviceTier: string, multiplier: number}}} [overrides]
  * @returns {ProviderChatModelConfig|undefined}
  */
 function toModel(row, overrides = {}) {
@@ -281,7 +320,9 @@ function toModel(row, overrides = {}) {
 		return;
 	}
 	const limits = meta.limits ?? {};
-	const pricing = meta.pricing ?? {};
+	const pricing = overrides.tier
+		? flexTierPricing(meta.pricing ?? {}, overrides.tier)
+		: (meta.pricing ?? {});
 	const capabilities = meta.capabilities ?? {};
 	const contextWindow =
 		positive(row.max_model_len) ?? positive(limits.max_context_length);
@@ -344,7 +385,10 @@ function toModel(row, overrides = {}) {
 			model.inputLimits = { images };
 		}
 	}
-	const samplingParams = samplingParamsFor(meta.huggingface_id, overrides.flex === true);
+	const samplingParams = samplingParamsFor(
+		meta.huggingface_id,
+		overrides.tier?.serviceTier,
+	);
 	if (samplingParams) {
 		model.samplingParams = samplingParams;
 	}
@@ -357,23 +401,24 @@ function byId(/** @type {ProviderChatModelConfig[]} */ models) {
 }
 
 /**
- * The whole shaping step: one listing in, the two lineups out.
+ * The whole shaping step: one listing in, the standard and named-Flex lineups
+ * out.
  *
- * A standard row appears in `standard` always, and in `flex` only when the
- * listing proves Flex capacity by carrying its twin. Model ids are the STANDARD
- * ones in both lineups — the tier is a request field, not a name — so the same
- * conversation keeps its wire model name (and prompt cache) across a tier
- * switch.
+ * A standard row appears in `standard` always, and in every Flex tier only when
+ * the listing proves Flex capacity by carrying its `<id>-flex` twin. Model ids
+ * are the STANDARD ones in every lineup — the tier is a request field, not a
+ * name — so the same conversation keeps its wire model name (and prompt cache)
+ * across a tier switch.
  * @param {readonly ListingRow[]} rows
- * @returns {{standard: ProviderChatModelConfig[], flex: ProviderChatModelConfig[]}}
+ * @returns {{standard: ProviderChatModelConfig[], flex: Record<string, ProviderChatModelConfig[]>}}
  */
 export function shapeListing(rows) {
 	const chat = (rows ?? []).filter(isChatRow);
 	const byIdMap = new Map(chat.map((row) => [row.id, row]));
 	/** @type {ProviderChatModelConfig[]} */
 	const standard = [];
-	/** @type {ProviderChatModelConfig[]} */
-	const flex = [];
+	/** @type {Record<string, ProviderChatModelConfig[]>} */
+	const flex = Object.fromEntries(FLEX_TIERS.map((tier) => [tier.id, []]));
 	for (const row of chat) {
 		if (TIER_SUFFIX.test(row.id)) {
 			continue;
@@ -387,14 +432,25 @@ export function shapeListing(rows) {
 		if (!twin || !isFlexRow(twin)) {
 			continue;
 		}
-		const flexModel = toModel(twin, {
-			id: row.id,
-			name: displayName(row),
-			flex: true,
-		});
-		if (flexModel) {
-			flex.push(flexModel);
+		for (const tier of FLEX_TIERS) {
+			const tierModel = toModel(twin, {
+				id: row.id,
+				name: displayName(row),
+				tier,
+			});
+			const bucket = flex[tier.id];
+			if (tierModel && bucket) {
+				bucket.push(tierModel);
+			}
 		}
 	}
-	return { standard: byId(standard), flex: byId(flex) };
+	/** @type {Record<string, ProviderChatModelConfig[]>} */
+	const sortedFlex = {};
+	for (const tier of FLEX_TIERS) {
+		const bucket = flex[tier.id];
+		if (bucket) {
+			sortedFlex[tier.id] = byId(bucket);
+		}
+	}
+	return { standard: byId(standard), flex: sortedFlex };
 }

@@ -30,6 +30,8 @@
  * `NEURALWATT_BASE_URL` (optional upstream override).
  */
 
+import { FLEX_TIERS } from "./compat.mjs";
+
 /**
  * The fact-table row this folder exists for (docs/d024): the ONE place the
  * upstream URL and the key env are declared. A one-row literal rather than a
@@ -51,18 +53,20 @@ const NEURALWATT = Object.freeze({
 	apiKeyEnv: "NEURALWATT_API_KEY",
 	/** @type {string} the provider's canonical upstream (docs/d070). */
 	baseUrl: "https://api.neuralwatt.com/v1",
-	note: "Two providers, one vendor and one key (docs/d100's two-registration shape in docs/d100): neuralwatt-flex serves the same models at the Flex tier, neuralwatt-standard at the standard tier. /v1/models is public and keyless; the docs' own pi page configures pi against api.neuralwatt.com/v1 with NEURALWATT_API_KEY and requires supportsDeveloperRole: false.",
+	note: "Four providers, one vendor and one key (docs/d100's registration shape): neuralwatt-flex-10, neuralwatt-flex-35 and neuralwatt-flex-50 serve the same models at the named Flex tiers, neuralwatt-standard at the standard tier. /v1/models is public and keyless; the docs' own pi page configures pi against api.neuralwatt.com/v1 with NEURALWATT_API_KEY and requires supportsDeveloperRole: false.",
 });
 
 /**
- * The two provider ids pi namespaces model ids under. Symmetric on purpose:
- * the same model id appears under both, so switching tier keeps the wire model
- * name — and therefore the server-side prefix cache — unchanged.
- * @type {Readonly<{flex: string, standard: string}>}
+ * The provider ids pi namespaces model ids under. Symmetric on purpose: the
+ * same model id appears under every tier, so switching tier keeps the wire
+ * model name — and therefore the server-side prefix cache — unchanged.
+ * @type {Readonly<Record<string, string>>}
  */
 export const PROVIDER_IDS = Object.freeze({
-	flex: `${NEURALWATT.id}-flex`,
 	standard: `${NEURALWATT.id}-standard`,
+	...Object.fromEntries(
+		FLEX_TIERS.map((tier) => [tier.id, `${NEURALWATT.id}-${tier.id}`]),
+	),
 });
 
 /**

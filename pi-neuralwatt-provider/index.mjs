@@ -1,20 +1,20 @@
 /**
- * @fileoverview index.mjs — the pi extension entry: TWO registrations for one
+ * @fileoverview index.mjs — the pi extension entry: FOUR registrations for one
  * vendor, rebuilt from the provider's own `/v1/models` listing at every
  * refresh.
  *
- * `neuralwatt-flex` and `neuralwatt-standard` serve the same models at the two
- * tiers the provider sells. The split is the extension's own pick rather than a
- * user decision: the flex provider attaches `service_tier: "flex"` to every
- * request body and publishes the flex twin's discounted prices, so its cost
- * display matches the bill; the standard provider sends nothing and keeps the
- * list price. Both keep the STANDARD model id, which is what keeps the wire
- * model name — and the shared server-side prefix cache — unchanged across a
- * tier switch (/guides/flex-tier#prompt-caching-and-model-names).
+ * `neuralwatt-flex-10`, `neuralwatt-flex-35`, `neuralwatt-flex-50` and
+ * `neuralwatt-standard` serve the same models at the tiers the provider sells
+ * (/guides/flex-tier#named-tiers). Each flex provider attaches its own
+ * `service_tier` to every request body and publishes that tier's prices, so
+ * the cost display matches the bill; the standard provider sends nothing and
+ * keeps the list price. Every provider keeps the STANDARD model id, which is
+ * what keeps the wire model name — and the shared server-side prefix cache —
+ * unchanged across a tier switch (/guides/flex-tier#prompt-caching-and-model-names).
  *
- * Why two registrations from one entry (docs/d100):
- * one vendor, one key env, one listing, and two failure surfaces that cannot
- * silence each other. The README says which tier is the operator default.
+ * Why separate registrations from one entry (docs/d100): one vendor, one key
+ * env, one listing, and failure surfaces that cannot silence each other. The
+ * README says which tier is the operator default.
  *
  * This file, sources.mjs, merge.mjs, compat.mjs and package.json ARE
  * the pi package (docs/d096's folder contract): `pi install ./pi-neuralwatt-provider -l`,
@@ -48,6 +48,7 @@
  * @typedef {Parameters<NonNullable<ProviderConfig["refreshModels"]>>[0]} RefreshModelsContext
  */
 
+import { FLEX_TIERS } from "./compat.mjs";
 import { shapeListing } from "./merge.mjs";
 import {
 	fetchListing,
@@ -59,14 +60,16 @@ import {
 	storeIsFresh,
 } from "./sources.mjs";
 
-/** @typedef {"flex"|"standard"} Tier */
-
 /**
- * @param {Tier} tier
+ * @param {string} lineupKey "standard" or a named Flex tier id
  * @returns {string} the provider id pi namespaces model ids under
  */
-function providerIdFor(tier) {
-	return tier === "flex" ? PROVIDER_IDS.flex : PROVIDER_IDS.standard;
+function providerIdFor(lineupKey) {
+	const providerId = PROVIDER_IDS[lineupKey];
+	if (providerId === undefined) {
+		throw new Error(`unknown Neuralwatt lineup: ${lineupKey}`);
+	}
+	return providerId;
 }
 
 /**
@@ -85,10 +88,10 @@ function providerIdFor(tier) {
  * would REPLACE the catalog with nothing, and a persisted one would survive the
  * failure.
  * @param {RefreshModelsContext} context
- * @param {Tier} tier
+ * @param {string} lineupKey "standard" or a named Flex tier id
  * @returns {Promise<ProviderModelConfig[]|undefined>}
  */
-async function refresh(context, tier) {
+async function refresh(context, lineupKey) {
 	context.signal.throwIfAborted();
 	const stored = context.stored;
 	if (context.allowNetwork === false) {
@@ -97,14 +100,21 @@ async function refresh(context, tier) {
 	if (stored && storeIsFresh(stored.checkedAt ?? 0)) {
 		return;
 	}
-	const providerId = providerIdFor(tier);
+	const providerId = providerIdFor(lineupKey);
 	/** @type {ProviderModelConfig[]} */
 	let models;
 	try {
 		const lineups = shapeListing(
 			await fetchListing({ signal: context.signal }),
 		);
-		models = tier === "flex" ? lineups.flex : lineups.standard;
+		const lineup =
+			lineupKey === "standard"
+				? lineups.standard
+				: lineups.flex[lineupKey];
+		if (lineup === undefined) {
+			throw new Error(`unknown Neuralwatt lineup: ${lineupKey}`);
+		}
+		models = lineup;
 	} catch (err) {
 		if (context.signal.aborted) {
 			throw err;
@@ -122,12 +132,12 @@ async function refresh(context, tier) {
 
 /**
  * @param {ExtensionAPI} pi
- * @param {Tier} tier
+ * @param {string} lineupKey "standard" or a named Flex tier id
  * @param {string} name
  * @returns {void}
  */
-function register(pi, tier, name) {
-	pi.registerProvider(providerIdFor(tier), {
+function register(pi, lineupKey, name) {
+	pi.registerProvider(providerIdFor(lineupKey), {
 		name,
 		baseUrl: NEURALWATT_BASE_URL,
 		api: "openai-completions",
@@ -147,7 +157,7 @@ function register(pi, tier, name) {
 		refreshModels: /** @type {NonNullable<ProviderConfig["refreshModels"]>} */ (
 			/** @type {unknown} */ (
 				(/** @type {RefreshModelsContext} */ context) =>
-					refresh(context, tier)
+					refresh(context, lineupKey)
 			)
 		),
 	});
@@ -158,6 +168,8 @@ function register(pi, tier, name) {
  * @returns {void}
  */
 export default function piNeuralwatt(pi) {
-	register(pi, "flex", "Neuralwatt Flex");
+	for (const tier of FLEX_TIERS) {
+		register(pi, tier.id, `Neuralwatt Flex ${tier.id.slice("flex-".length)}`);
+	}
 	register(pi, "standard", "Neuralwatt Standard");
 }
