@@ -25,15 +25,15 @@ implemented. Secrets never follow this path — they are loaded host-side once
 `workload_env` allowlist (`MISTRAL_API_KEY`, `TLALOCAYOTL_API_KEY`,
 `OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `HF_TOKEN`, `GEMINI_API_KEY`).
 
-| Harness                         | Host dir (override honored)                                         | Container mount (RW)                | Env pin (host set only)        | What it preserves                                                                         |
-| ------------------------------- | ------------------------------------------------------------------- | ----------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------- |
-| pi (`pi-coding-agent`) config   | `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`)                      | `/home/$USER/.pi/agent`             | host-set only                  | settings.json, models.json, skills                                                        |
-| pi (`pi-coding-agent`) sessions | `<agentDir>/sessions` (inside the agent dir)                        | same path, by the agent-dir mount   | —                              | sessions (docs/d054, d216)                                                                |
-| OpenCode config                 | `$OPENCODE_CONFIG_DIR` or `$XDG_CONFIG_HOME/opencode`               | `/home/$USER/.config/opencode`      | host-set config var            | opencode.json overlay, plugins, agents, commands                                          |
-| OpenCode data                   | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`)       | `/home/$USER/.local/share/opencode` | `XDG_DATA_HOME` when host-set  | auth.json, long-term logs (log/), sessions (project/…/storage)                            |
-| OpenCode state                  | `$XDG_STATE_HOME/opencode` (default `~/.local/state/opencode`)      | `/home/$USER/.local/state/opencode` | `XDG_STATE_HOME` when host-set | locks, service registration                                                               |
-| ThinkRail                       | `$THINKRAIL_DATA_DIR` (default `~/.thinkrail`)                      | `/home/$USER/.thinkrail`            | host-set only                  | projects.json, workspaces.json, terminals.json, installation.json, app config             |
-| Mistral Vibe                    | `$VIBE_HOME` (default `~/.vibe` when unset; a set value is literal) | `/home/$USER/.vibe`                 | host-set only                  | config.toml, .env, trusted_folders.toml, logs/session, plugins, skills, agents, worktrees |
+| Harness                         | Host dir (override honored)                                         | Container mount (RW)                | Env pin (host set only)        | What it preserves                                                                           |
+| ------------------------------- | ------------------------------------------------------------------- | ----------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| pi (`pi-coding-agent`) config   | `$PI_CODING_AGENT_DIR` (default `~/.pi/agent`)                      | `/home/$USER/.pi/agent`             | host-set only                  | settings.json, models.json, skills                                                          |
+| pi (`pi-coding-agent`) sessions | `<agentDir>/sessions` (inside the agent dir)                        | same path, by the agent-dir mount   | —                              | sessions (docs/d054, d216)                                                                  |
+| OpenCode config                 | `$OPENCODE_CONFIG_DIR` or `$XDG_CONFIG_HOME/opencode`               | `/home/$USER/.config/opencode`      | host-set config var            | opencode.json overlay, plugins, agents, commands                                            |
+| OpenCode data                   | `$XDG_DATA_HOME/opencode` (default `~/.local/share/opencode`)       | `/home/$USER/.local/share/opencode` | `XDG_DATA_HOME` when host-set  | auth.json, long-term logs (log/), sessions (`project/…/storage` in v1, `opencode.db` in v2) |
+| OpenCode state                  | `$XDG_STATE_HOME/opencode` (default `~/.local/state/opencode`)      | `/home/$USER/.local/state/opencode` | `XDG_STATE_HOME` when host-set | locks, service registration                                                                 |
+| ThinkRail                       | `$THINKRAIL_DATA_DIR` (default `~/.thinkrail`)                      | `/home/$USER/.thinkrail`            | host-set only                  | projects.json, workspaces.json, terminals.json, installation.json, app config               |
+| Mistral Vibe                    | `$VIBE_HOME` (default `~/.vibe` when unset; a set value is literal) | `/home/$USER/.vibe`                 | host-set only                  | config.toml, .env, trusted_folders.toml, logs/session, plugins, skills, agents, worktrees   |
 
 Notes:
 
@@ -73,8 +73,10 @@ Notes:
   amendment). Unset harness vars leave the container env untouched; the
   command is the image's default bash (docs/d216, docs/d067).
 - **Init seeding**: the launcher seeds nothing per run for pi or OpenCode —
-  the generator installs pi's config into `$HOME/.pi/agent` (docs/d054) and
-  opencode's `opencode.json` into the host config dir (`$OPENCODE_CONFIG_DIR`) —
+  the generator installs pi's config into `$HOME/.pi/agent` (docs/d054), and
+  opencode's config in the host config dir (`$OPENCODE_CONFIG_DIR`) is
+  hand-authored — the opencode generator path is deprecated, so there is no
+  generator refresh for the overlay —
   the committed `coding-agent/opencode.jsonc` it refreshed alongside is
   retired (docs/d278; d065's mount contract stands). Launch
   tolerates partial config from both: a missing opencode overlay is warned
@@ -88,6 +90,15 @@ Notes:
   so it is not reported. ThinkRail has no committed fallback config — it
   self-initializes on first in-container use (first launch), and the RW mount
   persists the result.
+- A custom `OPENCODE_DB` is not pinned. opencode v2 names its database
+  `~/.local/share/opencode/opencode.db` by default (the channel-suffixed
+  `opencode-<channel>.db` and the `OPENCODE_DB` override are v2-only, and
+  v1 never learns the variable). The launcher mounts the data dir, so the
+  default database is covered as-is by the mount; an operator who sets
+  `OPENCODE_DB` to a file outside that dir gets the container's default
+  instead of their file — the same literal-value rule as every other
+  harness var, with no translation to normalise. Set nothing, or point
+  `OPENCODE_DB` at a file inside the mounted data dir.
 - There is no launch chain: the container command is the image's own
   `/usr/bin/bash`, and no repo file is mounted (docs/d067, docs/d216).
 

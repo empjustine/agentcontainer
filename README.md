@@ -144,7 +144,7 @@ agentcontainer/
 │   ├── generate.mjs                     #   → the folder driver: stages + runs the TWO by-agent generators (d041; broad by-agent merge); `./npm-run.sh coding-agent generate` runs the package.json script
 │   ├── build.mjs / package.json         # → this folder's own image build (d083/d113) + its script table (build/generate/run/test); `./npm-run.sh coding-agent build`
 │   ├── generate-pi-coding-agent.mjs     #   → ALL pi config: model-*.json layers → models.json + default-model.json overlay
-│   ├── generate-opencode.mjs            #   → opencode overlay config (provider SINGULAR key; skipped on Termux w/o OPENCODE_CONFIG_DIR)
+│   ├── generate-opencode.mjs            #   → opencode overlay config (DEPRECATED; provider SINGULAR key; skipped on Termux w/o OPENCODE_CONFIG_DIR)
 │   ├── gen-lib.mjs                      #   → pi shaping shared by both generators (d039, d233)
 │   ├── route-probe.mjs                  #   → HTTP route/probe toolkit (renamed peer-probe.mjs, d071; folded out of the root lib, d039)
 │   ├── check-canonical-artifacts.mjs    #   → committed artifacts carry canonical upstreams — a generation/test gate, not a launch one (d070, d227)

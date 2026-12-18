@@ -34,8 +34,11 @@
  *   generate-pi-coding-agent.mjs -> all pi artifacts: the model-*.json layers,
  *                                    merged models.json, and the operator's
  *                                    hardcoded default pair overlay (docs/d036)
- *   generate-opencode.mjs        -> opencode config (skipped on Termux
- *                                    without OPENCODE_CONFIG_DIR)
+ *   generate-opencode.mjs        -> opencode config (SKIPPED on Termux
+ *                                    without OPENCODE_CONFIG_DIR) — DEPRECATED:
+ *                                    the generator path is deprecated, the
+ *                                    overlay is hand-authored now (see
+ *                                    generate-opencode.mjs)
  *
  * Outputs are installed into TWO places (there is no separate install step):
  * the pi agent dir — the LIVE dir in every environment, bare host and
@@ -58,8 +61,8 @@
  *                    documented custom config directory (config.mdx:
  *                    searched like `.opencode`, loaded after the global
  *                    config so it overrides) and the dir coding-agent/run.mjs
- *                    mounts rw into the sandbox (docs/d065). The install hits
- *                    BOTH this host dir and the committed opencode.jsonc;
+ *                    mounts rw into the sandbox (docs/d065). The (deprecated) install hits
+ *                    this host dir only; no committed overlay exists (docs/d278).
  *                    Termux skips the opencode stage unless this is set
  *   (no URL-shaping env: artifacts carry the fact-table upstream verbatim,
  *   docs/d070/d108. PEER_BASE_URL(S), REVERSE_PROXY_BASE_URLS and the other
@@ -458,7 +461,7 @@ async function main() {
 
 		currentStage = "opencode-generate";
 
-		// --- opencode config -----------------------------------------------------
+		// --- opencode config (DEPRECATED - hand-authored overlay) -----------------------------------------------------
 		// Upstream loads the provider overlay when asked. The consumer knob is
 		// upstream's documented OPENCODE_CONFIG_DIR (config.mdx "Custom
 		// directory"; verified against 1.18.30): a directory loaded AFTER the

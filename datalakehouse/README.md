@@ -40,8 +40,12 @@ pi and mistral-vibe have readers. The transport carries any harness: a row names
 its `source`, and the sender lands a source it has no promoted table for in the
 `mdw.harness` envelope with the row verbatim (d221). d167 records every harness's
 persistence format and the guaranteed-fields shapes; d221 records the reader
-contract and the OpenCode reader still to write. The session collection leg, its
-read side, its ingest route and its postmortem sweep span d179 to d184.
+contract and names the OpenCode reader (unwritten, for both the v1 and v2
+lineages) among the readers still to write. The envelope path is lineage-blind:
+`opencode_v1` and `opencode_v2` rows both land in `mdw.harness` verbatim, and
+the fold and the daemon carry both without distinguishing between them.
+The session collection leg, its read side, its ingest route and its postmortem
+sweep span d179 to d184.
 
 The browsing-history side has both halves. `browse-daemon.py` serves the stock
 Promnesia and hister extensions from one hot store, and

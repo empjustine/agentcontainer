@@ -15,8 +15,11 @@
  *
  * RUNNERS NEVER BUILD OR GENERATE (docs/d041): this launcher serves the host
  * harness dirs as they are — the pi agent dir and the host opencode config dir,
- * both mounted as-is — refreshed by `./npm-run.sh coding-agent generate`,
- * which forwards the vault env themselves. It also GATES NOTHING in them
+ * both mounted as-is. Pi's agent dir is refreshed by
+ * `./npm-run.sh coding-agent generate`, which forwards the vault env
+ * themselves; the opencode overlay is no longer generated (the generator is
+ * deprecated — see generate-opencode.mjs) and is hand-authored into the host
+ * config dir. It also GATES NOTHING in them
  * (docs/d227): each harness starts on its own defaults plus whatever config it
  * finds, so an absent, empty or hand-edited artifact is a partial config, never
  * a refusal and never an implicit regeneration. The generator tree is
@@ -699,23 +702,29 @@ function warnCredentialFiles(launch) {
 
 /**
  * The only config file whose absence still earns a line at launch: a missing
- * opencode overlay costs the provider reroute the generator installed, and
- * nothing else is lost (d065's partial-config rule, now the whole launcher's
- * shape — docs/d227). Pi's artifacts get no equivalent warning because pi
- * starts on its bundled catalog plus whatever it finds; a hand-edited
- * `models.json` is the operator's file, not a launch input to validate.
- * SKIP_GEN (the committed-artifact install path) is retired with d070 §6: the
- * overlay is a generate-time artifact, and regeneration is the only fix.
+ * opencode overlay costs the operator's own provider settings, and nothing
+ * else is lost (d065's partial-config rule, now the whole launcher's shape —
+ * docs/d227). Both v1 and v2 read `opencode.json` and `opencode.jsonc`, so
+ * either file counts, and a hand-edited overlay is the operator's file —
+ * the launcher never reads, gates on, or repairs it. Pi's artifacts get no
+ * equivalent warning because pi starts on its bundled catalog plus whatever
+ * it finds. opencode's overlay is no longer generated (the generator is
+ * deprecated — see generate-opencode.mjs), so the overlay is hand-authored:
+ * any absence here is a plain state, not a stale install.
  * @param {Launch} launch
  * @returns {void}
  */
 function warnMissingOpencodeConfig(launch) {
-	if (hostFs.exists(join(launch.opencodeConfigDir, "opencode.json"))) {
+	const configDir = launch.opencodeConfigDir;
+	if (
+		hostFs.exists(join(configDir, "opencode.json")) ||
+		hostFs.exists(join(configDir, "opencode.jsonc"))
+	) {
 		return;
 	}
 	logWarn(
-		"no opencode.json in the host config dir — opencode launches on built-in (partial) config; run `./npm-run.sh coding-agent generate` to install",
-		{ configDir: launch.opencodeConfigDir },
+		"no opencode.json or opencode.jsonc in the host config dir — opencode launches on built-in (partial) config",
+		{ configDir },
 	);
 }
 

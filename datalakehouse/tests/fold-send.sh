@@ -62,12 +62,18 @@ cat >"$tmp/foreign.ndjson" <<'EOF'
 {"source":"vibe_legacy","session_id":"s1","role":"user","content":"hi","message_id":"m1"}
 {"source":"vibe_legacy","session_id":"s1","role":"tool","content":"out"}
 {"source":"opencode_v2","kind":"session","session_id":"v2a","cwd":"/w"}
+{"source":"opencode_v1","kind":"session","session_id":"v1a","cwd":"/w"}
+{"source":"opencode_v2","kind":"entry","session_id":"v2a","id":"v2msg","seq":1}
+{"source":"opencode_v1","kind":"entry","session_id":"v1a","id":"v1msg","seq":1}
 EOF
 out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --spool "$tmp/foreign.ndjson" --print-rows 2>/dev/null)
 has 'a foreign row keeps its source' "$out" '"source":"vibe_legacy"'
 has 'message_id stands in for the entry id' "$out" '"id":"m1"'
 has 'a foreign entry keeps its order' "$out" '"seq":1'
 has 'an explicit kind makes a session row' "$out" '"source":"opencode_v2"'
+has 'an explicit kind makes a session row' "$out" '"source":"opencode_v1"'
+has 'an opencode_v2 entry row lands with its id' "$out" '"source":"opencode_v2","session_id":"v2a","id":"v2msg"'
+has 'an opencode_v1 entry row lands with its id' "$out" '"source":"opencode_v1","session_id":"v1a","id":"v1msg"'
 has 'an unidentified row is keyed by its content' "$out" '"id":"spool-'
 id_plain=$(printf '%s\n' "$out" | sed -n 2p | jq -r .id)
 

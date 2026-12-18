@@ -14,6 +14,14 @@
  * config in one generator, all opencode config in this one. Its provider
  * subset is the rows opencode ships natively (opencode, opencode-go, openrouter).
  *
+ * DEPRECATED (for now): the opencode generator path is deprecated. This
+ * emits a v1-format overlay (`provider`, singular): opencode v1 reads it as
+ * written, and opencode v2 migrates the legacy key with diagnostics — the v2
+ * emission path is not documented or verified here, and is not the supported
+ * way to install the overlay. The config-dir mount and the launcher warning
+ * are version-agnostic and stay; the overlay is hand-authored from now on.
+ * The pi generator (`generate-pi-coding-agent.mjs`) is unaffected.
+ *
  * Lineup cascade: live listing → models.dev catalog slice (d049 modality
  * gate, then the provider's filter) → an empty lineup, still emitted
  * (docs/d063 §3). Probe mechanics: route-probe.mjs. Merge/write contract:
