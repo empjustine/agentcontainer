@@ -22,7 +22,7 @@ This file owns the **test strategy** for sbex's non-functional properties: which
 | Rabbit listener concurrency, prefetch, transactions | `concurrency=2..4`, `prefetch=10`, `channelTransacted=true`                                       | Yes (Testcontainers RabbitMQ)   |
 | Rabbit topology, dead-letter exchange and DLQ       | quorum queue with `x-dead-letter-exchange`, DLX binding, DLQ                                      | Yes (rabbitmqctl / RabbitAdmin) |
 | Publisher confirms, returns, mandatory              | correlated confirms, `publisher-returns`, `mandatory`                                             | Yes (broker + a mock)           |
-| Reactive downstream pool, connect/response timeouts | WebClient: 64 connections, 128 pending, 2 s connect, 2 s response                                 | Yes (local HTTP stub)           |
+| Reactive downstream pool, timeouts                  | WebClient: 64 connections, 128 pending, 2 s connect, 2 s pending-acquire, 2 s response            | Yes (local HTTP stub)           |
 | Graceful shutdown                                   | `server.shutdown=graceful`, 20 s lifecycle timeout                                                | Yes (process-level, optional)   |
 | Structured logging (JSONL)                          | `logback-spring.xml` json profile + LogstashEncoder, Containerfile sets the profile               | **Yes — tests added**           |
 | Per-subject quotas, JWT identity, fair share        | none (draft)                                                                                      | **No — implement first**        |
@@ -35,7 +35,6 @@ The remaining sections give the harness for each row, in that order.
 
 The design documents already carry the same verdict in their own `## Status` section — `resource-isolation.md`, `tenant-fairness.md`, `queue-operations.md` and `modulith-events.md` each say "Draft, unbuilt" — and the isolation design's "The example's gaps" lists seven structural ones. What follows is the **concrete form** of that status, found while writing this plan:
 
-- **The outbound wait is still Reactor's 45 s default.** `DownstreamClient` sets `maxConnections`, `pendingAcquireMaxCount`, the connect timeout and a Reactor `timeout`, but not `pendingAcquireTimeout`; the isolation design's 2 s wait is not wired.
 - **Overload still reads as a server fault.** A Hikari acquire timeout, a downstream timeout and a rejected MVC task reach the generic 500 path; the 503 + `Retry-After` mapping is design-only.
 - **The reactive offload is shared.** `OrderQueries` sends every blocking call to `boundedElastic()`; no per-class scheduler exists.
 - **The queue has topology but no limits.** The quorum/DLX/DLQ bindings exist; `x-max-length`/`x-overflow`, an explicit `x-delivery-limit` and retry advice do not, so a poison message relies on the broker default and blocks the one queue behind it.
@@ -73,7 +72,7 @@ That test is the failing test until the tenant-fairness design is implemented. W
 | `DeadLetterTest`        | Publish a message the listener always rejects; wait for the delivery limit               | The message lands in `.sbex.orders.events.dlq`; the DLX binding is as declared; no infinite requeue                       |
 | `PublisherConfirmTest`  | Broker confirms an unroutable mandatory publish (and a mocked nack)                      | The error path is exercised and logged once; a rolled-back transaction publishes nothing                                  |
 | `TopologyContractTest`  | Testcontainers RabbitMQ; declare from the application                                    | Queue is quorum, carries the DLX arguments, and the DLQ binding resolves                                                  |
-| `OutboundPoolTest`      | A local `HttpServer` stub with latches; 64 held responses, then one more                 | The 65th waits at `pendingAcquireTimeout` (set it; Reactor's default is 45 s) and then fails fast                         |
+| `OutboundPoolTest`      | A local `HttpServer` stub with latches; 64 held responses, then one more                 | The 65th waits at the configured 2 s `pendingAcquireTimeout` and then fails fast                         |
 | `OutboundTimeoutTest`   | A stub that sleeps past 2 s                                                              | The call completes with a timeout error, the connection returns to the pool, and the caller maps it to 504                |
 | `GracefulShutdownTest`  | Run the jar, start a slow stream, send SIGTERM                                           | The stream completes within the shutdown phase; new connections are refused                                               |
 | `BlockHoundTest`        | Reactive app tests with BlockHound                                                       | No blocking call on a Netty event-loop thread; a deliberate violation fails the test                                      |
@@ -130,7 +129,7 @@ Two checks stay deliberately out of the default suite:
 ## Order of work
 
 1. Add the RabbitMQ test module and the topology/listener tests; they prove bounds that already exist.
-2. Add the pool/async/downstream tests and fix the gaps they expose (the pending-acquire timeout, the 503 mappings).
+2. Add the pool/async/downstream tests and fix the gaps they expose (the 503 mappings).
 3. Implement work classes and the admission gate; the noisy-neighbour test is the one that justifies the design.
 4. Implement tenant fairness; run the shared servlet/reactive acceptance suite with a fixed clock and signed-token fixtures.
 5. Keep the load/SLO measurements (pod-sizing) outside `test.sh`; they validate shares, not correctness.

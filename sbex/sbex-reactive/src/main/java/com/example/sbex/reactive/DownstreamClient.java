@@ -21,6 +21,7 @@ import reactor.core.publisher.Mono;
 public class DownstreamClient {
 
 	private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
+	private static final Duration PENDING_ACQUIRE_TIMEOUT = Duration.ofSeconds(2);
 	private static final Duration RESPONSE_TIMEOUT = Duration.ofSeconds(2);
 
 	private final WebClient client;
@@ -40,6 +41,7 @@ public class DownstreamClient {
 			ConnectionProvider.builder("inventory")
 				.maxConnections(64)
 				.pendingAcquireMaxCount(128)
+				.pendingAcquireTimeout(PENDING_ACQUIRE_TIMEOUT)
 				.maxIdleTime(Duration.ofSeconds(30))
 				.maxLifeTime(Duration.ofMinutes(5))
 				.build();
