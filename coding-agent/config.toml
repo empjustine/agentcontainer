@@ -36,7 +36,6 @@ oxlint = "1.95.0"  # the lockfile version (d243's R4)
 shfmt = "3.14.1"   # Termux's is a (devel) build with no version (d243)
 
 "github:JetBrains/thinkrail" = "latest"
-# "npm:cline" = "latest"
 
 # crush = "latest" # aqua:charmbracelet/crush
 # opencode = "latest" # aqua:anomalyco/opencode

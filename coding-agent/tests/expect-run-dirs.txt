@@ -28,8 +28,6 @@ ARG[<TMP>/home/.local/share/opencode:/home/run-dirs-check/.local/share/opencode:
 ARG[-v]
 ARG[<TMP>/home/.local/state/opencode:/home/run-dirs-check/.local/state/opencode:z,U]
 ARG[-v]
-ARG[<TMP>/home/.cline:/home/run-dirs-check/.cline:z,U]
-ARG[-v]
 ARG[<TMP>/home/.thinkrail:/home/run-dirs-check/.thinkrail:z,U]
 ARG[-v]
 ARG[<TMP>/home/.vibe:/home/run-dirs-check/.vibe:z,U]

@@ -129,7 +129,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 ### Usage — `coding-agent/`
 
 - **FR-U1** — The pi coding-agent runs in a pre-built container image that
-  provides pi, opencode, the Cline CLI, and Thinkrail, configured by committed
+  provides pi, opencode, and Thinkrail, configured by committed
   static inputs (`settings.json`, `config.toml`, `Containerfile`).
 - **FR-U2** — Model/provider configuration is GENERATED, layered
   (`model-*.json` overlays merged lexically per-provider), and capability

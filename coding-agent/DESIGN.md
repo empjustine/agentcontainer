@@ -42,7 +42,6 @@ The image provides a pre-configured development environment including:
 
 - **pi**: The core coding agent.
 - **opencode**: Alternative coding agent.
-- **Cline CLI**: Official AI development assistant CLI.
 - **Thinkrail**: JetBrains' development workflow enhancement.
 
 ## Shape
@@ -95,13 +94,12 @@ inside the workload runs infisical, and no credential store file is staged
 (the earlier staged-store design is tombstoned in `docs/d052`). Every harness
 state dir it mounts is the HOST's own, mounted RW at the CONTAINER's default
 path for that harness (docs/d216): pi's agent dir (`PI_CODING_AGENT_DIR`, which
-carries its `sessions/`), opencode's config and data dirs (docs/d065), Cline's
-`~/.cline`, ThinkRail's `~/.thinkrail`. There is no per-run stage and no
+carries its `sessions/`), opencode's config and data dirs (docs/d065), ThinkRail's `~/.thinkrail`. There is no per-run stage and no
 env pin: the generator's install target, the host harness and the sandboxed
 harness are one directory. A populated `auth.json` in the pi agent dir or the
 opencode data dir is host state the mount exposes, not a launch refusal — it
 carries the same keys the forwarded env already does (d227's amendment). The
-credential files these mounts expose — Cline's `providers.json`, ThinkRail's
+credential files these mounts expose — ThinkRail's
 `environment.json` and Vibe's `.env` — are reported at launch. It NEVER
 generates (d232, docs/d056):
 the generator tree is NOT mounted into the container, so an in-container

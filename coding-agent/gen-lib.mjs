@@ -388,7 +388,7 @@ export function piModel(entry) {
 	 * video/audio/pdf entries (gemma-4-31b-it:free, inkling:free, ...),
 	 * and a 3+ element input array fails the strict models.json schema
 	 * (const anyOf ["text","image"]) the moment the file is re-read by
-	 * cline/other strict consumers — the shared toInput does that filtering
+	 * strict consumers — the shared toInput does that filtering
 	 * (d049's one projection).
 	 */
 	const input = toInput(

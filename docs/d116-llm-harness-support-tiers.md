@@ -51,8 +51,6 @@ Notes:
 - Tier membership is by product lineage, not by today's repo surface — a
   descendant with no generator surface stays first-class; a harness the fleet
   stops using is retired (rows dropped), not demoted.
-- The bundled Cline CLI is packaging, not a tiered harness: it has no
-  generator surface of its own; its provider routes ride pi's (d001).
 - Tier moves are edits to this record, never README prose drift.
 
 ## Consequences

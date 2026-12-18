@@ -132,8 +132,6 @@ function launcherEnv() {
 		"OPENCODE_CONFIG_DIR",
 		"XDG_CONFIG_HOME",
 		"XDG_DATA_HOME",
-		"CLINE_DIR",
-		"CLINE_DATA_DIR",
 		"OPENCODE_CONFIG_DIR",
 		"XDG_CONFIG_HOME",
 		"XDG_DATA_HOME",
@@ -494,8 +492,6 @@ suite("buildLaunch assembles the same argv with no container tool", () => {
 			...launcherEnv(),
 			PI_CODING_AGENT_DIR: join(home, "agent"),
 			THINKRAIL_DATA_DIR: join(home, "tr"),
-			CLINE_DIR: join(home, "cline"),
-			CLINE_DATA_DIR: join(home, "cline-data"),
 			OPENCODE_CONFIG_DIR: join(home, "oc-config"),
 			XDG_CONFIG_HOME: join(home, "xdg-config"),
 			XDG_DATA_HOME: join(home, "xdg-data"),
@@ -506,8 +502,6 @@ suite("buildLaunch assembles the same argv with no container tool", () => {
 		assert.deepEqual(launch.workload.env, [
 			"PI_CODING_AGENT_DIR=/home/run-dirs-check/.pi/agent",
 			"THINKRAIL_DATA_DIR=/home/run-dirs-check/.thinkrail",
-			"CLINE_DIR=/home/run-dirs-check/.cline",
-			"CLINE_DATA_DIR=/home/run-dirs-check/.cline/data",
 			"OPENCODE_CONFIG_DIR=/home/run-dirs-check/.config/opencode",
 			"XDG_CONFIG_HOME=/home/run-dirs-check/.config",
 			"XDG_DATA_HOME=/home/run-dirs-check/.local/share",
@@ -529,8 +523,6 @@ suite("buildLaunch assembles the same argv with no container tool", () => {
 			"PI_CODING_AGENT_DIR",
 			"THINKRAIL_DATA_DIR",
 			"VIBE_HOME",
-			"CLINE_DIR",
-			"CLINE_DATA_DIR",
 			"OPENCODE_CONFIG_DIR",
 			"XDG_CONFIG_HOME",
 			"XDG_DATA_HOME",
@@ -546,7 +538,7 @@ suite("buildLaunch assembles the same argv with no container tool", () => {
 	});
 
 	test("HOME/.ssh is denied by default", () => {
-		const env = { ...launcherEnv(), CLINE_DIR: join(home, ".ssh") };
+		const env = { ...launcherEnv(), THINKRAIL_DATA_DIR: join(home, ".ssh") };
 		assert.throws(
 			() => buildLaunch([], env, realHost(), join(home, "project")),
 			refusal(90, /refusing to expose HOME/),

@@ -49,8 +49,7 @@
  *     refused, including an override that points straight at it (docs/d250)
  *   - rw-mount every harness state dir where the HOST keeps it, at the
  *     CONTAINER's own default path for it: pi's agent dir and its sessions/
- *     child, opencode's config/data/state dirs, Cline's ~/.cline (and its
- *     data dir when CLINE_DATA_DIR is set), ThinkRail's ~/.thinkrail and
+ *     child, opencode's config/data/state dirs, ThinkRail's ~/.thinkrail and
  *     mistral-vibe's $VIBE_HOME (default ~/.vibe). No ~/workspace stage
  *   - the host HF cache is deliberately NOT bound (docs/d066): ~/.cache
  *     stays the image's own, ephemeral with the rootfs — the tmpfs it wore
@@ -80,8 +79,8 @@
  * the host set it. An incorrect value is the operator's choice, not a value
  * this launcher normalises. Unset vars are mount helpers: the harness finds
  * its state at the container default with no env pin.
- *   PI_CODING_AGENT_DIR, THINKRAIL_DATA_DIR, VIBE_HOME, CLINE_DIR,
- *   CLINE_DATA_DIR, OPENCODE_CONFIG_DIR  the harness roots (defaults below)
+ *   PI_CODING_AGENT_DIR, THINKRAIL_DATA_DIR, VIBE_HOME, OPENCODE_CONFIG_DIR
+ *   the harness roots (defaults below)
  *   XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME  the host
  *                    XDG bases; only the HOST side of a mount follows them.
  *                    The cache base becomes the container's tmpfs, so a host
@@ -253,8 +252,6 @@ export const vaultEnv = [
  * @property {string} opencodeConfigDir host opencode config dir (mounted rw)
  * @property {string} opencodeDataDir host opencode data dir (mounted rw)
  * @property {string} opencodeStateDir host opencode state dir (mounted rw)
- * @property {string} clineDir host Cline dir (mounted rw)
- * @property {string} clineDataDir host Cline data dir (mounted rw)
  * @property {string} thinkrailDir host ThinkRail data dir (mounted rw)
  * @property {string} vibeDir host mistral-vibe root (mounted rw)
  * @property {WorkloadDescription} workload the description the runner renders
@@ -466,12 +463,6 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 		cwd,
 	);
 	const opencodeStateDir = join(xdgStateHost, "opencode");
-	const clineDir = hostOverride(env.CLINE_DIR, join(home, ".cline"), cwd);
-	const clineDataDir = hostOverride(
-		env.CLINE_DATA_DIR,
-		join(clineDir, "data"),
-		cwd,
-	);
 	const thinkrailDir = hostOverride(
 		env.THINKRAIL_DATA_DIR,
 		join(home, ".thinkrail"),
@@ -486,8 +477,6 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 	const guestOpencodeConfigDir = join(guestConfigHome, "opencode");
 	const guestOpencodeDataDir = join(guestDataHome, "opencode");
 	const guestOpencodeStateDir = join(guestStateHome, "opencode");
-	const guestClineDir = join(containerHome, ".cline");
-	const guestClineDataDir = join(guestClineDir, "data");
 	const guestThinkrailDir = join(containerHome, ".thinkrail");
 	const guestVibeDir = join(containerHome, ".vibe");
 	const guestCacheHome = join(containerHome, ".cache");
@@ -506,13 +495,9 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 		[opencodeConfigDir, guestOpencodeConfigDir],
 		[opencodeDataDir, guestOpencodeDataDir],
 		[opencodeStateDir, guestOpencodeStateDir],
-		[clineDir, guestClineDir],
 		[thinkrailDir, guestThinkrailDir],
 		[vibeDir, guestVibeDir],
 	];
-	if (env.CLINE_DATA_DIR !== undefined) {
-		harnessMounts.push([clineDataDir, guestClineDataDir]);
-	}
 	for (const [hostDir, guestDir] of harnessMounts) {
 		workload = workload_rw(workload, hostDir, guestDir);
 	}
@@ -534,12 +519,6 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 	}
 	if (env.VIBE_HOME !== undefined) {
 		guestPins.push(`VIBE_HOME=${guestVibeDir}`);
-	}
-	if (env.CLINE_DIR !== undefined) {
-		guestPins.push(`CLINE_DIR=${guestClineDir}`);
-	}
-	if (env.CLINE_DATA_DIR !== undefined) {
-		guestPins.push(`CLINE_DATA_DIR=${guestClineDataDir}`);
 	}
 	if (env.OPENCODE_CONFIG_DIR !== undefined) {
 		guestPins.push(`OPENCODE_CONFIG_DIR=${guestOpencodeConfigDir}`);
@@ -574,8 +553,6 @@ export function buildLaunch(argv, env, host = hostFs, cwd = process.cwd()) {
 		opencodeConfigDir,
 		opencodeDataDir,
 		opencodeStateDir,
-		clineDir,
-		clineDataDir,
 		thinkrailDir,
 		vibeDir,
 		workload,
@@ -616,8 +593,6 @@ function hostStateDirs(launch) {
 		launch.opencodeConfigDir,
 		launch.opencodeDataDir,
 		launch.opencodeStateDir,
-		launch.clineDir,
-		launch.clineDataDir,
 		launch.thinkrailDir,
 		launch.vibeDir,
 	];
@@ -626,7 +601,7 @@ function hostStateDirs(launch) {
 /**
  * Files the sandbox can now read because the harness dir is mounted directly
  * (docs/d216), carrying credentials instead of the config this launcher knows:
- * Cline's providers.json, ThinkRail's environment.json and Vibe's .env. A
+ * ThinkRail's environment.json and Vibe's .env. A
  * warning, not a stop — they are the operator's files, and the mount decision
  * is the one being reported (auth.json left this list with its abort; docs/d227's
  * amendment). ThinkRail's installation.json stays out: it holds an installation
@@ -636,7 +611,6 @@ function hostStateDirs(launch) {
  */
 function credentialWarnings(launch) {
 	return [
-		join(launch.clineDataDir, "settings", "providers.json"),
 		join(launch.thinkrailDir, "environment.json"),
 		join(launch.vibeDir, ".env"),
 	].filter((file) => hostFs.exists(file));
