@@ -59,15 +59,15 @@ inner TLS handshake and in the store rows.
 This record claims the fifth generation of d108's tree-wide table, whose
 current state is:
 
-| generation | shape                                                      | state                                              |
-| ---------- | ---------------------------------------------------------- | -------------------------------------------------- |
-| v1         | trusted reverse proxy with allowlisted hostnames           | historical — previously deployed (d108)            |
-| v2         | the same with symmetric credentials                        | never implemented or deployed                      |
-| v3         | tunnel transports under the shared static env bearer       | deployed, working                                  |
-| v4         | the same transports under mutual single-use Ed25519 proofs | skipped — v5 folds its credential into the store   |
-| v5         | v4 plus the channel layer this record designs              | implemented in `estige/` (d236/d241)              |
-| v6         | front-door mTLS instead of proofs and the inner channel    | design on record (d211)                            |
-| v7         | v5 plus an ML-DSA-65 identity in place of Ed25519          | deployed, working (d284)                           |
+| generation | shape                                                      | state                                            |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------ |
+| v1         | trusted reverse proxy with allowlisted hostnames           | historical — previously deployed (d108)          |
+| v2         | the same with symmetric credentials                        | never implemented or deployed                    |
+| v3         | tunnel transports under the shared static env bearer       | deployed, working                                |
+| v4         | the same transports under mutual single-use Ed25519 proofs | skipped — v5 folds its credential into the store |
+| v5         | v4 plus the channel layer this record designs              | implemented in `estige/` (d236/d241)             |
+| v6         | front-door mTLS instead of proofs and the inner channel    | design on record (d211)                          |
+| v7         | v5 plus an ML-DSA-65 identity in place of Ed25519          | deployed, working (d284)                         |
 
 The bearer v3 carries is the static shared key this design exists to outlive;
 v4 already replaces it with mutual named-key proofs, and this record adds the

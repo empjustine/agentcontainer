@@ -69,18 +69,18 @@ import { basename, dirname, join, relative } from "node:path";
 
 import { parseFlags, runEntry } from "./lib/cli.mjs";
 import {
-	DEFAULT_DEST,
-	DEFAULT_MAX_DEPTH,
-	DEFAULT_ROOT,
-	filterByGlobs,
-	findCloneRoots,
-	requireReadableRoot,
-	git,
-	logInfo,
-	logWarn,
-	originUrl,
-	pool,
-	setLogTool,
+  DEFAULT_DEST,
+  DEFAULT_MAX_DEPTH,
+  DEFAULT_ROOT,
+  filterByGlobs,
+  findCloneRoots,
+  requireReadableRoot,
+  git,
+  logInfo,
+  logWarn,
+  originUrl,
+  pool,
+  setLogTool,
 } from "./lib/git-core.mjs";
 
 setLogTool("git/migrate-to-bare");
@@ -104,30 +104,30 @@ setLogTool("git/migrate-to-bare");
  * @returns {Options}
  */
 function parseArgs(argv) {
-	const { values: v, help } = parseFlags(argv, {
-		root: { default: DEFAULT_ROOT },
-		dest: { default: DEFAULT_DEST },
-		jobs: { kind: "number", default: 4 },
-		"max-depth": { kind: "number", default: DEFAULT_MAX_DEPTH },
-		redownload: { kind: "bool" },
-		"delete-originals": { kind: "bool" },
-		force: { kind: "bool" },
-		only: { kind: "list" },
-		exclude: { kind: "list" },
-	});
-	/** @type {Options} */
-	return {
-		root: v.root,
-		dest: v.dest,
-		jobs: v.jobs,
-		maxDepth: v["max-depth"],
-		redownload: v.redownload,
-		deleteOriginals: v["delete-originals"],
-		force: v.force,
-		only: v.only,
-		exclude: v.exclude,
-		help,
-	};
+  const { values: v, help } = parseFlags(argv, {
+    root: { default: DEFAULT_ROOT },
+    dest: { default: DEFAULT_DEST },
+    jobs: { kind: "number", default: 4 },
+    "max-depth": { kind: "number", default: DEFAULT_MAX_DEPTH },
+    redownload: { kind: "bool" },
+    "delete-originals": { kind: "bool" },
+    force: { kind: "bool" },
+    only: { kind: "list" },
+    exclude: { kind: "list" },
+  });
+  /** @type {Options} */
+  return {
+    root: v.root,
+    dest: v.dest,
+    jobs: v.jobs,
+    maxDepth: v["max-depth"],
+    redownload: v.redownload,
+    deleteOriginals: v["delete-originals"],
+    force: v.force,
+    only: v.only,
+    exclude: v.exclude,
+    help,
+  };
 }
 
 /**
@@ -139,19 +139,17 @@ function parseArgs(argv) {
  * @returns {Promise<number>} refs deleted
  */
 async function dropRemoteTrackingRefs(repo) {
-	const listed = await git(
-		repo,
-		["for-each-ref", "--format=%(refname)", "refs/remotes"],
-		{ must: false },
-	);
-	const refs = listed.stdout
-		.split("\n")
-		.map((s) => s.trim())
-		.filter(Boolean);
-	for (const ref of refs) {
-		await git(repo, ["update-ref", "-d", ref], { must: false });
-	}
-	return refs.length;
+  const listed = await git(repo, ["for-each-ref", "--format=%(refname)", "refs/remotes"], {
+    must: false,
+  });
+  const refs = listed.stdout
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const ref of refs) {
+    await git(repo, ["update-ref", "-d", ref], { must: false });
+  }
+  return refs.length;
 }
 
 /**
@@ -160,7 +158,7 @@ async function dropRemoteTrackingRefs(repo) {
  * @returns {string} the mirror path for a clone, preserving its relative path
  */
 function targetFor(clone, o) {
-	return join(o.dest, `${relative(o.root, clone)}.git`);
+  return join(o.dest, `${relative(o.root, clone)}.git`);
 }
 
 /**
@@ -171,15 +169,15 @@ function targetFor(clone, o) {
  * @returns {number|null}
  */
 function deviceOf(path) {
-	let probe = path;
-	while (!existsSync(probe)) {
-		const parent = dirname(probe);
-		if (parent === probe) {
-			return null;
-		}
-		probe = parent;
-	}
-	return statSync(probe).dev;
+  let probe = path;
+  while (!existsSync(probe)) {
+    const parent = dirname(probe);
+    if (parent === probe) {
+      return null;
+    }
+    probe = parent;
+  }
+  return statSync(probe).dev;
 }
 
 /**
@@ -193,15 +191,15 @@ function deviceOf(path) {
  * @returns {void}
  */
 function warnIfCrossFilesystem(root, dest) {
-	const rootDev = deviceOf(root);
-	const destDev = deviceOf(dest);
-	if (rootDev === null || destDev === null || rootDev === destDev) {
-		return;
-	}
-	logWarn(
-		"dest is on a different filesystem — --local mirrors copy objects instead of hardlinking",
-		{ root, dest },
-	);
+  const rootDev = deviceOf(root);
+  const destDev = deviceOf(dest);
+  if (rootDev === null || destDev === null || rootDev === destDev) {
+    return;
+  }
+  logWarn(
+    "dest is on a different filesystem — --local mirrors copy objects instead of hardlinking",
+    { root, dest },
+  );
 }
 
 /**
@@ -211,242 +209,232 @@ function warnIfCrossFilesystem(root, dest) {
  * @returns {Promise<"migrated"|"skipped"|"failed">}
  */
 async function convertOne(clone, o) {
-	const target = targetFor(clone, o);
-	const realUrl = await originUrl(clone);
-	const shallow = existsSync(join(clone, ".git", "shallow"));
+  const target = targetFor(clone, o);
+  const realUrl = await originUrl(clone);
+  const shallow = existsSync(join(clone, ".git", "shallow"));
 
-	if (existsSync(target) && !o.force) {
-		logInfo("mirror already exists — skipping", { clone, target });
-		return "skipped";
-	}
-	if (!realUrl) {
-		logWarn(
-			"no remote.origin.url — mirroring locally; maintenance cannot fetch it",
-			{
-				clone,
-			},
-		);
-	}
-	if (shallow) {
-		logWarn(
-			"shallow clone — re-downloading from upstream to get full history",
-			{
-				clone,
-			},
-		);
-	}
-	const useDownload = o.redownload || shallow || !realUrl;
+  if (existsSync(target) && !o.force) {
+    logInfo("mirror already exists — skipping", { clone, target });
+    return "skipped";
+  }
+  if (!realUrl) {
+    logWarn("no remote.origin.url — mirroring locally; maintenance cannot fetch it", {
+      clone,
+    });
+  }
+  if (shallow) {
+    logWarn("shallow clone — re-downloading from upstream to get full history", {
+      clone,
+    });
+  }
+  const useDownload = o.redownload || shallow || !realUrl;
 
-	mkdirSync(dirname(target), { recursive: true });
+  mkdirSync(dirname(target), { recursive: true });
 
-	// Built beside the target and published by rename, so a clone that fails — or
-	// a mirror that fails verification — leaves the mirror that was already there
-	// (docs/d228 R10): `rm` before `clone` had a window in which the failure was
-	// total, the old mirror gone and the new one never arriving. The leading dot
-	// keeps a crashed build out of findBareMirrors' walk.
-	const dir = dirname(target);
-	const staging = join(dir, `.${basename(target)}.new-${process.pid}`);
+  // Built beside the target and published by rename, so a clone that fails — or
+  // a mirror that fails verification — leaves the mirror that was already there
+  // (docs/d228 R10): `rm` before `clone` had a window in which the failure was
+  // total, the old mirror gone and the new one never arriving. The leading dot
+  // keeps a crashed build out of findBareMirrors' walk.
+  const dir = dirname(target);
+  const staging = join(dir, `.${basename(target)}.new-${process.pid}`);
 
-	// A crash between the two renames below leaves the previous mirror under the
-	// aside name with nothing at the target. The rename's own errno says which
-	// case this is — occupied means a later build published, so the aside is
-	// stale; free means it IS the previous mirror and is restored in one rename.
-	// This is the rerun-as-recovery path (docs/d228 R11, R10).
-	const asidePrefix = `.${basename(target)}.old-`;
-	const stagingPrefix = `.${basename(target)}.new-`;
-	for (const name of readdirSync(dir)) {
-		if (name.startsWith(stagingPrefix)) {
-			// A build a killed run left behind: never history, so it goes now.
-			rmSync(join(dir, name), { recursive: true, force: true });
-			continue;
-		}
-		if (!name.startsWith(asidePrefix)) {
-			continue;
-		}
-		const aside = join(dir, name);
-		try {
-			renameSync(aside, target);
-			logInfo("restored the mirror a previous run moved aside", { target, aside });
-		} catch (error) {
-			const code = /** @type {NodeJS.ErrnoException} */ (error).code;
-			if (code !== "ENOTEMPTY" && code !== "EEXIST") {
-				throw error;
-			}
-			rmSync(aside, { recursive: true, force: true });
-		}
-	}
+  // A crash between the two renames below leaves the previous mirror under the
+  // aside name with nothing at the target. The rename's own errno says which
+  // case this is — occupied means a later build published, so the aside is
+  // stale; free means it IS the previous mirror and is restored in one rename.
+  // This is the rerun-as-recovery path (docs/d228 R11, R10).
+  const asidePrefix = `.${basename(target)}.old-`;
+  const stagingPrefix = `.${basename(target)}.new-`;
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith(stagingPrefix)) {
+      // A build a killed run left behind: never history, so it goes now.
+      rmSync(join(dir, name), { recursive: true, force: true });
+      continue;
+    }
+    if (!name.startsWith(asidePrefix)) {
+      continue;
+    }
+    const aside = join(dir, name);
+    try {
+      renameSync(aside, target);
+      logInfo("restored the mirror a previous run moved aside", { target, aside });
+    } catch (error) {
+      const code = /** @type {NodeJS.ErrnoException} */ (error).code;
+      if (code !== "ENOTEMPTY" && code !== "EEXIST") {
+        throw error;
+      }
+      rmSync(aside, { recursive: true, force: true });
+    }
+  }
 
-	try {
-		if (useDownload && realUrl) {
-			await git(o.root, ["clone", "--mirror", realUrl, staging]);
-		} else {
-			// --local hardlinks objects on the same filesystem, so this is fast
-			// and near-space-free; the origin URL is corrected below.
-			await git(o.root, ["clone", "--mirror", "--local", clone, staging]);
-			if (realUrl) {
-				await git(staging, ["remote", "set-url", "origin", realUrl]);
-			}
-		}
-	} catch (err) {
-		logWarn("conversion failed", {
-			clone,
-			error: err,
-		});
-		rmSync(staging, { recursive: true, force: true });
-		return "failed";
-	}
+  try {
+    if (useDownload && realUrl) {
+      await git(o.root, ["clone", "--mirror", realUrl, staging]);
+    } else {
+      // --local hardlinks objects on the same filesystem, so this is fast
+      // and near-space-free; the origin URL is corrected below.
+      await git(o.root, ["clone", "--mirror", "--local", clone, staging]);
+      if (realUrl) {
+        await git(staging, ["remote", "set-url", "origin", realUrl]);
+      }
+    }
+  } catch (err) {
+    logWarn("conversion failed", {
+      clone,
+      error: err,
+    });
+    rmSync(staging, { recursive: true, force: true });
+    return "failed";
+  }
 
-	const bare = await git(staging, ["rev-parse", "--is-bare-repository"], {
-		must: false,
-	});
-	if (bare.stdout.trim() !== "true") {
-		logWarn("converted target is not bare — the build is left beside it", {
-			target,
-			staging,
-		});
-		return "failed";
-	}
+  const bare = await git(staging, ["rev-parse", "--is-bare-repository"], {
+    must: false,
+  });
+  if (bare.stdout.trim() !== "true") {
+    logWarn("converted target is not bare — the build is left beside it", {
+      target,
+      staging,
+    });
+    return "failed";
+  }
 
-	if (!(useDownload && realUrl)) {
-		const dropped = await dropRemoteTrackingRefs(staging);
-		if (dropped) {
-			logInfo("dropped inherited remote-tracking refs", { target, dropped });
-		}
-	}
+  if (!(useDownload && realUrl)) {
+    const dropped = await dropRemoteTrackingRefs(staging);
+    if (dropped) {
+      logInfo("dropped inherited remote-tracking refs", { target, dropped });
+    }
+  }
 
-	const head = await git(staging, ["rev-parse", "--verify", "HEAD"], {
-		must: false,
-	});
-	if (head.code !== 0) {
-		logWarn("mirror has an unborn HEAD (upstream empty or default branch missing)", {
-			target,
-		});
-	}
+  const head = await git(staging, ["rev-parse", "--verify", "HEAD"], {
+    must: false,
+  });
+  if (head.code !== 0) {
+    logWarn("mirror has an unborn HEAD (upstream empty or default branch missing)", {
+      target,
+    });
+  }
 
-	// Unconditional: a mirror whose objects do not connect is not a conversion,
-	// and --delete-originals may not have a source clone left to re-derive it
-	// from (docs/d044, docs/d060).
-	const fsck = await git(staging, ["fsck", "--connectivity-only"], {
-		must: false,
-	});
-	if (fsck.code !== 0) {
-		logWarn("fsck --connectivity-only reported problems", {
-			target,
-			staging,
-			stderr: fsck.stderr.trim().split("\n").slice(-3).join(" | "),
-		});
-		return "failed";
-	}
+  // Unconditional: a mirror whose objects do not connect is not a conversion,
+  // and --delete-originals may not have a source clone left to re-derive it
+  // from (docs/d044, docs/d060).
+  const fsck = await git(staging, ["fsck", "--connectivity-only"], {
+    must: false,
+  });
+  if (fsck.code !== 0) {
+    logWarn("fsck --connectivity-only reported problems", {
+      target,
+      staging,
+      stderr: fsck.stderr.trim().split("\n").slice(-3).join(" | "),
+    });
+    return "failed";
+  }
 
-	// Publish. The rename's own errno says whether a mirror is already in the
-	// way, so no test precedes it: free target → one rename; occupied → the old
-	// mirror moves aside, the new one takes the name, and the old copy is dropped
-	// only once that succeeded (docs/d228 R10).
-	try {
-		renameSync(staging, target);
-	} catch (error) {
-		const code = /** @type {NodeJS.ErrnoException} */ (error).code;
-		if (code !== "ENOTEMPTY" && code !== "EEXIST") {
-			logWarn("publishing the new mirror failed", { clone, target, staging, error });
-			return "failed";
-		}
-		const aside = join(dir, `.${basename(target)}.old-${process.pid}`);
-		rmSync(aside, { recursive: true, force: true });
-		renameSync(target, aside);
-		try {
-			renameSync(staging, target);
-		} catch (publishError) {
-			renameSync(aside, target);
-			logWarn("publishing the new mirror failed — the previous mirror is back", {
-				clone,
-				target,
-				error: publishError,
-			});
-			return "failed";
-		}
-		rmSync(aside, { recursive: true, force: true });
-	}
+  // Publish. The rename's own errno says whether a mirror is already in the
+  // way, so no test precedes it: free target → one rename; occupied → the old
+  // mirror moves aside, the new one takes the name, and the old copy is dropped
+  // only once that succeeded (docs/d228 R10).
+  try {
+    renameSync(staging, target);
+  } catch (error) {
+    const code = /** @type {NodeJS.ErrnoException} */ (error).code;
+    if (code !== "ENOTEMPTY" && code !== "EEXIST") {
+      logWarn("publishing the new mirror failed", { clone, target, staging, error });
+      return "failed";
+    }
+    const aside = join(dir, `.${basename(target)}.old-${process.pid}`);
+    rmSync(aside, { recursive: true, force: true });
+    renameSync(target, aside);
+    try {
+      renameSync(staging, target);
+    } catch (publishError) {
+      renameSync(aside, target);
+      logWarn("publishing the new mirror failed — the previous mirror is back", {
+        clone,
+        target,
+        error: publishError,
+      });
+      return "failed";
+    }
+    rmSync(aside, { recursive: true, force: true });
+  }
 
-	// Last, and only once the mirror stands under its own name: the source clone
-	// is the only copy of what this mirror was made from (R10).
-	if (o.deleteOriginals) {
-		rmSync(clone, { recursive: true, force: true });
-		logInfo("removed original clone", { clone });
-	}
+  // Last, and only once the mirror stands under its own name: the source clone
+  // is the only copy of what this mirror was made from (R10).
+  if (o.deleteOriginals) {
+    rmSync(clone, { recursive: true, force: true });
+    logInfo("removed original clone", { clone });
+  }
 
-	logInfo("mirror created", {
-		clone,
-		target,
-		mode: useDownload && realUrl ? "download" : "local",
-		origin: realUrl ?? "",
-	});
-	return "migrated";
+  logInfo("mirror created", {
+    clone,
+    target,
+    mode: useDownload && realUrl ? "download" : "local",
+    origin: realUrl ?? "",
+  });
+  return "migrated";
 }
 
 /** @returns {Promise<void>} */
 async function main() {
-	const o = parseArgs(process.argv.slice(2));
-	if (o.help) {
-		process.stdout.write(
-			"usage: ./node-run.sh git/migrate-to-bare.mjs [--root DIR] [--dest DIR] [--jobs N]\n" +
-				"                       [--max-depth N] [--redownload]\n" +
-				"                       [--delete-originals] [--force]\n" +
-				"                       [--only GLOB]... [--exclude GLOB]\n",
-		);
-		return;
-	}
-	logWarn(
-		"migrate-to-bare is deprecated — acquisition is forge-mirror.mjs (which clones bare); this converts a legacy non-bare farm only",
-	);
-	requireReadableRoot(o.root, "reference root not found");
-	// Reject both containment directions: a dest inside root would put a second
-	// farm inside the discovery walk even though findCloneRoots ignores bare
-	// mirrors today (docs/d044).
-	if (
-		o.dest === o.root ||
-		o.root.startsWith(`${o.dest}/`) ||
-		o.dest.startsWith(`${o.root}/`)
-	) {
-		throw Object.assign(new Error("--dest must not overlap --root"), {
-			dest: o.dest,
-			root: o.root,
-		});
-	}
-	warnIfCrossFilesystem(o.root, o.dest);
+  const o = parseArgs(process.argv.slice(2));
+  if (o.help) {
+    process.stdout.write(
+      "usage: ./node-run.sh git/migrate-to-bare.mjs [--root DIR] [--dest DIR] [--jobs N]\n" +
+        "                       [--max-depth N] [--redownload]\n" +
+        "                       [--delete-originals] [--force]\n" +
+        "                       [--only GLOB]... [--exclude GLOB]\n",
+    );
+    return;
+  }
+  logWarn(
+    "migrate-to-bare is deprecated — acquisition is forge-mirror.mjs (which clones bare); this converts a legacy non-bare farm only",
+  );
+  requireReadableRoot(o.root, "reference root not found");
+  // Reject both containment directions: a dest inside root would put a second
+  // farm inside the discovery walk even though findCloneRoots ignores bare
+  // mirrors today (docs/d044).
+  if (o.dest === o.root || o.root.startsWith(`${o.dest}/`) || o.dest.startsWith(`${o.root}/`)) {
+    throw Object.assign(new Error("--dest must not overlap --root"), {
+      dest: o.dest,
+      root: o.root,
+    });
+  }
+  warnIfCrossFilesystem(o.root, o.dest);
 
-	const discovered = findCloneRoots(o.root, o.maxDepth);
-	const rels = discovered.map((p) => relative(o.root, p));
-	const kept = new Set(filterByGlobs(rels, o.only, o.exclude));
-	const clones = discovered.filter((p) => kept.has(relative(o.root, p)));
-	logInfo("discovered non-bare clones", {
-		root: o.root,
-		dest: o.dest,
-		count: clones.length,
-		skippedByFilter: discovered.length - clones.length,
-		jobs: o.jobs,
-		mode: o.redownload ? "redownload" : "local",
-	});
-	if (clones.length === 0) {
-		return;
-	}
+  const discovered = findCloneRoots(o.root, o.maxDepth);
+  const rels = discovered.map((p) => relative(o.root, p));
+  const kept = new Set(filterByGlobs(rels, o.only, o.exclude));
+  const clones = discovered.filter((p) => kept.has(relative(o.root, p)));
+  logInfo("discovered non-bare clones", {
+    root: o.root,
+    dest: o.dest,
+    count: clones.length,
+    skippedByFilter: discovered.length - clones.length,
+    jobs: o.jobs,
+    mode: o.redownload ? "redownload" : "local",
+  });
+  if (clones.length === 0) {
+    return;
+  }
 
-	const results = await pool(clones, o.jobs, (clone) => convertOne(clone, o));
-	const tally = { migrated: 0, skipped: 0, failed: 0 };
-	for (const r of results) {
-		tally[r] += 1;
-	}
+  const results = await pool(clones, o.jobs, (clone) => convertOne(clone, o));
+  const tally = { migrated: 0, skipped: 0, failed: 0 };
+  for (const r of results) {
+    tally[r] += 1;
+  }
 
-	logInfo("migration summary", {
-		discovered: clones.length,
-		migrated: tally.migrated,
-		skipped: tally.skipped,
-		failed: tally.failed,
-		deletedOriginals: o.deleteOriginals ? tally.migrated : 0,
-		dest: o.dest,
-	});
-	if (tally.failed) {
-		process.exitCode = 1;
-	}
+  logInfo("migration summary", {
+    discovered: clones.length,
+    migrated: tally.migrated,
+    skipped: tally.skipped,
+    failed: tally.failed,
+    deletedOriginals: o.deleteOriginals ? tally.migrated : 0,
+    dest: o.dest,
+  });
+  if (tally.failed) {
+    process.exitCode = 1;
+  }
 }
 
 await runEntry("migration", main);
