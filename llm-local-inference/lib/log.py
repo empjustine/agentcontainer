@@ -44,6 +44,21 @@ import traceback
 _tool = None
 _stream = None
 
+# Optional OTel bridge installed by lib/otel.py; log.py stays stdlib-only when
+# no telemetry endpoint is configured.
+_otel_emitter = None
+_otel_context = None
+
+
+def set_otel_emitter(emitter) -> None:
+    global _otel_emitter
+    _otel_emitter = emitter
+
+
+def set_otel_context(provider) -> None:
+    global _otel_context
+    _otel_context = provider
+
 # Same policy as lib/log.mjs (docs/d045): exceptions in fields serialize as
 # structured objects — name, message, traceback, and the explicit __cause__
 # chain — never as interpolated prose. python's implicit __context__ is left
@@ -100,23 +115,29 @@ def emit(level: str, msg: str, **fields) -> None:
     # The event leads; the three fields this kernel fills in trail it, so a
     # reader skimming raw lines meets what happened before the bookkeeping
     # (docs/d151).
+    sev = _severity_number(level)
     trailer = {
         "ts": int(time.time() * 1000),
-        "severityNumber": _severity_number(level),
+        "severityNumber": sev,
         "tool": _tool if _tool is not None else os.environ.get("LOG_TOOL", "python"),
     }
+    ctx = _otel_context() if _otel_context is not None else None
+    if ctx:
+        fields = {**fields, **ctx}
     if os.environ.get("LOG_FORMAT") == "logfmt":
         def val(v) -> str:
             s = str(v)
             return json.dumps(s) if re.search(r'[\s"=\\]', s) or s == "" else s
         rest = " ".join(f"{k}={val(v)}" for k, v in fields.items())
         m = json.dumps(msg) if re.search(r'[\s"=\\]', msg) else msg
-        trailer = " ".join(f"{k}={v}" for k, v in trailer.items())
-        line = " ".join(part for part in (f"msg={m}", rest, trailer) if part)
+        trailer_text = " ".join(f"{k}={v}" for k, v in trailer.items())
+        line = " ".join(part for part in (f"msg={m}", rest, trailer_text) if part)
     else:
         rec = {"msg": msg, **fields, **trailer}
         line = json.dumps(rec, ensure_ascii=False, default=lambda o: _serialize(o))
     print(line, file=_stream if _stream is not None else sys.stdout)
+    if _otel_emitter is not None:
+        _otel_emitter(level, msg, fields, sev)
 
 
 def debug(msg: str, **fields) -> None:

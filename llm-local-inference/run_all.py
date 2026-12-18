@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = []
+# dependencies = [
+#     "opentelemetry-api>=1.30",
+#     "opentelemetry-sdk>=1.30",
+#     "opentelemetry-exporter-otlp-proto-grpc>=1.30",
+# ]
 # ///
 """run_all.py — the cache pipeline, in the order its filenames state.
 
@@ -45,6 +49,7 @@ import sys
 
 sys.path.insert(0, str(_pl.Path(__file__).resolve().parent / "lib"))
 import log
+import otel
 
 log.set_tool("llm-local-inference/run-all")
 log.set_stream(sys.stderr)
@@ -69,9 +74,10 @@ def die(code, message, **fields):
 
 def run(label, argv):
     log.info("step start", step=label)
-    completed = subprocess.run(argv, cwd=HERE, check=False)
-    if completed.returncode != 0:
-        die(completed.returncode, "step failed", step=label)
+    with otel.span(label, step=label):
+        completed = subprocess.run(argv, cwd=HERE, check=False)
+        if completed.returncode != 0:
+            die(completed.returncode, "step failed", step=label)
 
 
 def numbered():
@@ -100,7 +106,7 @@ def argv_for(name):
     return ["uv", "run", "--quiet", "--script", script]
 
 
-def main() -> int:
+def _main() -> int:
     # No arguments: a pipeline with selectable steps is a dispatcher with
     # implicit modes; every step is idempotent, so the whole run is the command.
     if len(sys.argv) > 1:
@@ -144,6 +150,15 @@ def main() -> int:
     run("upkeep.py", ["uv", "run", "--quiet", "--script", str(HERE / "upkeep.py")])
     log.info("all done")
     return 0
+
+
+def main() -> int:
+    otel.init_otel("llm-local-inference/run-all")
+    otel.install_log_bridge()
+    try:
+        return _main()
+    finally:
+        otel.shutdown_otel()
 
 
 if __name__ == "__main__":

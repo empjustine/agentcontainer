@@ -21,7 +21,9 @@ the tree.
 
 ## Status
 
-Investigation finished; nothing implemented. The findings are readings of each
+Investigation finished; the first recorder slice is implemented in
+`otel-flightrecorder/` (d157's implementation slice), while this spike's
+requirements remain design notes. The findings are readings of each
 runtime's own contract plus this tree's call-graph arithmetic, not measurements.
 Open: the durable dump target for a serviced process (d155 owns estige's), the
 POSIX `sh` trace path, and the projection numbers a dump would need.

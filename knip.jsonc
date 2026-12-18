@@ -20,6 +20,7 @@
 		// each unit's own build entry (docs/d083/d113: there is no root
 		// builder or generator any more)
 		"estige/build.mjs",
+		"otel-flightrecorder/build.mjs",
 		"coding-agent/build.mjs",
 		"llm-local-inference/build.mjs",
 		"sbex/build.mjs",
@@ -130,5 +131,19 @@
 	// mvn is sbex/build.mjs's build driver (the unit's own probe + reactor run),
 	// the third host toolchain this repo executes and never depends on.
 	"ignoreBinaries": ["go", "xdg-user-dir", "flock", "mvn"],
-	"ignoreDependencies": ["@earendil-works/pi-coding-agent"]
+	// coding-agent's own package.json owns its OTel SDK dependencies (d113: a
+	// folder is a copy unit); knip reads only the root manifest.
+	"ignoreDependencies": [
+		"@earendil-works/pi-coding-agent",
+		"@opentelemetry/api",
+		"@opentelemetry/api-logs",
+		"@opentelemetry/core",
+		"@opentelemetry/exporter-logs-otlp-grpc",
+		"@opentelemetry/exporter-trace-otlp-grpc",
+		"@opentelemetry/resources",
+		"@opentelemetry/sdk-logs",
+		"@opentelemetry/sdk-trace-base",
+		"@opentelemetry/sdk-trace-node",
+		"@opentelemetry/semantic-conventions"
+	]
 }

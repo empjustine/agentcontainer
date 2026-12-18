@@ -18,11 +18,11 @@
 # picked up without editing this file, so a unit cannot add a test the sweep
 # silently skips. It owns no test of its own.
 #
-# estige is the one exception to "tests are files the globs can see": its suite
-# is Go and in-package (`estige/*_test.go`), so it is run explicitly below. That
-# leg used to be missing entirely — the egress parser's refusal cases were red
-# on `go test ./...` while the sweep stayed green, which is how a broken test sat
-# in the tree unnoticed.
+# Go units are the exception to "tests are files the globs can see": their suites
+# live in-package (`*_test.go`), so each is run explicitly below. That leg used to
+# be missing entirely — the egress parser's refusal cases were red on
+# `go test ./...` while the sweep stayed green, which is how a broken test sat in
+# the tree unnoticed.
 #
 # Usage: ./test.sh   (from any directory)
 
@@ -83,8 +83,8 @@ skip_point() {
 
 go_suite() {
 	(
-		cd estige
-		CGO_ENABLED=0 "$1" test ./...
+		cd "$1"
+		CGO_ENABLED=0 "$2" test ./...
 	)
 }
 
@@ -116,13 +116,15 @@ done
 # proof of a toolchain (`go version` is), and on a sandbox host the shims are off
 # PATH entirely. A host with no Go reports the two Go points as skipped rather
 # than red: the suite is real, but a box with no go cannot be asked to run it.
-log_info "estige Go suite (in-package tests, needs a go toolchain)"
+log_info "Go suites (in-package tests, needs a go toolchain)"
 if _go_bin=$(dev_tool_bin go) && _go_ver=$("$_go_bin" version 2>/dev/null); then
 	log_info "go toolchain" path="$_go_bin" version="$_go_ver"
-	run_point "estige suite" go_suite "$_go_bin"
+	run_point "estige suite" go_suite estige "$_go_bin"
+	run_point "otel-flightrecorder suite" go_suite otel-flightrecorder "$_go_bin"
 	run_point "estige commands compile" go_commands_compile "$_go_bin"
 else
 	skip_point "estige suite" "no go toolchain"
+	skip_point "otel-flightrecorder suite" "no go toolchain"
 	skip_point "estige commands compile" "no go toolchain"
 fi
 

@@ -118,6 +118,7 @@ func logLine(s severity, format string, args ...any) {
 // then the process exits 1, as log.Fatalf would.
 func fatalLine(format string, args ...any) {
 	logLine(sevError, format, args...)
+	shutdownOTel()
 	os.Exit(1)
 }
 
@@ -233,6 +234,8 @@ type accessRecord struct {
 	Remote     string // host only; the port is the client's ephemeral one
 	Referrer   string // "-" when absent, the marker the CLF reader knew
 	UserAgent  string // "-" when absent
+	TraceID    string // W3C trace id from the active span, empty when uninstrumented
+	SpanID     string // active span id, empty when uninstrumented
 }
 
 func (r accessRecord) emit() { activeSink.emit(sevInfo, r.text(), r.fields()) }
@@ -254,13 +257,17 @@ func (r accessRecord) text() string {
 	b.add("remote", r.Remote)
 	b.add("referrer", strconv.Quote(r.Referrer))
 	b.add("ua", strconv.Quote(r.UserAgent))
+	if r.TraceID != "" {
+		b.add("trace_id", r.TraceID)
+		b.add("span_id", r.SpanID)
+	}
 	return b.String()
 }
 
 // fields is the same record in journal spelling (d155). No TS: journald
 // stamps its own clock, and the logfmt ts in MESSAGE is the stream's.
 func (r accessRecord) fields() []journalField {
-	return []journalField{
+	f := []journalField{
 		{fieldEvent, eventRequest},
 		{fieldRole, r.Role},
 		{"STATUS", strconv.Itoa(r.Status)},
@@ -273,6 +280,10 @@ func (r accessRecord) fields() []journalField {
 		{"REFERRER", r.Referrer},
 		{"USER_AGENT", r.UserAgent},
 	}
+	if r.TraceID != "" {
+		f = append(f, journalField{"TRACE_ID", r.TraceID}, journalField{"SPAN_ID", r.SpanID})
+	}
+	return f
 }
 
 // fields is the same record in journal spelling (d155: d106's names made

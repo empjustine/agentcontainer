@@ -297,18 +297,23 @@ func logAccess(r *http.Request, status int, size int, start time.Time) {
 	if userAgent == "" {
 		userAgent = "-"
 	}
+	traceID, spanID := spanIDsForRequest(r)
+	elapsed := time.Since(start)
 	accessRecord{
 		Role:       roleExit,
 		Status:     status,
 		Bytes:      size,
-		DurationMS: time.Since(start).Milliseconds(),
+		DurationMS: elapsed.Milliseconds(),
 		Method:     r.Method,
 		URI:        accessURI(r),
 		Proto:      r.Proto,
 		Remote:     remoteAddr,
 		Referrer:   referrer,
 		UserAgent:  userAgent,
+		TraceID:    traceID,
+		SpanID:     spanID,
 	}.emit()
+	recordRequestMetric(r.Context(), status, r.Method, elapsed)
 }
 
 // accessURI is what the access line logs. The tunnel and health paths carry
@@ -571,6 +576,7 @@ func main() {
 	// output systemd attached to the journal gets fields; everything else
 	// keeps the stream line byte for byte.
 	installLogSink()
+	initOTel(context.Background(), nodeRole)
 
 	// Relay node (docs/d073 §7, carriers, docs/d088): a separate role with its
 	// own contract — no allowlist config, and failing BEFORE any bind on bad
@@ -602,6 +608,7 @@ func main() {
 		if runErr != nil {
 			fatalLine("[vpn-relay] %v", runErr)
 		}
+		shutdownOTel()
 		return
 	}
 	if *mode != "exit" {
@@ -654,7 +661,7 @@ func main() {
 			// reading a window or flushing one) and it reaps the half-open
 			// sockets ReadHeaderTimeout alone leaves parked between requests.
 			IdleTimeout: 5 * time.Minute,
-			Handler:     s,
+			Handler:     instrumentHandler("estige-exit", s),
 		}
 	}
 	srv := newServer(bind)
@@ -721,4 +728,5 @@ func main() {
 		<-time.After(300 * time.Millisecond)
 		logLine(sevInfo, "[estige] drained")
 	}
+	shutdownOTel()
 }

@@ -22,11 +22,14 @@ host, not for this tree's Linux units.
 
 ## Status
 
-Design accepted, unimplemented (`draft`). Nothing here exists: no OTLP producer,
-no recorder binary, no ring. The record shape the dump complements is d151's, the
-spike it extends is d154's, and the systemd slice of the same problem is d155's —
-that slice is one adapter here, not a dependency. The trigger projection table and
-the pruning rules are new to this record.
+Design accepted, first slice implemented (`draft`): the core binary lives in
+`otel-flightrecorder/` (see its README). It is a standalone Go OTLP/gRPC
+receiver with the ring, triggers, projection and dump writer; the
+`otelcol-builder` distribution/config compatibility, the systemd/d155 adapter
+and nested-chain coalescing remain unimplemented. The record shape the dump
+complements is d151's, the spike it extends is d154's, and the systemd slice of
+the same problem is d155's — that slice is one adapter here, not a dependency.
+The trigger projection table and the pruning rules are new to this record.
 
 ## The gap
 
@@ -316,6 +319,33 @@ configuration is the point of the exercise.
   history before the error; useful as a fallback, not as the design.
 - **Metrics retention.** A retained timeseries is a database, and a flight
   recorder is a file.
+
+## Implementation slice
+
+The first slice is `otel-flightrecorder/` (docs/d113 copy unit, its own
+`build.mjs`, Go module, tests). It implements the exec supervisor on a per-run
+Unix socket, OTLP/gRPC logs and traces (official protobuf service definitions),
+marshalled single-record `Export*ServiceRequest` ring entries, the fixed-slot
+fair-share plus global ring, the trigger table including app-declared
+`recorder.dump` attributes, prune-after-durable, the bounded write with a
+`truncated` header field, rotation, and an optional upstream forwarder.
+
+Deliberate first-slice differences from the prose above:
+
+- The dump is NDJSON of OTLP JSON export requests; the first line is an OTLP
+  log record carrying the header attributes. Every line is standard OTLP JSON
+  and `jq`-readable.
+- `--mode live` writes received OTLP JSON lines to stderr; `quiet` is the
+  default for a supervised batch run and holds until a trigger.
+- Metrics are not retained (the design already says they never are).
+
+The first instrumentation step in the observed runtimes is also in tree: Go
+`estige/otel.go` uses the official OTel Go SDK (traces, logs via the d151 sink,
+request metrics, trace/span fields on access records), Node
+`coding-agent/lib/otel.mjs` + the `log.mjs` hooks use the official OTel JS SDK,
+and Python `llm-local-inference/lib/otel.py` + the `log.py` hooks use the
+official OTel Python SDK. All three require `OTEL_EXPORTER_OTLP_ENDPOINT` to
+activate and speak gRPC to the recorder's `unix://` endpoint.
 
 ## Open questions
 

@@ -37,6 +37,7 @@ case "${1:-}" in
 esac
 
 npm_tools_ensure "$repo_root"
+unit_npm_tools_ensure "$repo_root"
 # The pi extension entries are IN tsconfig.json's program and resolve
 # @earendil-works/pi-coding-agent from their own node_modules; without them tsc
 # reports the missing modules. One store, one lockfile per folder (npm-tools.sh).

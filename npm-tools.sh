@@ -57,6 +57,31 @@ npm_tools_ensure() {
 # the npm tree above. A folder with no lockfile is skipped rather than fatal:
 # only the extensions that carry the devDependency need the install.
 #
+# unit_npm_tools_ensure <repo-root> — install per-unit npm dependencies
+# (coding-agent's OTel SDK, docs/d157) with the same cksum stamp idiom. A unit
+# with no package-lock.json is skipped; any unit that declares runtime deps
+# carries its own lock because a folder is a copy unit (docs/d113).
+unit_npm_tools_ensure() {
+	_unit_root=$1
+	for _unit_lock in "$_unit_root"/*/package-lock.json; do
+		[ -f "$_unit_lock" ] || continue
+		_unit_dir=${_unit_lock%/package-lock.json}
+		_unit_stamp="$_unit_dir/node_modules/.agentcontainer-lock"
+		_unit_sum=$(cksum "$_unit_lock" | awk '{print $1 ":" $2}')
+		if [ -d "$_unit_dir/node_modules" ] &&
+			[ "$(cat "$_unit_stamp" 2>/dev/null || :)" = "$_unit_sum" ]; then
+			continue
+		fi
+		_unit_name=${_unit_dir##*/}
+		log_info "installing unit npm dependencies" unit="$_unit_name" lock=package-lock.json
+		if ! ( cd "$_unit_dir" &&
+			npm ci --no-audit --no-fund --ignore-scripts ); then
+			log_die 96 "npm ci failed — unit dependencies unavailable" path="$_unit_dir"
+		fi
+		printf '%s\n' "$_unit_sum" > "$_unit_stamp"
+	done
+}
+
 # Usage: pnpm_tools_ensure <repo-root>
 pnpm_tools_ensure() {
 	_pnpm_root=$1

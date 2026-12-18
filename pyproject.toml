@@ -34,6 +34,9 @@ dependencies = [
     "duckdb",
     "zstandard>=0.23",
     "pg8000>=1.31.8",
+    "opentelemetry-api>=1.30",
+    "opentelemetry-sdk>=1.30",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.30",
 ]
 
 # NOTE on ty: its `[tool.ty.environment]` table is schema-validated by

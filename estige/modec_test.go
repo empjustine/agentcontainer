@@ -184,6 +184,7 @@ func TestH2UnboundedCloseFlushesQueuedFrames(t *testing.T) {
 	respCh := make(chan *http.Response, 1)
 	errCh := make(chan error, 1)
 	go func() {
+		//nolint:bodyclose // ownership passes with respCh to the test consumer
 		resp, err := (&http.Client{Transport: tr}).Do(req)
 		if err != nil {
 			errCh <- err
@@ -197,6 +198,7 @@ func TestH2UnboundedCloseFlushesQueuedFrames(t *testing.T) {
 	case err := <-errCh:
 		t.Fatalf("POST session: %v", err)
 	}
+	defer resp.Body.Close()
 
 	carrier := &h2UnboundedStream{body: resp.Body, pipe: pw, tr: tr, id: "close-flush", bodyDone: make(chan struct{})}
 	payload := make([]byte, maxFramePayload)

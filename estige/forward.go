@@ -174,10 +174,11 @@ var errPeerAborted = errors.New("peer aborted the tunnel session")
 // read EOF without a terminal frame and hold the target for its pause window
 // exactly as the h2 carrier close did.
 type tunnelByteConn struct {
-	stream     tunnelStream
-	target     string // CONNECT address — the RemoteAddr diagnostics show
-	pending    []byte // unread tail of an oversized DATA frame
-	live       *liveSession
+	stream  tunnelStream
+	target  string // CONNECT address — the RemoteAddr diagnostics show
+	pending []byte // unread tail of an oversized DATA frame
+	live    *liveSession
+	//nolint:containedctx // the request context is the client-disconnect signal the tunnel close path polls (d145)
 	requestCtx context.Context // client-disconnect evidence the transport Close arrives before
 
 	mu           sync.Mutex

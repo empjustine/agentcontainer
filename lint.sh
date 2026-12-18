@@ -180,6 +180,7 @@ log_info "biome lint (gating — rule set in biome.jsonc; pinned by package-lock
 # reaches them — measured on a fresh checkout, absent once installed — which
 # would make this gate's verdict a fact about whether `./check-types.sh` had run
 # before, not about the code.
+unit_npm_tools_ensure "$repo_root"
 pnpm_tools_ensure "$repo_root"
 log_info "oxlint (gating — type-aware JS/TS lint)"
 _oxlint_pinned="$repo_root/node_modules/.bin/oxlint"
@@ -352,9 +353,9 @@ log_info "documentation code (gating — docs/writing-style.md, docs/d272)"
 	log_die 96 "documentation code is off-contract" \
 		hint="fix the findings above (docs/writing-style.md's 'Code in documents')"
 
-# golangci-lint — the Go lint gate (docs/d137). estige is the repo's only Go
-# unit (docs/d102/d113) and its rule set rides in the folder
-# (estige/.golangci.yml), so it travels with the unit on the docs/d082 split.
+# golangci-lint — the Go lint gate (docs/d137). Each Go unit carries its own
+# rule set (estige/.golangci.yml, otel-flightrecorder/.golangci.yml), so it
+# travels with the unit on the docs/d082 split.
 #
 # Two things separate this leg from the mise tools above:
 #   - it needs a WORKING go toolchain on PATH, not a mise shim: golangci-lint
@@ -366,15 +367,15 @@ log_info "documentation code (gating — docs/writing-style.md, docs/d272)"
 #     posture, docs/d107). The pin lives here because the repo commits no
 #     mise.toml (docs/d051/d082); Termux has no mise and takes whatever
 #     `pkg install golangci-lint` ships, so a bump there re-runs the survey.
-log_info "golangci-lint (gating — Go; rule set in estige/.golangci.yml, docs/d137)"
+log_info "golangci-lint (gating — Go; per-unit .golangci.yml, docs/d137)"
 # Both binaries are resolved to REAL paths and placed first on PATH: the child
 # `go list` would otherwise resolve the mise SHIM, which errors "no version is
 # set" because this repo pins no bare `go` (docs/d051). On a dev host
 # dev_tool_bin also acquires the tool (docs/d139); on Termux/mise-less hosts a
 # missing toolchain skips the leg loudly, because a box with no Go cannot be
 # asked to lint Go.
-if [ ! -d estige ]; then
-	log_info "skipped — no estige/ under $root"
+if [ ! -d estige ] && [ ! -d otel-flightrecorder ]; then
+	log_info "skipped — no Go units under $root"
 elif ! _go_bin=$(dev_tool_bin go); then
 	log_warn "skipped — no go toolchain" hint="./dev-tools.sh go (or the host package manager)"
 else
@@ -385,7 +386,10 @@ else
 	# config verify is the schema gate first: in v2 a typo'd key makes
 	# golangci-lint silently drop the whole config, so the schema check runs
 	# before the lint.
-	( cd estige && "$_golangci" config verify && "$_golangci" run ./... )
+	for _go_unit in estige otel-flightrecorder; do
+		[ -d "$_go_unit" ] || continue
+		( cd "$_go_unit" && "$_golangci" config verify && "$_golangci" run ./... )
+	done
 fi
 
 # sbex static analysis — the Java gate (docs/d219). Three Maven plugins run

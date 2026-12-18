@@ -153,3 +153,11 @@ uninstalled.
   boot. No `podman`/`docker` on this box, so the image path (`go run build.go`,
   d236) was not exercised here; the rpm checks used Debian's extracted `rpm`
   because no native one exists.
+
+## Amendment — OTel SDK dependency
+
+The stdlib-only sentence in the Problem section is historical: `estige/go.mod`
+now requires the official OpenTelemetry Go SDK (traces, logs and metrics) for
+the opt-in instrumentation in `estige/otel.go` (d157's implementation slice).
+The binary stays `CGO_ENABLED=0`, and the default no-endpoint path creates no
+exporter.

@@ -4,6 +4,9 @@
 estige/estige
 estige/estige-android
 
+# otel-flightrecorder's built binary (docs/d113 build entry output).
+otel-flightrecorder/otel-flightrecorder
+
 # npm dev tooling (docs/d107) — package-lock.json is the tracked lock; the
 # installed tree is disposable and recreated on demand by ./npm-tools.sh.
 node_modules/

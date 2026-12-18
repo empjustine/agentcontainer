@@ -44,6 +44,27 @@
  * importing this module reads no environment. */
 /** @type {string | null} */
 let tool = null;
+
+/** @type {((level: string, msg: string, fields: Record<string, unknown>, severityNumber: number) => void) | null} */
+let otelEmitter = null;
+/** @type {(() => Record<string, unknown>) | null} */
+let otelContext = null;
+
+/**
+ * Optional OTel bridge installed by lib/otel.mjs; log.mjs stays dependency-free.
+ * @param {((level: string, msg: string, fields: Record<string, unknown>, severityNumber: number) => void) | null} fn
+ */
+export function setOtelEmitter(fn) {
+	otelEmitter = fn;
+}
+
+/**
+ * Optional active-span field provider; returns trace_id/span_id when a span is live.
+ * @param {(() => Record<string, unknown>) | null} fn
+ */
+export function setOtelContext(fn) {
+	otelContext = fn;
+}
 /**
  * @param {string} name
  * @returns {void}
@@ -192,30 +213,39 @@ function emit(level, msg, fields = {}) {
 	// The event leads; the three fields this kernel fills in trail it, so a
 	// reader skimming raw lines, or a terminal that truncates them, meets what
 	// happened before the bookkeeping (docs/d151).
+	const sev = severityNumber(level);
 	const trailer = {
 		ts: Date.now(),
-		severityNumber: severityNumber(level),
+		severityNumber: sev,
 		tool: toolName(),
 	};
+	const ctxFields = otelContext ? otelContext() : null;
+	const recordFields =
+		ctxFields && Object.keys(ctxFields).length > 0
+			? { ...fields, ...ctxFields }
+			: fields;
+	const serialized = /** @type {Record<string, unknown>} */ (
+		serialize(recordFields, 0)
+	);
 	if (process.env.LOG_FORMAT === "logfmt") {
-		const rest = Object.entries(
-			/** @type {Record<string, unknown>} */ (serialize(fields, 0)),
-		)
+		const rest = Object.entries(serialized)
 			.map(([k, v]) => `${k}=${fmtLogfmtValue(v)}`)
 			.join(" ");
 		const msgv = /[\s"=\\]/.test(msg) ? JSON.stringify(msg) : msg;
 		process.stdout.write(
 			`msg=${msgv}${rest ? ` ${rest}` : ""} ts=${trailer.ts} severityNumber=${trailer.severityNumber} tool=${toolName()}\n`,
 		);
+		otelEmitter?.(level, msg, serialized, sev);
 		return;
 	}
 	process.stdout.write(
 		`${JSON.stringify({
 			msg,
-			.../** @type {Record<string, unknown>} */ (serialize(fields, 0)),
+			...serialized,
 			...trailer,
 		})}\n`,
 	);
+	otelEmitter?.(level, msg, serialized, sev);
 }
 
 /**

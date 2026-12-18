@@ -552,7 +552,7 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 		return err
 	}
 	httpSrv := &http.Server{
-		Handler:           c,
+		Handler:           instrumentHandler("estige-relay", c),
 		ReadHeaderTimeout: 30 * time.Second,
 	}
 	serveErr := make(chan error, 1)

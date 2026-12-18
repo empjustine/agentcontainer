@@ -27,7 +27,12 @@ import { fileURLToPath } from "node:url";
 import { exitCodeOf, failure } from "./lib/failure.mjs";
 import { detectContainerTool } from "./lib/host-capabilities.mjs";
 import { logError, logInfo, setLogTool } from "./lib/log.mjs";
-
+import {
+	initOtel,
+	installLogBridge,
+	shutdownOtel,
+	withSpan,
+} from "./lib/otel.mjs";
 
 /**
  * Defense-in-depth line sanitizer (docs/d045). The ROOT cause of tty progress
@@ -95,7 +100,9 @@ function logCommandLine(stream, cmd, line, target) {
  */
 async function run(executable, args, cmd, target) {
 	return await new Promise((resolve) => {
-		const child = spawn(executable, args, { stdio: ["ignore", "pipe", "pipe"] });
+		const child = spawn(executable, args, {
+			stdio: ["ignore", "pipe", "pipe"],
+		});
 		for (const [stream, name] of CAPTURED_STREAMS) {
 			let partial = "";
 			child[name].setEncoding("utf8");
@@ -137,8 +144,11 @@ async function run(executable, args, cmd, target) {
  */
 async function main() {
 	setLogTool("coding-agent/build");
+	await initOtel({ serviceName: "coding-agent", version: "dev" });
+	await installLogBridge();
 	const codingAgentRoot = dirname(fileURLToPath(import.meta.url));
-	const tag = process.env.CODING_AGENT_TAG ?? "localhost/empjustine/coding-agent";
+	const tag =
+		process.env.CODING_AGENT_TAG ?? "localhost/empjustine/coding-agent";
 	const target = "coding-agent-image";
 	const containerTool = detectContainerTool();
 	if (!containerTool) {
@@ -163,35 +173,37 @@ async function main() {
 	// BUILD_DATE / UID / GID / USER are baked into the image so the sandbox user
 	// matches the host operator (d098's uid-mapping rule): the container writes
 	// into mounted host dirs as the invoking user, never as an unowned uid.
-	const buildDate = new Date()
-		.toISOString()
-		.slice(0, 10)
-		.replace(/-/g, "");
+	const buildDate = new Date().toISOString().slice(0, 10).replace(/-/g, "");
 
 	logInfo("building", { target });
-	const ok = await run(
-		containerTool,
-		[
-			...imageBuildArgs,
-			"--pull",
-			"--build-arg",
-			`BUILD_DATE=${buildDate}`,
-			"--build-arg",
-			`UID=${process.env.SUDO_UID ?? process.getuid?.() ?? ""}`,
-			"--build-arg",
-			`GID=${process.env.SUDO_GID ?? process.getgid?.() ?? ""}`,
-			"--build-arg",
-			`USER=${process.env.USER ?? ""}`,
-			"--tag",
-			`${tag}:${buildDate}`,
-			"--tag",
-			`${tag}:latest`,
-			"-f",
-			join(codingAgentRoot, "Containerfile"),
-			codingAgentRoot,
-		],
+	const ok = await withSpan(
 		imageBuildCmd,
-		target,
+		() =>
+			run(
+				containerTool,
+				[
+					...imageBuildArgs,
+					"--pull",
+					"--build-arg",
+					`BUILD_DATE=${buildDate}`,
+					"--build-arg",
+					`UID=${process.env.SUDO_UID ?? process.getuid?.() ?? ""}`,
+					"--build-arg",
+					`GID=${process.env.SUDO_GID ?? process.getgid?.() ?? ""}`,
+					"--build-arg",
+					`USER=${process.env.USER ?? ""}`,
+					"--tag",
+					`${tag}:${buildDate}`,
+					"--tag",
+					`${tag}:latest`,
+					"-f",
+					join(codingAgentRoot, "Containerfile"),
+					codingAgentRoot,
+				],
+				imageBuildCmd,
+				target,
+			),
+		{ "coding-agent.target": target, "coding-agent.registry": tag },
 	);
 	if (!ok) {
 		throw failure("build failed", 1, { target });
@@ -200,15 +212,20 @@ async function main() {
 }
 
 if (import.meta.main) {
-	main().catch((error) => {
+	try {
+		await main();
+	} catch (error) {
 		// One handler (docs/d225 R3): log once, set the status, return.
-		const exitCode = exitCodeOf(error);
+		const err = /** @type {any} */ (error);
+		const exitCode = exitCodeOf(err);
 		if (exitCode === undefined) {
-			logError("build failed", { error: String(error?.stack ?? error) });
+			logError("build failed", { error: String(err?.stack ?? err) });
 			process.exitCode = 1;
 		} else {
-			logError(error.message, error.fields ?? {});
+			logError(err.message, err.fields ?? {});
 			process.exitCode = exitCode;
 		}
-	});
+	} finally {
+		await shutdownOtel();
+	}
 }
