@@ -20,14 +20,16 @@
 # formatter.
 #
 # Usage: harness-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
-#                                [--vibe-dir DIR] [--spool FILE] [--route URL]
+#                                [--vibe-dir DIR] [--opencode-db FILE]
+#                                [--spool FILE] [--route URL]
 #                                [--print-roots] [--dry] [--report-orphans]
 #
-# WHY the vibe stores are read by node and not here (docs/d221): the unified
-# generation is a chunked, digest-checked private store, which shell reads badly,
-# and the node the launcher image already carries runs the same code inside a
-# sandbox as on the host. This script keeps only the side-effecting edge — the
-# lock, the spool rotation, the transport and --rm.
+# WHY the vibe and OpenCode stores are read by node and not here (docs/d221):
+# the unified generation is a chunked, digest-checked private store, which shell
+# reads badly, and OpenCode is a SQLite database whose lineage is introspected
+# per run; the node the launcher image already carries runs the same code
+# inside a sandbox as on the host. This script keeps only the side-effecting
+# edge — the lock, the spool rotation, the transport and --rm.
 #
 # WHY the route is the default (docs/d181): the sync runs both inside a sandbox
 # and on the host, and the daemon sink is the one transport both can use. Posting
@@ -37,6 +39,8 @@
 #        MANAGED_WAREHOUSE_DB target md: database (default: agent)
 #        PI_CODING_AGENT_SESSION_DIR / PI_CODING_AGENT_DIR / XDG_DATA_HOME
 #        VIBE_HOME / VIBE_SESSION_LOGGING__SAVE_DIR (resolved by harness-read.mjs)
+#        OPENCODE_DB / OPENCODE_CHANNEL / OPENCODE_DISABLE_CHANNEL_DB (resolved
+#        by harness-read.mjs against the OpenCode data dir)
 #        HARNESS_READ_NODE  the reader's interpreter (default: ./node-run.sh)
 # Needs: duckdb (the host's binary, d287), jq.
 set -euo pipefail
@@ -105,12 +109,15 @@ READER_NODE=$(printenv HARNESS_READ_NODE 2>/dev/null || true)
 usage() {
 	cat >&2 <<'EOF'
 usage: harness-warehouse-sync.sh [--session-dir DIR] [--agent-dir DIR]
-          [--spool FILE] [--print-roots] [--dry] [--report-orphans]
+          [--vibe-dir DIR] [--opencode-db FILE] [--spool FILE]
+          [--print-roots] [--dry] [--report-orphans]
   --session-dir      pi session root (default PI_CODING_AGENT_SESSION_DIR, else ~/.pi/agent/sessions)
   --agent-dir        pi agent dir; its delegation/ subdir is the second root
                      (default PI_CODING_AGENT_DIR, else ~/.pi/agent)
   --vibe-dir         mistral-vibe save directory (default: read by
                      harness-read.mjs from VIBE_HOME and config.toml)
+  --opencode-db      OpenCode SQLite database (default: read by
+                     harness-read.mjs from OPENCODE_DB, else the data dir)
   --spool            pushed rows from the daemon route (default XDG data dir/managed-warehouse/spool.ndjson)
   --route URL        daemon sink base URL; the default transport, needing no token
                      or duckdb (default env MANAGED_INGEST_ROUTE, else http://127.0.0.1:8787)
@@ -155,6 +162,7 @@ env_int() { # $1 = var name, $2 = default
 SESSION_DIR=""
 AGENT_DIR=""
 VIBE_DIR=""
+OPENCODE_DB_ARG=""
 SPOOL=""
 ROUTE=""
 DIRECT=0
@@ -166,12 +174,13 @@ PRINT_ROWS=0
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--session-dir | --agent-dir | --vibe-dir | --spool | --route)
+	--session-dir | --agent-dir | --vibe-dir | --opencode-db | --spool | --route)
 		[ $# -ge 2 ] || { echo "flag needs a value: $1" >&2; exit 64; }
 		case "$1" in
 		--session-dir) SESSION_DIR="$2" ;;
 		--agent-dir) AGENT_DIR="$2" ;;
 		--vibe-dir) VIBE_DIR="$2" ;;
+		--opencode-db) OPENCODE_DB_ARG="$2" ;;
 		--spool) SPOOL="$2" ;;
 		--route) ROUTE="$2" ;;
 		esac
@@ -245,11 +254,10 @@ fi
 if [ "$PRINT_ROOTS" = 1 ]; then
 	printf 'session_root=%s\n' "$SESSION_ROOT"
 	printf 'delegation_root=%s\n' "$DELEGATION_ROOT"
-	if [ -n "$VIBE_DIR" ]; then
-		"$READER_NODE" "$READER" --print-roots --vibe-dir "$VIBE_DIR"
-	else
-		"$READER_NODE" "$READER" --print-roots
-	fi
+	set -- "$READER_NODE" "$READER" --print-roots
+	[ -z "$VIBE_DIR" ] || set -- "$@" --vibe-dir "$VIBE_DIR"
+	[ -z "$OPENCODE_DB_ARG" ] || set -- "$@" --opencode-db "$OPENCODE_DB_ARG"
+	"$@"
 	printf 'spool=%s\n' "$spool_base"
 	if [ "$DIRECT" = 1 ]; then
 		printf 'route=(direct)\n'
@@ -479,11 +487,10 @@ done < <(find "$SESSION_ROOT" "$DELEGATION_ROOT" -type f -name '*.jsonl' 2>/dev/
 # newer minor. The module writes rows already in the wire shape, so this script
 # only appends them — a foreign row never passes through pi's columns.
 vibe_out="$tmp/vibe"
-if [ -n "$VIBE_DIR" ]; then
-	"$READER_NODE" "$READER" --out "$vibe_out" --vibe-dir "$VIBE_DIR"
-else
-	"$READER_NODE" "$READER" --out "$vibe_out"
-fi
+set -- "$READER_NODE" "$READER" --out "$vibe_out"
+[ -z "$VIBE_DIR" ] || set -- "$@" --vibe-dir "$VIBE_DIR"
+[ -z "$OPENCODE_DB_ARG" ] || set -- "$@" --opencode-db "$OPENCODE_DB_ARG"
+"$@"
 for part in sessions entries; do
 	[ -s "$vibe_out/$part.ndjson" ] || continue
 	cat "$vibe_out/$part.ndjson" >>"$tmp/$part.ndjson"
@@ -492,8 +499,12 @@ vibe_legacy_sessions=$(jq -r '.sources.vibe_legacy.sessions' "$vibe_out/summary.
 vibe_legacy_entries=$(jq -r '.sources.vibe_legacy.entries' "$vibe_out/summary.json")
 vibe_unified_sessions=$(jq -r '.sources.vibe_unified.sessions' "$vibe_out/summary.json")
 vibe_unified_entries=$(jq -r '.sources.vibe_unified.entries' "$vibe_out/summary.json")
+opencode_v1_sessions=$(jq -r '.sources.opencode_v1.sessions' "$vibe_out/summary.json")
+opencode_v1_entries=$(jq -r '.sources.opencode_v1.entries' "$vibe_out/summary.json")
+opencode_v2_sessions=$(jq -r '.sources.opencode_v2.sessions' "$vibe_out/summary.json")
+opencode_v2_entries=$(jq -r '.sources.opencode_v2.entries' "$vibe_out/summary.json")
 vibe_removable="$vibe_out/removable"
-found=$((found + vibe_legacy_sessions + vibe_unified_sessions))
+found=$((found + vibe_legacy_sessions + vibe_unified_sessions + opencode_v1_sessions + opencode_v2_sessions))
 
 # The spool is the daemon's own tail (docs/d184): its rows are already stored
 # host-side, so this sweep neither re-parses nor re-posts them (docs/d221). A
@@ -542,6 +553,8 @@ if [ "$DRY" = 1 ]; then
 	# (docs/d221).
 	printf 'source=vibe_legacy sessions=%s entries=%s\n' "$vibe_legacy_sessions" "$vibe_legacy_entries"
 	printf 'source=vibe_unified sessions=%s entries=%s\n' "$vibe_unified_sessions" "$vibe_unified_entries"
+	printf 'source=opencode_v1 sessions=%s entries=%s\n' "$opencode_v1_sessions" "$opencode_v1_entries"
+	printf 'source=opencode_v2 sessions=%s entries=%s\n' "$opencode_v2_sessions" "$opencode_v2_entries"
 	exit 0
 fi
 

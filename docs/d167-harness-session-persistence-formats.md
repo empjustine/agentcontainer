@@ -37,7 +37,7 @@ plus the pi corpus measured on this host. Mistral-vibe's launcher mount and its
 persistence row have landed (`coding-agent/coding-harness-persistence.md`, d216),
 so both of its generations are in scope — verified against the mirror at
 `fb7511a7` (v3.1.5), because no host in scope carries `~/.vibe` (d116 keeps the
-harness best-effort). The mistral-vibe readers have landed, as
+harness best-effort). The mistral-vibe and OpenCode readers have landed, as
 [d221](d221-multi-harness-session-ingestion.md)'s one node module; the promoted
 views below are not created yet, and the sender still keys a row without the
 revision stamp. How these formats match the warehouse's push-side flows is
@@ -109,9 +109,12 @@ and drops and recreates `session_message` with a different column set
 the migration; columns do not. The installed build migrates a host's
 database in place between runs, so the reader detects the lineage per run by
 introspection — `session_v2` present means the v2 lineage — and never
-hardcodes either shape. d148 records the export-versus-direct-read spike;
-direct `ATTACH ... (TYPE sqlite, READ_ONLY)` is the path this warehouse
-already proves against atuin, WAL included.
+hardcodes either shape: the v1 lineage is read from `session`, `message`
+and `part` (the canonical V1 tables the v1→v2 migration preserves), and the
+v2 lineage from `session_v2`, `session_message` and `session_part`. d148
+records the export-versus-direct-read spike; the reader snapshots the database
+through SQLite's backup API, so WAL state is read consistently whether or not
+OpenCode is writing.
 
 ### ThinkRail
 

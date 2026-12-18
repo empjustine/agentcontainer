@@ -25,7 +25,9 @@ the sender routes by it, `--direct` delegates to the sender, and the daemon keys
 a foreign row on its source. The mistral-vibe readers have landed too, as
 `datalakehouse/harness-read.mjs`: both generations, the per-source report and the
 `--rm` policy, covered by `datalakehouse/tests/vibe-read.sh`. The OpenCode reader
-is unwritten. A producer's revision now reaches the warehouse as its own column
+has landed in the same module: both lineages by table introspection, the
+snapshot through SQLite's backup API and the per-source report, covered by
+`datalakehouse/tests/opencode-read.sh`. A producer's revision now reaches the warehouse as its own column
 and joins the daemon's dedupe key, which answers the question this section used to
 leave open; the archive still keeps one state per key, and d274 owns why the
 revision is quarantined beside the spool rather than stored as its own version.
@@ -183,9 +185,9 @@ tombstone is ever written. The unified store is the first source that needs it.
 
 - **One entry, no side effects.** `--out`, `--dry` and `--print-roots` need no
   token, no duckdb and no server, so the module is testable against fixtures
-  alone. The sweep calls it; nothing else imports it. It reads vibe only so far:
-  pi still parses inside the sweep's shell, and moving that parser here is a
-  later step rather than a prerequisite.
+  alone. The sweep calls it; nothing else imports it. It reads vibe and OpenCode
+  so far: pi still parses inside the sweep's shell, and moving that parser here
+  is a later step rather than a prerequisite.
 - **Roots, per source.** pi keeps its two variables and their fallbacks; vibe
   resolves `--vibe-dir`, else `VIBE_HOME` (`expanduser().resolve()`, default
   `~/.vibe`), then `[session_logging] save_dir` in that home's `config.toml`, then
@@ -199,23 +201,39 @@ tombstone is ever written. The unified store is the first source that needs it.
   lineage, a legacy vibe folder, a unified vibe store (two chunks, one gzipped,
   plus a journal segment), and a rejected newer-minor store.
 
-### OpenCode (`opencode_v1`/`opencode_v2`)
+### OpenCode (`opencode_v1`/`opencode_v2`, landed)
 
-- **Input.** `OPENCODE_DB`, else `~/.local/share/opencode/opencode.db` plus its
-  `-wal`/`-shm` sidecars and the channel-suffixed filename (d148). The data dir
-  is already mounted at its container default (d216).
+- **Input.** `--opencode-db FILE`, else `OPENCODE_DB` resolved against the
+  OpenCode data dir (`$XDG_DATA_HOME/opencode`, else `~/.local/share/opencode`),
+  else the channel database name — `opencode.db` on the release channels and
+  with `OPENCODE_DISABLE_CHANNEL_DB`, `opencode-<channel>.db` otherwise (d148).
+  The data dir is already mounted at its container default (d216).
 - **Lineage per run, never hardcoded.** `session_v2` present means the v2
   lineage; the migration recreates `session_message` with a different column set
-  (d167). The reader introspects and tags rows `opencode_v1`/`opencode_v2`.
-- **Read.** `INSTALL sqlite; LOAD sqlite; ATTACH ... (TYPE sqlite, READ_ONLY)`,
-  the pattern `atuin-warehouse-sync.sh` proves over WAL. A live writer makes it a
-  moving target (d148), so a consistent snapshot (a copy, or SQLite's backup API)
-  is the safe default when OpenCode is running.
-- **Rows.** Session rows from the session table's columns; message rows from the
-  message table with its `data` JSON column as `payload`, `seq` from the message
-  order column, and `rev` from the row's mutation stamp (d167).
-- **Test.** A fixture database built in both lineages, asserting lineage routing,
-  identity, and that no row is lost or doubled on a re-read.
+  (d167). A database with neither `session_v2` nor `session` is skipped and
+  reported, never guessed from a body.
+- **Read.** SQLite's backup API snapshots the database (WAL included) into a
+  temp copy before any row is read, so a live writer cannot make the read a
+  moving target (d148); the copy is opened read-only and removed after.
+- **Rows.** v1 reads `session`, `message` and `part`; v2 reads `session_v2`,
+  `session_message` and `session_part`. Session rows promote `id`, `parent_id`,
+  `directory`, `time_created` and `time_updated` and keep the whole row as the
+  payload with the json-typed columns parsed. Message rows land with their
+  `data` JSON as payload, `seq` from `session_message.seq` (v1 has no order
+  column, so the harness's own (time_created, id) order is the seq), and `rev`
+  from `time_updated`. Part rows land as their own entries with `store: "part"`,
+  `parent_id` naming the message, and the v2 composite key (message_id, ordinal)
+  addressed as `<message_id>#<ordinal>`.
+- **Removal.** Report-only: the database is the harness's authoritative private
+  state and is never a `--rm` candidate.
+- **Test.** `datalakehouse/tests/opencode-read.sh`: a fixture database built in
+  both lineages, the per-source counts, the row shapes and payloads, the
+  byte-identical re-read, the root resolution, the non-OpenCode skip gate and an
+  uncheckpointed WAL row.
+- **What stayed open.** The promoted `opencode_v1`/`opencode_v2` schemas (d167's
+  views over the envelope) are not created — the same deferral as the vibe
+  tables — and `session_part` is read as flat rows rather than folded into the
+  message payload, because no-shredding forbids reshaping a source row.
 
 ### Mistral-vibe, legacy JSONL (landed)
 
@@ -347,6 +365,10 @@ language of the unit's long-lived browsing server and its landing zone
   both generations, with the sweep appending its rows and `datalakehouse/tests/
   vibe-read.sh` pinning the counts per source, the skip set, the minor gate, a
   corrupt chunk and the `--rm` policy.
+- **The OpenCode reader**: the same module over both database lineages,
+  snapshotted through SQLite's backup API, with the sweep appending its rows and
+  `datalakehouse/tests/opencode-read.sh` pinning the counts per source, the row
+  shapes, the re-read, the root resolution, the skip gate and the WAL read.
 - **The sweep's per-source report** in `--dry`, and `--rm` per source: a legacy
   folder as one unit, a unified store never.
 
@@ -365,9 +387,17 @@ language of the unit's long-lived browsing server and its landing zone
   does (journal digest chain and chunk pool included) and pins the per-source
   counts, the harness's own skip set, the newer-minor refusal, the corrupt-chunk
   refusal, the config/environment resolution and the `--rm` split.
+- `datalakehouse/tests/opencode-read.sh` builds one fixture database per lineage
+  the way its migration leaves the tables, and pins the lineage routing, the
+  promoted session fields, the message and part rows, the byte-identical
+  re-read, the database resolution, the non-OpenCode skip gate and an
+  uncheckpointed WAL row.
 - The readers have no corpus on this host: OpenCode's fixture is written by the
   test, and the vibe fixtures are built from the mirror's layout because no host
-  in scope carries `~/.vibe` (d167). A fixture per source, not per generation
+  in scope carries `~/.vibe` (d167); the OpenCode table contracts were read from
+  the mirror's migrations (`20260127222353_familiar_lady_ursula.ts`,
+  `20260427172553_slow_nightmare.ts`, `20260804233008_loose_psylocke.ts` and
+  `20261029002625_session_part.ts`). A fixture per source, not per generation
   only: the sweep's report has to show one source's count while another changes.
 - The warehouse statements were applied to a local duckdb v1.5.6 over the four
   stagings, and a second application left every count unchanged; MotherDuck is the

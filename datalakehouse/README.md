@@ -36,16 +36,14 @@ Syncs atuin's local `history.db` into the MotherDuck database `md:atuin`
 stays what d046 scopes it to — connection info, one-off queries, docs — and the
 scheduled path itself is a plain shell script plus the host's duckdb binary,
 with the token delivered through the vault chain (`./vault/environment.sh`).
-pi and mistral-vibe have readers. The transport carries any harness: a row names
-its `source`, and the sender lands a source it has no promoted table for in the
-`mdw.harness` envelope with the row verbatim (d221). d167 records every harness's
-persistence format and the guaranteed-fields shapes; d221 records the reader
-contract and names the OpenCode reader (unwritten, for both the v1 and v2
-lineages) among the readers still to write. The envelope path is lineage-blind:
-`opencode_v1` and `opencode_v2` rows both land in `mdw.harness` verbatim, and
-the fold and the daemon carry both without distinguishing between them.
-The session collection leg, its read side, its ingest route and its postmortem
-sweep span d179 to d184.
+pi, mistral-vibe and OpenCode have readers. The transport carries any harness:
+a row names its `source`, and the sender lands a source it has no promoted table
+for in the `mdw.harness` envelope with the row verbatim (d221). d167 records
+every harness's persistence format and the guaranteed-fields shapes; d221
+records the reader contract. The envelope path is lineage-blind: `opencode_v1`
+and `opencode_v2` rows both land in `mdw.harness` verbatim, and the fold and the
+daemon carry both without distinguishing between them. The session collection
+leg, its read side, its ingest route and its postmortem sweep span d179 to d184.
 
 The browsing-history side has both halves. `browse-daemon.py` serves the stock
 Promnesia and hister extensions from one hot store, and
@@ -169,8 +167,8 @@ relies on those must pass the path explicitly.
 
 ```sh
 ./vault/environment.sh ./datalakehouse/harness-warehouse-sync.sh \
-  [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--spool FILE] [--dry] \
-  [--print-rows] [--report-orphans]
+  [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--opencode-db FILE] \
+  [--spool FILE] [--dry] [--print-rows] [--report-orphans]
 ./vault/environment.sh ./datalakehouse/managed-ingest-daemon.sh   # the write-only ingest route; folds the managed log when it holds the token
 ./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh   # fold the spool into the warehouse, streamed
 ./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --managed   # fold the managed log, atuin history
@@ -223,6 +221,23 @@ harness's authoritative private state, and the sweep exists to preserve what it
 could lose. `HARNESS_READ_NODE` names the reader's interpreter when
 `./node-run.sh` is not the one to use (a test under `env -i`, or a host without
 mise).
+
+The **OpenCode** read is the same `harness-read.mjs` module (d221): one SQLite
+database, resolved as OpenCode itself resolves it — `--opencode-db`, else
+`OPENCODE_DB` against the data dir, else `opencode.db` or the channel-suffixed
+`opencode-<channel>.db` (d148). The installed build's migration leaves two
+incompatible lineages; the table set on disk says which one is there
+(`session_v2` present = v2, else `session` = v1) and the rows are tagged
+`opencode_v2` or `opencode_v1` (d167). v1 reads `session`/`message`/`part`;
+v2 reads `session_v2`/`session_message`/`session_part`. A session row carries
+the session columns as its payload (json columns parsed); message rows carry the
+`data` JSON as payload, the store's own `seq` where it has one and `rev` from
+`time_updated`; part rows land as their own entries with `store: "part"` and
+`parent_id` naming the message. The database is snapshotted through SQLite's
+backup API before reading (WAL included), and it is report-only: `--rm` never
+touches it. `datalakehouse/tests/opencode-read.sh` builds one fixture database
+per lineage and pins the routing, the rows, the re-read, the resolution, the
+skip gate and a WAL row.
 The local cold tier is a pending task of this unit (d203): the spool is the hot
 end, a DuckDB store ordered for the reader's key is the cold end, and the cloud
 keeps the backup. It is optimized for IO, so a session too old for the spool is

@@ -1,31 +1,41 @@
 #!/usr/bin/env node
 /**
- * @fileoverview Reads mistral-vibe session stores into the warehouse row shape.
+ * @fileoverview Reads mistral-vibe session stores and OpenCode's SQLite database
+ * into the warehouse row shape.
  *
  * WHY its own node entry (docs/d221): the postmortem sweep also runs inside the
  * launcher's sandbox, where node is the image's own runtime, and the unified
  * store is a private format whose document digests, chunk pool and gzip codec
- * are arithmetic a shell does badly. The module therefore holds discovery, both
+ * are arithmetic a shell does badly. The module therefore holds discovery, the
  * source gates and the per-source report; it owns no schema, no token and no
  * uploader — the sweep hands its rows to the sender (docs/d217).
  *
- * WHY two readers with one gate each (docs/d167): vibe persists two generations
- * side by side, and a source is never inferred from a body. The legacy folder is
- * a `session_<id>/` folder with `meta.json` and `messages.jsonl` and a
- * `session_id`; a unified session is a directory holding `CURRENT`. A store whose pointer declares a minor above the
- * readable one is refused, as the harness itself refuses it, because a guess
- * would mis-read a private format rather than fail it.
+ * WHY a gate per source (docs/d167): vibe persists two generations side by
+ * side, and a source is never inferred from a body. The legacy folder is a
+ * `session_<id>/` folder with `meta.json` and `messages.jsonl` and a
+ * `session_id`; a unified session is a directory holding `CURRENT`. A store
+ * whose pointer declares a minor above the readable one is refused, as the
+ * harness itself refuses it, because a guess would mis-read a private format
+ * rather than fail it. OpenCode is a SQLite database with two incompatible
+ * lineages; the table set the installed build left behind says which one is on
+ * disk (`session_v2` present = v2, else `session` = v1), and neither shape is
+ * hardcoded (docs/d148, d167).
  *
- * Usage: harness-read.mjs [--vibe-dir DIR] [--out DIR] [--dry] [--print-roots]
- *   --vibe-dir DIR   the save directory, when it is already known; otherwise
- *                    vibe's own layering resolves it (below)
- *   --out DIR        write sessions.ndjson, entries.ndjson, summary.json and
- *                    removable into DIR (the sweep's mode)
- *   --dry            write nothing; print the summary JSON
- *   --print-roots    print the resolved roots, then exit
+ * Usage: harness-read.mjs [--vibe-dir DIR] [--opencode-db FILE] [--out DIR]
+ *                         [--dry] [--print-roots]
+ *   --vibe-dir DIR     the save directory, when it is already known; otherwise
+ *                      vibe's own layering resolves it (below)
+ *   --opencode-db FILE the SQLite database, when it is already known; otherwise
+ *                      OpenCode's own layering resolves it (below)
+ *   --out DIR          write sessions.ndjson, entries.ndjson, summary.json and
+ *                      removable into DIR (the sweep's mode)
+ *   --dry              write nothing; print the summary JSON
+ *   --print-roots      print the resolved roots, then exit
  *
  * Env: VIBE_HOME (a set value is expanded and resolved, as vibe does),
- *      VIBE_SESSION_LOGGING__SAVE_DIR (the config layer that outranks TOML).
+ *      VIBE_SESSION_LOGGING__SAVE_DIR (the config layer that outranks TOML),
+ *      OPENCODE_DB / OPENCODE_CHANNEL / OPENCODE_DISABLE_CHANNEL_DB (the
+ *      database OpenCode itself would open, resolved against its data dir).
  */
 
 import crypto from "node:crypto";
@@ -33,6 +43,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { backup, DatabaseSync } from "node:sqlite";
 import zlib from "node:zlib";
 
 /** The store format this reader understands (vibe's own literal). */
@@ -52,19 +63,37 @@ const GENERATION_NAME = /^\d{16}$/;
 const LEGACY_FOLDER = /^session_(.+)$/;
 
 const USAGE = [
-	"Usage: harness-read.mjs [--vibe-dir DIR] [--out DIR] [--dry] [--print-roots]",
+	"Usage: harness-read.mjs [--vibe-dir DIR] [--opencode-db FILE] [--out DIR]",
+	"                         [--dry] [--print-roots]",
 	"",
-	"  The mistral-vibe reader (docs/d167, d221): both persistence generations as",
-	"  warehouse rows on NDJSON, tagged with their source, with counts per source.",
+	"  The harness reader (docs/d167, d221): mistral-vibe's two persistence",
+	"  generations and OpenCode's SQLite database as warehouse rows on NDJSON,",
+	"  tagged with their source, with counts per source.",
 	"",
 ].join("\n");
 
 /**
- * @typedef {"vibe_legacy" | "vibe_unified"} VibeSource
- * @typedef {{ source: VibeSource, path: string, reason: string }} Skip
+ * @typedef {"vibe_legacy" | "vibe_unified" | "opencode_v1" | "opencode_v2" | "opencode"} Source
+ * @typedef {{ source: Source, path: string, reason: string }} Skip
  * @typedef {{ sessions: number, entries: number }} Counts
  * @typedef {{ path: string, newest_ms: number }} Removable
  */
+
+/**
+ * The JSON-typed columns of OpenCode's session tables (drizzle `text({ mode:
+ * "json" })`): the stored row keeps them as text, and the payload carries the
+ * parsed value so a reader of the warehouse does not parse twice. A value that
+ * is not JSON stays the raw text — a field the reader does not understand is
+ * payload, never a drop (docs/d167).
+ */
+const OPENCODE_SESSION_JSON_COLUMNS = new Set([
+	"summary_diffs",
+	"metadata",
+	"revert",
+	"permission",
+	"model",
+	"fork_boundary",
+]);
 
 /**
  * @param {number} code
@@ -189,6 +218,304 @@ function resolveSaveDir(flag) {
 		readSaveDirConfig(path.join(home, "config.toml")) ||
 		path.join(home, "logs", "session");
 	return { saveDir: vibePath(chosen), home };
+}
+
+/**
+ * OpenCode's data directory: \$XDG_DATA_HOME/opencode, else the XDG default
+ * under the home. Both lineages keep their database here, so this is also the
+ * base the database override resolves against.
+ * @returns {string}
+ */
+function opencodeDataDir() {
+	const xdg = envOr("XDG_DATA_HOME");
+	const base = xdg === "" ? path.join(os.homedir(), ".local", "share") : xdg;
+	return path.resolve(base, "opencode");
+}
+
+/**
+ * The database file this sweep reads: the explicit flag (a path as given), else
+ * OpenCode's own `OPENCODE_DB` (a name the harness resolves against its data
+ * dir), else the channel database name — `opencode.db` on the release channels
+ * and with `OPENCODE_DISABLE_CHANNEL_DB`, `opencode-<channel>.db` otherwise.
+ * Both the override and the channel rule are the harness's own (docs/d148,
+ * d167); second-guessing them would read the wrong file.
+ * @param {string} flag
+ * @returns {string}
+ */
+function resolveOpencodeDb(flag) {
+	const dataDir = opencodeDataDir();
+	if (flag !== "") { return path.resolve(flag); }
+	const override = envOr("OPENCODE_DB");
+	if (override !== "") { return path.resolve(dataDir, override); }
+	const channel = envOr("OPENCODE_CHANNEL") || "latest";
+	const plain =
+		["latest", "dev", "beta", "next", "prod"].includes(channel) ||
+		["1", "true"].includes(envOr("OPENCODE_DISABLE_CHANNEL_DB"));
+	const filename = plain
+		? "opencode.db"
+		: `opencode-${channel.replace(/[^a-zA-Z0-9._-]/g, "-")}.db`;
+	return path.resolve(dataDir, filename);
+}
+
+/**
+ * A json-typed column as JSON when it parses (objects and arrays only), and the
+ * raw text when it does not: a field the reader does not understand stays in the
+ * payload (docs/d167).
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+function parseJsonText(value) {
+	if (typeof value !== "string" || value.trim() === "") { return value; }
+	const head = value.trim()[0];
+	if (head !== "{" && head !== "[") { return value; }
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
+}
+
+/**
+ * A sqlite row as a plain JSON object: node:sqlite rows are null-prototype and
+ * a BLOB column would serialize as a buffer object otherwise.
+ * @param {unknown} raw
+ * @returns {Record<string, unknown>}
+ */
+function rowObject(raw) {
+	/** @type {Record<string, unknown>} */
+	const out = {};
+	for (const [key, value] of Object.entries(asObject(raw))) {
+		out[key] = Buffer.isBuffer(value) ? value.toString("base64") : value;
+	}
+	return out;
+}
+
+/**
+ * The session row as the payload keeps it: every column verbatim, with the
+ * harness's json-typed columns parsed.
+ * @param {Record<string, unknown>} row
+ * @returns {Record<string, unknown>}
+ */
+function sessionPayload(row) {
+	const out = { ...row };
+	for (const key of OPENCODE_SESSION_JSON_COLUMNS) {
+		if (Object.hasOwn(out, key)) { out[key] = parseJsonText(out[key]); }
+	}
+	return out;
+}
+
+/**
+ * A millisecond epoch column as the ISO string the warehouse timestamp columns
+ * carry, or null when the column is absent (docs/d167's timestamp promotion).
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+function isoFromMs(value) {
+	const ms = asNumber(value);
+	return ms === null ? null : new Date(ms).toISOString();
+}
+
+/**
+ * @param {import("node:sqlite").DatabaseSync} db
+ * @param {string} table
+ * @returns {Set<string>}
+ */
+function columnNames(db, table) {
+	const rows = db.prepare(`PRAGMA table_info("${table}")`).all();
+	return new Set(rows.map((row) => String(asObject(row).name)));
+}
+
+/**
+ * The v1 lineage: `session` sessions, `message` message bodies and `part`
+ * content rows. The message and part tables have no order column, so the order
+ * the harness itself reads them in — message (time_created, id) and part id —
+ * becomes the entry `seq` (docs/d167, d148).
+ * @param {import("node:sqlite").DatabaseSync} db
+ * @param {Sink} sink
+ * @returns {Counts}
+ */
+function readOpencodeV1(db, sink) {
+	/** @type {Counts} */
+	const counts = { sessions: 0, entries: 0 };
+	for (const row of db.prepare("SELECT * FROM session ORDER BY id").all().map(rowObject)) {
+		sink.sessions.write({
+			source: "opencode_v1",
+			kind: "session",
+			session_id: String(row.id ?? ""),
+			parent_session: asString(row.parent_id),
+			cwd: asString(row.directory),
+			started_at: isoFromMs(row.time_created),
+			rev: asNumber(row.time_updated),
+			payload: sessionPayload(row),
+		});
+		counts.sessions += 1;
+	}
+	/** @type {Map<string, number>} */
+	const messageSeq = new Map();
+	for (const row of db.prepare("SELECT * FROM message ORDER BY session_id, time_created, id").all().map(rowObject)) {
+		const sessionId = String(row.session_id ?? "");
+		const data = parseJsonText(row.data);
+		const seq = messageSeq.get(sessionId) ?? 0;
+		messageSeq.set(sessionId, seq + 1);
+		sink.entries.write({
+			source: "opencode_v1",
+			session_id: sessionId,
+			id: String(row.id ?? ""),
+			seq,
+			type: asString(asObject(data).role),
+			ts: isoFromMs(row.time_created),
+			rev: asNumber(row.time_updated),
+			store: "message",
+			payload: data ?? row,
+		});
+		counts.entries += 1;
+	}
+	/** @type {Map<string, number>} */
+	const partSeq = new Map();
+	for (const row of db.prepare("SELECT * FROM part ORDER BY message_id, id").all().map(rowObject)) {
+		const messageId = String(row.message_id ?? "");
+		const data = parseJsonText(row.data);
+		const seq = partSeq.get(messageId) ?? 0;
+		partSeq.set(messageId, seq + 1);
+		sink.entries.write({
+			source: "opencode_v1",
+			session_id: String(row.session_id ?? ""),
+			id: String(row.id ?? ""),
+			parent_id: messageId,
+			seq,
+			type: asString(asObject(data).type),
+			ts: isoFromMs(row.time_created),
+			rev: asNumber(row.time_updated),
+			store: "part",
+			payload: data ?? row,
+		});
+		counts.entries += 1;
+	}
+	return counts;
+}
+
+/**
+ * The v2 lineage: `session_v2` sessions, `session_message` message rows (the
+ * store's own `seq` is the order; a build without the column falls back to the
+ * harness's (time_created, id) order) and `session_part` content rows, whose
+ * key is (message_id, ordinal) and which are addressed here as
+ * `<message_id>#<ordinal>` (docs/d167, d148).
+ * @param {import("node:sqlite").DatabaseSync} db
+ * @param {Set<string>} tables
+ * @param {Sink} sink
+ * @returns {Counts}
+ */
+function readOpencodeV2(db, tables, sink) {
+	/** @type {Counts} */
+	const counts = { sessions: 0, entries: 0 };
+	for (const row of db.prepare("SELECT * FROM session_v2 ORDER BY id").all().map(rowObject)) {
+		sink.sessions.write({
+			source: "opencode_v2",
+			kind: "session",
+			session_id: String(row.id ?? ""),
+			parent_session: asString(row.parent_id),
+			cwd: asString(row.directory),
+			started_at: isoFromMs(row.time_created),
+			rev: asNumber(row.time_updated),
+			payload: sessionPayload(row),
+		});
+		counts.sessions += 1;
+	}
+	const hasSeq = columnNames(db, "session_message").has("seq");
+	/** @type {Map<string, number>} */
+	const messageSeq = new Map();
+	const messageOrder = hasSeq ? "session_id, seq, id" : "session_id, time_created, id";
+	for (const row of db.prepare(`SELECT * FROM session_message ORDER BY ${messageOrder}`).all().map(rowObject)) {
+		const sessionId = String(row.session_id ?? "");
+		const data = parseJsonText(row.data);
+		const seq = hasSeq
+			? asNumber(row.seq)
+			: (messageSeq.get(sessionId) ?? 0);
+		if (!hasSeq) { messageSeq.set(sessionId, (seq ?? 0) + 1); }
+		sink.entries.write({
+			source: "opencode_v2",
+			session_id: sessionId,
+			id: String(row.id ?? ""),
+			seq,
+			type: asString(row.type),
+			ts: isoFromMs(row.time_created),
+			rev: asNumber(row.time_updated),
+			store: "message",
+			payload: data ?? row,
+		});
+		counts.entries += 1;
+	}
+	if (!tables.has("session_part")) { return counts; }
+	for (const row of db.prepare("SELECT * FROM session_part ORDER BY message_id, ordinal").all().map(rowObject)) {
+		const messageId = String(row.message_id ?? "");
+		const ordinal = asNumber(row.ordinal);
+		const data = parseJsonText(row.data);
+		sink.entries.write({
+			source: "opencode_v2",
+			session_id: String(row.session_id ?? ""),
+			id: `${messageId}#${String(ordinal ?? 0)}`,
+			parent_id: messageId,
+			seq: ordinal,
+			type: asString(row.type) ?? asString(asObject(data).type),
+			ts: isoFromMs(row.time_created),
+			rev: asNumber(row.time_updated),
+			store: "part",
+			payload: data ?? row,
+		});
+		counts.entries += 1;
+	}
+	return counts;
+}
+
+/**
+ * Snapshot the database first (OpenCode may be writing, and a WAL needs its
+ * sidecars copied with the file; SQLite's backup API is the consistent copy,
+ * docs/d148), then dispatch on the lineage the installed build left behind.
+ * A file that is neither lineage is skipped, never guessed.
+ * @param {string} dbFile
+ * @param {Sink} sink
+ * @returns {Promise<{ opencode_v1: Counts, opencode_v2: Counts }>}
+ */
+async function readOpencode(dbFile, sink) {
+	const empty = {
+		opencode_v1: { sessions: 0, entries: 0 },
+		opencode_v2: { sessions: 0, entries: 0 },
+	};
+	if (!isRealFile(dbFile)) { return empty; }
+	let dir = "";
+	/** @type {import("node:sqlite").DatabaseSync | null} */
+	let db = null;
+	try {
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-read-"));
+		const snapshot = path.join(dir, "opencode.db");
+		const source = new DatabaseSync(dbFile, { readOnly: true });
+		try {
+			await backup(source, snapshot);
+		} finally {
+			source.close();
+		}
+		db = new DatabaseSync(snapshot, { readOnly: true });
+		const tables = new Set(
+			db
+				.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+				.all()
+				.map((row) => String(asObject(row).name)),
+		);
+		if (tables.has("session_v2")) {
+			return { ...empty, opencode_v2: readOpencodeV2(db, tables, sink) };
+		}
+		if (tables.has("session")) {
+			return { ...empty, opencode_v1: readOpencodeV1(db, sink) };
+		}
+		sink.skip("opencode", dbFile, "not an OpenCode database (no session or session_v2 table)");
+		return empty;
+	} catch (error) {
+		sink.skip("opencode", dbFile, `database unreadable: ${messageOf(error)}`);
+		return empty;
+	} finally {
+		if (db !== null) { db.close(); }
+		if (dir !== "") { fs.rmSync(dir, { recursive: true, force: true }); }
+	}
 }
 
 /**
@@ -343,7 +670,7 @@ class Sink {
 	}
 
 	/**
-	 * @param {VibeSource} source
+	 * @param {Source} source
 	 * @param {string} where
 	 * @param {string} reason
 	 * @returns {void}
@@ -792,10 +1119,10 @@ function readUnified(saveDir, sink) {
 
 /**
  * @param {string[]} argv
- * @returns {{ vibeDir: string, out: string, dry: boolean, printRoots: boolean }}
+ * @returns {{ vibeDir: string, opencodeDb: string, out: string, dry: boolean, printRoots: boolean }}
  */
 function parseArgs(argv) {
-	const options = { vibeDir: "", out: "", dry: false, printRoots: false };
+	const options = { vibeDir: "", opencodeDb: "", out: "", dry: false, printRoots: false };
 	for (let index = 0; index < argv.length; index += 1) {
 		const flag = argv[index];
 		if (flag === "-h" || flag === "--help") {
@@ -810,10 +1137,11 @@ function parseArgs(argv) {
 			options.printRoots = true;
 			continue;
 		}
-		if (flag === "--vibe-dir" || flag === "--out") {
+		if (flag === "--vibe-dir" || flag === "--opencode-db" || flag === "--out") {
 			const value = argv[index + 1];
 			if (value === undefined) { die(64, `${flag} needs a value`); }
 			if (flag === "--vibe-dir") { options.vibeDir = value; }
+			else if (flag === "--opencode-db") { options.opencodeDb = value; }
 			else { options.out = value; }
 			index += 1;
 			continue;
@@ -823,10 +1151,11 @@ function parseArgs(argv) {
 	return options;
 }
 
-/** @returns {void} */
-function main() {
+/** @returns {Promise<void>} */
+async function main() {
 	const options = parseArgs(process.argv.slice(2));
 	const roots = resolveSaveDir(options.vibeDir);
+	const opencodeDb = resolveOpencodeDb(options.opencodeDb);
 	if (options.printRoots) {
 		process.stdout.write(
 			"vibe_home=" +
@@ -835,6 +1164,10 @@ function main() {
 				roots.saveDir +
 				"\nvibe_present=" +
 				(isRealDir(roots.saveDir) ? "1" : "0") +
+				"\nopencode_db=" +
+				opencodeDb +
+				"\nopencode_present=" +
+				(isRealFile(opencodeDb) ? "1" : "0") +
 				"\n",
 		);
 		return;
@@ -849,11 +1182,15 @@ function main() {
 			);
 	const legacy = readLegacy(roots.saveDir, sink);
 	const unified = readUnified(roots.saveDir, sink);
+	const opencode = await readOpencode(opencodeDb, sink);
 	const summary = {
 		vibe_save_dir: roots.saveDir,
+		opencode_db: opencodeDb,
 		sources: {
 			vibe_legacy: { sessions: legacy.sessions, entries: legacy.entries },
 			vibe_unified: { sessions: unified.sessions, entries: unified.entries },
+			opencode_v1: opencode.opencode_v1,
+			opencode_v2: opencode.opencode_v2,
 		},
 		skipped: sink.skipped,
 	};
@@ -880,17 +1217,24 @@ function main() {
 			`harness-read: skipping ${skip.path} (${skip.reason})\n`,
 		);
 	}
-	// Silent on a host with no vibe data: the sweep calls this module on every
-	// run, and a host without ~/.vibe is the common case, not a finding.
-	if (legacy.sessions + unified.sessions + sink.skipped.length > 0) {
+	const sessions =
+		legacy.sessions + unified.sessions +
+		opencode.opencode_v1.sessions + opencode.opencode_v2.sessions;
+	const entries =
+		legacy.entries + unified.entries +
+		opencode.opencode_v1.entries + opencode.opencode_v2.entries;
+	// Silent on a host with no harness data: the sweep calls this module on every
+	// run, and a host without ~/.vibe or an OpenCode database is the common case,
+	// not a finding.
+	if (sessions + sink.skipped.length > 0) {
 		process.stderr.write(
-			"harness-read: " +
-				String(legacy.sessions + unified.sessions) +
-				" session(s), " +
-				String(legacy.entries + unified.entries) +
-				" entry(ies)\n",
+			"harness-read: " + String(sessions) + " session(s), " +
+				String(entries) + " entry(ies)\n",
 		);
 	}
 }
 
-main();
+main().catch((error) => {
+	process.stderr.write(`harness-read: ${messageOf(error)}\n`);
+	process.exit(1);
+});
