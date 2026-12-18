@@ -14,7 +14,8 @@ references: [d080, d084, d104]
 
 Phase 1 documentation and the phase 2 code rename landed in place ahead of the
 still-undated d082 split; the protocol-layer extension — exit/relay inside the
-wire — was added by d104, code rename pending.
+wire — was added by d104, and its wire rename landed with d104's implementing
+change (d236).
 
 ## Problem
 
@@ -106,9 +107,8 @@ roles too:
   mask polarity (the RFC's word for who masks — renaming it would fight
   the standard, not the vocabulary) and `relay.go`'s "peer", which names
   the other end of the byte pump from either side and carries no position.
-- The code-field rename itself belongs to d104's implementing change; this
-  record's original documentation-then-code phase split still holds, with
-  the wire rename as its new second phase.
+- The code-field rename landed with d104's implementing change (d236); the
+  deployed wire uses the deployment-role vocabulary.
 
 ## Collisions and disambiguation (checked, honest)
 
