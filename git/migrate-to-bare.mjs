@@ -399,12 +399,14 @@ async function main() {
 		"migrate-to-bare is deprecated — acquisition is forge-mirror.mjs (which clones bare); this converts a legacy non-bare farm only",
 	);
 	requireReadableRoot(o.root, "reference root not found");
-	// TODO(d044): this guard is asymmetric — it rejects a dest that CONTAINS
-	// root, but not a dest nested UNDER root. That is safe today only because
-	// findCloneRoots matches non-bare clones and mirrors are bare, so a nested
-	// dest is not rediscovered; it would still put a second farm inside the
-	// walk. Reject `o.dest.startsWith(`${o.root}/`)` too before relying on it.
-	if (o.dest === o.root || o.root.startsWith(`${o.dest}/`)) {
+	// Reject both containment directions: a dest inside root would put a second
+	// farm inside the discovery walk even though findCloneRoots ignores bare
+	// mirrors today (docs/d044).
+	if (
+		o.dest === o.root ||
+		o.root.startsWith(`${o.dest}/`) ||
+		o.dest.startsWith(`${o.root}/`)
+	) {
 		throw Object.assign(new Error("--dest must not overlap --root"), {
 			dest: o.dest,
 			root: o.root,
