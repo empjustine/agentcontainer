@@ -1,7 +1,7 @@
 ---
 id: d284
 type: module-design
-status: draft
+status: active
 title: "d284 — estige v7: post-quantum identity — ML-DSA certificates, pinned and named"
 parent: estige
 depends-on: [d169]
@@ -19,9 +19,9 @@ deliberate.
 
 ## Status
 
-Draft. **Both phases are implemented on `estige-v7`**: ML-DSA-65 and Ed25519
-host keys, `v3` proofs beside `v2`, and the certificate named on the wire by
-`e-key` instead of carried. Nothing deploys it; v5 remains what ships.
+Active. **Both phases are implemented on `estige-v7` and deployed, working**:
+ML-DSA-65 and Ed25519 host keys, `v3` proofs beside `v2`, and the certificate
+named on the wire by `e-key` instead of carried. v7 is the deployed generation.
 
 ## Generation numbering
 
@@ -165,5 +165,5 @@ Phase A ships first and is built: certificate parsing for both algorithms,
 built too: `e-key` replaces `e-pub`, and the `seen_hosts` entry is `{name,
 key}`. A node in one phase refuses a node in the other by absence — the
 retired header is simply not there — which is the same camouflage 404 every
-generation mismatch takes. Phase B is the cut-over, so it lands only after
-every node runs phase A.
+generation mismatch takes. Phase B was the cut-over, so it landed only after
+every node ran phase A; both phases are deployed.

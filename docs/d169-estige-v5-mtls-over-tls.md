@@ -32,7 +32,8 @@ details in d236 and the carrier correction in d241. The channel runs on the
 three carriers v5 serves (`h2-post-unbounded`, `websocket`,
 `h2-post-windowed`); `h1.1-post-windowed` could not complete a handshake
 behind an upgrade-stripping gateway and retired rather than serve unprotected
-bytes (d241). "On every rung of the ladder (modes C, D and E)" below therefore
+bytes (d241). v7 is the deployed generation, keeping this edge, proofs and
+channel and replacing the Ed25519 identity with ML-DSA-65 (d284). "On every rung of the ladder (modes C, D and E)" below therefore
 means the rungs that exist: C, the WebSocket and D.
 
 An earlier revision of this draft kept the clock out of the channel with
@@ -58,15 +59,15 @@ inner TLS handshake and in the store rows.
 This record claims the fifth generation of d108's tree-wide table, whose
 current state is:
 
-| generation | shape                                                      | state at this record                          |
-| ---------- | ---------------------------------------------------------- | --------------------------------------------- |
-| v1         | trusted reverse proxy with allowlisted hostnames           | deleted (d108)                                |
-| v2         | the same with symmetric credentials                        | never deployed                                |
-| v3         | tunnel transports under the shared static env bearer       | what ships                                    |
-| v4         | the same transports under mutual single-use Ed25519 proofs | decision records only, implementation pending |
-| v5         | v4 plus the channel layer this record designs              | proposed here                                 |
-| v6         | front-door mTLS instead of proofs and the inner channel    | proposed in d211                              |
-| v7         | v5 plus an ML-DSA-65 identity in place of Ed25519          | proposed in d284                              |
+| generation | shape                                                      | state                                              |
+| ---------- | ---------------------------------------------------------- | -------------------------------------------------- |
+| v1         | trusted reverse proxy with allowlisted hostnames           | historical — previously deployed (d108)            |
+| v2         | the same with symmetric credentials                        | never implemented or deployed                      |
+| v3         | tunnel transports under the shared static env bearer       | deployed, working                                  |
+| v4         | the same transports under mutual single-use Ed25519 proofs | skipped — v5 folds its credential into the store   |
+| v5         | v4 plus the channel layer this record designs              | implemented in `estige/` (d236/d241)              |
+| v6         | front-door mTLS instead of proofs and the inner channel    | design on record (d211)                            |
+| v7         | v5 plus an ML-DSA-65 identity in place of Ed25519          | deployed, working (d284)                           |
 
 The bearer v3 carries is the static shared key this design exists to outlive;
 v4 already replaces it with mutual named-key proofs, and this record adds the
@@ -341,10 +342,10 @@ its keep.
 ### Mixed pairings
 
 The proof envelope does not change, so a v4 and a v5 node authenticate each
-other at admission. v5 is the only generation implemented (d236), so v4's
-implementation was skipped and no marker exists: a v3 bearer or any earlier
-wire shape simply fails admission and receives the camouflage 404. No
-half-upgraded pairing continues unprotected.
+other at admission. v4's implementation was skipped and no marker exists
+(d236), so a v3 bearer or any earlier wire shape simply fails admission and
+receives the camouflage 404; v7 replaces `e-pub` with `e-key` and refuses a
+v5 peer (d284). No half-upgraded pairing continues unprotected.
 
 ## Implementation surface
 

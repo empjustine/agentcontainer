@@ -67,7 +67,7 @@ retired — see the history note below).
 | **v4**     | the same tunnel transports                                      | d104's mutual single-use nonce-bound Ed25519 proofs, with key material in files under `~/.local/share/estige/` rather than env    | skipped — v5 folds its credential into the shipped store (d236)        |
 | **v5**     | three tunnel transports, with an inner TLS 1.3 session (d169)   | the blind `e-relay-auth`/`e-exit-auth` proof pair plus a self-signed store-key certificate; the store is the whole config surface | implemented in `estige/` (d236/d241)                                   |
 | **v6**     | front-door TLS 1.3 mTLS at the Funnel edge (d211)               | the pinned store-key certificate only; no admission proofs                                                                        | design on record                                                       |
-| **v7**     | the v5 edge, proofs and inner session, unchanged                | ML-DSA-65 store-key certificates pinned in the JSON store and named on the wire by key id; `v3` proofs beside `v2` (d284)         | both phases implemented on `estige-v7`                                 |
+| **v7**     | the v5 edge, proofs and inner session, unchanged                | ML-DSA-65 store-key certificates pinned in the JSON store and named on the wire by key id; `v3` proofs beside `v2` (d284)         | deployed, working (d284)                                               |
 
 Two things this table settles that were previously scattered or ambiguous:
 
@@ -82,9 +82,10 @@ Two things this table settles that were previously scattered or ambiguous:
   amendment).
 - **v5 adds a channel; v6 moves it to the front door.** Both keep the store
   key. v6 drops the admission proofs and the inner session that v5 needs
-  (d169, d211). v5 ships on `h2-post-unbounded`, `websocket` and
-  `h2-post-windowed`; the h1.1 windowed floor retired because its window
-  cannot carry a handshake through a buffering gateway (d241).
+  (d169, d211). v5 defines `h2-post-unbounded`, `websocket` and
+  `h2-post-windowed`, and v7 keeps them; the h1.1 windowed floor retired
+  because its window cannot carry a handshake through a buffering gateway
+  (d241).
 - **v7 changes the identity, not the shape.** It keeps v5's transports, proofs
   and channel, and swaps the store key from Ed25519 to ML-DSA-65, so a v5 node
   and a v7 node cannot admit each other (d284).
