@@ -124,10 +124,11 @@ nobody reads again is paid for in MotherDuck for the whole of its life. The
 local tier is the missing middle.
 
 Scope: give the local store tiers. The spool stays the hot/staging end; a cold
-end holds everything already acknowledged by the cloud, in a DuckDB-managed
-layout ordered by the key a reader sorts by (`session_id, ts, id`, the order
-d275 records), so a local query reads a sorted row group instead of a scattered
-one. The cloud copy stays the backup; it stops being the only complete copy.
+end holds everything already acknowledged by the cloud, in Hive-partitioned
+monthly Parquet files (`year=YYYY/month=MM/`) ordered by the key a reader sorts
+by (`session_id, ts, id`, the order d275 records), so a local query reads a
+sorted row group instead of a scattered one. The cloud copy stays the backup; it
+stops being the only complete copy.
 
 What "cold" means here is **IO, not bytes**: the tier exists so a local reader
 (harness replay, `./datalakehouse/browse-daemon.py`, an operator's query) keeps a
@@ -149,11 +150,12 @@ Acceptance criteria:
 - a documented failure path for a cold store that is absent, locked or
   half-written, which must not weaken the daemon's append-then-ack ordering.
 
-Open inputs: the hot window and its rule; one DuckDB file per month or one
-catalog with partitioned tables; whether the tier is authoritative for `--rm` (a
-session the local tier holds and the cloud has not acknowledged yet must not be
-removed); the latency target and the row count it is measured over; where the
-tier lives on a box with the sandbox's disk budget.
+Settled layout: Hive partitioning with month Parquet files (`year=YYYY/month=MM/`).
+
+Open inputs: the hot window and its rule; whether the tier is authoritative for
+`--rm` (a session the local tier holds and the cloud has not acknowledged yet
+must not be removed); the latency target and the row count it is measured over;
+where the tier lives on a box with the sandbox's disk budget.
 
 ## Verification
 

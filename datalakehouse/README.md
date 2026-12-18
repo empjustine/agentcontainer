@@ -239,10 +239,11 @@ touches it. `datalakehouse/tests/opencode-read.sh` builds one fixture database
 per lineage and pins the routing, the rows, the re-read, the resolution, the
 skip gate and a WAL row.
 The local cold tier is a pending task of this unit (d203): the spool is the hot
-end, a DuckDB store ordered for the reader's key is the cold end, and the cloud
-keeps the backup. It is optimized for IO, so a session too old for the spool is
-still cheap to query here. The cloud-side copy is not that task — it is the
-snapshot below (d275), and it ships.
+end, Hive-partitioned monthly Parquet files (`year=YYYY/month=MM/`) ordered for
+the reader's key are the cold end, and the cloud keeps the backup. It is
+optimized for IO, so a session too old for the spool is still cheap to query
+here. The cloud-side copy is not that task — it is the snapshot below (d275),
+and it ships.
 
 The daemon is the host-side, write-only ingress of d181/d291: `/ingest/v1`
 takes managed records and has no read-back or delete, so a sandbox hands over
