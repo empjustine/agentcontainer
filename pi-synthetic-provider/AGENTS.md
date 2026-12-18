@@ -74,18 +74,9 @@ instead of hand-declared. `tests/pi-synthetic-provider.test.mjs` additionally IM
 RUNS the entry, which is the check a type pass cannot do. Keep that test
 working.
 
-## The fleet seam (the one open piece)
+## The fleet seam is closed
 
-`../coding-agent/generate-pi-coding-agent.mjs` still owns the fleet artifact and
-its route substitution (docs/d070); this folder owns the extension package. When
-they are joined:
-
-- the `synthetic` `PROVIDER_SPECS` row should read THIS folder's shaped listing
-  (or `model-019` should be revived from this folder's shaped listing), so one
-  shaping describes the provider; and
-- canonical URLs stay canonical in both committed artifacts, with routing
-  substituted only at install (docs/d070).
-
-That change lands in the repo that owns `coding-agent/`, and it is blocked until
-the `estige` deployment issues are solved. Record the decision in
-`docs/` when it lands — this README is not its home.
+The generators under `../coding-agent/` are legacy code and no longer own a
+`synthetic` row (docs/d239's Status). This folder is the provider's one source;
+do not add a seam, import the legacy generators, or re-create a committed
+artifact for them.

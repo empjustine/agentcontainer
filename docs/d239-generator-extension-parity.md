@@ -138,14 +138,14 @@ Each line here is a decision with an owner, not an omission:
   invented from `piModel`'s vocabulary: the page names no reasoning vocabulary,
   so every published row is `reasoning: false` with no `thinkingLevelMap` and no
   `compat` block ([d280](d280-reasoning-control-comes-from-the-wire.md)).
-- **The synthetic compat divergence.** `pi-synthetic-provider` sets
-  `compat.supportsReasoningEffort` from the effort enum's **usable map** — an
-  enum whose values all miss pi's vocabulary publishes no map, and a set flag
-  would then send the requested level verbatim ([d280](d280-reasoning-control-comes-from-the-wire.md));
-  `model-019`'s row carries no compat block, so the fleet artifact leaves that
-  flag to pi's URL auto-detection. The extension is the side with evidence (the
-  listing publishes the enum); aligning the generator is a regeneration,
-  recorded in `pi-synthetic-provider/README.md`.
+- **The synthetic compat divergence — closed with the retired row.**
+  `pi-synthetic-provider` sets `compat.supportsReasoningEffort` from the effort
+  enum's **usable map** — an enum whose values all miss pi's vocabulary
+  publishes no map, and a set flag would then send the requested level verbatim
+  ([d280](d280-reasoning-control-comes-from-the-wire.md)). The legacy
+  generator's `model-019` row is gone (Status above), and the generators under
+  `coding-agent/` are legacy code, so the extension is the provider's one
+  rendering.
 - **One farm, two provider ids.** The fleet layer registers `llama-swap`, the
   extension registers `tlalocayotl` (docs/d238 keeps both names). A host with
   the agent dir AND the extension installed sees two providers for one upstream.

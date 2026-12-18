@@ -12,13 +12,11 @@ tags: [pi-extensions, providers, synthetic]
 # pi-synthetic-provider
 
 The **Synthetic** provider for [pi](https://github.com/earendil-works/pi) as one
-committed, self-contained pi package: a generator that reads the provider's own
-model listing, and an extension that registers it.
-
-This is the folder the fleet's `coding-agent/generate-pi-coding-agent.mjs`
-emits as `model-019-cloud-synthetic.json` — the same provider, packaged so it
-works on a host that has no generated agent dir (bare host, `pi -e`, a
-container that mounts only a work directory).
+self-contained pi package: the extension reads the provider's own model listing
+and registers it. The legacy generators under `../coding-agent/` no longer own a
+synthetic row (docs/d239); this folder is the provider's one source, so it works
+on a host that has no generated agent dir (bare host, `pi -e`, a container that
+mounts only a work directory).
 
 Written from scratch against pi's documented contracts. The references for
 _what_ to build are [aliou/pi-synthetic-provider](https://github.com/aliou/pi-synthetic-provider)
@@ -67,9 +65,8 @@ Consequences worth knowing:
 
 - **A failed fetch is a failed run.** There is no stale-copy branch and no
   lineup floor: a bogus or unreachable source means the provider is unreachable,
-  and the committed artifact — written atomically by `generate.mjs` — is what
-  a network-less host falls back to. That also makes the drift "did anyone
-  regenerate lately", stated plainly instead of hidden behind a fallback.
+  and pi reports the refresh failure rather than reviving a remembered lineup.
+  The only offline state is pi's own persisted last-verified catalog (docs/d190).
 - **Routing is not this folder's business.** The canonical URL is what the
   artifacts carry; the request reaches the provider through the environment's
   forward proxy (`NODE_USE_ENV_PROXY=1` plus the forwarded `HTTP(S)_PROXY`,
@@ -128,15 +125,11 @@ What the comparison settles:
 ### The compat flag the fleet row leaves out
 
 The registration carries `compat: { supportsReasoningEffort: <the row's effort
-enum built a usable map> }`; the fleet's `model-019` row carries no compat block
-at all (`modelCompat: null`), so pi there falls back to its URL auto-detection
-for that flag. That is a real divergence between the two renderings of one
-shaped record, and the extension is the side with evidence: the listing
-publishes the effort enum, and the flag rides only when that enum produced a
-ladder pi can send — an enum of values pi cannot spell yields no map, and a set
-flag would put the raw level on the wire. It is recorded as an open
-generator-side item in docs/d239 rather than quietly copied across, because
-changing the fleet row is a regeneration, not an edit.
+enum built a usable map> }`: the listing publishes the effort enum, and the
+flag rides only when that enum produced a ladder pi can send — an enum of values
+pi cannot spell yields no map, and a set flag would put the raw level on the
+wire. The legacy generator's retired `model-019` row is gone with the rest of
+its full rows (docs/d239), so this rendering is the only one.
 
 ## The category tiers (`syn:`), and why their names carry a target
 
@@ -183,22 +176,17 @@ instead of leaving it merely unconfigured (pi resolves the reference before
 `refreshModels` runs, so `/model` reports "Could not refresh synthetic"), while
 the listing stays fetchable — it is public.
 
-## Two contracts that differ between the two artifacts
+## Two contracts pi's registration makes mandatory
 
-Both artifacts render the same shaped record, but pi validates them with
-different schemas. Two fields genuinely differ, and both were found by running
-the real packages rather than by reading docs:
+Both were found by running the real packages rather than by reading docs:
 
-- **`cost`.** In `models.json` the block is optional (docs/d057: omit a partial
-  or absent one). On a _registered_ model it is mandatory, and pi dereferences
+- **`cost`.** On a _registered_ model the block is mandatory (unlike the
+  optional `models.json` shape of docs/d057), and pi dereferences
   `model.cost.tiers` on every scored turn — so an omitted block would throw
   instead of streaming. The extension fills zeros.
-- **`thinkingLevelMap`.** Carried by both, and required on the extension side:
-  with no map pi fabricates `off`…`high`, which would advertise an `off` the
-  provider never published and hide `max`/`xhigh` it does.
-
-A test asserts the two renderings agree for every model, because "one shaping,
-two renderings" is the whole point of the folder.
+- **`thinkingLevelMap`.** With no map pi fabricates `off`…`high`, which would
+  advertise an `off` the provider never published and hide `max`/`xhigh` it
+  does. The map comes only from the published effort enum.
 
 ## Checked against pi 1.4.0
 
@@ -215,17 +203,13 @@ replaces extension-provided models") and its context carries `credential`,
 **Not** verified: a real turn. The transport is untouched by any test here, and
 no pi process has ever loaded this extension. `TODO.md` §1 carries the rest.
 
-## Not wired in yet
+## Legacy generator seam — closed
 
-- `coding-agent/generate-pi-coding-agent.mjs` still derives the `synthetic` row
-  from models.dev alone (its own `PROVIDER_SPECS` entry → layer
-  `model-019-cloud-synthetic.json`). Two sources describe one provider.
-  Joining them is a small mechanical change, and it is deliberately blocked —
-  the existing generators stay untouched until the `estige`
-  deployment issues land. See `TODO.md` §3.
-- No repo-level build or generate step knows about this folder: it has no
-  container image and no `build.mjs`, and its own `package.json` script is the
-  only way it is rebuilt.
+The generators under `../coding-agent/` are legacy code and no longer own a
+`synthetic` row (docs/d239's Status); this folder is the provider's one source.
+No repo-level build or generate step is needed: the folder IS the package, its
+`package.json` `generate` is the nothing-to-generate stub, and `refreshModels`
+reads the listing on every run (docs/d190).
 
 ## Provenance
 
@@ -239,7 +223,7 @@ family holds itself to (docs/d100); the one behavioral copy in the family
 lives in ../pi-hyper-provider/ and is flagged there.
 
 - Provider facts: the frozen row in `sources.mjs` (`synthetic`, docs/d092).
-- The emitted provider block's shape: `coding-agent/model-019-cloud-synthetic.json`.
+- The registration shape: `@earendil-works/pi-coding-agent`'s `ProviderModelConfig`, pinned in the devDependency.
 - Extension API surface: pi's own docs — `docs/custom-provider.md`,
   `docs/extensions.md` — and the installed packages (see
   _Checked against pi 1.4.0_).

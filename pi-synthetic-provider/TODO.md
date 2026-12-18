@@ -64,29 +64,11 @@ points at holds only `webrecorder`).
    a runtime surprise turns up — that repo tracks pi closely and is the
    cheapest witness of a WORKING registration.
 
-## 3. The seam into `coding-agent/` (deliberately blocked)
+## 3. The seam into `coding-agent/` — CLOSED (legacy generators)
 
-`../coding-agent/generate-pi-coding-agent.mjs` still derives the `synthetic` row
-from models.dev alone (its own `PROVIDER_SPECS` entry → layer
-`model-019-cloud-synthetic.json`). Two sources now describe one provider, and
-they can drift silently: `model-019` carries models the provider has rotated
-away, and misses the `syn:` tiers entirely.
-
-**Blocked on purpose**: the existing generators keep working unchanged until the
-deployment issues with the current `../estige/` are solved. Do not
-start this until that lands.
-
-Done looks like (either option, plus the doc sync):
-
-- **A** — the `synthetic` `PROVIDER_SPECS` row reads this folder's shaped
-  listing (import `pi-synthetic-provider/sources.mjs` + `merge.mjs`, or read
-  `pi-synthetic-provider/models.json`), and `model-019` becomes a rendering of it.
-- **B** — `coding-agent/generate.mjs` runs `./npm-run.sh pi-synthetic-provider generate` as a
-  pre-step and copies `model-019` from `pi-synthetic-provider/models.json`.
-
-Either way `model-019` stays CANONICAL (docs/d070), routing stays in
-`coding-agent/`, and this folder gets registered in the root
-`generate.mjs`/`build.mjs` if it should participate.
+The generators under `../coding-agent/` are legacy code and no longer own a
+`synthetic` row (docs/d239's Status); this folder is the provider's one source.
+No seam or generator registration is owed.
 
 ## 4. Smaller polish
 
@@ -103,10 +85,9 @@ Either way `model-019` stays CANONICAL (docs/d070), routing stays in
   in `~/Downloads/references` (no synthetic org in the farm, unlike
   `cline/cline` or `anomalyco/opencode`), so the 402's own error body is the
   cheapest offline citation.
-- **`--check` in CI.** The flag exists and is proven both ways (clean run vs a
-  hand-append). Wiring it into the repo's test or lint path would make "someone
-  forgot to regenerate" a gate rather than a review catch.
-- **Seed format versioning.** `index.ts` reads `SYNTHETIC_MODELS` and
-  `SYNTHETIC_ALIASES` by name. A seed from an older shape should degrade to "no
-  seed", never to a parse error — the current code has no such path because the
-  seed is a plain import; keep it that way.
+- **`--check` in CI — CLOSED, nothing to check.** There is no committed artifact
+  to compare; `refreshModels` is the only source and `generate` is the stub
+  entrypoint (docs/d190, docs/d273).
+- **Seed format versioning — CLOSED, no seed exists.** The extension registers no
+  lineup and parses no seed; the cache-only phase uses pi's own persisted store
+  (docs/d190's amendment).
