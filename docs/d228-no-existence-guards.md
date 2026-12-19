@@ -159,7 +159,7 @@ farm walk is named with a leading dot, so the walk cannot count it as a mirror.
 - **`llm-local-inference/_serving_set.py`** — `repo_manifest` reads first.
 - **`llm-local-inference/gguf_context_length.py`** — `refs/main` reads first and
   a missing one means "no ref yet"; the snapshot walk below it stays a lookup.
-- **`llm-local-bench/bench.mjs`** — `maybeRead` classifies ENOENT instead of
+- **`llm-local-bench/bench.py`** — `maybeRead` classifies ENOENT instead of
   testing first, so an unreadable step artifact is no longer reported as one the
   step never wrote.
 - **`datalakehouse/managed-ingest-daemon.mjs`** — `seedSeen` takes the
@@ -217,7 +217,7 @@ which decides which container path to bake; `coding-agent/lib/workload-runtime.m
 `run.mjs` report what they found; the `/usr/bin/podman`, `/usr/bin/docker` and
 `/dev/kfd` device probes in the three `host-capabilities.mjs` copies and
 `llm-local-inference/run.py`; `llm-local-inference/gguf_context_length.py`'s and
-`llm-local-bench/roofline/extract.mjs`'s cached-file lookups, whose answer
+`llm-local-inference/roofline/extract.py`'s cached-file lookups, whose answer
 is the path to hand back;
 `coding-agent/run.mjs`'s credential-warning filter;
 `datalakehouse/atuin-warehouse-sync.sh`'s `atuin_config_file`,

@@ -98,7 +98,7 @@ the living architecture docs and the manifest-refresh runbook name the `.py`
 paths. `run_all.py` drops its `.mjs` numbered-step branch, and the roofline
 tooling is folded into `llm-local-inference/roofline/` as Python (its collector is
 `extract.py`), so this unit's numbered and roofline steps are `.py`. The journey
-bench in `llm-local-bench/` follows in its own port step.
+bench in `llm-local-bench/` is ported under d296.
 
 ## Consequences
 

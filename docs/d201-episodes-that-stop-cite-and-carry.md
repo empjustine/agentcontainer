@@ -20,9 +20,10 @@ artifact map and the mechanics; this record owns the decisions and what they cos
 ## Status
 
 Draft, built to the grammar `0.2.0` and never yet pointed at a model. The
-generator, the scorer, the runner and their tests exist. No threshold, no baseline
-table, and no second grammar. The leakage control below is a procedure a run must
-include, not a flag the runner enforces.
+generator, the scorer, the runner and their tests exist as Python (`episode.py`,
+`score.py`, `bench.py`; d296). No threshold, no baseline table, and no second
+grammar. The leakage control below is a procedure a run must include, not a flag
+the runner enforces.
 
 ## Problem
 

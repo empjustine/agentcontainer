@@ -5,7 +5,7 @@ status: draft
 title: "roofline: what tlalocayotl allows per served GGUF, per context, per turn"
 parent: llm-local-inference
 depends-on: [d206]
-references: [d113, d087, d201]
+references: [d113, d087, d201, d294]
 tags: ["roofline", "local-inference", "moe", "speculation", "bandwidth", "duckdb"]
 ---
 

@@ -111,9 +111,9 @@ agentcontainer/
 │   └── ...
 │
 ├── llm-local-bench/                     # how far an agent travels before its discipline breaks, and whether a fresh session can repair the tree it left (d201)
-│   ├── episode.mjs                      #   → seeded scene + journey of any length (grammar 0.2.0); traps at seeded positions, chores between them
-│   ├── score.mjs                        #   → judge-free scorer: decision · cited evidence · seeded facts · artifact · stop shape · phantom sources
-│   ├── bench.mjs                        #   → line-protocol runner: a journey (`--arm journey`, or `steps` for the context control) then repair passes (`--passes 2`); per-step deadline, journal, survival + recovery report; `./node-run.sh llm-local-bench/bench.mjs --seeds 1-4 --length 40 --passes 2 --agent "<cmd>"`
+│   ├── episode.py                       #   → seeded scene + journey of any length (grammar 0.2.0); traps at seeded positions, chores between them
+│   ├── score.py                         #   → judge-free scorer: decision · cited evidence · seeded facts · artifact · stop shape · phantom sources
+│   ├── bench.py                         #   → line-protocol runner: a journey (`--arm journey`, or `steps` for the context control) then repair passes (`--passes 2`); per-step deadline, journal, survival + recovery report; `uv run llm-local-bench/bench.py --seeds 1-4 --length 40 --passes 2 --agent "<cmd>"`
 │   └── tests/                           #   → journey determinism and placement, the defect ledger, span grading, the protocol driver, death and resume
 │
 ├── llm-local-inference/                 # llama-swap: LOCAL GGUF inference only
