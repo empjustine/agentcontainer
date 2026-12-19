@@ -25,7 +25,7 @@ This note is the contract for the service the example carries beside the order t
 
 ## Status
 
-Active. The inventory was extracted from `browse-daemon.py`, `managed-ingest-daemon.mjs`, the unit's README and its HTTP-level test suites, and the browse-facing slices plus the session route are implemented in `sbex-lakehouse/`. The unit's own suite passes against the Java service (see Conformance), with the Python canonicaliser assertion replaced by `CanonicalUrlTest`'s golden pairs and the process-specific wide-bind check reported as the external start-up contract. The groundwork already enforced the append-only and security rules the port must not regress (see What the groundwork already guarantees); the port is a rewrite of the mechanism, not a licence to reopen the gaps. Retention, erasure and admission control stay pending (see Deferred and dropped), and the cold tier stays unimplemented in both the daemon and the port. That is the port's sequencing rule, not a gap in it: the daemons' interfaces are still moving under it — the local store's tier split is d203's pending task and the browse store's cold generations are d173's — so the port follows the shape once it settles instead of freezing a guess and re-porting it twice.
+Active. The inventory was extracted from `browse-daemon.py`, `managed-ingest-daemon.mjs`, the unit's README and its HTTP-level test suites, and the browse-facing slices plus the session route are implemented in `sbex-lakehouse/`. The unit's own suite passes against the Java service (see Conformance), with the Python canonicaliser assertion replaced by `CanonicalUrlTest`'s golden pairs and the process-specific wide-bind check reported as the external start-up contract. The groundwork already enforced the append-only and security rules the port must not regress (see What the groundwork already guarantees); the port is a rewrite of the mechanism, not a licence to reopen the gaps. Admission control stays pending (see Deferred and dropped), while d205 settles retention and erasure and d203 settles the local tier policy; the cold tier stays unimplemented in both the daemon and the port. That is the port's sequencing rule, not a gap in it: the daemons' interfaces are still moving under it, so the port follows the shape once it settles instead of freezing a guess and re-porting it twice.
 
 ## What the port keeps and what it replaces
 
@@ -89,7 +89,7 @@ The endpoints the stock extension calls, plus the two it does not.
 | `/api/add_pdf`                 | `201` with extracted text stored as the body; `500` when extraction fails (upstream's shape)                                                                          |
 | `/api/delete`                  | takes the query dialect, not a URL; deletes documents and clears click history, leaves visits alone                                                                   |
 | `/api/label`, `/api/history`   | label rows and the click log                                                                                                                                          |
-| `/api/versions`, `/api/facets` | `501`: upstream serves both, the extension calls neither                                                                                                              |
+| `/api/versions`, `/api/facets` | `501`: `/api/versions` is required for nogon compatibility but unbuilt; facets optional (d205)                                                                        |
 
 Cross-cutting: CORS is echoed for `moz-extension://`, `chrome-extension://` and `safari-web-extension://` origins with the extension's header list, and `OPTIONS` answers `204`. A static token, or a bearer, gates the write paths only, because the Promnesia extension has no field to carry one and the bind is loopback.
 
@@ -163,7 +163,7 @@ What an import still does not carry is what the reference schema does not model:
 | S3    | `/api/config`, `/api/profile`, `/api/document` GET+HEAD, `/api/rules`, `/api/label`, `/api/history` | the hister read half, including CORS and `OPTIONS`                                  | yes    |
 | S4    | `/search` dialect, `/api/add`, `/api/add_pdf`, `/api/delete`                                        | the search and delete assertions; `501` for facets and versions                     | yes    |
 | S5    | `POST /ingest/session` + spool + fold                                                               | the agent daemon's own contract, unchanged                                          | yes    |
-| S6    | retention, erasure, sensitive marking                                                               | the unit's pending erasure requirements                                             | no     |
+| S6    | retention, erasure, sensitive marking                                                               | d205 settles the policy; the behavior is not landed                                 | no     |
 
 ## Conformance
 
@@ -193,8 +193,8 @@ The unit's Node suite for the extension stays the producer fixture, including it
 ## Deferred and dropped
 
 - **Cold generations** (the Parquet writer and demotion job) and the **MotherDuck fold** beyond the spool; the hot side's half of that contract is stated in The cold boundary, and [sbex-cold-persistence](cold-persistence.md) owns the tier's constraints and open decisions. This is where the port waits by design: the local store's tier split is d203's pending task and the browse store's cold generations are d173's, so the shape a port would freeze is still moving — "unimplemented" here means _sequenced behind a design_, not overlooked.
-- **Erasure and retention**: tombstones mark, and the SMR generation that would scrub them is a pending decision of the unit.
-- **`/api/facets` and `/api/versions`**: the routes answer `501` until a retention rule exists, which is the honest answer rather than a guessed model.
+- **Erasure and retention**: d205 settles them (no erasure, hot 90 days, cold forever, MotherDuck backup); the SMR generation that would scrub them is not built.
+- **`/api/facets` and `/api/versions`**: the routes answer `501` because the version store is not built; `/api/versions` is required for nogon compatibility (d205) and facets stay optional.
 - **A reader for another hister server's storage**: the import wire exists and preserves a stored row, but reading that server's own files (a Bolt/Bleve store) is a separate job with its own dependency question.
 - **Admission control**: no route rate-limits a compromised emitter. The plan's gap is unchanged by the port, and the body, row, URL, form and PDF ceilings are the bounds that do exist.
 - **The web UI and the hister root page**: neither stock extension needs them.

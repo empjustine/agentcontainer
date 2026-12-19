@@ -21,7 +21,7 @@ tags:
 
 # d204 — the Firefox history and favourites slurp extension
 
-This record turns the Firefox extension named by d172 into a requirements register for full history and bookmark slurping at Promnesia's coverage, streamed in an eventually consistent, adaptive batch flow. It covers the live-history, backfill, and bookmark streams, the oldest-first order, the 5-second lock budget, the tombstone boundary, and the dedicated daemon. It excludes current-page content, which belongs to the hister-side extension. The reader is whoever specifies or builds the extension. The settled part is the stream shape, the daemon boundary, the browser's own deletion surface, and the retention of the browser's copy; what stays open belongs to the store (d205's archive retention, erasure execution and offsite copy).
+This record turns the Firefox extension named by d172 into a requirements register for full history and bookmark slurping at Promnesia's coverage, streamed in an eventually consistent, adaptive batch flow. It covers the live-history, backfill, and bookmark streams, the oldest-first order, the 5-second lock budget, the tombstone boundary, and the dedicated daemon. It excludes current-page content, which belongs to the hister-side extension. The reader is whoever specifies or builds the extension. The settled part is the stream shape, the daemon boundary, the browser's own deletion surface, and the retention of the browser's copy; the store side is settled in d205 (hot 90 days, cold forever, no erasure, MotherDuck backup, tombstones copied from nogon).
 
 ## Status
 
@@ -109,8 +109,10 @@ A tombstone carries `(kind, key, deleted_at, source)`, with `source` naming `boo
 
 ## What a removal may erase
 
-The rule comes from the producer's visibility, not from a retention policy: a
-tombstone erases exactly the identity its event carried, and never a wider one.
+The backend's tombstone behavior copies nogon (d205), and erasure is not
+contemplated; a restore may bring back supposedly dead content. This section
+records what the producer's events can name: the identity carried by the event
+and never a wider one.
 
 | event                                  | what it names                                                                                                                                                       | what the producer may assert                                                              |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -118,14 +120,13 @@ tombstone erases exactly the identity its event carried, and never a wider one.
 | `history.onVisitRemoved`               | page URLs only. Visits and times are absent, and partial-visit removals are not reported at all.                                                                    | that the page left the local store. No visit identity exists, so this is a page mark.     |
 | `history.clear()` (`allHistory: true`) | one global flag; no rows.                                                                                                                                           | that everything local was cleared at that instant — a global mark.                        |
 
-So a bookmark tombstone is an **erase instruction** and a history tombstone is a
-**mark**. The daemon may compact a bookmark row away; it must keep the visit
-rows behind a page mark, because the visit that was deleted cannot be named and
-d173's archive is append-only. A page mark hides that page's visits; a global
-clear hides every visit up to its `deleted_at` on the visit read faces. Both
-leave the presence row alone: the archive still knows the page was seen, and a
-later clear must move the timestamp forward rather than be ignored. A later page
-title or bookmark title is enrichment, not a visit rewrite: it fills
+A bookmark tombstone names an exact node and a history tombstone names only a
+page or a global clear; the archive applies nogon's tombstone behavior to both
+(d205) and keeps the rows append-only. A page mark hides that page's visits; a
+global clear hides every visit up to its `deleted_at` on the visit read faces.
+Both leave the presence row alone: the archive still knows the page was seen,
+and a later clear must move the timestamp forward rather than be ignored. A
+later page title or bookmark title is enrichment, not a visit rewrite: it fills
 `page_title`/`presence` and the read faces join it, so the `visit` row stays
 append-only.
 
@@ -221,7 +222,7 @@ The daemon is not d181. d181 is the session ingest route, with a session-shaped 
 
 - **Ingest face** — `POST /ingest/slurp`, one single-stream batch per request, carrying visits, titles, bookmarks and removals. The envelope, the record kinds and the `(src, kind, key)` dedupe are specified in [`datalakehouse/README.md`](../datalakehouse/README.md); the producer's `wire.mjs` builds them.
 - **Read faces** — the Promnesia protocol for the stock sidebar and the hister API for the hister extension. The extension uses only the ingest face; it does not read back.
-- **Auth** — static keys are possible and disabled by default. The producer sends `Authorization: Bearer <key>` and the daemon also accepts `X-Access-Token`; the key is a shared secret in the extension's background storage and the daemon's `BROWSE_TOKEN`, and the daemon binds loopback when no key is set.
+- **Auth** — static-key authentication is enabled, matching upstream nogon's static key. The producer sends `Authorization: Bearer <key>` and the daemon also accepts `X-Access-Token`; the key is a shared secret in the extension's background storage and the daemon's `BROWSE_TOKEN`.
 - **Idempotence** — the daemon's `(src, kind, key)` key absorbs a re-sent batch. The sequence mark is recorded but never used to skip a batch: a producer that resets its sequence (storage wipe, reinstall, restored profile) starts at 1 while the daemon remembers a higher mark, so trusting it would answer every later batch as a duplicate while writing nothing.
 
 The extension's endpoint is loopback HTTP. A daemon bound to `0.0.0.0` exposes the token and the history to the LAN; the bind address must be loopback or the static key must be treated as a network secret. The extension needs a host permission for the loopback origin, and the key belongs in the background context, never in a page.
@@ -278,7 +279,7 @@ The questions this register used to leave open are settled on the producer side:
 
 - **The sync-origin event does not exist.** Sync deletes a remote page through the same Places path a local deletion uses, so a removal cannot be labelled `sync`; it travels as `local` and the archive keeps the rows (see Deletions and tombstones).
 - **`history.onVisitRemoved` is forwarded as a page-granular mark.** It is best-effort by construction — Firefox suppresses partial-visit removals — so a missing event is not an error and no requirement depends on it.
-- **A removal erases exactly what Firefox named** (see What a removal may erase): a bookmark tombstone names an exact node and may be compacted away, a history tombstone names only a page and stays a mark. Retention of the browser's copy is this record's (see Retention, the browser's copy); retention of the archive's rows stays d205's.
+- **A removal names exactly what Firefox reported** (see What a removal may erase): a bookmark tombstone names an exact node, a history tombstone names only a page. Retention of the browser's copy is this record's (see Retention, the browser's copy); archive retention, tombstones and backup follow d205 (hot 90 days, cold forever, tombstones copied from nogon, MotherDuck backup).
 - **The static key is entered on the extension's options page** into the background's storage, never into a page, and must equal the daemon's `BROWSE_TOKEN`.
 
 ## Verification status

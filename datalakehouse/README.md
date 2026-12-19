@@ -362,7 +362,8 @@ Promnesia extension reads the visit and visited faces, the stock hister
 extension posts page captures and reads the indexing rules (d205). The
 canonicaliser is Promnesia's own `cannon.py`, vendored (MIT) because
 `/visited` answers only when both sides normalise a URL identically
-(d172, d176).
+(d172, d176). The TODO comments inside it are upstream's and stay untouched
+unless Promnesia changes too.
 
 - Two listeners on the ports each client already defaults to: the hister API
   (and this unit's ingest edge) on `BROWSE_HISTER_ADDR` (default
@@ -503,9 +504,9 @@ The daemon answers the pinned hister surface of d205 from the same store
   as the document body and answers `201`; an unextractable PDF answers `500`,
   the same failure upstream reports, because a document the index cannot see is
   not a successful capture.
-- `/api/versions` and `/api/facets` answer `501`: upstream serves both, but
-  the extension calls neither, so the version-purge rule stays open rather than
-  being guessed at.
+- `/api/versions` answers `501`: it is required for nogon compatibility
+  (d205) but the version store is not built yet. `/api/facets` stays optional
+  because the extension does not call it.
 - `/api/add` never erases a stored body: a re-add that carries only the URL
   (the extension's label and permission paths do) keeps the stored text, HTML
   and language, and the postings are rebuilt from the stored row, not the
@@ -554,17 +555,18 @@ in CI.
   either. The posting layout is the cold one; the Parquet writer is not built.
 - **Search quality and the full query language.** The index has no positions,
   no stemming and no Bleve-compatible parser; a phrase is a candidate filter,
-  `/api/facets` and `/api/versions` are `501`, and there is no WebSocket
-  stream. The implemented dialect is the one the delete action and a simple web
-  client use, not hister's full query language.
-- **Erasure, retention, offsite copy, scrubbing.** d205's pending list, unchanged
-  by this daemon: a tombstone marks, and no SMR generation exists to scrub.
+  `/api/facets` is `501`, and there is no WebSocket stream. The implemented
+  dialect is the one the delete action and a simple web client use, not hister's
+  full query language.
+- **Erasure, retention, offsite copy, scrubbing.** d205 settles the policy: no
+  erasure, hot 90 days, cold forever, MotherDuck offsite backup with restore.
+  The SMR generations and scrub are not built here.
 - **Sensitive-content rejection (`422`).** Extraction is the producer's job in
   d205's scope, so the daemon honours a producer that marks a row `sensitive` and
   never inspects content itself.
-- **Document versions.** The storage contract asks for diffs, the extension reads
-  none, and `/api/versions` answers `501` until the retention rule that would
-  purge them exists.
+- **Document versions.** The storage contract requires `/api/versions` for nogon
+  compatibility and retains versions forever; the route answers `501` because
+  the version store is not built yet.
 
 ## The cold snapshot
 
