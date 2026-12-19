@@ -175,15 +175,18 @@ and `@earendil-works/pi-coding-agent` as an exact devDependency (pnpm,
 fixture entries), and `./npm-tools.sh pnpm_tools_ensure` already covers the
 install. `knip.jsonc` gains the entry when the file exists.
 
-## Open questions
+## Capture granularity and remaining questions
 
-- Emit on `turn_end` (persisted, batched) or `message_end` (earlier, more
-  granularity): the turn boundary is the safer ordering guarantee.
+The live emitter captures the same rows as the completed session files: the
+session header plus persisted entries, batched at the `turn_end` boundary. It
+does not stream per-token deltas and does not need `message_end` granularity,
+which would send more than the file sweep records. It only observes session
+entries read-only; `pi.appendEntry` is not needed.
+
+Still open:
+
 - Whether to send the header on `session_start` or lazily with the first entry;
   a fork's header carries `parentSession`, which the first POST must not lose.
-- Whether `pi.appendEntry` is useful at all — it writes a session entry, but
-  emitting that entry would need the daemon, not the store, to see it; the
-  extension can observe entries without writing any.
 - Whether the package installs into the agent dir (writable) or ships read-only
   (launcher/image change); the answer decides whether the emitter is
   tamper-evident or merely present.
