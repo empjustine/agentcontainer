@@ -51,7 +51,7 @@ LOG_TOOL='vault/environment'
 export LOG_TOOL
 
 [ "$#" -ge 1 ] \
-	|| log_die 91 "usage: ./vault/environment.sh <script-or-command> [args...]  — e.g. ./vault/environment.sh ./npm-run.sh coding-agent generate, ./vault/environment.sh pi"
+	|| log_die 91 "usage: ./vault/environment.sh <script-or-command> [args...]  — e.g. ./vault/environment.sh ./node-run.sh coding-agent/generate.mjs, ./vault/environment.sh pi"
 
 target="$1"
 shift

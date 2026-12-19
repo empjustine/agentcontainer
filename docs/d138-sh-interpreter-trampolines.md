@@ -11,6 +11,9 @@ tags: ["entrypoints", "interpreter-pin", "shell", "trampoline", "exec"]
 
 # d138 — one command each, at the repo root; no per-entry shims
 
+> **Amended by d295.** `npm-run.sh` is retired; node entries run through
+> `./node-run.sh <unit>/<entry>.mjs` or a package's pnpm script.
+
 ## Problem
 
 docs/d041 split the interpreter pin out of `workload-runtime.sh` into

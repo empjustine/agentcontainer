@@ -51,10 +51,9 @@ extension fills the mandatory zero cost and the schema's own 16384 default
 | `sources.mjs` | the ONE source read: the provider's `/models` listing at the canonical upstream    |
 | `merge.mjs`   | the ONE shaping step: a listing row becomes the registered-model entry             |
 
-Nothing is generated and nothing is committed: `./npm-run.sh pi-verboo-provider
-generate` prints a stub line. The script stays because a unit's `package.json`
-is its entrypoint table (docs/d113) — there is no artifact left for a drift gate
-to compare, and the extension registers no lineup of its own (docs/d190).
+Nothing is generated and nothing is committed: the folder carries no `generate`
+script (docs/d295) — there is no artifact left for a drift gate to compare, and
+the extension registers no lineup of its own (docs/d190).
 The extension registers no lineup of its own (docs/d190): `refreshModels` is
 the only source, so the
 artifact has no runtime reader — it is the drift gate's subject.
@@ -134,7 +133,7 @@ Where this folder diverges, and why:
 ## Tests
 
 ```sh
-./npm-run.sh pi-verboo-provider test     # from the repo root
+./node-run.sh --test pi-verboo-provider/tests/*.test.mjs     # from the repo root
 ```
 
 Network-free (injected fetch) and rule-pinning: the source contract, the

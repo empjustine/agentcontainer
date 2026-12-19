@@ -166,7 +166,7 @@ control sequence.
 ## Tests
 
 ```sh
-./npm-run.sh pi-notify-on-settle test    # from the repo root
+./node-run.sh --test pi-notify-on-settle/tests/*.test.mjs    # from the repo root
 ```
 
 Network-free and session-free: a fake `pi` records the handlers, the test drives

@@ -16,7 +16,7 @@
  * RUNNERS NEVER BUILD OR GENERATE (docs/d041): this launcher serves the host
  * harness dirs as they are — the pi agent dir and the host opencode config dir,
  * both mounted as-is. Pi's agent dir is refreshed by
- * `./npm-run.sh coding-agent generate`, which forwards the vault env
+ * `./node-run.sh coding-agent/generate.mjs`, which forwards the vault env
  * themselves; the opencode overlay is no longer generated (the generator is
  * deprecated — see generate-opencode.mjs) and is hand-authored into the host
  * config dir. It also GATES NOTHING in them

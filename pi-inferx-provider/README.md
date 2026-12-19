@@ -65,10 +65,8 @@ What the page publishes, and what the extension therefore asserts:
 | `sources.mjs` | the ONE source read: the catalog page, parsed by a pure, tested function           |
 | `merge.mjs`   | the ONE shaping step: a catalog row becomes the registered-model entry             |
 
-Nothing is generated and nothing is committed: `./npm-run.sh
-pi-inferx-provider generate` prints a stub line. The script stays because a
-unit's `package.json` is its entrypoint table (docs/d113), and the extension
-registers no lineup of its own (docs/d190) — `refreshModels` is the only source,
+Nothing is generated and nothing is committed: the extension registers no
+lineup of its own (docs/d190) — there is no `generate` script and `refreshModels` is the only source,
 so a failed read is reported rather than answered from a remembered list.
 
 The last verified read is persisted through `context.publish({ persist })`, so

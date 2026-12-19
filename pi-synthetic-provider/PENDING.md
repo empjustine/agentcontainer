@@ -44,9 +44,8 @@ checklist rather than as injected rows: the listing is the sole source of truth,
 so a tier it stops serving is reported, never invented.
 
 **The consequence, stated because it is the design's honest position.** A fresh
-checkout ages until someone regenerates, and `./npm-run.sh pi-synthetic-provider
-generate --check` (via the repo root's `npm-run.sh`) is the gate that says so
-(docs/d190).
+checkout ages until someone regenerates; the folder carries no `generate` stub
+or `--check` gate (docs/d295, docs/d190).
 
 ## The defect ledger, closed
 

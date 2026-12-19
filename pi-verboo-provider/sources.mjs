@@ -12,7 +12,7 @@
  * The route machinery never existed here. This reads the fact-table row's
  * CANONICAL upstream (docs/d070) directly and relies on the environment's
  * forward proxy — `NODE_USE_ENV_PROXY=1` is set for every generator run by
- * the repo-root npm-run.sh wrapper and `coding-agent/run.sh` forwards
+ * the repo-root node-run.sh wrapper and `coding-agent/run.sh` forwards
  * `HTTP(S)_PROXY` (docs/d074) — so the third-generation tunnel carries the
  * request with no client-side routing code at all (docs/d100).
  *

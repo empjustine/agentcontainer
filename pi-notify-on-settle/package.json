@@ -4,7 +4,6 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"generate": "echo '{\"msg\": \"nothing to generate in pi-notify-on-settle\"}'",
 		"test": "node --test tests/*.test.mjs"
 	},
 	"description": "One alert when an agent loop settles",

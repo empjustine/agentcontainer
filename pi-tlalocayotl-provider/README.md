@@ -171,15 +171,14 @@ before pi speaks that revision buys a `failed` server line and no tool.
 | `sources.mjs` | the ONE source read: the gateway's `/v1/models` listing at the effective upstream                      |
 | `merge.mjs`   | the ONE shaping step: a llama-swap row becomes the registered-model entry, plus the transcribed compat |
 
-Nothing is generated and nothing is committed: `./npm-run.sh
-pi-tlalocayotl-provider generate` prints a stub line — there is no artifact for
-a drift gate to compare, and the extension registers no lineup of its own
-(docs/d190).
+Nothing is generated and nothing is committed: the folder carries no `generate`
+script (docs/d295) — there is no artifact for a drift gate to compare, and the
+extension registers no lineup of its own (docs/d190).
 
 ## Tests
 
 ```sh
-./npm-run.sh pi-tlalocayotl-provider test     # from the repo root
+./node-run.sh --test pi-tlalocayotl-provider/tests/*.test.mjs     # from the repo root
 ```
 
 Network-free (injected fetch) and rule-pinning: the source contract, the

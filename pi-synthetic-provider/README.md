@@ -41,9 +41,9 @@ three-source ladder that caused them.
 
 ## Generate
 
-There is nothing to generate. `./npm-run.sh pi-synthetic-provider generate` prints a
-stub line and exits 0: `refreshModels` fetches the listing on every run
-(docs/d190), so this folder carries no artifact for a `--check` to compare. The
+There is no `generate` script (d295), because there is nothing to generate.
+`refreshModels` fetches the listing on every run (docs/d190), so this folder
+carries no artifact for a `--check` to compare. The
 script stays because a unit's `package.json` is its entrypoint table
 (docs/d113).
 
@@ -211,8 +211,8 @@ export is possible and sensible.
 The generators under `../coding-agent/` are legacy code and no longer own a
 `synthetic` row (docs/d239's Status); this folder is the provider's one source.
 No repo-level build or generate step is needed: the folder IS the package, its
-`package.json` `generate` is the nothing-to-generate stub, and `refreshModels`
-reads the listing on every run (docs/d190).
+`package.json` has no `generate` script (d295), and `refreshModels` reads the
+listing on every run (docs/d190).
 
 ## Provenance
 

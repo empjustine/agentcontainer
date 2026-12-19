@@ -11,6 +11,9 @@ tags: [qa, generators, data, network, sweep]
 
 # d122 — data freshness is a gate, not a review catch
 
+> **Amended by d295.** The pi-extension `generate --check` loop and its stub
+> scripts are retired; `freshness.sh` keeps the offline HF manifest audit.
+
 ## Problem
 
 Generators are the source of truth (d023) and every unit commits its output:

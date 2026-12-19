@@ -369,9 +369,8 @@ silent assumption: where a rule would be invented, the field stays unset.
 | `compat.mjs`  | the documented compat fields, named-Flex tier table, `huggingface_id`-keyed tables |
 | `tests/`      | the rules, network-free (injected `fetch`)                                         |
 
-Nothing is generated and nothing is committed as data: `generate` is a stub
-that prints its own name (d190's amendment), so there is no artifact for a drift
-gate and `freshness.sh` skips the unit.
+Nothing is generated and nothing is committed as data: the folder carries no
+`generate` script (d295), so there is no artifact for a drift gate.
 
 ## Install
 
@@ -404,9 +403,9 @@ for the largest discount, or the `-standard` twin when latency matters most.
 
 ## Tests
 
-`sh
-./npm-run.sh pi-neuralwatt-provider test    # from the repo root
-`
+```sh
+./node-run.sh --test pi-neuralwatt-provider/tests/*.test.mjs    # from the repo root
+```
 
 Network-free (injected `fetch`) and rule-pinning: the filter order, the tier
 suffixes, the twin-derived flex capability, the named-tier multipliers and costs,

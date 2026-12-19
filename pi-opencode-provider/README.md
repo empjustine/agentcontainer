@@ -120,10 +120,8 @@ replaced as a prefix, so a proxy catches every protocol.
 | `sources.mjs` | the two listing reads, the key envs, the origin override, the store helpers    |
 | `merge.mjs`   | the ONE shaping step: a listing row becomes the registered-model entry         |
 
-Nothing is generated and nothing is committed: `./npm-run.sh pi-opencode-provider
-generate` prints a stub line. The script stays because a unit's `package.json`
-is its entrypoint table (docs/d113) — there is no artifact for a drift gate to
-compare.
+Nothing is generated and nothing is committed: the folder carries no
+`generate` script (d295) — there is no artifact for a drift gate to compare.
 
 ## Provenance
 

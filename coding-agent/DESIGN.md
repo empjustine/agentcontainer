@@ -46,7 +46,7 @@ The image provides a pre-configured development environment including:
 
 ## Shape
 
-Under d232 `generate.mjs` (run as `./npm-run.sh coding-agent generate`) IS the folder
+Under d232 `generate.mjs` (run as `./node-run.sh coding-agent/generate.mjs`) IS the folder
 driver, and since the by-agent merge it drives exactly TWO generators — one
 per coding agent (the broad merge that supersedes docs/d037's narrow
 per-concern verdict; the supersession is recorded in the
@@ -171,10 +171,9 @@ through the environment proxy.
   generator-only (the layer cake, the catalog cascade, the default pair,
   `mcp.json`), is docs/d239's rule.
 - **The shell surface is bootstrap only** (`node-scripts` port): every
-  entrypoint is an npm script over `build.mjs`/`generate.mjs`/`run.mjs`, and the
-  three `.sh` files that remain only pick the interpreter (the repo-root
-  `node-run.sh`) and start a script under it (the repo-root `npm-run.sh`, so
-  `npm` itself never lands on an entrypoint's path). The launcher's argv assembly is a pure `buildLaunch` — the
+  entrypoint is a `package.json` script over `build.mjs`/`generate.mjs`/`run.mjs`,
+  and the repo-root `node-run.sh` supplies the pinned interpreter without putting
+  `npm` on an entrypoint's path. The launcher's argv assembly is a pure `buildLaunch` — the
   mount manifest is asserted, not incidentally produced — and the workload
   description is a JS module, so this folder needs **no `jq`** on the host
   (`estige/` and `llm-local-inference/` still ship their own jq copies,
@@ -258,16 +257,16 @@ this folder's own code or its own output, so it travels with the folder.
 in step with, and this folder may retune any of it without touching a sibling.
 It carries what this unit actually uses:
 
-| Copy                                  | Why it is here                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log.mjs`                             | structured logging, same shape as every unit's                                                                                                                                                                                                                                                                                                        |
-| `artifact.mjs` + `canonical-json.mjs` | the atomic write choke point and the canonical serialization it applies (docs/d050) — they only work as a pair                                                                                                                                                                                                                                        |
-| `cloud-providers.mjs`                 | **the full** provider fact table: this folder is the reference vocabulary docs/d032's checklist and the tests read                                                                                                                                                                                                                                    |
-| (no catalog)                          | the models.dev payload and every provider listing are fetched per run into that run's output dir, never committed (docs/d191)                                                                                                                                                                                                                         |
-| (no caches)                           | nothing in this folder can go stale — a failed fetch publishes nothing (docs/d190, d191)                                                                                                                                                                                                                                                              |
-| (deleted)                             | lib/fact-table.mjs published a committed cache; with no cache there is no publish path (docs/d191)                                                                                                                                                                                                                                                    |
-| `…/node-run.sh`, `…/npm-run.sh`       | NOT here: both runners are one copy each at the repo root (docs/d138), and this folder ships **no `.sh` at all** — its entries are `./node-run.sh coding-agent/run.mjs` and `./npm-run.sh coding-agent {build,generate}`. `npm-run.sh` runs this folder's `package.json` script under the same pinned node, so no `npm` lands on an entrypoint's PATH |
-| `workload-runtime.mjs`                | the workload API `run.mjs` describes the container with (`docs/container-tooling.md`) — description in, `container run` argv out. Replaced `workload-runtime.sh` + the six `workload-*.jq` filters, which is why this unit needs no `jq` on the host                                                                                                  |
+| Copy                                  | Why it is here                                                                                                                                                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log.mjs`                             | structured logging, same shape as every unit's                                                                                                                                                                                                       |
+| `artifact.mjs` + `canonical-json.mjs` | the atomic write choke point and the canonical serialization it applies (docs/d050) — they only work as a pair                                                                                                                                       |
+| `cloud-providers.mjs`                 | **the full** provider fact table: this folder is the reference vocabulary docs/d032's checklist and the tests read                                                                                                                                   |
+| (no catalog)                          | the models.dev payload and every provider listing are fetched per run into that run's output dir, never committed (docs/d191)                                                                                                                        |
+| (no caches)                           | nothing in this folder can go stale — a failed fetch publishes nothing (docs/d190, d191)                                                                                                                                                             |
+| (deleted)                             | lib/fact-table.mjs published a committed cache; with no cache there is no publish path (docs/d191)                                                                                                                                                   |
+| `…/node-run.sh`                       | NOT here: the runner is one copy at the repo root (docs/d138), and this folder ships **no `.sh` at all** — its entries are `./node-run.sh coding-agent/run.mjs` and the `package.json` scripts under the same pinned node                            |
+| `workload-runtime.mjs`                | the workload API `run.mjs` describes the container with (`docs/container-tooling.md`) — description in, `container run` argv out. Replaced `workload-runtime.sh` + the six `workload-*.jq` filters, which is why this unit needs no `jq` on the host |
 
 `gen-lib.mjs` carries the pi shaping helpers shared by the pi-layer stages
 (folded from the former `lib/pi-models.mjs`, docs/d039) and the paths both

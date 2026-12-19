@@ -28,9 +28,9 @@ verboo-specific deltas are below.
 ## Nothing is committed
 
 No lineup, no fallback, no manifest. `refreshModels` reads the provider's
-`/models` listing on every run (docs/d190), and `generate` is a stub that prints
-its own name — so there is no
-artifact to hand-edit, no `--check` drift gate, and no generated file in
+`/models` listing on every run (docs/d190), and there is no `generate` script
+(docs/d295) — so there is no artifact to hand-edit, no `--check` drift gate, and
+no generated file in
 `biome.jsonc`'s ignore list. A stub rather than a deleted script keeps the
 unit's entrypoint table whole (docs/d113).
 
@@ -48,8 +48,7 @@ The committed artifact was SEEDED at landing from the fleet's last fetch of
 the same listing because this sandbox holds no `VERBOO_API_KEY` — the seeding
 ran the real generate path with only the transport stubbed. The fleet keeps no
 copy of it any more (docs/d191), so this artifact is the only record of what
-that fetch answered; the first keyed `./npm-run.sh pi-verboo-provider generate` is the
-honest refresh.
+that fetch answered; the first keyed `refreshModels` run is the honest refresh.
 
 ## The fleet seam (the one open piece)
 

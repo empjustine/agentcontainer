@@ -53,10 +53,9 @@ effort enums, attachment support) comes from the document.
 | `sources.mjs` | the ONE source read: the provider's `/provider` catalog at the canonical upstream  |
 | `merge.mjs`   | the ONE shaping step: a catalog record becomes the registered-model entry          |
 
-Nothing is generated and nothing is committed: `./npm-run.sh pi-hyper-provider
-generate` prints a stub line. The script stays because a unit's `package.json`
-is its entrypoint table (docs/d113) — there is no artifact left for a drift gate
-to compare, and the extension registers no lineup of its own (docs/d190).
+Nothing is generated and nothing is committed: the extension registers no
+lineup of its own (docs/d190), so there is no artifact for a drift gate to
+compare and no `generate` script.
 
 ## Provenance
 
@@ -96,7 +95,7 @@ properties:
 ## Tests
 
 ```sh
-./npm-run.sh pi-hyper-provider test    # from the repo root
+./node-run.sh --test pi-hyper-provider/tests/*.test.mjs    # from the repo root
 ```
 
 Network-free (injected fetch) and rule-pinning: the source contract, the
