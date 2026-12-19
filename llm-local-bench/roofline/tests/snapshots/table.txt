@@ -1,0 +1,23 @@
+tlalocayotl: Radeon RX 6900 XT 16G @ 512 GB/s, Ryzen 7 5800X3D @ 38.4 GB/s RAM, PCIe 3.0 x8 @ 3.9 GB/s
+
+model                             ctx place  mtp    bus  turn s  turn t/s  dec t/s   attn     kv  resid  mcache
+---------------------------------------------------------------------------------------------------------------
+ISTA-DASLab/Inkling-2-Mini-GSQ    32k   fit    -   vram     3.5       435    193.8    944    632   9045       -
+
+place    fit = llama.cpp --fit on; moe = --n-cpu-moe N with the attention resident
+mtp      on = the drafter fit; on* = it spilled to DDR4 and the gain includes that
+bus      what owns the decode second: the card (vram), host DRAM, the PCIe
+         link, or compute (gpu-c / cpu-c); the prompt side is in the grid
+turn     one agentic turn: the prompt grew by --growth tokens (the server reuses
+         the prefix), then --gen tokens came back; turn t/s is that turn rate
+dec t/s  a token at that context, worst case (the whole KV read per token)
+attn     MiB of VRAM the row's attention costs before one expert byte: every
+         layer's non-expert tensors, the output head and the MTP tail
+kv       MiB of full KV cache at that context: sliding-window layers capped at
+         their ring buffer, recurrent blocks contributing no per-token row
+resid    MiB of expert tensors the --n-cpu-moe plan keeps resident (whole
+         layers' blocks, so it is what fits, not what is left)
+mcache   the rest of the card after attn, kv and resid, capped by the pool a
+         cache would hold; the four add up to usable VRAM except what no whole
+         expert block can use. An x marks a size the cache arm loses money at
+         (cache_gain < 1), "-" a row with nothing to cache
