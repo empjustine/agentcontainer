@@ -151,8 +151,11 @@ class AgentProcess:
         self._stderr_thread.start()
 
     def _read_stdout(self):
+        stdout = self.proc.stdout
+        if stdout is None:
+            return
         try:
-            for line in self.proc.stdout:
+            for line in stdout:
                 text = line.rstrip("\n")
                 try:
                     parsed = json.loads(text)
@@ -173,8 +176,11 @@ class AgentProcess:
                 self.condition.notify_all()
 
     def _read_stderr(self):
+        stderr = self.proc.stderr
+        if stderr is None:
+            return
         try:
-            for chunk in self.proc.stderr:
+            for chunk in stderr:
                 with self.condition:
                     self.stderr_text = (self.stderr_text + chunk)[-4000:]
         finally:
@@ -193,18 +199,20 @@ class AgentProcess:
 
     def ask_with_deadline(self, step, task, ms):
         with self.condition:
-            try:
-                self.proc.stdin.write(
-                    json.dumps(
-                        {"step": step, "task": task},
-                        ensure_ascii=False,
-                        separators=(",", ":"),
+            stdin = self.proc.stdin
+            if stdin is not None:
+                try:
+                    stdin.write(
+                        json.dumps(
+                            {"step": step, "task": task},
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
                     )
-                    + "\n"
-                )
-                self.proc.stdin.flush()
-            except (BrokenPipeError, OSError):
-                pass
+                    stdin.flush()
+                except (BrokenPipeError, OSError):
+                    pass
             queued = self._take_queued(step)
             if queued is not None:
                 return queued

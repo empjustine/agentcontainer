@@ -7,10 +7,11 @@ simulator.
 """
 
 import math
+from typing import Any
 
 MIB = 1024 ** 2
 CONTEXTS = [65_536, 128_000]
-KV_BYTES = {
+KV_BYTES: dict[str, float] = {
     "f16": 2,
     "bf16": 2,
     "q8_0": 34 / 32,
@@ -28,7 +29,7 @@ PREFILL_MFU = 0.15
 DEFAULT_GROWTH_TOKENS = 1024
 DEFAULT_GEN_TOKENS = 512
 
-HOST = {
+HOST: dict[str, Any] = {
     "name": "tlalocayotl",
     "gpu": {
         "name": "Radeon RX 6900 XT",
@@ -51,7 +52,7 @@ HOST = {
     "ramMiB": 80 * 1024,
 }
 
-NO_TIME = {
+NO_TIME: dict[str, float] = {
     "vram": 0,
     "dram": 0,
     "pcie": 0,
@@ -66,7 +67,7 @@ def _js_round(value):
     return math.floor(value + 0.5)
 
 
-def _rates(host):
+def _rates(host: dict[str, Any]) -> dict[str, float]:
     return {
         "gpuBw": host["gpu"]["bandwidthGBs"] * 1e9 * host["gpu"]["bwUtilization"],
         "gpuFlops": host["gpu"]["flopsTFp16"] * 1e12 * host["gpu"]["computeUtilization"],
@@ -94,14 +95,14 @@ def _at(values, index):
     return values[index] if 0 <= index < len(values) else 0
 
 
-def _passes_of(model):
+def _passes_of(model: dict[str, Any]) -> list[dict[str, Any]]:
     if model.get("passes"):
         return model["passes"]
     decoder = model["layers"] - model["nextnPredictLayers"]
     return [{"layer": i} for i in range(decoder)]
 
 
-def _kv_by_pass(model, passes, ctx, bpe_k, bpe_v):
+def _kv_by_pass(model: dict[str, Any], passes: list[dict[str, Any]], ctx: int, bpe_k: float, bpe_v: float) -> list[float]:
     out = []
     for pass_ in passes:
         layer = pass_["layer"]
@@ -142,7 +143,7 @@ def _prefill_time(byte_count, elems, attn_elems, tokens, window, bw, flops):
     }
 
 
-def _auto_split(model, decoder, usable, reserved, kv):
+def _auto_split(model: dict[str, Any], decoder: int, usable: float, reserved: float, kv: list[float]) -> dict[str, Any]:
     modes = ["cpu"] * model["layers"]
     remaining = usable - reserved
     for index in range(decoder - 1, -1, -1):
@@ -164,7 +165,7 @@ def _auto_split(model, decoder, usable, reserved, kv):
     return {"modes": modes, "spareBytes": remaining}
 
 
-def _layer_totals(model, decoder):
+def _layer_totals(model: dict[str, Any], decoder: int) -> dict[str, float]:
     dense_bytes = 0
     expert_bytes = 0
     for index in range(decoder):
@@ -174,7 +175,7 @@ def _layer_totals(model, decoder):
     return {"denseBytes": dense_bytes, "expertBytes": expert_bytes}
 
 
-def _expert_split(model, decoder, usable, reserved, kv_total):
+def _expert_split(model: dict[str, Any], decoder: int, usable: float, reserved: float, kv_total: float) -> dict[str, Any]:
     totals = _layer_totals(model, decoder)
     spare = usable - reserved - totals["denseBytes"] - kv_total
     if spare < 0:
@@ -191,7 +192,7 @@ def _expert_split(model, decoder, usable, reserved, kv_total):
     }
 
 
-def _time_placement(model, passes, modes, kv, rates, embd, prefills):
+def _time_placement(model: dict[str, Any], passes: list[dict[str, Any]], modes: list[str], kv: list[float], rates: dict[str, float], embd: int, prefills: list[dict[str, Any]]) -> dict[str, Any]:
     expert_share = (
         model["expertsUsed"] / model["experts"] if model["experts"] > 0 else 0
     )
@@ -372,7 +373,7 @@ def _time_placement(model, passes, modes, kv, rates, embd, prefills):
     }
 
 
-def moe_cache_effect(args):
+def moe_cache_effect(args: dict[str, Any]) -> dict[str, Any]:
     cpu_expert_bytes = args["cpuExpertBytes"]
     pool_bytes = args["poolBytes"]
     static_expert_sec = args["staticExpertSec"]
@@ -421,7 +422,7 @@ def moe_cache_effect(args):
     }
 
 
-def _mtp_effect(model, base_split, spare_bytes, ctx, rates, bpe_k, bpe_v, acceptance=0.8, depth=3):
+def _mtp_effect(model: dict[str, Any], base_split: dict[str, float], spare_bytes: float, ctx: int, rates: dict[str, float], bpe_k: float, bpe_v: float, acceptance: float = 0.8, depth: int = 3) -> dict[str, Any] | None:
     draft = model.get("draft")
     if not draft or not draft.get("bytes"):
         return None
@@ -463,7 +464,7 @@ def _mtp_effect(model, base_split, spare_bytes, ctx, rates, bpe_k, bpe_v, accept
     }
 
 
-def _add_split(a, b):
+def _add_split(a: dict[str, float], b: dict[str, float]) -> dict[str, float]:
     return {
         "vram": a["vram"] + b["vram"],
         "dram": a["dram"] + b["dram"],
@@ -474,7 +475,7 @@ def _add_split(a, b):
     }
 
 
-def _scale_split(split, factor):
+def _scale_split(split: dict[str, float], factor: float) -> dict[str, float]:
     return {
         "vram": split["vram"] * factor,
         "dram": split["dram"] * factor,
@@ -485,7 +486,7 @@ def _scale_split(split, factor):
     }
 
 
-def _split_sec(split):
+def _split_sec(split: dict[str, float]) -> float:
     return (
         split["vram"]
         + split["dram"]
@@ -496,7 +497,7 @@ def _split_sec(split):
     )
 
 
-def dominant(split):
+def dominant(split: dict[str, float]) -> str:
     entries = [
         ("vram", split["vram"]),
         ("dram", split["dram"]),
@@ -514,17 +515,17 @@ def dominant(split):
     return name
 
 
-def share(split, resource):
+def share(split: dict[str, float], resource: str) -> float:
     total = _split_sec(split)
     return split[resource] / total if total > 0 else 0
 
 
-def human_bytes(byte_count):
+def human_bytes(byte_count: float) -> str:
     gib = byte_count / 1024 ** 3
     return f"{gib:.1f}G" if gib >= 1 else f"{byte_count / MIB:.0f}M"
 
 
-def _expert_totals(model, passes, modes):
+def _expert_totals(model: dict[str, Any], passes: list[dict[str, Any]], modes: list[str]) -> dict[str, float]:
     expert_share = (
         model["expertsUsed"] / model["experts"] if model["experts"] > 0 else 0
     )
@@ -539,17 +540,17 @@ def _expert_totals(model, passes, modes):
     return {"cpuExpertBytes": cpu_expert_bytes, "poolBytes": pool_bytes}
 
 
-def _round(value, digits=3):
+def _round(value: float, digits: int = 3) -> float:
     scale = 10 ** digits
     return _js_round(value * scale) / scale
 
 
-def _context_arms(model, options):
+def _context_arms(model: dict[str, Any], options: dict[str, Any]) -> list[int]:
     levels = options.get("contexts", CONTEXTS)
     return [ctx for ctx in levels if ctx <= model["servedContext"]]
 
 
-def _geometry_at(model, ctx, options):
+def _geometry_at(model: dict[str, Any], ctx: int, options: dict[str, Any]) -> dict[str, Any]:
     host = options.get("host", HOST)
     rates = _rates(host)
     bpe_k = KV_BYTES.get(
@@ -620,15 +621,15 @@ def _geometry_at(model, ctx, options):
     }
 
 
-def scenarios(model, options=None):
+def scenarios(model: dict[str, Any], options: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     options = options or {}
-    rows = []
+    rows: list[dict[str, Any]] = []
     for ctx in _context_arms(model, options):
-        g = _geometry_at(model, ctx, options)
+        g: dict[str, Any] = _geometry_at(model, ctx, options)
         cache_mib = options.get("cacheMiB")
         if cache_mib is None:
             cache_mib = _js_round(g["budget"]["optimalBytes"] / MIB)
-        arms = [{"placement": "layer-pipelining", "p": g["pipelined"]}]
+        arms: list[dict[str, Any]] = [{"placement": "layer-pipelining", "p": g["pipelined"]}]
         if g["expert"]:
             arms.append({"placement": "expert-offload", "p": g["expert"]})
         for arm in arms:
@@ -781,8 +782,8 @@ def scenarios(model, options=None):
     def key(row):
         return f"{row['model']}|{row['ctx']}|{row['placement']}"
 
-    cache_base = {}
-    mtp_base = {}
+    cache_base: dict[str, float] = {}
+    mtp_base: dict[str, float] = {}
     for row in rows:
         if row["cache_mib"] == 0:
             cache_base[f"{key(row)}|{row['mtp']}"] = row["decode_tps"]

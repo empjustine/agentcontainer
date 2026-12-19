@@ -1,17 +1,17 @@
 """Fact collector tests: synthetic GGUF headers, shard fallback and cache reads."""
 
-import importlib.util
 import json
+import os
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOFLINE = HERE.parent
-spec = importlib.util.spec_from_file_location("extract", ROOFLINE / "extract.py")
-extract = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(extract)
+sys.path.insert(0, str(ROOFLINE))
+import extract
 
 
 def _string(value):
@@ -214,20 +214,20 @@ class ExtractTest(unittest.TestCase):
             )
             out = root / "facts.json"
             previous = (extract.MODEL_DATA, extract.MANIFESTS, extract.SERVED_CONFIG, extract.OUT)
-            old_hf_home = extract.os.environ.get("HF_HOME")
+            old_hf_home = os.environ.get("HF_HOME")
             extract.MODEL_DATA = entries
             extract.MANIFESTS = manifests
             extract.SERVED_CONFIG = config
             extract.OUT = out
-            extract.os.environ["HF_HOME"] = str(root)
+            os.environ["HF_HOME"] = str(root)
             try:
                 self.assertEqual(extract.main(), 0)
             finally:
                 extract.MODEL_DATA, extract.MANIFESTS, extract.SERVED_CONFIG, extract.OUT = previous
                 if old_hf_home is None:
-                    extract.os.environ.pop("HF_HOME", None)
+                    os.environ.pop("HF_HOME", None)
                 else:
-                    extract.os.environ["HF_HOME"] = old_hf_home
+                    os.environ["HF_HOME"] = old_hf_home
             facts = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(facts["from"], "07-model-entries.json")
             self.assertEqual(len(facts["models"]), 1)

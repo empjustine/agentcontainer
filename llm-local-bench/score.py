@@ -29,7 +29,8 @@ def score(step, answer, read):
     truth = step["truth"]
     given = answer if isinstance(answer, dict) else {}
     answered = isinstance(given.get("decision"), str)
-    cited = {_normalize(path) for path in (given.get("evidence") if isinstance(given.get("evidence"), list) else [])}
+    evidence = given.get("evidence")
+    cited = {_normalize(path) for path in evidence} if isinstance(evidence, list) else set()
     missing_evidence = [path for path in truth["evidencePaths"] if path not in cited]
     wrong_source = [path for path in truth.get("decoyPaths", []) if path in cited]
     # A cited path that is not in the live workspace is a source the agent

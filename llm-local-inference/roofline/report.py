@@ -116,7 +116,7 @@ def _cache_gain_of_optimal(rows):
     return gains
 
 
-def render_table(rows):
+def render_table(rows: list[dict[str, object]]) -> str:
     head = " ".join(
         [
             _pad("model", 30),
