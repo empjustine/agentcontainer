@@ -1,22 +1,17 @@
-// Type-checking config for the JSDoc-typed scripts. The types themselves live
-// in the code (JSDoc next to the functions they describe) — this file sets
-// the strictness and points `tsc` at the whole tree: the coverage wave
-// (2026-11-05) replaced the curated include list with globs, so a file
-// joins the gate by existing, not by being listed. The two exclusions are
-// contracts (node_modules; the host-provided pi-*/index.ts), documented
-// beside the include, not backlog.
-//
-// Run it with ./check-types.sh (typescript + @types/node are root
-// devDependencies pinned by package-lock.json — docs/d107).
+// Shared type-checking compiler options for the JSDoc-typed JS packages. Each
+// subpackage owns a tsconfig.json extending this base plus its own package.json
+// typecheck script and pnpm-lock.yaml (docs/d295). The strictness flags live
+// here once so every package checks the same program rules; the include/exclude
+// lists belong to the package config.
 {
 	"compilerOptions": {
 		"target": "es2023",
 		"lib": ["es2023"],
 		"module": "esnext",
 		"moduleResolution": "bundler",
-		// package.json's devDependencies are the JS gate pins (docs/d107); it
-		// has no runtime dependencies. moduleDetection stays "force" so tsc
-		// never leans on manifest discovery for what is ESM.
+		// Each package's devDependencies are its gate pins (docs/d107, d295).
+		// moduleDetection stays "force" so tsc never leans on manifest discovery
+		// for what is ESM.
 		"moduleDetection": "force",
 		"types": ["node"],
 		"allowJs": true,
@@ -67,12 +62,5 @@
 		// for zero typo-safety (an index signature accepts any string either
 		// way), against the d001 env-surface convention, and in direct conflict
 		// with biome's useLiteralKeys (error level), which demands the opposite.
-	},
-	"include": ["**/*.mjs", "**/*.ts", "**/*.mts", "**/*.js"],
-	// node_modules is the ONLY exclusion: third-party code pinned by
-	// package-lock/pnpm-lock (docs/d107), checked by the tools' own gates.
-	// There is no per-file exemption any more — the pi-*/index.mjs entries were
-	// the last one, and they hold the host's real types now, so they are
-	// ordinary members of the program.
-	"exclude": ["node_modules", "**/node_modules"]
+	}
 }

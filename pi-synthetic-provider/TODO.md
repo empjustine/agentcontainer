@@ -40,7 +40,7 @@ corrected.
 5. ~~**Type-check `index.ts` for real.**~~ **CLOSED.** The folder carries
    `@earendil-works/pi-coding-agent@1.6.1` as an exact devDependency (pnpm, one
    store copy across the six folders) and the entry — now `index.mjs` — is inside
-   the `tsconfig.json` program: `./check-types.sh` checks the registration, and
+   the `tsconfig.json` program: the package `typecheck` script (via `./lint.sh`) checks the registration, and
    `merge.mjs` returns pi's own `ProviderModelConfig`, so the emitted model shape
    is checked against the host schema instead of a hand-written typedef.
    `tsconfig.json` lost its `pi-*/index.ts` exclusion; the executed test keeps

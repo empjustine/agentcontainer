@@ -341,7 +341,7 @@ function readOpencodeV1(db, sink) {
 		sink.sessions.write({
 			source: "opencode_v1",
 			kind: "session",
-			session_id: String(row.id ?? ""),
+			session_id: asString(row.id) ?? "",
 			parent_session: asString(row.parent_id),
 			cwd: asString(row.directory),
 			started_at: isoFromMs(row.time_created),
@@ -353,14 +353,14 @@ function readOpencodeV1(db, sink) {
 	/** @type {Map<string, number>} */
 	const messageSeq = new Map();
 	for (const row of db.prepare("SELECT * FROM message ORDER BY session_id, time_created, id").all().map(rowObject)) {
-		const sessionId = String(row.session_id ?? "");
+		const sessionId = asString(row.session_id) ?? "";
 		const data = parseJsonText(row.data);
 		const seq = messageSeq.get(sessionId) ?? 0;
 		messageSeq.set(sessionId, seq + 1);
 		sink.entries.write({
 			source: "opencode_v1",
 			session_id: sessionId,
-			id: String(row.id ?? ""),
+			id: asString(row.id) ?? "",
 			seq,
 			type: asString(asObject(data).role),
 			ts: isoFromMs(row.time_created),
@@ -373,14 +373,14 @@ function readOpencodeV1(db, sink) {
 	/** @type {Map<string, number>} */
 	const partSeq = new Map();
 	for (const row of db.prepare("SELECT * FROM part ORDER BY message_id, id").all().map(rowObject)) {
-		const messageId = String(row.message_id ?? "");
+		const messageId = asString(row.message_id) ?? "";
 		const data = parseJsonText(row.data);
 		const seq = partSeq.get(messageId) ?? 0;
 		partSeq.set(messageId, seq + 1);
 		sink.entries.write({
 			source: "opencode_v1",
-			session_id: String(row.session_id ?? ""),
-			id: String(row.id ?? ""),
+			session_id: asString(row.session_id) ?? "",
+			id: asString(row.id) ?? "",
 			parent_id: messageId,
 			seq,
 			type: asString(asObject(data).type),
@@ -412,7 +412,7 @@ function readOpencodeV2(db, tables, sink) {
 		sink.sessions.write({
 			source: "opencode_v2",
 			kind: "session",
-			session_id: String(row.id ?? ""),
+			session_id: asString(row.id) ?? "",
 			parent_session: asString(row.parent_id),
 			cwd: asString(row.directory),
 			started_at: isoFromMs(row.time_created),
@@ -426,7 +426,7 @@ function readOpencodeV2(db, tables, sink) {
 	const messageSeq = new Map();
 	const messageOrder = hasSeq ? "session_id, seq, id" : "session_id, time_created, id";
 	for (const row of db.prepare(`SELECT * FROM session_message ORDER BY ${messageOrder}`).all().map(rowObject)) {
-		const sessionId = String(row.session_id ?? "");
+		const sessionId = asString(row.session_id) ?? "";
 		const data = parseJsonText(row.data);
 		const seq = hasSeq
 			? asNumber(row.seq)
@@ -435,7 +435,7 @@ function readOpencodeV2(db, tables, sink) {
 		sink.entries.write({
 			source: "opencode_v2",
 			session_id: sessionId,
-			id: String(row.id ?? ""),
+			id: asString(row.id) ?? "",
 			seq,
 			type: asString(row.type),
 			ts: isoFromMs(row.time_created),
@@ -447,12 +447,12 @@ function readOpencodeV2(db, tables, sink) {
 	}
 	if (!tables.has("session_part")) { return counts; }
 	for (const row of db.prepare("SELECT * FROM session_part ORDER BY message_id, ordinal").all().map(rowObject)) {
-		const messageId = String(row.message_id ?? "");
+		const messageId = asString(row.message_id) ?? "";
 		const ordinal = asNumber(row.ordinal);
 		const data = parseJsonText(row.data);
 		sink.entries.write({
 			source: "opencode_v2",
-			session_id: String(row.session_id ?? ""),
+			session_id: asString(row.session_id) ?? "",
 			id: `${messageId}#${String(ordinal ?? 0)}`,
 			parent_id: messageId,
 			seq: ordinal,

@@ -6,7 +6,7 @@
 # Nothing a unit executes may depend on it — node-run.sh resolves node itself
 # and Termux takes host packages. This file is the dev half of that split: the
 # acquisition path for the tools that are not npm packages (those are
-# npm-tools.sh, docs/d107), consulted by ./lint.sh and ./test.sh so the two
+# package locks, docs/d295), consulted by ./lint.sh and ./test.sh so the two
 # sweeps cannot disagree about a tool or its version.
 #
 # WHY the pins live here rather than in each sweep: go is needed twice over
@@ -14,8 +14,8 @@
 # version, and a second copy of a version string is drift waiting to happen.
 # docs/d139 supersedes d137's "the pin lives in lint.sh" placement. The pin
 # STYLE is unchanged in kind and narrowed in scope by docs/d243: a tool whose
-# output IS the gate's meaning is pinned (golangci-lint, oxfmt, shellcheck,
-# shfmt, ruff, uv, ty — d137), and only `jq`, which joins output rather than
+# output IS the gate's meaning is pinned (golangci-lint, shellcheck, shfmt,
+# ruff, uv, ty — d137), and only `jq`, which joins output rather than
 # printing a verdict, floats at @latest.
 #
 # WHY there is no committed mise.toml, restated here because this file is now
@@ -28,13 +28,13 @@
 #
 # Usage:
 #   ./dev-tools.sh               # install this environment's whole profile
-#   ./dev-tools.sh go oxfmt      # install just these tools
+#   ./dev-tools.sh go jq          # install just these tools
 #   . ./dev-tools.sh             # then dev_tool_run / dev_tool_bin / dev_tool_ensure
 #
 # Env:
 #   DEV_TOOLS_PROFILE=full|none  (default: full on a mise host, none otherwise)
 #
-# Source log.sh first when sourcing this file (npm-tools.sh's convention):
+# Source log.sh first when sourcing this file (log.sh's convention):
 # the functions below log through it.
 
 # The one pin table (docs/d139). A value is a mise tool version specifier;
@@ -46,12 +46,11 @@
 # the value is mise's newest, because `mise exec` cannot install a version the
 # registry does not list — the skew is named beside each such pin (measured
 # 2026-11-26, `mise ls-remote`):
-#   oxfmt 0.79.0 (Termux 0.80.0) · uv 0.13.9 (0.13.10) · ty 0.0.108 (0.0.111)
+#   uv 0.13.9 (0.13.10) · ty 0.0.108 (0.0.111)
 dev_tool_pin() {
 	case "$1" in
 	go) printf '%s\n' '1.27' ;;
 	golangci-lint) printf '%s\n' '2.15.0' ;;
-	oxfmt) printf '%s\n' '0.79.0' ;;
 	# The pi extensions' type source (@earendil-works/pi-coding-agent) is a real
 	# devDependency; pnpm is what installs it WITHOUT a copy per folder — its
 	# content-addressed store hardlinks one unpacked copy into each folder's
@@ -85,7 +84,7 @@ dev_tool_pin() {
 
 # Every tool a `full` profile installs, in one list so ./dev-tools.sh and the
 # sweeps cannot drift about what "the dev toolchain" means.
-DEV_TOOLS_ALL='go golangci-lint shellcheck shfmt jq oxfmt pnpm ruff uv ty'
+DEV_TOOLS_ALL='go golangci-lint shellcheck shfmt jq pnpm ruff uv ty'
 
 dev_tools_is_termux() {
 	case "${PREFIX:-}" in

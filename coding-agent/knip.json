@@ -1,0 +1,15 @@
+{
+	"entry": [
+		"build.mjs",
+		"generate.mjs",
+		"generate-pi-coding-agent.mjs",
+		"generate-opencode.mjs",
+		"refresh-models-dev.mjs",
+		"catalog-facts.mjs",
+		"route-probe.mjs",
+		"check-canonical-artifacts.mjs",
+		"run.mjs",
+		"lib/*.mjs",
+		"tests/*.test.mjs"
+	]
+}

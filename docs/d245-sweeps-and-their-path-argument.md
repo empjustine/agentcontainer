@@ -11,6 +11,9 @@ tags: ["gates", "entrypoints", "shell", "paths", "toolchain"]
 
 # d245 — the repo-wide sweeps are POSIX entries, and only two take a path
 
+> **Amended by d295.** `check-types.sh` is retired into `lint.sh`'s per-package
+> `typecheck` scripts; `npm-tools.sh` is absorbed into the same gate.
+
 An audit of the three repo-wide sweeps and the type-check entry, and of what a
 `[path]` argument could mean for each. It settles how a sweep is scoped, and
 records the two alternatives this tree does not take: inlining the shared

@@ -11,6 +11,10 @@ tags: ["toolchain", "pins", "termux", "mise", "npm", "reproducibility"]
 
 # d243 — a dev-tool pin is the version the Termux host ships
 
+> **Amended by d295.** The JS gate tools move into per-subpackage pnpm
+> manifests/locks, and `oxfmt` moves into `docs/package.json`; the pin-value
+> rule still governs the residual tools in `dev-tools.sh`.
+
 A pin's value is a fact about the whole tree, not about the machine that ran the
 install. This record sets how that value is chosen: from what the second target
 host already runs.

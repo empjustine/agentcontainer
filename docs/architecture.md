@@ -113,10 +113,10 @@ There is **no repo-level `lib/`** (docs/d113). Every kernel below exists as one
 hand copy per unit that uses it — inside that unit's `lib/`, or at the folder
 root where the unit is a pi extension (docs/d118).
 
-The **interpreter runners are the one exception** (docs/d138): `node-run.sh`
-and `npm-run.sh` sit at the repo root, one copy each, and they ARE the entry
-point — `./node-run.sh <unit>/<entry>.mjs [args]`,
-`./npm-run.sh <unit> <script>`, with no per-entry `.sh` shim in between. A
+The **interpreter runner is the one exception** (docs/d138, d295): `node-run.sh`
+sits at the repo root, one copy, and it IS the entry point —
+`./node-run.sh <unit>/<entry>.mjs [args]`, with no per-entry `.sh` shim in
+between; a package's own `pnpm` script is the other spelling (d295). A
 version pin is a single fact, so a copy per unit is a fork waiting to happen
 (`estige/build.sh` had inlined the pin as a function before d138) — and a runner
 is invoked, not imported, so no unit's _code_ depends on the root. What that
@@ -180,15 +180,16 @@ code, not its way of being started.
   process — is behavior, not indirection.
 
 What stays at the repo root is **not importable by any unit** — nothing a unit
-imports lives up there — with the two runner exceptions above, which units
-execute rather than import. The rest is operator files and the QA sweep.
+imports lives up there — with the runner exception above, which units execute
+rather than import. The rest is operator files and the QA sweep.
 
-- `node-run.sh`, `npm-run.sh`, `log.sh` — the runners every unit executes
-  (docs/d138), and the sweep's own copy of the shell logger.
-  `./npm-run.sh <unit> <script>` runs a unit's
-  `package.json` script under the pinned node without ever putting `npm` on the
-  path, which is how the `pi-*` family — whose folders ship no shell — is built
-  and generated (docs/d118).
+- `node-run.sh`, `log.sh` — the runner every unit executes (docs/d138), and the
+  sweep's own copy of the shell logger. There is no root package manifest or
+  lock: every JS/TS subpackage owns its own `package.json`, `pnpm-lock.yaml`, and
+  `lint`/`typecheck` scripts (docs/d295). `./lint.sh` installs each package's
+  frozen tree and runs those scripts; `docs/package.json` owns oxfmt and the
+  documentation checks, while each package's `knip` script checks its own dead
+  code.
 
 The secret chain is the one file that moved off this root: it
 became the `vault/` unit (docs/d255), because it is the opposite of a root file
@@ -202,20 +203,16 @@ invariant (docs/d113). `vault/provision-infisical.sh` builds the CLI where no
 release binary exists (Termux), and `vault/build.mjs` is the unit's own build
 entry — device provisioning stopped being a stage of somebody else's build.
 
-- `npm-tools.sh` — the one install path for the npm-pinned JS gates
-  (docs/d107): `npm ci --ignore-scripts` from `package-lock.json` when the
-  lock changes. The same lock carries the Android Biome/oxc builds, so Termux
-  and the container hosts run identical gate versions.
 - `dev-tools.sh` — the dev-host half of that split (docs/d139): one pin table
-  for the tools that are NOT npm packages (go, golangci-lint, shellcheck, jq,
-  shfmt, oxfmt, ruff, uv, ty) and one acquisition path — `mise exec` on a host
+  for the residual host tools that are not language-package dependencies (go,
+  golangci-lint, shellcheck, jq, shfmt, pnpm, ruff, uv, ty) and one acquisition path — `mise exec` on a host
   that has mise, the host's own binary on Termux/mise-less hosts, nothing
   installed anywhere else (`DEV_TOOLS_PROFILE=none`). `./dev-tools.sh` with no
   arguments is the one-command dev setup; the sweeps source it, so no gate names
   a way to obtain its tool. mise stays out of every RUNTIME path (docs/d051,
   d082): a root `mise.toml` is still not committed, and a harness-written one is
   gitignored.
-- `lint.sh`, `check-types.sh`, `unit.sh`, `test.sh`, `vm-bench.sh` — the repo-wide
+- `lint.sh`, `unit.sh`, `test.sh`, `vm-bench.sh` — the repo-wide
   QA sweep: QA is the maintainer's view _across_ units, so it lives outside all of
   them and no unit imports it. The two test runners split by job (docs/d279):
   `unit.sh` runs the cheap legs and stops at the first red test, `test.sh` runs
@@ -240,18 +237,13 @@ entry — device provisioning stopped being a stage of somebody else's build.
   gates cannot see a stale cache: it parses, its tests pass, and plain
   `generate` would rewrite it without complaint, so staleness was a
   review catch that caught nothing in practice. Each unit answers with its
-  own contract through `./npm-run.sh` (the offline HF manifest audit for
-  llm-local-inference); the `pi-*` extensions carry no generated data file —
-  their sources are live reads and their `generate` scripts are stubs, so the
-  leg skips them rather than counting a no-op as a pass (docs/d190, d122). A
-  key-gated listing without its key is skipped loudly rather than failing the
-  gate, and `coding-agent` stays out because its generator's per-source
-  fallbacks make byte-equality a property of the host. `lint.sh` and `test.sh`
-  remain offline by contract — lint and test read the working tree and fetch no
-  subject data, freshness is the one question that cannot. (Acquiring a gate
-  TOOL may need the network once, through `dev-tools.sh`; that is an install,
-  not a data fetch, and it is the same first-run cost `npm ci` pays — docs/d107,
-  d139.)
+  own contract: the offline HF manifest audit for llm-local-inference (the pi
+  extension generate stubs were retired with `npm-run.sh`, docs/d295). `lint.sh`
+  and `test.sh` remain offline by contract — lint and test read the working tree
+  and fetch no subject data, freshness is the one question that cannot.
+  (Acquiring a gate tool may need the network once, through `dev-tools.sh` or a
+  package's first pnpm install; that is an install, not a data fetch — docs/d107,
+  d139, d295.)
 
 The probe/facts/refresh modules (`route-probe.mjs`, renamed from
 `peer-probe.mjs` (docs/d071), `pi-models.mjs`,
@@ -269,15 +261,14 @@ deleted `build.mjs`/`generate.mjs` and their shims): you invoke the folder you
 are working on, through the root runner (docs/d138).
 
 - `uv run llm-local-inference/30-curate.py`, then `80-generate-config.py` (capability-gated: emits both config.d
-  layers only on an inference endpoint), `./npm-run.sh coding-agent generate`
+  layers only on an inference endpoint), `./node-run.sh coding-agent/generate.mjs`
   (network-heavy: catalogs + model layers), and `./node-run.sh estige/build.mjs` — estige
   has **no generator**: docs/d108 deleted `estige generate` with the
   allowlist.
-- The `pi-*` family carries a `package.json` `generate` script that is a
-  **stub** stating there is nothing to generate (`./npm-run.sh <unit> generate`,
-  docs/d118): the model list reaches pi through `refreshModels` at request time,
-  so the folder owns no artifact and commits none (docs/d190, d273).
-- `./node-run.sh estige/build.mjs`, `./npm-run.sh coding-agent build` and
+- The `pi-*` family carries no `generate` script (docs/d295): the model list
+  reaches pi through `refreshModels` at request time, so the folder owns no
+  artifact and commits none (docs/d190, d273).
+- `./node-run.sh estige/build.mjs`, `pnpm --dir coding-agent run build` and
   `uv run llm-local-inference/build.py` build for THIS host: container images in
   parallel on podman/docker hosts, Termux provisioning + the android binary
   strictly serialized on ~1 GB devices. Each accepts target names
@@ -290,12 +281,11 @@ are working on, through the root runner (docs/d138).
   always.
 - The repo-wide sweep stays at the root and is the only cross-unit view:
   `./lint.sh` (shellcheck, shfmt advisory,
-  oxfmt markdown, biome, oxlint, knip, ruff, `uv sync --frozen`, ty, the
-  capability-URL/runner-copy/retired-root-lib text gates, the spec-graph
-  contract of docs/d140, the documentation-code contract of docs/d272, and
-  golangci-lint whose Go rule set is
-  each Go unit's own `.golangci.yml` — docs/d107/d137), `./check-types.sh` (tsc over every
-  unit's JS), `./unit.sh` (the node sweep plus the shell tests that need no host
+  every subpackage's `lint`/`typecheck`/`knip` scripts, oxfmt markdown, ruff,
+  `uv sync --frozen`, ty, the capability-URL/runner-copy/retired-root-lib text
+  gates, the spec-graph contract of docs/d140, the documentation-code contract
+  of docs/d272, and golangci-lint whose Go rule set is each Go unit's own
+  `.golangci.yml` — docs/d107/d137/d295), `./unit.sh` (the node sweep plus the shell tests that need no host
   capability; stops at the first failure, docs/d279), `./test.sh` (runs every
   `<unit>/tests/` plus the Go units' in-package suites as one TAP stream, and owns
   none of them), `./vm-bench.sh` (docs/vm-build-bench.md),
@@ -335,7 +325,7 @@ the variant folders redundant.)
 
 | Folder                        | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | What makes it work                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `llm-local-inference/`        | local GGUF serving only (GPU container hosts; hard-fails elsewhere; live again per d238)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `30-curate.py` + `80-generate-config.py` (plan, then both layers; d041, d254) + `roofline/` (d294) + `03-llama-swap-core.json`, `config.d/`, `run.py`, `build.py`                                                                                                                                                                                                                                                                                                                                                                    |
+| `llm-local-inference/`        | local GGUF serving only (GPU container hosts; hard-fails elsewhere; live again per d238)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `30-curate.py` + `80-generate-config.py` (plan, then both layers; d041, d254) + `roofline/` (d294) + `03-llama-swap-core.json`, `config.d/`, `run.py`, `build.py`                                                                                                                                                                                                                                                                                                                                   |
 | `otel-flightrecorder/`        | the supervisor OTLP front end from docs/d157: per-run Unix-socket OTLP/gRPC logs+traces, fixed-slot fair-share ring keyed by trace id, fault-projection dumps (OTLP JSON), optional upstream pass-through; `otel.go`/`lib/log.mjs`/`lib/log.py` first-step SDK wiring lives in the units it observes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Go module `otel-flightrecorder/` with `build.mjs`, `README.md`                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `estige/` (tunnel-only, d108) | the SSL-VPN tunnel transports (h2-post-unbounded, WebSocket, h2-post-windowed; docs/d073/d077/d105/d241) in one binary in two network positions (docs/d088): the **exit node** (funnel front + tunnel server, egress enforced from `tunnel.egress`) and the **relay node** (loopback CONNECT/SOCKS5, served as a host service; the chain step that points a child at it is the binary's own `estige proxy-env`, docs/d095) — each installed as a service by the deb/rpm package (docs/d120). One reserved path (`/vpn`) serves the tunnels; **every other path answers the plain funnel 404** (d073 VPN-R34) — the allowlist reverse proxy that served those paths (docs/d047/d063/d070) is deleted, not disabled (d108). WebSocket tunnel deployed; h2-post-unbounded tunnel default-on (d084); v5 (d236) — the store under `$XDG_DATA_HOME/estige` is the whole config surface (host key + certificate, `relay.json`'s endpoint and pin, `exit.json`'s admitted relays and egress), env keeps only the bind (`PORT`, d110) and the optional log label, and every admitted exchange carries the direction-paired `e-relay-auth`/`e-exit-auth` proof plus an inner TLS session; standalone-repo boundary defined in docs/d082 (split-time CI findings in `estige/CI.md`) | `main.go`, the tunnel family — `relaynode.go`, `relaychain.go`, `tunnelserver.go`, `tunnelproto.go`, `modec.go`, `websocket.go`, `relay.go`, `egress.go` — plus the `packaging/` tree (pure-Go deb/rpm writers + the Termux and Oracle Linux service inputs, docs/d120); the POSIX launchers and the shell+jq workload library are deleted (docs/d120), as are `generate.go`, `estige.json`, `estige.example.json` and `smoke-test.go` with the allowlist (docs/d108); built by its own `build.mjs` |
 | `coding-agent/`               | base pi workload image + artifacts (includes Thinkrail)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `generate.mjs` orchestrator + stage generators, `Containerfile`, `config.toml`, `run.mjs`, `settings.json`; image built by its own `build.mjs`                                                                                                                                                                                                                                                                                                                                                      |

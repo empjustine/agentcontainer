@@ -1,0 +1,22 @@
+{
+	"entry": [
+		"apply-patches.mjs",
+		"audit.mjs",
+		"export-patches.mjs",
+		"farm-aliases.mjs",
+		"farm-tool.mjs",
+		"forge-mirror.mjs",
+		"local-changes.mjs",
+		"maintain-mirrors.mjs",
+		"migrate-to-bare.mjs",
+		"search-references.mjs",
+		"vbs-har.mjs",
+		"vbs-mirror-all.mjs",
+		"lib/*.mjs",
+		"tests/*.test.mjs"
+	],
+	"ignoreBinaries": [
+		"xdg-user-dir",
+		"flock"
+	]
+}

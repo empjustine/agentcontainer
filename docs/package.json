@@ -1,0 +1,24 @@
+{
+	"name": "@agentcontainer/docs",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test tests/*.test.mjs",
+		"lint": "biome lint . --error-on-warnings && oxlint . --deny-warnings",
+		"typecheck": "tsc -p tsconfig.json",
+		"knip": "knip",
+		"spec": "node ./spec-check.mjs ..",
+		"code": "node ./code-check.mjs ..",
+		"format:check": "cd .. && oxfmt --check '**/*.md'"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"knip": "6.43.0",
+		"oxlint": "1.95.0",
+		"oxlint-tsgolint": "7.0.2008",
+		"typescript": "6.0.3",
+		"@types/node": "24.19.2",
+		"oxfmt": "0.79.0"
+	}
+}

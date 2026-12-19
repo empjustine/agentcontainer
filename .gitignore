@@ -7,12 +7,13 @@ estige/estige-android
 # otel-flightrecorder's built binary (docs/d113 build entry output).
 otel-flightrecorder/otel-flightrecorder
 
-# npm dev tooling (docs/d107) — package-lock.json is the tracked lock; the
-# installed tree is disposable and recreated on demand by ./npm-tools.sh.
+# pnpm dev tooling (docs/d107, d295) — each subproject carries its own
+# package.json and pnpm-lock.yaml; installed trees are disposable and recreated
+# on demand by ./lint.sh.
 node_modules/
 
-# pnpm's content-addressable store (docs/d107): the pi extensions each carry
-# their own pnpm-lock.yaml (a folder is a copy unit), and this ONE store holds
+# pnpm's content-addressable store (docs/d107, d295): every JS subproject
+# carries its own pnpm-lock.yaml (a folder is a copy unit), and this ONE store holds
 # the bytes every tree hardlinks — deleting one folder's node_modules costs
 # nothing, and the count follows the provider family rather than a number here.
 .pnpm-store/
@@ -24,7 +25,7 @@ __pycache__/
 
 # The gate's python environment (lint.sh's `uv sync --frozen` from
 # pyproject.toml + uv.lock) — node_modules' twin: disposable, rebuilt on
-# demand, never tracked. uv.lock IS tracked (the package-lock.json analog).
+# demand, never tracked. uv.lock IS tracked (the pnpm-lock.yaml analog).
 .venv/
 
 # Local scratch awaiting the cold-storage move: a folder named `stage` is where

@@ -191,7 +191,7 @@ export function historyRecords(dbPath, since = null) {
     makeRecord({
       source: "atuin",
       kind: "history",
-      key: row.id === undefined || row.id === null ? undefined : String(row.id),
+      key: typeof row.id === "string" || typeof row.id === "number" ? String(row.id) : undefined,
       ts: typeof row.timestamp === "number" || typeof row.timestamp === "string"
         ? row.timestamp
         : undefined,

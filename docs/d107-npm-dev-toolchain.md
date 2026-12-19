@@ -11,6 +11,10 @@ tags: ["tooling", "termux", "npm", "biome", "typescript", "knip", "lockfile"]
 
 # d107 — the JS dev toolchain is npm devDependencies
 
+> **Amended by d295.** The package manager is pnpm with one manifest and lock
+> per subpackage; the repo root has no package manifest. The tool versions in
+> each package's `devDependencies` follow the same lockfile rule.
+
 > **Superseded in part (docs/d243).** The lockfile still owns these versions,
 > but its values now follow the Termux host packages rather than an aged pick,
 > and the sentence below about shell tool versions floating no longer holds: the

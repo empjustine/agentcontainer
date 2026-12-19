@@ -4,12 +4,21 @@
 	"private": true,
 	"type": "module",
 	"description": "A sh tool that rewrites read-only bash idioms into the harness's own tools",
-	"keywords": ["pi-package", "pi-extension", "pi"],
+	"keywords": [
+		"pi-package",
+		"pi-extension",
+		"pi"
+	],
 	"pi": {
-		"extensions": ["./index.mjs"]
+		"extensions": [
+			"./index.mjs"
+		]
 	},
 	"scripts": {
-		"test": "node --test tests/*.test.mjs"
+		"test": "node --test tests/*.test.mjs",
+		"lint": "biome lint . --error-on-warnings && oxlint . --deny-warnings",
+		"typecheck": "tsc -p tsconfig.json",
+		"knip": "knip"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-coding-agent": ">=1.0.0"
@@ -18,5 +27,13 @@
 		"@earendil-works/pi-coding-agent": {
 			"optional": true
 		}
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"oxlint": "1.95.0",
+		"oxlint-tsgolint": "7.0.2008",
+		"typescript": "6.0.3",
+		"@types/node": "24.19.2",
+		"knip": "6.43.0"
 	}
 }

@@ -11,6 +11,9 @@ tags: ["pi", "extensions", "types", "pnpm", "dependencies", "dev-toolchain", "ts
 
 # d192 — the extensions hold the host's types
 
+> **Amended by d295.** The package manifests and pnpm locks are per subpackage;
+> `npm-tools.sh`, `check-types.sh`, and the repo-root lock are retired.
+
 ## Problem
 
 Every `pi-*` extension entry was a `.ts` file importing

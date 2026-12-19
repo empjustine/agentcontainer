@@ -9,7 +9,10 @@
 		"build": "node ./build.mjs",
 		"generate": "node ./generate.mjs",
 		"run": "node ./run.mjs",
-		"test": "node --test tests/*.test.mjs"
+		"test": "node --test tests/*.test.mjs",
+		"lint": "biome lint . --error-on-warnings && oxlint . --deny-warnings",
+		"typecheck": "tsc -p tsconfig.json",
+		"knip": "knip"
 	},
 	"dependencies": {
 		"@opentelemetry/api": "1.9.0",
@@ -22,5 +25,13 @@
 		"@opentelemetry/sdk-trace-base": "2.12.1",
 		"@opentelemetry/sdk-trace-node": "2.12.1",
 		"@opentelemetry/semantic-conventions": "1.44.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"oxlint": "1.95.0",
+		"oxlint-tsgolint": "7.0.2008",
+		"typescript": "6.0.3",
+		"@types/node": "24.19.2",
+		"knip": "6.43.0"
 	}
 }

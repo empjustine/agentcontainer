@@ -3,16 +3,15 @@
 # units; no unit imports it).
 #
 # The gate surface, in the order it runs — every leg gates except shfmt:
-#   shell sources · jq workload-filter compile (vacuous since d170) · shfmt (advisory) · oxfmt
-#   markdown · biome · oxlint (type-aware) · tsc (checkJs strict) · knip · ruff · uv sync --frozen ·
+#   shell sources · jq workload-filter compile · shfmt (advisory) · per-package
+#   lint/typecheck/knip scripts · oxfmt markdown · ruff · uv sync --frozen ·
 #   ty · the capability-URL, runner-copy and retired-root-lib text gates ·
 #   spec-graph contract · golangci-lint · sbex's Java static analysis.
 #
-# Toolchain split (docs/d139): the npm packages are locked by package-lock.json
-# and installed by ./npm-tools.sh (docs/d107); every other tool is pinned in
-# ./dev-tools.sh, which acquires it through mise on a dev host and hands back
-# the host's own binary on Termux/mise-less hosts. Both helpers are the single
-# install path, so this file names a tool but never a way to obtain it.
+# Toolchain split (docs/d139, d295): every JS/TS subproject owns its package.json,
+# pnpm-lock.yaml and lint/typecheck scripts; this script installs each package's
+# frozen tree and runs those scripts. Residual host tools come from ./dev-tools.sh
+# (mise on a dev host, the host binary on Termux/mise-less hosts).
 #
 # Runs shellcheck(1) as the gating linter.
 # shfmt(1) -l is advisory only (exit status tolerated): it lists files whose
@@ -25,8 +24,6 @@ set -eu
 
 # shellcheck source-path=SCRIPTDIR source=log.sh
 . "$(dirname "$0")/log.sh"
-# shellcheck source-path=SCRIPTDIR source=npm-tools.sh
-. "$(dirname "$0")/npm-tools.sh"
 # shellcheck source-path=SCRIPTDIR source=dev-tools.sh
 . "$(dirname "$0")/dev-tools.sh"
 LOG_TOOL='lint'
@@ -36,10 +33,41 @@ repo_root=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 root="${1:-$repo_root}"
 cd "$root"
 
-# Every non-npm tool below is provided by dev-tools.sh (docs/d139): one pin
+# Every non-package tool below is provided by dev-tools.sh (docs/d139): one pin
 # table, one acquisition path — mise on a dev host, the host's own binary on
-# Termux/mise-less hosts. The JS gates deliberately do NOT go through it: their
-# versions are locked by package-lock.json (docs/d107).
+# Termux/mise-less hosts. JS package tools are owned by each package's lock.
+
+# ensure_package <dir> — install one package's frozen pnpm tree, stamped by its
+# lockfile so an unchanged checkout is a no-op (the d107 stamp idiom, per package
+# under d295).
+ensure_package() {
+	_pkg=$1
+	_manifest="$_pkg/package.json"
+	_lock="$_pkg/pnpm-lock.yaml"
+	[ -f "$_manifest" ] || return 0
+	[ -f "$_lock" ] ||
+		log_die 96 "package has no pnpm-lock.yaml — commit its lock (docs/d295)" path="$_pkg"
+	_stamp="$_pkg/node_modules/.agentcontainer-lock"
+	_sum=$(cksum "$_lock" | awk '{print $1 ":" $2}')
+	if [ -d "$_pkg/node_modules" ] &&
+		[ "$(cat "$_stamp" 2>/dev/null || :)" = "$_sum" ]; then
+		return 0
+	fi
+	_pkg_name=${_pkg##*/}
+	log_info "installing package dependencies" unit="$_pkg_name" lock=pnpm-lock.yaml
+	( cd "$_pkg" &&
+		dev_tool_run pnpm pnpm install --frozen-lockfile --ignore-scripts --store-dir "$repo_root/.pnpm-store" ) ||
+		log_die 96 "pnpm install failed — package dependencies unavailable" path="$_pkg"
+	printf '%s\n' "$_sum" > "$_stamp"
+}
+
+# package_manifests — every package.json under the swept root, pruned of the
+# tool-owned trees. Two depths cover a nested copy unit (docs/d279).
+package_manifests() {
+	find "$root" \
+		\( -name node_modules -o -name .venv -o -name .thinkrail -o -name .pnpm-store -o -name stage \) -prune -o \
+		-type f -name package.json -print | sort
+}
 
 log_info "shellcheck"
 # -x: follow `source` directives (the run scripts point at their
@@ -99,136 +127,36 @@ for f in */lib/workload-*.jq; do
 done'
 
 log_info "shfmt (advisory)"
-dev_tool_run shfmt find . -path ./node_modules -prune -o \
+dev_tool_run shfmt find . -name node_modules -prune -o \
 	-path '*/stage' -prune -o \
 	-path ./.venv -prune -o \
 	-path ./.thinkrail -prune -o \
 	-type f -name '*.sh' -exec shfmt -l {} + || true
 
-# oxfmt (gating, markdown only): the ox toolchain's prose formatter — the one
-# that can reflow a table a JS linter cannot see. Gating, and it started that
-# way only after a one-shot reformat of the whole tree (docs/docs included): an
-# advisory that is permanently non-empty is not a signal, it is wallpaper, and
-# it was covering 1000+ files nobody could act on. Now a non-empty list means
-# somebody wrote markdown oxfmt disagrees with, which is a one-command fix.
-# The glob excludes non-md output — code-format policy belongs to biome, whose
-# lint line below is deliberately lint-only. The glob is quoted so bash hands
-# oxfmt the pattern itself (its own glob walker), not a shell expansion.
-#
-# PINNED, not @latest (d137's rule for a gate whose output IS its meaning): a
-# formatter default change upstream would otherwise turn the sweep red across
-# the tree without a single edit here. The pin lives in dev-tools.sh's one
-# table (docs/d139; the repo commits no mise.toml — docs/d051/d082); Termux has
-# no mise and takes the host package's oxfmt, so a bump there re-runs the
-# one-shot reformat — check, do not assume: 0.75.0 → 0.79.0 reformatted nothing
-# (every tracked file already correct, measured 2026-11-26).
-OXFMT_GLOB='**/*.md'
-log_info "oxfmt markdown (gating — canonical markdown, pinned)"
-dev_tool_run oxfmt oxfmt --check "$OXFMT_GLOB" ||
+# Package scripts gate (d295): each subproject owns its lint, typecheck and
+# knip scripts and its devDependency lock; the root ensures the frozen tree and
+# invokes the scripts. Docs owns oxfmt and the documentation checks.
+log_info "packages (gating — per-package lint/typecheck scripts)"
+_pkg_manifests=$(package_manifests)
+for _manifest in $_pkg_manifests; do
+	_pkg=${_manifest%/package.json}
+	ensure_package "$_pkg"
+	_pkg_name=${_pkg##*/}
+	for _script in lint typecheck knip; do
+		grep -q "\"$_script\":" "$_manifest" || continue
+		log_info "package $_script" unit="$_pkg_name"
+		( cd "$_pkg" && dev_tool_run pnpm pnpm run --silent "$_script" ) ||
+			log_die 96 "package $_script failed" unit="$_pkg_name" \
+				hint="run: cd $_pkg && pnpm run $_script"
+	done
+done
+
+# oxfmt (gating, markdown only): docs/package.json owns the pinned oxfmt and
+# the checked-in glob. The glob is quoted so oxfmt's own walker expands it.
+log_info "oxfmt markdown (gating — canonical markdown; docs package)"
+( cd "$repo_root/docs" && dev_tool_run pnpm pnpm run --silent format:check ) ||
 	log_die 96 "markdown is not oxfmt-canonical" \
-		hint="fix: oxfmt --write '**/*.md' (pinned: mise exec oxfmt@$(dev_tool_pin oxfmt) -- oxfmt --write '**/*.md')"
-
-npm_tools_ensure "$repo_root"
-[ -x "$repo_root/node_modules/.bin/biome" ] ||
-	log_die 96 "biome missing from the npm dev toolchain" path="$repo_root/node_modules"
-[ -x "$repo_root/node_modules/.bin/knip" ] ||
-	log_die 96 "knip missing from the npm dev toolchain" path="$repo_root/node_modules"
-
-# biome — the JS/TS lint gate. RULES ONLY on purpose (plain `biome lint`, not
-# `check`): the formatter and the import organizer stay host-side manual
-# until the markdown-formatting policy is decided (the pinned 2.6.9 can
-# format markdown; this tree never has), so this stage never fights that
-# open decision. The pin is AGED, not @latest, matching every other gate
-# pin: a deliberate cooldown, because a lint pin that moves between runs
-# is a gate whose meaning moves with it. The rule set itself
-# is the explicit list in biome.jsonc — new upstream rules do not
-# auto-arrive. --error-on-warnings keeps soft findings from accumulating
-# back to a baseline nobody reviews.
-log_info "biome lint (gating — rule set in biome.jsonc; pinned by package-lock.json)"
-"$repo_root/node_modules/.bin/biome" lint . --error-on-warnings
-
-# oxlint (gating): the type-aware JS/TS lint half biome does not run here.
-# Biome 2.6.9 does build a semantic model, but its typed rules sit in the
-# NURSERY group (noFloatingPromises, noMisusedPromises, …), and this tree
-# enables no nursery rule by policy (biome.jsonc is an explicit stable list),
-# so no-floating-promises / no-base-to-string / require-array-sort-compare
-# live here, powered by oxlint-tsgolint.
-# npm-pinned pair under node_modules/.bin so linter and type provider move
-# in one lockstep (the biome posture). Config = .oxlintrc.json: typeAware
-# on; the tests override turns off no-floating-promises for **/tests/**
-# because node:test treats every handler as fire-and-forget by design, not
-# a bug to flag 219 times.
-#
-# The pinned pair cannot run on every host: @oxlint-tsgolint publishes no
-# android-arm64 build (a typeAware run dies MODULE_NOT_FOUND) and
-# @oxlint/binding-android-arm64 kills the process with SIGILL at dlopen. So the
-# pinned binary is asked first, and a host that cannot run it runs the HOST's
-# oxlint with typeAware off — every rule that needs no type checker — while
-# saying what that leaves unproven.
-#
-# --deny-warnings is what carries the exit status, in BOTH branches. `-D warning`
-# reads as a severity floor and is not one: -D/--deny names a RULE, so
-# `-D warning` asked for a rule called "warning" and gated nothing (measured on
-# the 1.95.0 pin, d243: a warning-level finding exits 0 under it and 1 under
-# --deny-warnings). The earlier flag is gone rather than kept beside the real
-# one, so no reader has to work out which of the two is live.
-#
-# The type-aware rules resolve each `pi-*` package's imports through THAT
-# folder's node_modules (d107: one lock per folder, one pnpm store), so the leg
-# acquires them first. Without the install those imports are `any` and the
-# checker reports typescript/no-redundant-type-constituents on every type that
-# reaches them — measured on a fresh checkout, absent once installed — which
-# would make this gate's verdict a fact about whether `./check-types.sh` had run
-# before, not about the code.
-unit_npm_tools_ensure "$repo_root"
-pnpm_tools_ensure "$repo_root"
-log_info "oxlint (gating — type-aware JS/TS lint)"
-_oxlint_pinned="$repo_root/node_modules/.bin/oxlint"
-if [ -x "$_oxlint_pinned" ] && "$_oxlint_pinned" --version >/dev/null 2>&1; then
-	( cd "$repo_root" && "$_oxlint_pinned" . --deny-warnings )
-else
-	_oxlint_host=$(command -v oxlint || true)
-	[ -n "$_oxlint_host" ] ||
-		log_die 96 "oxlint is not runnable on this host" \
-			hint="./npm-tools.sh for the pinned pair, or the host package manager"
-	_oxlint_cfg=$(mktemp)
-	trap 'rm -f "$_oxlint_cfg"' EXIT
-	sed 's/"typeAware": *true/"typeAware": false/' "$repo_root/.oxlintrc.json" >"$_oxlint_cfg"
-	log_warn "the pinned oxlint cannot load here — the host's oxlint takes the leg with typeAware off" \
-		pinned="$_oxlint_pinned" host="$_oxlint_host" \
-		unproven="typescript/no-floating-promises, typescript/no-misused-promises, typescript/require-array-sort-compare"
-	( cd "$repo_root" && "$_oxlint_host" . --deny-warnings --config "$_oxlint_cfg" )
-fi
-
-# check-types (gating): the tsconfig strictness program — tsc over every .mjs
-# with checkJs and the flag set in tsconfig.json. None of the gates above can
-# stand in for it: biome reports only the nursery typed rules this tree does
-# not enable, and oxlint's typeAware enables its typed RULE subset
-# (no-floating-promises, …) rather than the compiler's diagnostics —
-# `--type-check` is the experimental flag that reports those, and the tsconfig
-# program is the supported one. The leg was
-# missing while tsconfig.json's own comment claimed the program complete, so
-# findings accumulated unchecked (pi-neuralwatt-provider landed clean; the benchmark
-# units did not). check-types.sh installs what it reads, so it costs a stamp
-# check on a host that already has both toolchains.
-log_info "check-types (gating — tsc, checkJs, strict; tsconfig.json)"
-"${repo_root}/check-types.sh" ||
-	log_die 96 "type check failed" \
-		hint="run ./check-types.sh to see the findings; the types live in the JSDoc beside the code"
-
-# knip — the dead-code gate (unused files, unused exports). This is the
-# mechanical teeth for the fold discipline (docs/d039/d072): an export no
-# consumer imports is a finding, not a style opinion. The one hand-maintained
-# input is the entry list in knip.jsonc — this repo has no bin/main field, so
-# "which files the shims and the pi host actually execute" is operator
-# knowledge a graph walk cannot derive (the WHY for every entry is in that
-# file). The tool is pinned to an AGED release on purpose, not @latest: the
-# pin is the cooldown (a deliberate human decision, matching the toolchain's
-# minimum_release_age posture), and a moving target would change what the
-# gate means between runs. `npm ci --ignore-scripts` runs no package
-# lifecycle code, so the check itself carries no install-time code execution.
-log_info "knip (gating — unused files/exports; entry contract in knip.jsonc)"
-( cd "$repo_root" && "$repo_root/node_modules/.bin/knip" )
+		hint="fix in docs with pnpm run format:check -- --write (or oxfmt --write '**/*.md')"
 
 # ruff (gating): the python lint gate. No [tool.ruff] select exists on
 # purpose — the gate runs ruff 0.17's default surface (407 enabled codes,
@@ -246,7 +174,7 @@ dev_tool_run ruff ruff check .
 # directory: uv.lock, pyproject.toml, .venv and the per-unit libs are repo-level
 # facts, and `./lint.sh <dir>` used to cd away from them and abort in ty with
 # `--python .venv: does not point to a Python executable` (measured; the
-# documented `[path]` mode only reached that leg after the npm-tools.sh source
+# documented `[path]` mode only reached that leg after the shared helper source
 # was made cd-proof, d243). `uv sync` runs in the repo root for the same reason:
 # uv would otherwise walk up to find the project while ty was handed a relative
 # .venv that does not exist under the swept directory.
@@ -289,7 +217,7 @@ log_info "runner-copy gate (gating — tracked sources)"
 # re-forks the pin — estige/build.sh had inlined the whole function before this
 # existed — and a fork of a version pin is exactly the drift no gate would catch
 # later, because the copy keeps working until the day it does not.
-if _runner_copies=$(git ls-files '*/lib/node-run.sh' '*/lib/npm-run.sh'); then
+if _runner_copies=$(git ls-files '*/lib/node-run.sh'); then
 	if [ -n "$_runner_copies" ]; then
 		echo "per-unit runner copy — the pin is ./node-run.sh at the repo root (docs/d138):" >&2
 		echo "$_runner_copies" >&2
@@ -334,7 +262,7 @@ log_info "spec graph (gating — docs/spec-graph-standard.md)"
 # `[path]` mode has already cd'd away, so a relative script path failed to load
 # and an implicit root validated only the swept subtree — every record parented
 # to a unit then read as dangling (docs/d243).
-"$repo_root/node-run.sh" "$repo_root/docs/spec-check.mjs" "$repo_root" ||
+( cd "$repo_root/docs" && dev_tool_run pnpm pnpm run --silent spec ) ||
 	log_die 96 "spec graph is off-contract" \
 		hint="fix the findings above (docs/spec-graph-standard.md)"
 
@@ -349,7 +277,7 @@ log_info "spec graph (gating — docs/spec-graph-standard.md)"
 # without one the script says so and reports those blocks unparsed rather than
 # failing a box that cannot run python (the skip posture of the Go and Java legs).
 log_info "documentation code (gating — docs/writing-style.md, docs/d272)"
-"$repo_root/node-run.sh" "$repo_root/docs/code-check.mjs" "$repo_root" ||
+( cd "$repo_root/docs" && dev_tool_run pnpm pnpm run --silent code ) ||
 	log_die 96 "documentation code is off-contract" \
 		hint="fix the findings above (docs/writing-style.md's 'Code in documents')"
 

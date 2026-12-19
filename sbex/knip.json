@@ -1,0 +1,8 @@
+{
+	"entry": [
+		"lint.mjs"
+	],
+	"ignoreBinaries": [
+		"mvn"
+	]
+}

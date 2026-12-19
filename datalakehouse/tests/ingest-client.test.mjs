@@ -47,8 +47,10 @@ test("a repeated record is posted again, never dropped", async () => {
   const calls = [];
   /** @type {typeof fetch} */
   const fakeFetch = async (url, init) => {
-    calls.push({ url: String(url), init });
-    const body = JSON.parse(String(init?.body ?? "{}"));
+    const requestUrl = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    calls.push({ url: requestUrl, init });
+    const requestBody = typeof init?.body === "string" ? init.body : "{}";
+    const body = JSON.parse(requestBody);
     return response(200, {
       accepted: body.records.length,
       append_ids: body.records.map((/** @type {string} */ _record, /** @type {number} */ index) => `append-${index}`),

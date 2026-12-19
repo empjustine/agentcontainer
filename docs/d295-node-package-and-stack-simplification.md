@@ -36,10 +36,11 @@ duplicate runtime stacks without changing the serving or packaging contracts.
   until a separate decision replaces or removes it; any new package needs the
   admission gate described below.
 - **A package's scripts are its entry points and its gate surface.** Existing
-  `test` scripts stay; `lint`, `typecheck`, and where applicable `knip` and
-  `format:check` move to each package's script table. `docs/package.json` owns
-  the documentation tools and checks (`oxfmt`, `spec-check.mjs`,
-  `code-check.mjs`) because those are docs-unit concerns.
+  `test` scripts stay; each JS/TS package carries `lint`, `typecheck`, and
+  `knip` scripts that run its own installed tools, with a local `knip.json`
+  only where entries need declaring. `docs/package.json` owns the documentation
+  checks (`spec-check.mjs`, `code-check.mjs`) and the repo-wide markdown
+  formatter (`oxfmt`).
 - **Shared gate configuration stays at the root where it is a rule set.**
   `biome.jsonc`, `.oxlintrc.json`, and a `tsconfig.base.json` remain the
   cross-repo policy; each package's `tsconfig.json` extends the base and its
@@ -51,10 +52,11 @@ duplicate runtime stacks without changing the serving or packaging contracts.
 `lint.sh` is the one root static gate. It discovers every subpackage carrying a
 `package.json`, ensures that package's dependencies from its own lock with the
 stamped pnpm install (`pnpm install --frozen-lockfile --ignore-scripts`), and
-runs the package's `lint` and `typecheck` scripts. The root script owns
-orchestration and non-language legs (shellcheck, shfmt, markdown, Go, Java,
-Python, text gates, spec graph, documentation code); it does not own one shared
-JS tool installation.
+runs the package's `lint`, `typecheck`, and `knip` scripts. The docs package's
+scripts carry the repo-wide markdown, spec-graph, and documentation-code legs;
+the root script owns orchestration and the non-language legs (shellcheck,
+shfmt, Go, Java, Python, text gates). No shared root JS tool installation
+exists.
 
 `npm-tools.sh` is absorbed into `lint.sh`, and `check-types.sh` is absorbed as
 the typecheck leg of `lint.sh`; both files are retired. Their install and probe

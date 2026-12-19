@@ -133,9 +133,9 @@ both cases, no NDK, no extra toolchain:
   login, push gated to `push` events (fork PRs get read-only tokens);
   consumers then run the published image (or install the packaged `.deb`/`.rpm`)
   with their existing `IMAGE_TAG` env.
-- **`./lint.sh` + `./check-types.sh`** as extra jobs — both hermetic
+- **`./lint.sh`** as an extra job — hermetic
   (shellcheck/jq/shfmt via mise or the host package manager; the JS toolchain
-  is installed from `package-lock.json` by the repo-root `./npm-tools.sh`).
+  is installed from each package's `pnpm-lock.yaml` by `./lint.sh`).
   `./lint.sh`'s golangci-lint leg (docs/d137) needs a working Go toolchain,
   which this workflow already installs for the suite.
 
