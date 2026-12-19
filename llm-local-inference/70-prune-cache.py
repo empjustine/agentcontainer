@@ -60,12 +60,12 @@ def cached_index(root, wanted, listed):
     """(deletions, kept-per-repo) from one scan of the cache."""
     deletions = []
     kept_by_repo = {}
-    for repo, cached in serving.cached_files(root):
-        reason = serving.classify(repo, cached.file_name, wanted, listed)
+    for repo, path, cached in serving.cached_files(root):
+        reason = serving.classify(repo, path, wanted, listed)
         if reason is None:
             kept_by_repo.setdefault(repo, []).append(cached)
         else:
-            deletions.append((reason, repo, cached))
+            deletions.append((reason, repo, path, cached))
     return deletions, kept_by_repo
 
 
@@ -84,12 +84,12 @@ def main() -> int:
     cache = scan_cache_dir(str(root))
     deletions, kept_by_repo = cached_index(root, wanted, listed)
 
-    undeclared_bytes = sum(f.size_on_disk for _, _, f in deletions)
-    for reason, repo, cached in deletions:
+    undeclared_bytes = sum(f.size_on_disk for _, _, _, f in deletions)
+    for reason, repo, path, cached in deletions:
         log.info(
             "erasing undeclared file",
             repo=repo,
-            file=cached.file_name,
+            file=path,
             gib=round(cached.size_on_disk / GIB, 3),
             reason=reason,
         )
@@ -103,7 +103,7 @@ def main() -> int:
     freed = 0
     if deletions:
         try:
-            strategy = cache.delete_files(*(f for _, _, f in deletions))
+            strategy = cache.delete_files(*(f for _, _, _, f in deletions))
             freed += strategy.expected_freed_size
             strategy.execute()
         except Exception as e:  # noqa: BLE001 — a failed deletion is reported, not fatal
@@ -127,8 +127,8 @@ def main() -> int:
         rescan = scan_cache_dir(str(root))
         victims = [
             f
-            for r, f in serving.cached_files(root)
-            if r == repo and f.file_name in bad
+            for r, path, f in serving.cached_files(root)
+            if r == repo and path in bad
         ]
         try:
             strategy = rescan.delete_files(*victims)

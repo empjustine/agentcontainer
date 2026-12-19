@@ -1,12 +1,13 @@
 /**
  * @fileoverview 20-propose-entries.mjs — the promotion aid: the rows a candidate
- * repo could serve, offered with the verdicts the flow would apply to them.
+ * repo could serve, or an undeclared quant a served repo has gained, offered
+ * with the verdicts the flow would apply to them.
  *
  * Input is the two numbered surfaces plus each repo's committed manifest:
  * 05-repos.json (which repos this unit keeps), 07-model-entries.json (which of
- * them already serve) and each candidate's lib/hf-manifests/ entry. Output is the
- * {"models": [...]} fragment in the entries file's own formatting, so a reviewed
- * block pastes in as-is.
+ * them already serve, and which rows not to re-offer) and each repo's
+ * lib/hf-manifests/ entry. Output is the {"models": [...]} fragment in the
+ * entries file's own formatting, so a reviewed block pastes in as-is.
  *
  * WHY the annotations (docs/d254): the rules that decide which of these rows is
  * real — the display thresholds, the projector, the drafter — used to report only
@@ -176,11 +177,16 @@ function drafterFor(files) {
 	/** @type {{file: string, specType: string|null, macro: string, rank: number}[]} */
 	const found = [];
 	for (const { path } of files) {
-		const kind = DRAFTER_KINDS.find((k) => k.prefix.test(path));
+		const base = (path.split("/").pop() ?? path).toLowerCase();
+		// The file, not its directory: Qwen4 ships `mtp-patch/mtp-patch-*.bin`,
+		// whose directory name starts with mtp- but which is a patch, not a drafter.
+		if (!base.endsWith(".gguf")) {
+			continue;
+		}
+		const kind = DRAFTER_KINDS.find((k) => k.prefix.test(base));
 		if (kind === undefined) {
 			continue;
 		}
-		const base = (path.split("/").pop() ?? path).toLowerCase();
 		const rank = DRAFTER_PRECISION.findIndex((tag) => base.includes(tag));
 		found.push({
 			file: path,
@@ -224,9 +230,12 @@ function cached(hubRoot, repo, file) {
  * @param {string} repo "org/repo"
  * @param {{manifests: ManifestCache, macros: string[], ggufFacts: Parameters<typeof factsCtxNative>[0], hubRoot: string}} context
  *   the run's shared inputs
+ * @param {Record<string, any>[]} declared rows already in 07-model-entries.json
+ *   for this repo; their quants are skipped so a served repo only offers NEW
+ *   quants (Qwen4 gaining Q3_K) without re-offering rows already declared.
  * @returns {Record<string, string>[]}
  */
-function proposeFor(libDir, repo, context) {
+function proposeFor(libDir, repo, context, declared = []) {
 	const manifest = manifestFor(libDir, repo);
 	if (manifest === null) {
 		logInfo("no committed repo manifest — run 10-fetch-hf-manifests.py --repo", { repo });
@@ -252,11 +261,21 @@ function proposeFor(libDir, repo, context) {
 		const label = quantLabel(base);
 		candidates.push({ row: { "hf-repo": `${repo}:${label}`, model }, bytes });
 	}
-	const rows = candidates.map((c) => c.row);
-	// The rules run HERE, on the offer: their INFO lines are the reasons a row the
-	// operator can see would be hidden two steps later (docs/d208, d254).
+	const declaredLabels = new Set(declared.map((row) => String(row["hf-repo"])));
+	const declaredModels = new Set(declared.map((row) => String(row.model)));
+	const offered = candidates.filter(
+		(c) =>
+			!declaredLabels.has(c.row["hf-repo"]) && !declaredModels.has(c.row.model),
+	);
+	if (offered.length === 0) {
+		return [];
+	}
+	// The rules run HERE, on the whole repo's offer, so a missing row is judged
+	// in the same group as the rows that already serve (a lone missing full-
+	// precision row must not look like a repo's only row). Only the undeclared
+	// rows cross the boundary; every decision reads the full group's manifest.
 	const visible = new Set(
-		pruneQuantDisplay(rows, {
+		pruneQuantDisplay(candidates.map((c) => c.row), {
 			manifests: context.manifests,
 			libDir,
 			facts: context.ggufFacts,
@@ -277,7 +296,7 @@ function proposeFor(libDir, repo, context) {
 		excluded: estimate.excluded.map((path) => path.split("/").pop() ?? path),
 	});
 
-	for (const candidate of candidates) {
+	for (const candidate of offered) {
 		const share = bytesVramShare(candidate.bytes);
 		logInfo("candidate", {
 			repo,
@@ -300,7 +319,7 @@ function proposeFor(libDir, repo, context) {
 	}
 	// The starting point, not the decision: the heaviest visible row that still
 	// leaves half the fleet card for the KV cache, else the smallest visible one.
-	const visibleCandidates = candidates.filter((c) => visible.has(c.row));
+	const visibleCandidates = offered.filter((c) => visible.has(c.row));
 	const fitting = visibleCandidates
 		.filter((c) => bytesVramShare(c.bytes) <= FULL_PRECISION_MAX_VRAM_SHARE)
 		.sort((a, b) => b.bytes - a.bytes);
@@ -318,13 +337,14 @@ function proposeFor(libDir, repo, context) {
 			card,
 		});
 	}
-	return rows;
+	return offered.map((c) => c.row);
 }
 
 /**
- * Every candidate repo's rows, with the annotations emitted as log lines. A repo
- * that already serves needs no proposal: the promotion it asks for has happened,
- * and re-offering its quants would flood the fragment (docs/d212).
+ * Every candidate repo's rows, plus the undeclared quants of repos that already
+ * serve, with the annotations emitted as log lines. A served repo proposes only
+ * rows it does not declare yet — re-offering its existing quants would flood the
+ * fragment, while a new quant (Qwen4 gaining Q3_K) must still be suggestible.
  * @param {string} scriptDir this tool's own folder, where the numbered surfaces sit
  * @returns {Record<string, string>[]}
  */
@@ -334,11 +354,15 @@ function propose(scriptDir) {
 	const listed = JSON.parse(
 		readFileSync(join(scriptDir, "05-repos.json"), "utf-8"),
 	).repos;
-	const served = new Set();
+	/** @type {Map<string, Record<string, any>[]>} */
+	const declaredByRepo = new Map();
 	for (const row of JSON.parse(
 		readFileSync(join(scriptDir, "07-model-entries.json"), "utf-8"),
 	).models) {
-		served.add(String(row["hf-repo"]).split(":")[0]);
+		const repo = String(row["hf-repo"]).split(":")[0];
+		const rows = declaredByRepo.get(repo) ?? [];
+		rows.push(row);
+		declaredByRepo.set(repo, rows);
 	}
 	const context = {
 		/** @type {ManifestCache} */
@@ -356,9 +380,7 @@ function propose(scriptDir) {
 	/** @type {Record<string, string>[]} */
 	const entries = [];
 	for (const repo of [...listed].sort()) {
-		if (!served.has(repo)) {
-			entries.push(...proposeFor(libDir, repo, context));
-		}
+		entries.push(...proposeFor(libDir, repo, context, declaredByRepo.get(repo) ?? []));
 	}
 	return entries;
 }

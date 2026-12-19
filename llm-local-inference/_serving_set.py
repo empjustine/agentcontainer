@@ -118,8 +118,12 @@ def serving_set() -> dict:
     return wanted
 
 
-def classify(repo: str, file_name: str, wanted: dict, listed: set):
+def classify(repo: str, path: str, wanted: dict, listed: set):
     """Why a cached file is not part of the serving set, or None when it is.
+
+    `path` is repo-relative, NOT the cache scanner's basename: curated rows and
+    entries name files under quant/ngram/drafter subdirectories, so comparing a
+    basename drops every nested shard from the keep set (docs/d218).
 
     Reasons are the audit's vocabulary and the pruner's log labels:
       unlisted            the repo has no 05-repos.json entry at all
@@ -132,25 +136,31 @@ def classify(repo: str, file_name: str, wanted: dict, listed: set):
     """
     if repo not in wanted:
         return None if repo in listed else "unlisted"
-    if file_name in wanted[repo]:
+    if path in wanted[repo]:
         return None
-    if file_name.endswith((".gguf", INDEX_SUFFIX)):
+    if path.endswith((".gguf", INDEX_SUFFIX)):
         return "not-declared"
     return "not-gguf"
 
 
 def cached_files(root: Path) -> list:
-    """(repo, CachedFileInfo) for every file in the cache, via the hub's scanner.
+    """(repo, repo-relative path, CachedFileInfo) for every cached file.
 
     scan_cache_dir owns the layout (shared content-addressed store, per-repo
     blob entries, refs). Hand-walking snapshots would re-implement it and get
     refcounts wrong, which is how a cache loses a blob another repo still uses.
+    The relative path is derived from snapshot_path because CachedFileInfo
+    carries only the basename (docs/d218).
     """
     from huggingface_hub import scan_cache_dir
 
     info = scan_cache_dir(str(root))
     return [
-        (repo.repo_id, cached_file)
+        (
+            repo.repo_id,
+            cached_file.file_path.relative_to(revision.snapshot_path).as_posix(),
+            cached_file,
+        )
         for repo in info.repos
         if repo.repo_type == "model"
         for revision in repo.revisions

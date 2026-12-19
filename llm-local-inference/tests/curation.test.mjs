@@ -376,6 +376,35 @@ test("the proposal carries the verdicts the flow would apply", () => {
 	}
 });
 
+test("a served repo still proposes a quant its entries do not declare", () => {
+	// A repo that already serves gains a new upstream quant: it must still be
+	// suggestible, while the rows already in 07 are not re-offered.
+	const dir = fixture({
+		table: {
+			models: modelData.models.filter(
+				(m) => m["hf-repo"] !== "acme/served-GGUF:BF16",
+			),
+		},
+	});
+	try {
+		// served-GGUF's BF16 row is missing from the table above, but Q4_K_M is
+		// declared; the other fixture repos still serve their declared rows.
+		const result = run(dir, "20-propose-entries.mjs");
+		assert.equal(result.status, 0, result.stderr);
+		const proposed = JSON.parse(result.stdout);
+		const served = proposed.models.filter((m) =>
+			String(m["hf-repo"]).startsWith("acme/served-GGUF"),
+		);
+		assert.deepEqual(
+			served.map((m) => m["hf-repo"]),
+			["acme/served-GGUF:BF16"],
+			"only the undeclared quant is offered",
+		);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("a build variant beside its base is not a second quant", () => {
 	// ISTA ships ...-IQ2_S.gguf beside ...-IQ2_S-mtp.gguf. A name-only reader
 	// offers both, labels the variant with the whole filename, and pasting the

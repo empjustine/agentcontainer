@@ -71,8 +71,11 @@ of typed:
 
 The output is a `{"models": [...]}` fragment — one entry per servable quant, the
 filename an entry must write (shard 1), tab-indented like the entries file — for
-review and paste. Nothing writes the file for you: a promotion is a decision
-(which quant, which window, which macro), so the tool stops at the fragment.
+review and paste. A repo that already serves proposes only the quants its
+entries do not declare yet (a new upstream quant such as Qwen4's Q3_K), never
+the rows already pasted. Nothing writes the file for you: a promotion is a
+decision (which quant, which window, which macro), so the tool stops at the
+fragment.
 
 The offer carries its own objections (docs/d254). Stdout stays the paste-able
 fragment; stderr carries one `candidate` record per row and a `recommended`

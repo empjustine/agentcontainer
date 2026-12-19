@@ -16,8 +16,10 @@ did. A number that is neither automatic nor exempt stops the driver, so adding a
 step forces that decision instead of inheriting "yes" or "silently skipped".
 
 Automatic: 10-fetch-hf-manifests.py, 30-curate.mjs, 40-provision-models.py,
-50-verify-cache.py, 80-generate-config.mjs.
+80-generate-config.mjs.
 Exempt: 20-propose-entries.mjs (the promotion is a human's decision),
+50-verify-cache.py (checksum verification reads the whole cache; a separate
+operator command, not every run's common path),
 60-audit-snapshots.py (reports nonzero by design when anything is prunable),
 70-prune-cache.py (destructive: the operator asks for it).
 
@@ -59,9 +61,10 @@ REPO_ROOT = HERE.parent
 
 # The numbers this driver runs, and the ones it refuses to run for a stated
 # reason. A number in neither table stops the run (see main).
-RUN = ("10", "30", "40", "50", "80")
+RUN = ("10", "30", "40", "80")
 SKIP = {
     "20": "the promotion decision is a human's",
+    "50": "checksum verification reads the whole cache; run it separately",
     "60": "reports nonzero by design when anything is prunable",
     "70": "destructive: the operator asks for it",
 }

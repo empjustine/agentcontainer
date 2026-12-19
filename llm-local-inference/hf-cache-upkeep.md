@@ -50,8 +50,9 @@ skips). Provisioning and verification are separate jobs on purpose.
 
 docs/d212's "Leaving audit-only" lists the three exits.
 
-The operator's one shot is `uv run llm-local-inference/run_all.py`, and the
-checksum pass is its own tool: `uv run llm-local-inference/50-verify-cache.py`.
+The operator's one shot is `uv run llm-local-inference/run_all.py`; the checksum
+pass is deliberately not on that common path because it reads every cached byte,
+and stays its own operator command: `uv run llm-local-inference/50-verify-cache.py`.
 
 - One cache root per run (`HF_HUB_CACHE`): the generator bakes paths against
   it and `run.py` binds it, so a second root is a second run, not a stage.
@@ -144,6 +145,12 @@ has an entry, and an entry whose repo left the listing still needs one. File nam
 value used in the derived model ids — so cards always match the ids. The card is
 fetched through the same `HfApi` at the manifest's commit, so gated repos
 use `HF_TOKEN` from the vault chain.
+
+The mirror downloads the README through a throwaway `local_dir`, never the hub
+cache: a commit-pinned `hf_hub_download` into the cache creates a detached
+snapshot (no `refs/` entry), and upkeep's prune deletes exactly those — which
+would re-download every card on the next run. The mirror is a committed fact,
+not a cached weight.
 
 The mirrors are the upstream `README.md` byte-for-byte, so their
 repo-relative image links (`img/…`) dangle locally: images are not

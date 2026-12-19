@@ -97,7 +97,12 @@ def pull_newer(cache_dir: str) -> None:
                 continue
             # Refresh only the weights already in the cache (e.g. the single GGUF
             # quant an engine serves), not the whole repo at the new revision.
-            wanted = sorted(f.file_name for f in revision.files)
+            # Repo-relative, not basename: nested quant subdirs are where several
+            # repos file their shards, and a basename allow_pattern matches nothing.
+            wanted = sorted(
+                f.file_path.relative_to(revision.snapshot_path).as_posix()
+                for f in revision.files
+            )
             log.info("pulling newer revision", repo=repo.repo_id, ref=name,
                      local=local_commit[:8], remote=remote_commit[:8],
                      cachedFiles=len(wanted))

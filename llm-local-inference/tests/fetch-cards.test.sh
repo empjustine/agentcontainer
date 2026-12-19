@@ -96,9 +96,13 @@ class FakeApi:
             paths = ["README.md", "a.gguf"]
         return [RepoFile(p) for p in paths]
 
-    def hf_hub_download(self, repo_id, filename, revision):
+    def hf_hub_download(self, repo_id, filename, revision, *, local_dir=None):
         calls.append(("card", repo_id, revision))
-        return str(source)
+        if local_dir is None:
+            raise AssertionError("card fetch must use a throwaway local_dir, not the hub cache")
+        target = Path(local_dir) / filename
+        target.write_bytes(source.read_bytes())
+        return str(target)
 
 
 fetch.HfApi = FakeApi
@@ -153,5 +157,6 @@ check("one card fetch per repo", sorted(c[1] for c in calls if c[0] == "card"),
 check("one tree fetch per repo", len([c for c in calls if c[0] == "tree"]), 4)
 check("gguf expand names gguf and sha", set(expands), {("gguf", "sha")})
 check("card pinned to manifest commit", {c[2] for c in calls if c[0] == "card"}, {"abc123"})
+check("cards never enter the hub cache", len([c for c in calls if c[0] == "card"]), 3)
 raise SystemExit(1 if fails else 0)
 PY

@@ -26,7 +26,8 @@ spec = importlib.util.spec_from_file_location("run_all", os.path.join(unit, "run
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-assert mod.RUN == ("10", "30", "40", "50", "80"), mod.RUN
+assert mod.RUN == ("10", "30", "40", "80"), mod.RUN
+assert "50" in mod.SKIP, mod.SKIP
 found = mod.numbered()
 for number in mod.RUN:
     name = found[number]

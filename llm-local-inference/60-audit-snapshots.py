@@ -64,9 +64,9 @@ def main() -> int:
     prunable = []
     kept = kept_bytes = 0
     blobs = {}
-    for repo, cached in serving.cached_files(root):
+    for repo, path, cached in serving.cached_files(root):
         blobs[str(cached.blob_path)] = cached.size_on_disk
-        reason = serving.classify(repo, cached.file_name, wanted, listed)
+        reason = serving.classify(repo, path, wanted, listed)
         if reason is None:
             kept += 1
             kept_bytes += cached.size_on_disk
@@ -74,7 +74,7 @@ def main() -> int:
         prunable.append(
             {
                 "repo": repo,
-                "file": cached.file_name,
+                "file": path,
                 "bytes": cached.size_on_disk,
                 "reason": reason,
             }

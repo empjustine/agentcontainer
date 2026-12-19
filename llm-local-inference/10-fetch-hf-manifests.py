@@ -68,6 +68,7 @@ import pathlib as _pl
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -175,12 +176,16 @@ def fetch_card(api, repo, manifest):
     if not any(f["path"] == "README.md" for f in manifest["files"]):
         return
     # Pinned to the manifest commit: the card is a fact about this tree,
-    # and a detached README snapshot is never a provisioning input.
-    cached = api.hf_hub_download(repo_id=repo, filename="README.md",
-                                 revision=manifest["commit"])
-    out = CARDS / f"{repo}.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(Path(cached).read_bytes())
+    # and a detached README snapshot is never a provisioning input. Download
+    # through a throwaway local_dir, not the hub cache: a pinned revision in the
+    # cache is a detached snapshot, which upkeep.py's prune deletes as garbage
+    # (re-downloading every card on the next run).
+    with tempfile.TemporaryDirectory(prefix="hf-card-") as tmp:
+        cached = api.hf_hub_download(repo_id=repo, filename="README.md",
+                                     revision=manifest["commit"], local_dir=tmp)
+        out = CARDS / f"{repo}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(Path(cached).read_bytes())
     log.info("model card fetched", repo=repo, path=str(out), bytes=out.stat().st_size)
 
 

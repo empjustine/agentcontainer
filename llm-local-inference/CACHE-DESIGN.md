@@ -55,10 +55,13 @@ repo manifests first, because curation resolves each entry's files from them:
    refusing when the oid-deduplicated missing bytes exceed free space, then
    record `lib/gguf-facts.json` from those bytes (d254: one step, one
    precondition).
-3. `50-verify-cache.py` — checksum-verify every cached served repo.
-4. `80-generate-config.mjs` — render `config.d/` from the plan, the entries, the
+3. `80-generate-config.mjs` — render `config.d/` from the plan, the entries, the
    GGUF facts and the hub. Capability-gated, and the only step that wants the
    host (docs/d254).
+
+`50-verify-cache.py` stays its own operator command rather than a common-path
+step: `hf cache verify` checksums every cached byte, which on a multi-terabyte
+cache takes far longer than the rest of the chain.
 
 `upkeep.py` follows the chain as a side task: refreshing newer revisions and
 pruning detached ones is not a numbered step (docs/d213).

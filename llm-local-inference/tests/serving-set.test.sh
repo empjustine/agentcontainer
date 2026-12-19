@@ -19,6 +19,7 @@ UNIT="$UNIT" TMP="$tmp" python3 - <<'PY'
 import json
 import os
 import sys
+import types
 from pathlib import Path
 
 unit = Path(os.environ["UNIT"])
@@ -68,6 +69,10 @@ def manifest(repo, paths):
                     "hf-repo": "acme/sharded-GGUF",
                     "model": "model-00001-of-00003.gguf",
                 },
+                {
+                    "hf-repo": "acme/nested-GGUF",
+                    "model": "Q8_0/model-00001-of-00002.gguf",
+                },
             ]
         }
     )
@@ -88,7 +93,25 @@ manifest(
         "mmproj-F16.gguf",
     ],
 )
+manifest(
+    "acme/nested-GGUF",
+    [
+        "Q8_0/model-00001-of-00002.gguf",
+        "Q8_0/model-00002-of-00002.gguf",
+        "ngram/model-ngram-BF16.gguf",
+    ],
+)
 manifest("acme/audit-GGUF", ["weights.gguf", "mmproj-BF16.gguf"])
+(lib / "curated").mkdir()
+(lib / "curated" / "acme--nested-GGUF.json").write_text(
+    json.dumps(
+        {
+            "repo": "acme/nested-GGUF",
+            "entries": ["acme/nested-GGUF"],
+            "files": ["ngram/model-ngram-BF16.gguf"],
+        }
+    )
+)
 
 wanted = serving.serving_set()
 # Every projector the repo ships, not just the one curation would pick, and not
@@ -111,6 +134,15 @@ check(
 # A listed repo with no entries is a CANDIDATE: nothing declares its file set, so
 # the whole repo is kept until the promotion decision lands (docs/d254).
 check("a candidate repo has no keep set to enumerate", "acme/audit-GGUF" in wanted, False)
+check(
+    "nested shards keep their repo-relative paths",
+    sorted(wanted.get("acme/nested-GGUF", [])),
+    [
+        "Q8_0/model-00001-of-00002.gguf",
+        "Q8_0/model-00002-of-00002.gguf",
+        "ngram/model-ngram-BF16.gguf",
+    ],
+)
 
 # The model-file vocabulary the two cache scanners share: a sidecar is not a
 # servable GGUF, and the n-gram/Engram table is a sidecar even though its name
@@ -138,6 +170,8 @@ for repo, name, want in [
     ("acme/served-GGUF", "mmproj-Q8_0.gguf", None),
     ("acme/served-GGUF", "stray.gguf", "not-declared"),
     ("acme/served-GGUF", "README.md", "not-gguf"),
+    ("acme/nested-GGUF", "Q8_0/model-00001-of-00002.gguf", None),
+    ("acme/nested-GGUF", "ngram/model-ngram-BF16.gguf", None),
     ("acme/audit-GGUF", "weights.gguf", None),
     ("acme/audit-GGUF", "README.md", None),
     ("acme/outside-GGUF", "weights.gguf", "unlisted"),
@@ -147,6 +181,36 @@ for repo, name, want in [
         serving.classify(repo, name, wanted, listed),
         want,
     )
+
+# scan_cache_dir's CachedFileInfo carries only the basename; cached_files must
+# return the repo-relative path so a nested curated file is not classified as
+# undeclared and erased (docs/d218). Stub the hub module: this suite is stdlib.
+hub = types.ModuleType("huggingface_hub")
+snap = Path(os.environ["TMP"]) / "hub" / "models--acme--nested-GGUF" / "snapshots" / "deadbeef"
+nested_file = types.SimpleNamespace(
+    file_name="model-00001-of-00002.gguf",
+    file_path=snap / "Q8_0" / "model-00001-of-00002.gguf",
+    blob_path=Path("/blobs/oid"),
+    size_on_disk=1,
+)
+hub.scan_cache_dir = lambda root: types.SimpleNamespace(
+    repos=[
+        types.SimpleNamespace(
+            repo_id="acme/nested-GGUF",
+            repo_type="model",
+            revisions=[
+                types.SimpleNamespace(snapshot_path=snap, files=[nested_file])
+            ],
+        )
+    ]
+)
+sys.modules["huggingface_hub"] = hub
+got = serving.cached_files(Path(os.environ["TMP"]) / "hub")
+check(
+    "cached_files reports repo-relative paths, not basenames",
+    [(repo, path) for repo, path, _ in got],
+    [("acme/nested-GGUF", "Q8_0/model-00001-of-00002.gguf")],
+)
 
 sys.exit(1 if fails else 0)
 PY
