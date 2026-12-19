@@ -84,10 +84,10 @@ tokens are not the session's tokens and there is no thinking to suppress.
 One dependency-free core (`entries → summary text`) with two deliveries written
 into the design, of which only the second is supported:
 
-| Delivery                             | What it does                                                                             | Status                                                        |
-| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| In-chat, `custom` entry              | live card in the transcript; TUI via `registerEntryRenderer`, ThinkRail via one row type | **deprecated** — tried, worse than the thinking it summarizes |
-| Sidecar, `<session>.reasoning.jsonl` | backfill over existing sessions, re-summarize with another model, audit trail            | the supported shape; a viewer reads it                        |
+| Delivery                             | What it does                                                                             | Status                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| In-chat, `custom` entry              | live card in the transcript; TUI via `registerEntryRenderer`, ThinkRail via one row type | **deprecated** — tried, worse than the thinking it summarizes                               |
+| Sidecar, `<session>.reasoning.jsonl` | backfill over existing sessions, re-summarize with another model, audit trail            | the supported shape; pi-session-shaped, re-summarization appends a tree to the same sidecar |
 
 The in-chat card's own risk was context leakage through a `custom_message`, a
 `context_edit` or a system-prompt fragment; the sidecar reader opens pi JSONL

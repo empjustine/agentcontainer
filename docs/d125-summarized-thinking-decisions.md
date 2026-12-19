@@ -263,21 +263,23 @@ upstream assumptions this section used to leave open are settled there: the
 `syn:small:text` alias resolves against the generated layer (docs/d190), and
 `getApiKeyAndHeaders` is `Promise<ResolvedRequestAuth>` on both 1.5.0 and 1.7.0.
 
-## Open decisions
+## Sidecar shape and re-summarization
 
-Tracked in `../pi-summarized-thinking/TODO.md`, not decided here: the exact
-schema of the external tool's output and whether the tool re-summarizes a session
-a second model has already covered. The alias question is closed (docs/d190), the
-ThinkRail row is closed as rejected with the in-chat delivery, and the
-earlier-turn context is settled as a rolling one: the summarizer is handed the
-last few cards the branch already carries (`context_cards` / `context_chars`,
-defaults 3 and 1200, plus `options.context` for a caller whose cards live in a
-file) rather than a digest of its own — a second store would have to be kept
-honest, and these cards cannot drift because they are the entries under the
-transcript. The price is part of the settled answer, not a caveat to find later:
-a decision older than the last few cards is out of view, and a caller whose cards
-live in a file must hand them over itself (`options.context`) or its turns are
-summarized without that context.
+The sidecar output is shaped as closely as possible to pi-coding-agent's session
+JSONL — header plus parent-linked entries — so a viewer reads one session shape;
+the exact field list is pinned against pi's format while implementing. A
+re-summarization with another model appends a new tree to the same sidecar
+session, as pi-coding-agent branches do, rather than editing old cards or writing
+a second sidecar. The alias question is closed (docs/d190), the ThinkRail row is
+closed as rejected with the in-chat delivery, and the earlier-turn context is
+settled as a rolling one: the summarizer is handed the last few cards the branch
+already carries (`context_cards` / `context_chars`, defaults 3 and 1200, plus
+`options.context` for a caller whose cards live in a file) rather than a digest
+of its own — a second store would have to be kept honest, and these cards cannot
+drift because they are the entries under the transcript. The price is part of the
+settled answer, not a caveat to find later: a decision older than the last few
+cards is out of view, and a caller whose cards live in a file must hand them over
+itself (`options.context`) or its turns are summarized without that context.
 
 The token-budget question left open above is closed: there is no
 `maxSummaryTokens`. It was a request field the provider's tokenizer applies, so it

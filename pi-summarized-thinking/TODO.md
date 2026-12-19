@@ -84,10 +84,14 @@ until `apps/web/src/store/appStore.ts` mapped the `customType` and
 ## 5. The external think-trace tool — the only supported shape
 
 Read sessions with `SessionManager.open(path)`, walk to the leaf, summarize every
-completed turn, write `<session>.reasoning.jsonl` beside the file. **Done** = it
-runs over a directory of existing sessions without touching them, and a
-re-summarization with a different model produces a second sidecar rather than an
-edit. Re-read the read-only rule in `AGENTS.md` before writing any of it.
+completed turn, write `<session>.reasoning.jsonl` beside the file. The JSONL
+should be as similar as possible to pi-coding-agent's session shape — header plus
+parent-linked entries — reusing that shape if it can carry the cards without
+inventing a separate schema. **Done** = it runs over a directory of existing
+sessions without touching them, and a re-summarization with a different model
+appends a new tree to the same sidecar session rather than editing old cards or
+writing a second sidecar. Re-read the read-only rule in `AGENTS.md` before
+writing any of it.
 
 This is the delivery the design keeps. It needs no extension runtime, no TUI
 renderer and no web row, which is exactly why it survived the in-chat one.
