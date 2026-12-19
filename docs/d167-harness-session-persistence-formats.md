@@ -290,27 +290,19 @@ above. ThinkRail gets no table at all: the decision stores none of its fields,
 because the worktree, the name and the branch are derivable from the pi rows
 above ([d183](d183-thinkrail-and-delegated-loop-capture.md)).
 
-## Deferred - splitting the message content array
+## Closed for now — message content array stays unified
 
 A `message` entry is the largest thing the reader stores: its
 `message.content[]` array can reach 100 KB or more (a pasted file, a base64
-image, a long tool result), and v1 keeps it verbatim inside the entry's `payload`
-column, so one row carries the whole array.
+image, a long tool result), and it stays verbatim inside the entry's `payload`
+column.
 
-The v2 split is a part table keyed on the message:
-`pi_content(session_id, message_id, content_index, part_type, payload)` with
-`PRIMARY KEY (session_id, message_id, content_index)`, one row per element of the
-closed `content[]` set (`text`, `toolCall`, `thinking`). The entry row keeps
-its metadata and a part count, and a reader reassembles by `content_index` or
-fetches one part alone.
-
-Deferred, not rejected. It departs from the no-shredding decision above by
-reshaping a private payload, so it needs its own decision and a migration of the
-rows v1 already wrote. It must also pin the part-type set, the
-`toolCall.arguments` irregularity, and a size policy before it can land.
-[d203](d203-session-payload-storage-cost.md) measures the storage claim: the
-split is 1% larger in native MotherDuck storage and 4% smaller in Parquet, so
-the split's reason is column pruning and query shape, not native compression.
+Decision: keep the content array unified for now. No part table, no migration of
+rows v1 already wrote, and no part-type or size policy is owed. The split is 1%
+larger in native MotherDuck storage and 4% smaller in Parquet, so its reason
+would be column pruning and query shape rather than compression
+([d203](d203-session-payload-storage-cost.md)); revisiting it needs its own
+record.
 
 ## Deferred — entry ordering
 

@@ -26,7 +26,7 @@ This record measures where the `md:agent` warehouse spends its bytes and tests t
 
 ## Status
 
-Active — the entry and session upserts now use first-write-wins (`ON CONFLICT DO NOTHING`), so the failsafe growth described here stops. The **local** cold tier is a pending task (below); the cloud-side copy is d275's snapshot, shipped as `./datalakehouse/cold-export.sh`, so the archive half of this record is no longer open. The measured snapshot is `md:agent` on 2026-11-15.
+Active — the entry and session upserts now use first-write-wins (`ON CONFLICT DO NOTHING`), so the failsafe growth described here stops. The **local** cold tier is a pending task (below); the cloud-side copy is d275's snapshot, shipped as `./datalakehouse/cold-export.sh`, so the archive half of this record is no longer open. The cloud `md:agent` stays the canonical source of data; every ingest leg is append-only, as a data-diode implementation. `md:agent` is the largest user database in MotherDuck at roughly 1.4 GB, and its size and speed are acceptable for now. The measured snapshot is `md:agent` on 2026-11-15.
 
 ## The measured shape
 
@@ -106,14 +106,15 @@ For this table, a full Parquet export at level 3 is 118 MB, and a split export i
 2. Remove `session_file` from the entry row, or accept the first-seen path. The README already states that the path is a location attribute, never the key; leaving it on every entry makes the row differ across hosts.
 3. Let failsafe decay. The 5.0 GB of old versions expires after seven days once the churn stops. A transient database shortens that to one day. Recreating the database sheds it immediately, but loses the archive.
 4. Keep the cloud copy cheap, not fast. d275's snapshot is that half, and it ships: one zstd Parquet file per table, ordered for compression, verified by its own manifest. What it is **not** is a local tier — a snapshot that has to be restored before it can be read is a backup, and this record's remaining task is the local half (below).
-5. Treat the content-array split as a query decision, not a storage decision. It needs its own record because it departs from d167's no-shredding decision, and it must pin the part-type set and the `toolCall.arguments` irregularity before it lands.
+5. Keep the message content array unified for now (d167's decision); the split is a separate query decision rather than a storage change, and it needs its own record if it is ever revisited.
 
-## Open questions
+## Settled questions and remaining ones
 
-- Is `pi.entry` append-only for every source the table will hold? pi entries are immutable by id; a source that mutates an entry needs a version key before `DO NOTHING` is safe.
-- Is the first-seen `session_file` acceptable, or does the location need an update path that does not rewrite the payload?
-- Is a transient `md:agent` acceptable? It shortens failsafe recovery to one day and conflicts with an archive that is meant to be recoverable.
-- Does the migration rewrite the table once more? That creates one more failsafe generation, so it belongs in a maintenance window with the churn stopped first.
+- **Append-only every source.** Settled: every ingest leg is an append-only data-diode implementation; no source mutates an entry, so the first-write-wins upsert is safe.
+- **First-seen `session_file`.** Settled by append-only: the first-seen path stands; the location is not rewritten.
+- **Cloud canonical.** Settled: `md:agent` remains the canonical source; the local tier is derived from cloud-acknowledged rows and is never authoritative.
+- **Transient `md:agent`.** Still open as a minor maintenance choice: it shortens failsafe recovery to one day and conflicts with an archive meant to be recoverable.
+- **One more migration rewrite.** Still open as a maintenance choice: it creates one more failsafe generation, so it belongs in a window with churn stopped first.
 
 ## Pending task: the local cold tier
 
@@ -150,12 +151,16 @@ Acceptance criteria:
 - a documented failure path for a cold store that is absent, locked or
   half-written, which must not weaken the daemon's append-then-ack ordering.
 
-Settled layout: Hive partitioning with month Parquet files (`year=YYYY/month=MM/`).
+Settled inputs:
 
-Open inputs: the hot window and its rule; whether the tier is authoritative for
-`--rm` (a session the local tier holds and the cloud has not acknowledged yet
-must not be removed); the latency target and the row count it is measured over;
-where the tier lives on a box with the sandbox's disk budget.
+- **Layout:** Hive partitioning with month Parquet files (`year=YYYY/month=MM/`).
+- **Hot window:** the last 90 days.
+- **Latency target:** under 3 s.
+- **Authority:** `md:agent` remains canonical; the local tier is derived from
+  cloud-acknowledged rows and never becomes authoritative, so `--rm` cannot
+  remove a row the cloud has not acknowledged.
+- **Storage location:** no separate constraint on a box with the sandbox disk
+  budget; the current roughly 1.4 GB scale and speed are acceptable.
 
 ## Verification
 
