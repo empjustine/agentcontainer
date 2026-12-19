@@ -22,7 +22,6 @@
 		"estige/build.mjs",
 		"otel-flightrecorder/build.mjs",
 		"coding-agent/build.mjs",
-		"llm-local-inference/build.mjs",
 		"sbex/build.mjs",
 		"vault/build.mjs",
 		// the unit's static-analysis entry (docs/d219), run by lint.sh
@@ -56,11 +55,6 @@
 		// them (docs/d229)
 		"git/export-patches.mjs",
 		"git/apply-patches.mjs",
-		"llm-local-inference/30-curate.mjs",
-		// the renderer: run by hand after provisioning, nothing imports it
-		"llm-local-inference/80-generate-config.mjs",
-		// the manifest-authoring aid: run by hand, nothing imports it
-		"llm-local-inference/20-propose-entries.mjs",
 		// the roofline pair: extract.mjs is run by hand on the inference host (it
 		// reads the model cache) and report.mjs is the operator's table — neither
 		// is imported by anything, and both are the unit's published surface

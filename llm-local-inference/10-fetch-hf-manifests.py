@@ -34,7 +34,7 @@ never leaves the tree's markdown gate red. --offline reads the committed
 copies and fetches nothing.
 
 What the audit is worth: the generator bakes each entry's `--model` from the
-HF cache (80-generate-config.mjs `bakeSnapshotPaths`) and 40-provision-models.py fetches the
+HF cache (80-generate-config.py `bakeSnapshotPaths`) and 40-provision-models.py fetches the
 filename in `model`, so the `:quant` is a LABEL, not a lookup key — llama.cpp
 never runs find_best_model for these entries. The audit therefore checks the
 label, not the served file: the tag's heuristic pick must be the configured
@@ -93,7 +93,7 @@ ROOT = HERE.parent  # dev-tools.sh and its log.sh live at the repo root
 MODEL_DATA = HERE / "07-model-entries.json"
 # The repos this unit keeps: the numbered surface 05 (docs/d254). It is the only
 # statement of in-scope, so a repo absent from it is never refreshed, audited or
-# kept in the cache — never merely forgotten (30-curate.mjs).
+# kept in the cache — never merely forgotten (30-curate.py).
 REPOS_FILE = HERE / "05-repos.json"
 MANIFEST_DIR = HERE / "lib" / "hf-manifests"
 CARDS = HERE / "model-cards"
@@ -103,8 +103,8 @@ CARDS = HERE / "model-cards"
 # table (published as "<model>-Engram-IQ4_NL.gguf", the DeepSeek Coder's shard
 # 6). Without the last two a ":IQ4_NL" label would resolve to the table file —
 # an alt quant that does not exist. The matching vocabulary lives in
-# lib/model-entries.mjs (isSidecarFile) and _hf_cache.py (AUXILIARY_WORD_RE);
-# three homes because three languages, each carrying this reason.
+# lib/model_entries.py (is_sidecar_file) and _hf_cache.py (AUXILIARY_WORD_RE);
+# each consumer carries the reason beside its own filter.
 SIDECAR_RE = re.compile(r"(mmproj|imatrix|engram|ngram|n-gram|mtp-|eagle3-|dflash-|dspark-)", re.IGNORECASE)
 SPLIT_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$")
 DEFAULT_TAGS = ["Q4_K_M", "Q8_0"]

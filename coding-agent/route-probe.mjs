@@ -142,7 +142,7 @@ export function upstreamCandidates(upstream, pathAndQuery, envOverride) {
  * Per-model metadata llama-swap mirrors from its own model config (served on
  * `/v1/models` under `meta.llamaswap`, already pi-shaped). It carries no
  * prices: the serving unit writes exactly these four keys
- * (`llm-local-inference/80-generate-config.mjs`), and a price reaches pi only from a
+ * (`llm-local-inference/80-generate-config.py`), and a price reaches pi only from a
  * rich listing (gen-lib's `listingCost`).
  * @typedef {object} LlamaSwapMeta
  * @property {number} [contextWindow]
@@ -150,7 +150,7 @@ export function upstreamCandidates(upstream, pathAndQuery, envOverride) {
  * @property {boolean} [reasoning]
  * @property {string[]} [input]
  * @property {Record<string, string|null>} [thinkingLevelMap] the levels the
- *   model's template accepts, as `llm-local-inference/lib/reasoning.mjs`
+ *   model's template accepts, as `llm-local-inference/lib/reasoning.py`
  *   states them; absent means the template's own default applies
  * @property {{ thinkingFormat?: string, chatTemplateKwargs?: Record<string, unknown> }} [compat]
  *   the pi compat members that state the control's wire shape

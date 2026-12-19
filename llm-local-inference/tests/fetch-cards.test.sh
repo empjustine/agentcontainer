@@ -5,17 +5,23 @@
 if [ -z "$BASH_VERSION" ]; then exec bash "$0" "$@"; fi
 set -eu
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
-# The tool under test needs nothing but the stdlib, so any python3 runs it — but
-# a host without one cannot be asked to, and dying `python3: command not found`
-# is a red sweep that says nothing about this test. Skip loudly, as
-# `serving-set.test.sh` does for the same reason.
-if ! command -v python3 >/dev/null 2>&1; then
-	echo "skip - no python3 (the card fetch is a stdlib-only module)" >&2
+REPO="$(CDPATH='' cd "$UNIT/.." && pwd)"
+# The tool under test needs nothing but the stdlib, so the repo venv, uv, or
+# any python3 runs it — a host without one skips loudly rather than failing
+# with `python3: command not found`.
+if [ -x "$REPO/.venv/bin/python" ]; then
+	run_python() { "$REPO/.venv/bin/python" "$@"; }
+elif command -v uv >/dev/null 2>&1; then
+	run_python() { uv run --quiet --no-project python "$@"; }
+elif command -v python3 >/dev/null 2>&1; then
+	run_python() { python3 "$@"; }
+else
+	echo "skip - no python interpreter or uv (the card fetch is a stdlib-only module)" >&2
 	exit 0
 fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-UNIT="$UNIT" TMP="$TMP" python3 - <<'PY'
+UNIT="$UNIT" TMP="$TMP" run_python - <<'PY'
 import contextlib
 import importlib.util
 import io

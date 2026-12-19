@@ -48,14 +48,14 @@ repo manifests first, because curation resolves each entry's files from them:
    `05-repos.json` lists (the inventory is closed: nothing else is refreshed),
    mirror each repo's README to `model-cards/`, then audit each entry's
    `:quant` label (docs/d230).
-1. `30-curate.mjs` — curation: the display rules, the projector each entry
+1. `30-curate.py` — curation: the display rules, the projector each entry
    resolves from its repo manifest, and the shard fan, written as
    `lib/curated/<org>--<repo>.json` — the download plan. Host-free.
 2. `40-provision-models.py` — provision exactly the curated files, after
    refusing when the oid-deduplicated missing bytes exceed free space, then
    record `lib/gguf-facts.json` from those bytes (d254: one step, one
    precondition).
-3. `80-generate-config.mjs` — render `config.d/` from the plan, the entries, the
+3. `80-generate-config.py` — render `config.d/` from the plan, the entries, the
    GGUF facts and the hub. Capability-gated, and the only step that wants the
    host (docs/d254).
 
@@ -69,9 +69,9 @@ pruning detached ones is not a numbered step (docs/d213).
 Plus the audit/prune pair (`60-audit-snapshots.py` reports;
 `70-prune-cache.py` erases the undeclared and the corrupt, docs/d218),
 aid) and the GGUF helpers (`gguf_context_length.py`,
-`scan_cache_coverage.py`, `scan_cache_for_manifest.py`). Every Python
-tool is a PEP-723 script logging through `lib/log.py`; there is no shell
-tooling left in this unit (docs/d212).
+`scan_cache_coverage.py`, `scan_cache_for_manifest.py`). Every
+tool is a PEP-723 Python script logging through `lib/log.py`; there is no
+shell or Node tooling left in this unit (docs/d212, d294).
 
 ## Boundary
 

@@ -9,7 +9,7 @@ reader, because the header scalars are the input to a committed artifact
 Two rules live here:
   - the cached-file probe reads the refs/main revision first — the one
     40-provision-models.py pins, so a healthy cache always resolves there — then
-    every snapshot dir sorted, the same order 80-generate-config.mjs bakes in, so
+    every snapshot dir sorted, the same order 80-generate-config.py bakes in, so
     both sides observe ONE revision.
   - ScalarsOnlyReader walks the field table without materializing tensors or array
     payloads (its docstring says why), so an artifact carrying a quant newer than
@@ -104,8 +104,8 @@ def read_header(path):
 
 
 # The split-GGUF tail ("...-00002-of-00003.gguf"). The same rule lives in
-# lib/model-entries.mjs (GGUF_SHARD_RE/allShards) and 10-fetch-hf-manifests.py
-# (SPLIT_RE); three homes because three languages.
+# lib/model_entries.py (GGUF_SHARD_RE/all_shards) and 10-fetch-hf-manifests.py
+# (SPLIT_RE); the consumers keep the same suffix rule.
 SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$")
 
 
@@ -144,7 +144,7 @@ def cache_root():
 def cached_file(repo, filename):
     """The cached copy of one served file: refs/main first (the revision
     40-provision-models.py pins), then every snapshot dir sorted — the same order
-    80-generate-config.mjs bakes paths in, so both sides observe one revision."""
+    80-generate-config.py bakes paths in, so both sides observe one revision."""
     d = os.path.join(cache_root(), 'models--' + repo.replace('/', '--'))
     cands = []
     ref = os.path.join(d, 'refs', 'main')

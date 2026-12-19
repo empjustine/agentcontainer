@@ -68,7 +68,7 @@ A level reaches the published map **only** if a source names it:
 - the vendor's documentation, where it states a limit the catalog contradicts
   (Z.ai's "can only be enabled" family);
 - for the local farm, the served template itself, recorded in
-  `llm-local-inference/lib/reasoning.mjs`.
+  `llm-local-inference/lib/reasoning.py`.
 
 **No source, no map.** An absent `thinkingLevelMap` is the honest default: pi
 then sends no thinking member and the server's own default applies. A map is
@@ -136,7 +136,7 @@ names no format", which is how the extension and `piModel` both avoid adding
 `qwen-chat-template` and sending `enable_thinking` to a template that never
 reads it. Absent means "no facts published" and keeps the transcribed
 llama.cpp default. The distinction is presence, not truthiness — an empty
-object is a value, and `80-generate-config.mjs` writes it out.
+object is a value, and `80-generate-config.py` writes it out.
 
 ### One shape per surface, and the shape is published with the model
 
@@ -145,7 +145,7 @@ endpoint**, so it cannot live at provider level and cannot be re-derived from a
 model id at the consumer.
 
 - The local farm states the reasoning facts once, per family, in
-  `llm-local-inference/lib/reasoning.mjs`, and `80-generate-config.mjs` writes
+  `llm-local-inference/lib/reasoning.py`, and `80-generate-config.py` writes
   them into the model's `metadata` block. llama-swap republishes that block
   verbatim, so both consumers — the coding-agent generator's `piModel` and the
   `pi-tlalocayotl-provider` extension — copy it: one publisher, two readers, no

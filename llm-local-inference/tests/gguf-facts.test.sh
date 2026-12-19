@@ -272,7 +272,7 @@ assert facts["acme/engram-GGUF"] == {"arch": "llama", "ctx-native": 4096}, facts
 assert missing == [("acme/engram-GGUF", "coder-BF16-00002-of-00002.gguf")], missing
 
 # The Qwen4 GSQ-RCO shape: the repo publishes the table in TWO builds, and either
-# one is the shard. WHICH build serves is lib/curation.mjs's ranking; this side
+# one is the shard. WHICH build serves is lib/curation.py's ranking; this side
 # only has to keep counting the weight shards.
 two_dir = cache / "models--acme--two-table-GGUF" / "snapshots" / "deadbeef"
 write_gguf(two_dir / "q-BF16-00001-of-00002.gguf", [("blk.0.attn_q.weight", (100, 10))])

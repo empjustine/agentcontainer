@@ -1,6 +1,5 @@
-"""Structured logging shared by this repo's python tools — same contract as
-lib/log.mjs: one JSON object per line; stdout by default, stderr for a tool
-whose stdout is a payload.
+"""Structured logging shared by this repo's python tools: one JSON object per
+line; stdout by default, stderr for a tool whose stdout is a payload.
 
     {"msg":"...","key":"value","ts":1756824000000,"severityNumber":9,"tool":"llm-local-inference/upkeep"}
 
@@ -59,21 +58,48 @@ def set_otel_context(provider) -> None:
     global _otel_context
     _otel_context = provider
 
-# Same policy as lib/log.mjs (docs/d045): exceptions in fields serialize as
-# structured objects — name, message, traceback, and the explicit __cause__
-# chain — never as interpolated prose. python's implicit __context__ is left
-# out: it fires for ANY exception raised inside an except block, which would
-# attach unrelated noise to every logged failure.
+# The one policy for structured fields (docs/d045): exceptions in fields
+# serialize as structured objects — name, message, traceback, and the explicit
+# __cause__ chain — never as interpolated prose. python's implicit __context__
+# is left out: it fires for ANY exception raised inside an except block, which
+# would attach unrelated noise to every logged failure. Plain dicts, lists and
+# primitives recurse so a field keeps its shape.
+_MAX_DEPTH = 8
+
+
 def _serialize(obj, depth=0):
+    if depth >= _MAX_DEPTH:
+        if isinstance(obj, BaseException):
+            return {"name": type(obj).__name__, "message": str(obj)}
+        if isinstance(obj, (list, tuple)):
+            return "[max depth]"
+        if isinstance(obj, dict):
+            return {"[max depth]": True}
+        return obj
     if isinstance(obj, BaseException):
         out = {"name": type(obj).__name__, "message": str(obj)}
         tb = "".join(traceback.format_exception(type(obj), obj, obj.__traceback__))
         if tb:
             out["traceback"] = tb
-        if depth < 8 and obj.__cause__ is not None:
+        if obj.__cause__ is not None:
             out["cause"] = _serialize(obj.__cause__, depth + 1)
         return out
-    return str(obj)
+    if isinstance(obj, (list, tuple)):
+        return [_serialize(item, depth + 1) for item in obj]
+    if isinstance(obj, dict):
+        return {str(key): _serialize(value, depth + 1) for key, value in obj.items()}
+    return obj
+
+
+def _js_string(value) -> str:
+    """Render a scalar as its logfmt text form."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
 
 
 # OpenTelemetry SeverityNumber per level (docs/d151); the category name is
@@ -124,9 +150,12 @@ def emit(level: str, msg: str, **fields) -> None:
     ctx = _otel_context() if _otel_context is not None else None
     if ctx:
         fields = {**fields, **ctx}
+    fields = _serialize(fields, 0)
     if os.environ.get("LOG_FORMAT") == "logfmt":
         def val(v) -> str:
-            s = str(v)
+            if isinstance(v, (dict, list)):
+                return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+            s = _js_string(v)
             return json.dumps(s) if re.search(r'[\s"=\\]', s) or s == "" else s
         rest = " ".join(f"{k}={val(v)}" for k, v in fields.items())
         m = json.dumps(msg) if re.search(r'[\s"=\\]', msg) else msg
@@ -134,7 +163,12 @@ def emit(level: str, msg: str, **fields) -> None:
         line = " ".join(part for part in (f"msg={m}", rest, trailer_text) if part)
     else:
         rec = {"msg": msg, **fields, **trailer}
-        line = json.dumps(rec, ensure_ascii=False, default=lambda o: _serialize(o))
+        line = json.dumps(
+            rec,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            default=lambda o: _serialize(o),
+        )
     print(line, file=_stream if _stream is not None else sys.stdout)
     if _otel_emitter is not None:
         _otel_emitter(level, msg, fields, sev)

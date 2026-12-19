@@ -12,8 +12,8 @@ tags: ["reference", "runbook", "hf-cache"]
 ## Provisioning: the curated manifests
 
 `40-provision-models.py` downloads nothing it was not told to. Its input is
-`lib/curated/<org>--<repo>.json`, written by `30-curate.mjs` from the model
-entries and the committed repo manifests, and checked by `80-generate-config.mjs`
+`lib/curated/<org>--<repo>.json`, written by `30-curate.py` from the model
+entries and the committed repo manifests, and checked by `80-generate-config.py`
 against every path it renders — so served and downloaded cannot diverge
 (docs/d254):
 
@@ -37,9 +37,9 @@ neither file is out of scope, and its bytes are prunable.
 The curated manifests are COMMITTED, so a host that only provisions needs no
 GPU, no endpoint and no Hub beyond the download itself: `40-provision-models.py`
 reads them, and they carry the projector the generated config passes as
-`--mmproj`. Regenerating them (`30-curate.mjs`) needs no host at all: it reads
+`--mmproj`. Regenerating them (`30-curate.py`) needs no host at all: it reads
 committed facts, so a prep box curates, provisions and records the GGUF facts,
-and only `80-generate-config.mjs` wants the serving host (docs/d254). Pruning
+and only `80-generate-config.py` wants the serving host (docs/d254). Pruning
 does not depend on either: it keeps every
 projector the repo manifest of a repo in the set ships, not just the one
 curation picked (docs/d218).
@@ -181,5 +181,5 @@ The containerized "huggingface environment" + `models-local/` flat layout +
 `--model` fallback design is **retired** (scrapped; no record in this tree
 describes it, and its tooling is gone). `llama-server` resolves GGUFs from
 Hugging Face at runtime via `--hf-repo`/`--hf-file`; see
-`llm-local-inference/80-generate-config.mjs` and
+`llm-local-inference/80-generate-config.py` and
 `docs/container-tooling.md`.

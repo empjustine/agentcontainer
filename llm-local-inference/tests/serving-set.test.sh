@@ -7,15 +7,21 @@
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -eu
 UNIT="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
-# The module is stdlib-only, so any python3 runs it: no uv, no network, no
-# huggingface_hub (a few tools import it; the stubs keep this test stdlib-only).
-if ! command -v python3 >/dev/null 2>&1; then
-	echo "skip - no python3 (the serving set is a stdlib-only module)" >&2
+# The module is stdlib-only, so the repo venv, uv or any python3 runs it: no
+# network and no huggingface_hub (the stubs keep this test stdlib-only).
+if [ -x "$UNIT/../.venv/bin/python" ]; then
+	run_python() { "$UNIT/../.venv/bin/python" "$@"; }
+elif command -v uv >/dev/null 2>&1; then
+	run_python() { uv run --quiet --no-project python "$@"; }
+elif command -v python3 >/dev/null 2>&1; then
+	run_python() { python3 "$@"; }
+else
+	echo "skip - no python interpreter or uv (the serving set is a stdlib-only module)" >&2
 	exit 0
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-UNIT="$UNIT" TMP="$tmp" python3 - <<'PY'
+UNIT="$UNIT" TMP="$tmp" run_python - <<'PY'
 import json
 import os
 import sys

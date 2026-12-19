@@ -35,7 +35,7 @@ relay/proxy machinery is not exercised from here.
 
 ## Shape
 
-`30-curate.mjs` (the download plan) and `80-generate-config.mjs` (the `config.d/`
+`30-curate.py` (the download plan) and `80-generate-config.py` (the `config.d/`
 rendering) are two numbered steps — d254 split the former `30-generate.mjs`,
 which d232 had already folded the emitters into — and both are strictly
 separated from `run.py` (serve);
@@ -72,7 +72,7 @@ host's answer rather than exporting an override; docs/d060). No shell lives in
 **Termux leaf**: removed. Termux can neither serve local inference (no
 container backend, no GPU) nor reach anything through this module once
 relaying left, so it has no role here — there is no `run-native.sh`,
-no android cross-build — this folder's own `build.mjs` (docs/d083/d113) only
+no android cross-build — this folder's own `build.py` (docs/d083/d113) only
 pre-pulls the container image, and only on a host that is an inference
 endpoint.
 
@@ -170,13 +170,13 @@ endpoint.
 ## Boundary
 
 Copy unit = this folder alone (`docs/architecture.md`, docs/d113): it carries
-its own `lib/` copy — `log.mjs`/`log.py`, `artifact.mjs` +
-`canonical-json.mjs`, `host-capabilities.mjs`, and the data tables it reads
+its own `lib/` copy — `log.py`, `artifact.py` + `canonical_json.py`,
+`host_capabilities.py`, `curation.py`, `model_entries.py`, `reasoning.py`, and the data tables it reads
 (`07-model-entries.json`, `hf-manifests/`). The HF-cache provisioning and
 audit tooling of the folded `local-llm/` folder lives FLAT in
 this folder too (`CACHE-DESIGN.md` is its sub-spec), so there is no separate
 cache unit to reach into. It does NOT carry `cloud-providers.mjs`,
-`models.dev.api.json` or `route-probe.mjs` — the modules this unit does not
-uses; they live only in the folders that still consume them
+`models.dev.api.json` or `route-probe.mjs` — Node modules this unit does not use;
+they live only in the folders that still consume them
 (`../coding-agent` took the probe/facts modules in d039, the JSON fact table in
 d113). Must not import from a sibling runner folder.

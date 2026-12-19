@@ -3,8 +3,8 @@
 #
 # WHY: run_all.py runs each step with cwd set to this unit folder, so a
 # repo-relative script path resolved against that cwd and doubled the unit
-# (llm-local-inference/llm-local-inference/30-curate.mjs). Every .mjs step died
-# on it while the .py steps survived, which is exactly the kind of split a
+# (llm-local-inference/llm-local-inference/30-curate.py). Every relative step died
+# on it while the absolute-path steps survived, which is exactly the kind of split a
 # manual run reads as "that one step is broken" instead of "the driver is".
 #
 # The assertion is the property, not the string: each declared automatic step's

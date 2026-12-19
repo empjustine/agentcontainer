@@ -1,6 +1,6 @@
 #!/bin/sh
 # unit.sh — the cheap half of the sweep: the tests that need nothing but the
-# host's own `sh`, `bash`, `python3` and node (docs/d279).
+# host's own `sh`, `bash`, `uv`/Python and node (docs/d279).
 #
 # WHAT IT IS FOR: the loop while working. It runs the node sweep and the local
 # shell tests and STOPS at the first failure, because the first failure is the
@@ -17,8 +17,8 @@
 # loudly when its capability is missing, so the full sweep still reports them
 # honestly on a host that cannot run them.
 #
-# The globs are the contract, as in test.sh: a new `*/tests/*.test.mjs` or
-# `*.sh` is picked up without editing this file.
+# The globs are the contract, as in test.sh: a new `*/tests/test_*.py`,
+# `*/tests/*.test.mjs` or `*/tests/*.sh` is picked up without editing this file.
 #
 # Usage: ./unit.sh   (from any directory)
 
@@ -38,6 +38,24 @@ cd "$root"
 # copyable unit of its own, whose tests a single-level glob would run nowhere.
 log_info "node tests (every */tests/ and */*/tests/)"
 "$root/node-run.sh" --test ./*/tests/*.test.mjs ./*/*/tests/*.test.mjs
+
+log_info "python tests (every */tests/ and */*/tests/)"
+python_test() {
+	if [ -x "$root/.venv/bin/python" ]; then
+		"$root/.venv/bin/python" "$1"
+	elif command -v uv >/dev/null 2>&1; then
+		uv run --quiet --no-project python "$1"
+	elif command -v python3 >/dev/null 2>&1; then
+		python3 "$1"
+	else
+		echo "skip - no python interpreter or uv (python tests are stdlib-only)" >&2
+	fi
+}
+for t in ./*/tests/test_*.py ./*/*/tests/test_*.py; do
+	[ -e "$t" ] || continue
+	log_debug "run" script="$t"
+	python_test "$t"
+done
 
 log_info "local shell tests (every */tests/*.sh without '# sweep-class: host')"
 for t in ./*/tests/*.sh; do

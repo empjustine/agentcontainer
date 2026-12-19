@@ -9,7 +9,7 @@
 """40-provision-models.py — provision the plan, then record what its bytes say.
 
 Two effects, one step, because they have one precondition: the files. Input is
-the curated set 30-curate.mjs wrote (lib/curated/<org>--<repo>.json),
+the curated set 30-curate.py wrote (lib/curated/<org>--<repo>.json),
 one file per served repo: the entry labels it serves, every file those entries
 need (all shards, the resolved projector, any drafter sidecar) and the split
 index when the repo ships one. Nothing else is fetched.
@@ -45,7 +45,7 @@ failure mode is "served file not cached", which is this step's postcondition
 re-checked by a second tool — an ordering no code could enforce.
 
 Exit code 1 when a curated file names something the repo manifest does not ship
-(a stale curated set — re-run 30-curate.mjs), a download fails, or a served file
+(a stale curated set — re-run 30-curate.py), a download fails, or a served file
 cannot be read back as a GGUF header after the download.
 """
 
@@ -85,7 +85,7 @@ GIB = 2**30
 # A lookup table published as its own file, the two spellings the catalog
 # carries: `<model>-Engram-<TAG>.gguf` (the DeepSeek Coder's shard 6) and
 # `ngram/<model>-ngram-<TAG>.gguf` (the Qwen4 GSQ-RCO uploads). The same
-# vocabulary as lib/curation.mjs's TABLE_RE, which decides WHICH build serves.
+# vocabulary as lib/curation.py's TABLE_RE, which decides WHICH build serves.
 TABLE_RE = re.compile(r"(?:engram|n-?gram)[-_](.+)\.gguf$", re.IGNORECASE)
 
 
@@ -116,7 +116,7 @@ def curated():
     except FileNotFoundError:
         raise SystemExit(
             f"{CURATED} is missing — generate it first: "
-            "./node-run.sh llm-local-inference/30-curate.mjs"
+            "uv run llm-local-inference/30-curate.py"
         ) from None
     return [json.loads((CURATED / name).read_text()) for name in names if name.endswith(".json")]
 
@@ -189,10 +189,10 @@ def weight_shards(repo, filename):
     One trailing shard is sometimes published under another name: the DeepSeek
     Coder uploads shard 6 of 6 as `<model>-Engram-IQ4_NL.gguf`, and the Qwen4
     GSQ-RCO uploads ship shard 2 of every quant as
-    `ngram/<model>-ngram-<TAG>.gguf`, sometimes in two builds. lib/curation.mjs's
-    entryShards applies the same fallback to the serving argv — this is its
-    second home because it is a second language, like SHARD_RE's three — and the
-    committed manifest is what proves it, so a trailing shard that simply
+    `ngram/<model>-ngram-<TAG>.gguf`, sometimes in two builds. lib/curation.py's
+    entryShards applies the same fallback to the serving argv — this is the
+    provisioner's view of the same rule, and the committed manifest is what
+    proves it, so a trailing shard that simply
     vanished is still reported.
 
     The substitute never enters the group: a lookup table is read from storage,
@@ -328,7 +328,7 @@ def provision(records):
                 "curated file is not in the repo manifest",
                 repo=repo,
                 file=f,
-                hint="the curated set is stale — re-run 30-curate.mjs",
+                hint="the curated set is stale — re-run 30-curate.py",
             )
         if missing_facts:
             continue
@@ -354,7 +354,7 @@ def provision(records):
                 "planned file did not land",
                 repo=repo,
                 file=f,
-                hint="upstream moved — re-run 10-fetch-hf-manifests.py, then 30-curate.mjs",
+                hint="upstream moved — re-run 10-fetch-hf-manifests.py, then 30-curate.py",
             )
         log.info(
             "repo ensured",

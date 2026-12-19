@@ -72,7 +72,7 @@ uv run llm-local-inference/run.py`, etc. The target may also be a bare command:
 path for a host with no container backend (docs/d059). The scripts it wraps consume plain env
 and never load anything themselves; inside sandboxes the vault env is
 forwarded via the `workload_env` allowlist. Generation steps that need no
-keys (llm-local-inference/30-curate.mjs and 80-generate-config.mjs, every `pi-*/generate.mjs`) run
+keys (llm-local-inference/30-curate.py and 80-generate-config.py, every `pi-*/generate.mjs`) run
 without the chain. No `.env` files, no in-script loaders, no emergency
 paths — a failed vault round-trip is fatal at the chain, never a silent
 half-configured run.
@@ -119,13 +119,13 @@ agentcontainer/
 │
 ├── llm-local-inference/                 # llama-swap: LOCAL GGUF inference only
 │   ├── run.py                           #   → unified-vulkan image + GPU + HF mounts on :9292 (run via `uv run`; env chain ./vault/environment.sh first)
-│   ├── *.py                             #   → the PEP 723 cache tools: run_all.py walks the numbered chain in filename order (10-fetch-hf-manifests, 20-propose-entries.mjs, 30-curate.mjs, 40-provision-models, 50-verify-cache, 60-audit-snapshots, 70-prune-cache, 80-generate-config.mjs) plus upkeep/scan_cache_*/gguf_context_length; run via `uv run`, no shell tooling left (d212-d218)
-│   ├── 20-propose-entries.mjs / 30-curate.mjs / 80-generate-config.mjs # → the authoring aid · the download plan (no host) · the capability-gated config.d rendering (d212, d254)
-│   ├── build.mjs                        #   → pulls the llama-swap image (inference-endpoint gate, d087); `./node-run.sh llm-local-inference/build.mjs`
+│   ├── *.py                             #   → the PEP 723 tools: run_all.py walks the numbered chain in filename order (10-fetch-hf-manifests, 20-propose-entries, 30-curate, 40-provision-models, 50-verify-cache, 60-audit-snapshots, 70-prune-cache, 80-generate-config) plus upkeep/scan_cache_*/gguf_context_length; run via `uv run`, no shell or Node tooling left (d212-d218, d294)
+│   ├── 20-propose-entries.py / 30-curate.py / 80-generate-config.py # → the authoring aid · the download plan (no host) · the capability-gated config.d rendering (d212, d254)
+│   ├── build.py                         #   → pulls the llama-swap image (inference-endpoint gate, d087); `uv run llm-local-inference/build.py`
 │   ├── 03-llama-swap-core.json          #   → general-purpose config source (globals + sampling macros)
 │   ├── config.d/                        #   → generated split config (loaded via -config-dir)
 │   ├── 05-repos.json / 07-model-entries.json # → the numbered hand-edited surfaces (d254): the repos kept (facts refreshed, bytes kept) · the entries served
-│   ├── lib/                             #   → THIS FOLDER's own copy (d113): log.mjs/log.py, artifact.mjs, canonical-json.mjs, model-entries.mjs, host-capabilities.mjs, curated/ (per-repo provisioning input), hf-manifests/ (repo facts); the interpreter runner is repo-root, not per-folder (d138)
+│   ├── lib/                             #   → THIS FOLDER's own copy (d113): log.py, artifact.py, canonical_json.py, model_entries.py, curation.py, reasoning.py, host_capabilities.py, dep_log.py, gguf_header.py, otel.py, curated/ (per-repo provisioning input), hf-manifests/ (repo facts); the interpreter runner is repo-root, not per-folder (d138)
 │   ├── CACHE-DESIGN.md                  #   → HF cache pipeline (the folded local-llm/ tooling, flat here — d113), table-write rule
 │   ├── DESIGN.md                        #   → llama-swap config.d layers, generation-time path baking, capability gating, bearer auth
 │   └── *.md                             #   → this unit's own living docs (d117): hf-cache-upkeep / refresh-...-manifest runbooks, gguf-model-tooling

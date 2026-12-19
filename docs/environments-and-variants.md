@@ -56,7 +56,7 @@ that is not Atomic gets no profiles, because the design leans on immutable
 
 GPU host (local inference only) — two serving processes, one concern each:
 
-- `llm-local-inference/` — generation (`80-generate-config.mjs`, docs/d254) detects the
+- `llm-local-inference/` — generation (`80-generate-config.py`, docs/d254) detects the
   podman + GPU devices and emits the local GGUF layer
   (`10-local-llm-inference.yaml`; snapshot paths baked at generation, docs/d029);
   `run.py` launches the `unified-vulkan` image with GPU
@@ -191,7 +191,7 @@ See [container-tooling.md](container-tooling.md) for the full `workload_*` API.
 
 There is ONE llama-swap serving folder (`llm-local-inference/`) with ONE
 mode: the local GGUF layer. A host without podman + GPU
-cannot serve llama-swap at all — `80-generate-config.mjs` renders nothing there
+cannot serve llama-swap at all — `80-generate-config.py` renders nothing there
 and the launcher exits rather than guessing (docs/d060, d249) — and egress, when
 the host needs a tunnel for it, runs estige's packaged service (docs/d108; the
 `run.sh`, `vpn-exit.sh` and `vpn-relay.sh` names retired with docs/d095 and

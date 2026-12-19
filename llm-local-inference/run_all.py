@@ -15,9 +15,9 @@ did, and the pipeline curated from yesterday's repo manifests for as long as it
 did. A number that is neither automatic nor exempt stops the driver, so adding a
 step forces that decision instead of inheriting "yes" or "silently skipped".
 
-Automatic: 10-fetch-hf-manifests.py, 30-curate.mjs, 40-provision-models.py,
-80-generate-config.mjs.
-Exempt: 20-propose-entries.mjs (the promotion is a human's decision),
+Automatic: 10-fetch-hf-manifests.py, 30-curate.py, 40-provision-models.py,
+80-generate-config.py.
+Exempt: 20-propose-entries.py (the promotion is a human's decision),
 50-verify-cache.py (checksum verification reads the whole cache; a separate
 operator command, not every run's common path),
 60-audit-snapshots.py (reports nonzero by design when anything is prunable),
@@ -89,23 +89,20 @@ def numbered():
     for path in sorted(HERE.iterdir()):
         if not path.is_file():
             continue
-        match = re.match(r"(\d\d)-.+\.(?:py|mjs)$", path.name)
+        match = re.match(r"(\d\d)-.+\.py$", path.name)
         if match:
             found[match.group(1)] = path.name
     return found
 
 
 def argv_for(name):
-    """The interpreter a step's extension asks for; generation shares build.mjs's probes (d041).
+    """The Python script command for one numbered step.
 
     The script path is ABSOLUTE because run() sets cwd to this folder: a
     repo-relative "llm-local-inference/<name>" resolved against that cwd and
-    asked node for llm-local-inference/llm-local-inference/<name>, so no .mjs
-    step ever started.
+    doubled the unit, so no step ever started.
     """
     script = str(HERE / name)
-    if name.endswith(".mjs"):
-        return [str(REPO_ROOT / "node-run.sh"), script]
     return ["uv", "run", "--quiet", "--script", script]
 
 

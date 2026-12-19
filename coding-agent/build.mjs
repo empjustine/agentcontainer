@@ -7,7 +7,7 @@
  * the target is deliberately UNGATED. d083's free-disk floor retired with the
  * node:24-trixie base (d087) — the multi-GB disk consumer on a build host was
  * the llama-swap pull, which is gated at the source where that waste happens
- * (llm-local-inference/build.mjs), not here.
+ * (llm-local-inference/build.py), not here.
  *
  * Idempotence comes from the LAYER CACHE, not from a skip check (docs/d041):
  * an unchanged build is a cache hit in seconds, and a changed Containerfile or

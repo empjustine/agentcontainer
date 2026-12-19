@@ -24,8 +24,8 @@ plus `HTTP(S)_PROXY`, docs/d074), and on a restricted network that proxy is
 the estige tunnel's loopback endpoint (docs/d108, docs/d188). The alternative
 this paragraph once left under study — a TLS-level VPN — is the deployed
 answer. The consequence is visible in code: capability detection serves
-generation only for local inference (`llm-local-inference/80-generate-config.mjs`), and `cloudReachable()` is
-left answering nothing that generation asks (docs/d072).
+generation only for local inference (`llm-local-inference/80-generate-config.py`), with no
+cloud-reachability probe in the generation path (docs/d072).
 
 ## Stakeholders & context
 
@@ -188,7 +188,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 
 - **FR-L1** — A folder is the copy unit (docs/d113): every serving/usage
   folder carries its own `lib/` — a hand copy of the kernels it uses — plus its
-  own `build.mjs`/`generate.mjs` where it has one, and `tests/`, so it can be
+  own build/generate entry (`build.mjs`/`generate.mjs`, or `build.py` in the Python-only `llm-local-inference` unit) where it has one, and `tests/`, so it can be
   copied out whole.
   There is no repo-level `lib/`. Copies are owned outright, not vendored: no
   sync step, no hash gate, no shared upstream. Reaching into a sibling unit is

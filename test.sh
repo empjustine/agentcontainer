@@ -14,9 +14,9 @@
 # the Go suite, and every shell test including the ones that need a host
 # capability (`# sweep-class: host`).
 #
-# The globs are the contract: a new `*/tests/*.test.mjs` or `*/tests/*.sh` is
-# picked up without editing this file, so a unit cannot add a test the sweep
-# silently skips. It owns no test of its own.
+# The globs are the contract: a new `*/tests/test_*.py`, `*/tests/*.test.mjs`
+# or `*/tests/*.sh` is picked up without editing this file, so a unit cannot
+# add a test the sweep silently skips. It owns no test of its own.
 #
 # Go units are the exception to "tests are files the globs can see": their suites
 # live in-package (`*_test.go`), so each is run explicitly below. That leg used to
@@ -110,6 +110,35 @@ for t in ./*/tests/*.test.mjs ./*/*/tests/*.test.mjs; do
 	[ -e "$t" ] || continue
 	run_point "$t" "$root/node-run.sh" --test "$t"
 done
+
+# Python tests are the unit suites' second half: one TAP point per file, the
+# same way node tests are counted. The interpreter is the repo venv when it
+# exists, else uv's no-project interpreter, else the host's python3; a host
+# with none of them skips loudly rather than reporting a false pass.
+python_test() {
+	if [ -x "$root/.venv/bin/python" ]; then
+		"$root/.venv/bin/python" "$1"
+	elif command -v uv >/dev/null 2>&1; then
+		uv run --quiet --no-project python "$1"
+	elif command -v python3 >/dev/null 2>&1; then
+		python3 "$1"
+	else
+		echo "skip - no python interpreter or uv (python tests are stdlib-only)" >&2
+		return 77
+	fi
+}
+log_info "python tests (one point per file)"
+if [ -x "$root/.venv/bin/python" ] || command -v uv >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1; then
+	for t in ./*/tests/test_*.py ./*/*/tests/test_*.py; do
+		[ -e "$t" ] || continue
+		run_point "$t" python_test "$t"
+	done
+else
+	for t in ./*/tests/test_*.py ./*/*/tests/test_*.py; do
+		[ -e "$t" ] || continue
+		skip_point "$t" "no python interpreter or uv"
+	done
+fi
 
 # Go toolchain acquisition is dev-tools.sh's job now (docs/d139); the reason
 # d123 gave for the probe still holds inside it — a mise SHIM on PATH is not

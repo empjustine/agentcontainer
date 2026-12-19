@@ -69,6 +69,11 @@ reflect the new ids/rules — it regenerates on the serving host.
 > history — d278 retired the committed artifacts. The record stays as the
 > audit of why the static pass removed what it removed.
 
+**The deferred generator/build pass landed under d294.** The Node
+`20`/`30`/`80` entry points, `build.mjs` and their shared libraries are Python
+now; the per-unit build entry for this unit is `build.py`. The text below stays
+the dated audit that produced the pass.
+
 **Decision 8 is reversed: the unit carries no `pyproject.toml`.** uv
 materializes a project's environment at `<project>/.venv`, so the first tool
 run through `py-run.sh` wrote a venv of third-party sources INTO the copy unit

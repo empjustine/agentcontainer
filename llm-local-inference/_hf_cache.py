@@ -20,9 +20,9 @@ SKIP_PREFIXES = ("mmproj", "mtp-", "eagle3-", "dflash-", "dspark-", "imatrix")
 # the prefix test cannot see it: the n-gram/Engram lookup table is published as
 # "<model>-Engram-IQ4_NL.gguf" (the DeepSeek Coder's shard 6), so a name-only
 # reader reads IQ4_NL as an alternative quantization of a repo that serves
-# exactly one. The matching vocabulary lives in lib/model-entries.mjs
-# (isSidecarFile) and 10-fetch-hf-manifests.py (SIDECAR_RE); three homes because
-# three languages, each carrying this reason.
+# exactly one. The matching vocabulary lives in lib/model_entries.py
+# (is_sidecar_file) and 10-fetch-hf-manifests.py (SIDECAR_RE); each consumer
+# carries this reason beside its own filter.
 AUXILIARY_WORD_RE = re.compile(
     r"(?:^|[^a-z0-9])(?:imatrix|engram|ngram|n-gram)(?:[^a-z0-9]|$)", re.IGNORECASE
 )

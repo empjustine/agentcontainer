@@ -33,7 +33,8 @@ Draft, partly landed. The config band (03/05/07), the keep rule in
 `_serving_set.py` and the runbook's listing step are in f189a89; the tool band
 followed in 7d3d7bb: `30-curate.mjs`, `80-generate-config.mjs`,
 `lib/curation.mjs`, the filename-driven `run_all.py` and the freshness gate's
-retired filename. Provisioning merged the fact writer into
+retired filename. The tools and shared modules now carry the `.py` suffix
+(d294): `30-curate.py`, `80-generate-config.py`, `lib/curation.py`. Provisioning merged the fact writer into
 `40-provision-models.py`, and the proposal now offers its rows with the verdicts
 curation would apply. All four migration steps are in.
 

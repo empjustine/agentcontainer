@@ -5,11 +5,18 @@ status: active
 title: "d212 — the cache chain: closed scope, curated manifests, one tool per job"
 parent: llm-local-inference
 depends-on: [llm-local-inference]
-references: [d029, d045, d058, d197, d200, d207, hf-cache-upkeep]
+references: [d029, d045, d058, d197, d200, d207, d294, hf-cache-upkeep]
 tags: ["hf-cache", "provisioning", "generator", "scope"]
 ---
 
 # d212 — the cache chain: closed scope, curated manifests, one tool per job
+
+## Status
+
+Active, with its language rule amended by d294. The Node-family rule and the
+rejection of a Python generator port no longer bind: `llm-local-inference/` is
+Python-only, and the generator/build pass lands under d294. The closed scope,
+curated manifests, one-tool-per-job rule and blob accounting remain in force.
 
 ## Problem
 

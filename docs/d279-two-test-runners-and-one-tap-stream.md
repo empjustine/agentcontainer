@@ -5,7 +5,7 @@ status: active
 title: "d279 — two test runners: `unit.sh` stops at the first red test, `test.sh` censuses them as one TAP stream"
 parent: architecture
 depends-on: [d113, d139, d245]
-references: [d122, d123, d219]
+references: [d122, d123, d219, d294]
 tags: ["tests", "gates", "entrypoints", "shell", "tap", "sweep"]
 ---
 
@@ -15,7 +15,8 @@ tags: ["tests", "gates", "entrypoints", "shell", "tap", "sweep"]
 
 Implemented and verified on this tree: `./unit.sh` → exit 0 in 29 s, `./test.sh`
 → exit 0 with `1..68` points in 1 m 22 s, and an injected failure in each runner
-behaves as described below. The Go leg's skip path is untested on this host (its
+behaves as described below. Amended by d294: the globs now also include
+`*/tests/test_*.py`, so Python suites get one point per file like the node ones. The Go leg's skip path is untested on this host (its
 toolchain is present); the code is one `if`, and the TAP `# SKIP` form it emits is
 the one observed in the failing run before the toolchain was repaired.
 
@@ -36,9 +37,10 @@ and this tree had only the fail-fast shape for both jobs.
 
 **Two entries, two jobs, one contract each.**
 
-- **`./unit.sh`** — the loop. The node sweep in one process plus every
-  `*/tests/*.sh` that needs nothing beyond the host's `sh`, `bash`, `python3` and
-  node; `set -eu`, so the first failure ends the run. 29 s here.
+- **`./unit.sh`** — the loop. The node sweep in one process, the Python test
+  files, and every `*/tests/*.sh` that needs nothing beyond the host's `sh`,
+  `bash`, `python3/uv` and node; `set -eu`, so the first failure ends the run.
+  29 s here.
 - **`./test.sh`** — the census. Every leg, every file, no first-failure abort, one
   TAP stream on stdout, exit 1 if any point is red. 1 m 22 s here, 68 points.
 

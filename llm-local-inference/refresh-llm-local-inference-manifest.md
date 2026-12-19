@@ -21,10 +21,10 @@ flow is unchanged):
 
 ```
 05-repos.json            --(10-fetch-hf-manifests.py)-->  lib/hf-manifests/ + model-cards/
-07-model-entries.json    --(30-curate.mjs)-->  lib/curated/   (the download plan)
-lib/hf-manifests/*.json  --(30-curate.mjs, param count + quant display)-->  which quants the plan carries
-07-model-entries.json    --(80-generate-config.mjs)-->  config.d/10-local-llm-inference.yaml
-03-llama-swap-core.json  --(80-generate-config.mjs)-->  config.d/00-general.yaml   (globals + sampling macros)
+07-model-entries.json    --(30-curate.py)-->  lib/curated/   (the download plan)
+lib/hf-manifests/*.json  --(30-curate.py, param count + quant display)-->  which quants the plan carries
+07-model-entries.json    --(80-generate-config.py)-->  config.d/10-local-llm-inference.yaml
+03-llama-swap-core.json  --(80-generate-config.py)-->  config.d/00-general.yaml   (globals + sampling macros)
 ```
 
 No part of this needs Infisical or the network — the generator reads local
@@ -47,7 +47,7 @@ files only, offline (the former `generate.sh` infisical wrapper is long gone).
 | `__argv`       | family sampling macro ${…} (see Step 3), or omit when the family has no macro                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Keys with an implicit default are filled in by the shared rules
-(`lib/curation.mjs`, read by `30-curate.mjs` and `80-generate-config.mjs`)
+(`lib/curation.py`, read by `30-curate.py` and `80-generate-config.py`)
 (`DEFAULTS` map) — omit them unless the entry deviates, e.g. a window cap other
 than `128000` or a projector the repo does not prefer.
 The file is a flat `{ "models": [ … ] }` array. **The last element has no
@@ -57,7 +57,7 @@ previous last element.
 ## Step 0 — the listing, then the repository → entries step
 
 Every step starts at `05-repos.json`, the inventory: a repo absent from it is
-never refreshed, its card is never mirrored, `20-propose-entries.mjs` proposes
+never refreshed, its card is never mirrored, `20-propose-entries.py` proposes
 nothing for it and `70-prune-cache.py` may reclaim its bytes. Adding a model is
 therefore two edits in two numbered surfaces — the repo id to `05-repos.json`,
 and, once chosen, the entry to `07-model-entries.json` (docs/d254). Served-ness
@@ -67,7 +67,7 @@ A listed repo with no entry already has a committed `lib/hf-manifests/` file
 once `10-fetch-hf-manifests.py` has run, so its entries can be derived instead
 of typed:
 
-    ./node-run.sh llm-local-inference/20-propose-entries.mjs
+    uv run llm-local-inference/20-propose-entries.py
 
 The output is a `{"models": [...]}` fragment — one entry per servable quant, the
 filename an entry must write (shard 1), tab-indented like the entries file — for
@@ -90,7 +90,7 @@ n-gram table beside the weights reports a wide band instead of a quiet wrong
 number:
 
 ```sh
-./node-run.sh llm-local-inference/20-propose-entries.mjs 2>&1 >/dev/null |
+uv run llm-local-inference/20-propose-entries.py 2>&1 >/dev/null |
   jq -r 'select(.msg == "candidate")
          | "\(.entry)	\(.verdict)	\(.gib)GiB	\(.paramsB // "?")B \(.paramsSource)	\(.projector)	\(.drafter // "-")"'
 ```
@@ -211,7 +211,7 @@ MoE, text-only, native ctx, and the repo's only row):
 }
 ```
 
-That is the whole entry. Drop the `:quant` `20-propose-entries.mjs` hands you
+That is the whole entry. Drop the `:quant` `20-propose-entries.py` hands you
 when the entry is the repo's only row: the label exists only where it selects
 something, and the served id loses the suffix with it (d210). `mmproj`, `ctx-size`, `ctx-native`, `cache-type-k`, `cache-type-v`
 and `parallel` are all derived (projector and parameter count
@@ -220,10 +220,10 @@ parallelism from the generator defaults); write one only to deviate.
 
 Family sampling macros live under the `macros` key of `03-llama-swap-core.json`
 (the source of truth) and are emitted into `config.d/00-general.yaml` by
-`80-generate-config.mjs`. Current families include `qwen38`, `qwen36`,
+`80-generate-config.py`. Current families include `qwen38`, `qwen36`,
 `glm47f`, `gemma4`, `devstral`, `ling`, `lfm25`, plus the base `LLAMA_SERVER`
 launcher (check `03-llama-swap-core.json` for the live list). To add/change a
-macro, edit `03-llama-swap-core.json` and re-run `80-generate-config.mjs`.
+macro, edit `03-llama-swap-core.json` and re-run `80-generate-config.py`.
 
 The `LLAMA_SERVER` launcher spells out every default the fleet depends on:
 `--log-jsonl` with `--no-log-timestamps` (structured lines; the relay adds its
@@ -243,9 +243,9 @@ and two values are not defaults at all — the `--fit-target` reservation and th
 ## Step 4 — curate the plan, then render the layer
 
 ```sh
-./node-run.sh llm-local-inference/30-curate.mjs           # -> lib/curated/<org>--<repo>.json
-./node-run.sh llm-local-inference/80-generate-config.mjs # -> config.d/ (after the files are provisioned)
-./node-run.sh llm-local-bench/roofline/extract.mjs        # -> llm-local-bench/roofline/model-facts.json
+uv run llm-local-inference/30-curate.py           # -> lib/curated/<org>--<repo>.json
+uv run llm-local-inference/80-generate-config.py # -> config.d/ (after the files are provisioned)
+./node-run.sh llm-local-bench/roofline/extract.mjs # -> llm-local-bench/roofline/model-facts.json
 ```
 
 Curation is offline and host-free (docs/d254): it reads 07-model-entries.json and
@@ -286,7 +286,7 @@ the estimator artifact of the unit that consumes it. `run_all.py` invokes it whe
 ## Step 5 — Validate
 
 ```sh
-node -e "require('./llm-local-inference/07-model-entries.json')"   # parses? (no output = ok)
+uv run --quiet --no-project python -c "import json; json.load(open('llm-local-inference/07-model-entries.json'))"   # parses? (no output = ok)
 
 git diff --exit-code llm-local-inference/07-model-entries.json    # you edited it by hand; the diff IS the change
 
