@@ -429,8 +429,6 @@
 				"git/migrate-to-bare.mjs",
 				"git/search-references.mjs",
 				"git/vbs-mirror-all.mjs",
-				// the roofline extractor names the cached GGUF it prices (R4)
-				"llm-local-bench/roofline/extract.mjs",
 				// a partial copy (docs/d113) may carry no opencode generator
 				"coding-agent/generate.mjs",
 			],

@@ -26,10 +26,9 @@ operator command, not every run's common path),
 `upkeep.py` follows the chain as a side task: d213 keeps it out of the numbering
 for exactly that reason.
 
-A host-side extra step follows the chain when the sibling unit is present:
-`llm-local-bench/roofline/extract.mjs` records the per-layer and expert bytes the
-roofline estimator reads, from the same rendered layer and hub cache (docs/d113
-keeps the collector in the unit that consumes it; this driver only invokes it).
+The roofline collector follows the chain: `roofline/extract.py` records the
+per-layer and expert bytes the estimator reads, from the same rendered layer and
+hub cache (docs/d294 folds the formerly sibling roofline tooling into this unit).
 
 Every step is idempotent, so a rerun is the recovery path — there is no
 subset/step argument (a mode would be a flag in disguise, docs/d212). Exit code
@@ -57,7 +56,6 @@ log.set_tool("llm-local-inference/run-all")
 log.set_stream(sys.stderr)
 
 HERE = _pl.Path(__file__).resolve().parent
-REPO_ROOT = HERE.parent
 
 # The numbers this driver runs, and the ones it refuses to run for a stated
 # reason. A number in neither table stops the run (see main).
@@ -131,20 +129,10 @@ def _main() -> int:
             continue
         run(found[number], argv_for(found[number]))
 
-    # Host-side extra step: the roofline collector reads config.d/ (just rendered)
-    # and the same hub cache, and writes its own unit artifact. It lives beside
-    # this unit, not inside it (d113), so a standalone copy skips it instead of
-    # failing; invoking another unit's host-side entry is a subprocess, like
-    # node-run.sh itself.
-    roofline = REPO_ROOT / "llm-local-bench" / "roofline" / "extract.mjs"
-    if roofline.is_file():
-        run(str(roofline), [str(REPO_ROOT / "node-run.sh"), str(roofline)])
-    else:
-        log.info(
-            "step skipped",
-            step="llm-local-bench/roofline/extract.mjs",
-            why="the sibling unit is not beside this one",
-        )
+    # The roofline collector reads config.d/ (just rendered) and the same hub
+    # cache, and writes its own unit artifact.
+    roofline = HERE / "roofline" / "extract.py"
+    run("roofline/extract.py", ["uv", "run", "--quiet", "--script", str(roofline)])
 
     # The side task: not part of the chain, so d213 leaves it unnumbered.
     run("upkeep.py", ["uv", "run", "--quiet", "--script", str(HERE / "upkeep.py")])

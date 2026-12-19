@@ -95,9 +95,10 @@ The lint and test sweeps must discover the Python suites: `unit.sh` and
 `test.sh` gain a `*/tests/test_*.py` leg, and the existing shell/Python suites
 stay until their coverage is folded. `knip.jsonc`, `biome.jsonc`, `run_all.py`,
 the living architecture docs and the manifest-refresh runbook name the `.py`
-paths. `run_all.py` drops its `.mjs` numbered-step branch; the sibling
-`llm-local-bench/roofline/extract.mjs` invocation stays Node because that unit
-is outside this conversion. This unit's numbered steps are `.py`.
+paths. `run_all.py` drops its `.mjs` numbered-step branch, and the roofline
+tooling is folded into `llm-local-inference/roofline/` as Python (its collector is
+`extract.py`), so this unit's numbered and roofline steps are `.py`. The journey
+bench in `llm-local-bench/` follows in its own port step.
 
 ## Consequences
 

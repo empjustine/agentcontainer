@@ -220,7 +220,7 @@ already claims the id (d210).
 - The renames touch eleven code files, every fixture in the unit's four test
   suites, the living docs that name the surfaces (the model manifest's old name
   alone appeared in twenty files), the README folder row, and one sibling unit —
-  `llm-local-bench/roofline/extract.mjs` reads `07-model-entries.json`. Records
+  `llm-local-inference/roofline/extract.py` reads `07-model-entries.json`. Records
   keep their dated text (d072), so a record naming
   `lib/llamacpp-model-data.json` is history, not a path to follow; a half rename
   leaves a runbook naming files that no longer exist (d213's own consequence).

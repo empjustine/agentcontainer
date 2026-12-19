@@ -41,7 +41,7 @@ buys in proportion to the attention blocks a family has:
 The other two families are why this stays a per-row key: neither is KV-bound, so
 what they would buy is 0.6–0.7 GiB at a window the card already holds — a
 quality class bought for less than a gigabyte. The numbers are
-`llm-local-bench/roofline/model-facts.json` at the served window, not a
+`llm-local-inference/roofline/model-facts.json` at the served window, not a
 measurement.
 
 ## Decision
@@ -62,7 +62,7 @@ measurement.
   a weights rule (d285), so the 1.83 GiB goes to activations, to the second slot
   a `--parallel 2` row would want, or to the host-side `--cache-ram` spill
   shrinking with the same types — it does not raise the advertised context.
-- **The roofline agrees only after a re-probe.** `llm-local-bench/roofline`
+- **The roofline agrees only after a re-probe.** `llm-local-inference/roofline`
   reads `cache-type-k` from the entry and prices it, so an estimator run on a
   host holding the cache matches the served layer. The committed
   `model-facts.json` carries no `cacheTypeK` until then, the estimator falls back

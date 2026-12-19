@@ -12,10 +12,14 @@ import math
 import os
 import re
 import struct
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "lib"))
+from model_entries import all_shards
+
 MODEL_DATA = ROOT / "llm-local-inference" / "07-model-entries.json"
 MANIFESTS = ROOT / "llm-local-inference" / "lib" / "hf-manifests"
 SERVED_CONFIG = ROOT / "llm-local-inference" / "config.d" / "10-local-llm-inference.yaml"
@@ -403,16 +407,7 @@ def file_size(path):
 
 
 def shard_group(file):
-    match = SHARD_RE.search(file)
-    if not match:
-        return [file]
-    width = len(match.group(1))
-    total = match.group(2)
-    head = file[: match.start()]
-    return [
-        f"{head}-{str(index + 1).zfill(width)}-of-{total}.gguf"
-        for index in range(int(total))
-    ]
+    return all_shards(file)
 
 
 def merge_headers(headers):

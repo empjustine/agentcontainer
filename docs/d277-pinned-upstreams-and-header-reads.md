@@ -23,13 +23,13 @@ measured coefficient.
 
 ## Status
 
-Active. `llm-local-bench/roofline/README.md` carries the pinned table under
+Active. `llm-local-inference/roofline/README.md` carries the pinned table under
 `## Upstreams`, and `llm-local-inference/gguf-model-tooling.md` carries the
 cache rule under _Header bytes and the hub cache_.
 
 ## Problem
 
-**A citation nobody can check.** `roofline/estimate.mjs` attributed its
+**A citation nobody can check.** `roofline/estimate.py` attributed its
 utilization factors, its prefill MFU, its flash boost and `FLOPS_PER_PARAM = 2`
 to "ai-leaderboard's HW Roofline", and its KV sizing and `--fit` placement to
 "huggingface-estimate". Two prose attributions, no commit, no release, no date —
@@ -49,7 +49,7 @@ the server's own timings per cell, and is still a protocol with no probe and no
 committed numbers.
 
 **A header read had no home.** The retired parser fetched a GGUF header with an
-HTTP range request; the retirement (d053, d170) left `extract.mjs` reading the
+HTTP range request; the retirement (d053, d170) left `extract.py` reading the
 local cache only. Whether a remote header read may be cached, and where, was
 never written down — and the answer is not "in the hub cache", which holds whole
 artifacts.
@@ -65,7 +65,7 @@ Our roofline commit (`8491b99`, 2026-11-22) postdates the last
 huggingface-estimate change, and the KV corrections in huggingface-estimate's
 `8b8ed93` — MTP tail blocks excluded from the KV sum,
 `attention.recurrent_layers` honoured over the `full_attention_interval` rule,
-the exaone4/mellum SWA defaults — are present in `extract.mjs`. That side is
+the exaone4/mellum SWA defaults — are present in `extract.py`. That side is
 current, not stale.
 
 The app has moved on. Its calculator scores a run through **per-engine
@@ -151,7 +151,7 @@ reader against the Hub's `resolve/` URL:
 | the same shard URL via `ggufAllShards` | fails — "not starting with GGUF magic number" — on a file inside a subdirectory                 |
 
 So a shard merge is ours to write: metadata from shard 1, tensor tables from
-every shard, the same "one file per row" limit `extract.mjs` has today, now
+every shard, the same "one file per row" limit `extract.py` has today, now
 paying for it in bytes fetched instead of bytes cached. Locally the header walk
 is cheaper still — `lib/gguf_header.py`'s `ScalarsOnlyReader` opens a multi-GB
 header in about 0.1 s against 5.4 s for the full reader — which is the shape a
@@ -168,7 +168,7 @@ subdirectory). The extractor prints the rows it skipped on the run that writes
 the artifact; the artifact keeps no record of them, so the count is the only
 check that the grid still covers what the config serves.
 
-Two of the three land where the reader is thinnest. `extract.mjs` sizes KV as
+Two of the three land where the reader is thinnest. `extract.py` sizes KV as
 `head_count_kv x key_length` per cached layer and has no MLA branch, so a
 `deepseek41` row's latent is unread — the formula was fixed once, in the retired
 parser, and did not travel. And a looped row needs its `passes` array written by

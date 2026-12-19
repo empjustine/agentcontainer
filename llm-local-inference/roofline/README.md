@@ -3,7 +3,7 @@ id: llm-local-bench-roofline
 type: submodule-design
 status: draft
 title: "roofline: what tlalocayotl allows per served GGUF, per context, per turn"
-parent: llm-local-bench
+parent: llm-local-inference
 depends-on: [d206]
 references: [d113, d087, d201]
 tags: ["roofline", "local-inference", "moe", "speculation", "bandwidth", "duckdb"]
@@ -46,7 +46,7 @@ Usable VRAM is the card's 16 GB less a display/driver reserve and the
 --fit-target 1024 the deployed macro passes, so a scenario starts from about
 14.5 GiB. Efficiencies are 0.85 of bandwidth, 0.50 of decode compute and 0.15 of
 prefill MFU (with the flash-attention boost on top), the reference calculators'
-calibration; all live in the HOST export of estimate.mjs and are the only
+calibration; all live in the HOST export of estimate.py and are the only
 numbers to retune against measurement.
 
 ## The arithmetic
@@ -245,7 +245,7 @@ money at is marked with an x, and "-" means there is nothing to cache.
 --format ndjson (one flat object per line) and --format csv both load without a
 schema; every column is a scalar for that reason.
 
-    ./node-run.sh llm-local-bench/roofline/report.mjs --format ndjson --out /tmp/roofline.ndjson
+    uv run llm-local-inference/roofline/report.py --format ndjson --out /tmp/roofline.ndjson
 
     CREATE VIEW r AS SELECT * FROM read_json_auto('/tmp/roofline.ndjson');
 
@@ -313,11 +313,11 @@ not to be trusted until that happens.
 
 ## Running it
 
-    ./node-run.sh llm-local-bench/roofline/extract.mjs   # on the host with the model cache
-    ./node-run.sh llm-local-bench/roofline/report.mjs    # the table
-    ./node-run.sh llm-local-bench/roofline/report.mjs --format ndjson --out /tmp/roofline.ndjson
+    uv run llm-local-inference/roofline/extract.py   # on the host with the model cache
+    uv run llm-local-inference/roofline/report.py    # the table
+    uv run llm-local-inference/roofline/report.py --format ndjson --out /tmp/roofline.ndjson
 
-extract.mjs reads each row's GGUF header (layer bytes, expert bytes, KV geometry,
+extract.py reads each row's GGUF header (layer bytes, expert bytes, KV geometry,
 expert count, the drafter's own layers) and the hub manifest's byte count, and
 writes model-facts.json. The two trunk tables llama.cpp pins to host memory —
 the token embedding and the per-layer embedding (PLE) — price there and not in
@@ -344,14 +344,16 @@ Flags: --format table|ndjson|csv, --out, --model <substr>, --contexts
 32768,65536,..., --cache <MiB> (price a size other than the row's optimum),
 --cpu-share, --locality, --alpha, --depth, --growth and --gen (the turn's shape).
 
-The tests are property tests, not snapshots: they pin that time scales with the
-bytes a token reads, that the sliding window caps the KV, that a split is bounded
-by DDR4, that a looped pass list costs two reads for one residency, that a turn
-costs its delta rather than the whole context, that the cache optimum is the
-remainder the placement leaves, and that the facts file sums to each file's own
-byte count.
+The tests pin the physics and the output contract: time scales with the bytes a
+token reads, the sliding window caps the KV, a split is bounded by DDR4, a looped
+pass list costs two reads for one residency, a turn costs its delta rather than
+the whole context, the cache optimum is the remainder the placement leaves, and
+the facts file sums to each file's own byte count. Synthetic GGUF headers cover
+the extractor, and committed table/NDJSON/CSV snapshots cover the report.
 
-    ./node-run.sh --test llm-local-bench/roofline/tests/*.test.mjs
+    uv run llm-local-inference/roofline/tests/test_estimate.py
+    uv run llm-local-inference/roofline/tests/test_extract.py
+    uv run llm-local-inference/roofline/tests/test_report.py
 
 ## What is not modelled
 
@@ -393,7 +395,7 @@ identity that can be re-checked — docs/d277 carries the audit behind this tabl
 
 Our commit (2026-11-22) postdates the last huggingface-estimate change, and its
 KV corrections — MTP tail blocks excluded, `attention.recurrent_layers` winning
-over the interval rule — are in extract.mjs. The app has moved on, which the
+over the interval rule — are in extract.py. The app has moved on, which the
 citation predates: its calculator scores a run through per-engine efficiency
 presets (llama.cpp decode .75/.82/.88, prefill .70/.78/.85, mtpEff .85) and
 carries neither `flashAttention` nor an MFU, so the second row above is the app

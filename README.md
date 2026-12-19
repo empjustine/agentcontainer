@@ -115,7 +115,6 @@ agentcontainer/
 │   ├── score.mjs                        #   → judge-free scorer: decision · cited evidence · seeded facts · artifact · stop shape · phantom sources
 │   ├── bench.mjs                        #   → line-protocol runner: a journey (`--arm journey`, or `steps` for the context control) then repair passes (`--passes 2`); per-step deadline, journal, survival + recovery report; `./node-run.sh llm-local-bench/bench.mjs --seeds 1-4 --length 40 --passes 2 --agent "<cmd>"`
 │   └── tests/                           #   → journey determinism and placement, the defect ledger, span grading, the protocol driver, death and resume
-│   └── roofline/                        #   → what this host's bandwidth permits per served GGUF: layer pipelining, MoE expert placement, the expert-cache break-even, MTP gain (llm-local-bench/roofline/README.md)
 │
 ├── llm-local-inference/                 # llama-swap: LOCAL GGUF inference only
 │   ├── run.py                           #   → unified-vulkan image + GPU + HF mounts on :9292 (run via `uv run`; env chain ./vault/environment.sh first)
@@ -126,6 +125,7 @@ agentcontainer/
 │   ├── config.d/                        #   → generated split config (loaded via -config-dir)
 │   ├── 05-repos.json / 07-model-entries.json # → the numbered hand-edited surfaces (d254): the repos kept (facts refreshed, bytes kept) · the entries served
 │   ├── lib/                             #   → THIS FOLDER's own copy (d113): log.py, artifact.py, canonical_json.py, model_entries.py, curation.py, reasoning.py, host_capabilities.py, dep_log.py, gguf_header.py, otel.py, curated/ (per-repo provisioning input), hf-manifests/ (repo facts); the interpreter runner is repo-root, not per-folder (d138)
+│   ├── roofline/                        #   → what this host's bandwidth permits per served GGUF: layer pipelining, MoE expert placement, expert-cache break-even, MTP gain (roofline/README.md; folded in by d294)
 │   ├── CACHE-DESIGN.md                  #   → HF cache pipeline (the folded local-llm/ tooling, flat here — d113), table-write rule
 │   ├── DESIGN.md                        #   → llama-swap config.d layers, generation-time path baking, capability gating, bearer auth
 │   └── *.md                             #   → this unit's own living docs (d117): hf-cache-upkeep / refresh-...-manifest runbooks, gguf-model-tooling
