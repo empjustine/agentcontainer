@@ -33,8 +33,11 @@ the storage rule.
 
 ## Status
 
-Draft — a study, not in force. The policy below is a set of proposals and open
-questions, and d172 works without it.
+Draft — the rationale for the tier split. The concrete policy is settled in
+d203 and d205: the hot zone is the last 90 days, cold data is retained forever
+in Hive-partitioned monthly Parquet, and MotherDuck is the offsite backup. The
+remaining study agenda items are research/measurement details, not blockers to
+that policy.
 
 ## Problem
 
@@ -121,6 +124,6 @@ compressed-columnar target, the duckdb pin and the vault delivery of the token
   store.
 - How does the cold copy track deletion? Mirror prunes into the warehouse, or the
   cold zone becomes an authoritative copy that nothing removes.
-- Which partition and compression shape? Month partitions and zstd are the
-  starting point; the sort order that gives zone maps on `norm_url` decides the
-  rest.
+- **Which partition and compression shape?** Settled: Hive-partitioned month
+  Parquet with zstd; the sort order that gives zone maps on `norm_url` remains a
+  measurement choice.
