@@ -11,6 +11,13 @@ tags: ["toolchain", "runtime", "gates", "maintainability"]
 
 # d226 — runtime tooling and development-only tooling are two lists
 
+> **Amended by d295.** The mechanism R5 left open is now chosen: language
+> package manifests own their dev tools wherever a language SDK can carry them
+> (`pnpm` for Node, `uv`/pyproject for Python, `go.mod`/Maven for Go/Java), and
+> `dev-tools.sh` carries only residual host tools, each with a role. Node
+> packages live per folder with per-folder pnpm locks; the root has no package
+> manifest.
+
 This record separates two questions the tree has been answering with one list:
 what a host installs to **run** a unit, and what a change installs to **check**
 one. It records the distinction and the requirements; no acquisition mechanism
@@ -106,11 +113,13 @@ dated artefacts.
 
 ## Status
 
-Documented. The classification above is the working answer, and no acquisition
-mechanism has landed: `dev-tools.sh` still installs one profile, and R2's
-per-unit lists are outstanding for the host docs. d287 retires the duckdb pin
-quoted in the Problem: duckdb is runtime tooling acquired from the host package
-manager, not through `dev-tools.sh`.
+Documented and amended by d295. The classification above is the working answer.
+The chosen mechanism is language-SDK ownership first (`pnpm` manifests and
+scripts for Node, `pyproject.toml`/PEP 723 for Python, `go.mod` and Maven for
+Go/Java), with residual tools role-tagged in `dev-tools.sh`; R2's per-unit
+lists land in the unit and host docs. d287 retires the duckdb pin quoted in the
+Problem: duckdb is runtime tooling acquired from the host package manager, not
+through `dev-tools.sh`.
 
 ## Alternatives rejected
 

@@ -1,15 +1,20 @@
 ---
 id: d244
 type: architecture-design
-status: draft
+status: deprecated
 title: "d244 — an npx-shaped runner for the node units: what uv run provides, what node gives, and the pnpm path"
 parent: architecture
 depends-on: [d138, d139]
-references: [d107, d113, d118, d137, d226, d243]
+references: [d107, d113, d118, d137, d226, d243, d295]
 tags: ["research", "toolchain", "node", "pnpm", "dependencies", "spike"]
 ---
 
 # d244 — an `npx`-shaped runner for the node units
+
+> **Superseded by d295.** The runner and packaging questions this spike opened
+> are settled in d295: pnpm with per-folder manifests and locks, no root
+> manifest, direct `./node-run.sh` entries, and per-package script gates. This
+> record stays as the measurement history behind that decision.
 
 A research spike, not a decision: it records the question, what was measured, and
 the path this tree would most likely take. Nothing here is in force, and no code,
@@ -17,10 +22,8 @@ gate or pin changed because of it — the pin work that ran beside it is d243.
 
 ## Status
 
-Draft, deliberately unadopted. The likely path is **pnpm, acquired the way the
-tree already acquires its tools** (mise on a dev host, the host package on
-Termux), with the entry runner staying a thin `exec` wrapper. The sections below
-say what that path still lacks.
+Superseded by d295; kept as a dated research record. The likely path it named —
+pnpm acquired through the existing dev/host split — is the one adopted there.
 
 ## The question
 

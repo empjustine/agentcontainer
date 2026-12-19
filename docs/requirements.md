@@ -209,10 +209,14 @@ the one BRD row about the tunnel credential itself; the fuller requirements
   consumer (retiring docs/d024's one-edit law), and the rows stay
   byte-comparable (docs/d050) so divergence is visible in a diff.
 - **FR-L4** — Toolchains are provisioned uniformly without a shared dependency:
-  the interpreter and npm trampolines (`node-run.sh`, `npm-run.sh`, `npm-tools.sh`)
-  are single repo-root copies, the go builder probe is per unit, and every copy
-  pins the same versions (repo-pinned node, docs/d138; `./npm-tools.sh` from
-  `package-lock.json`, docs/d107), so no unit drags a toolchain of its own.
+  the interpreter runner (`node-run.sh`) is a single repo-root copy, each JS/TS
+  subproject owns its `package.json` and `pnpm-lock.yaml` with pnpm dev tools
+  and script gates (`lint`, `typecheck`, `test`), `docs/package.json` owns the
+  documentation tools, and `dev-tools.sh` pins only residual host tools and
+  language runners with roles (docs/d138, docs/d295, docs/d226). The go builder
+  probe is per unit; `lint.sh` orchestrates the package scripts and the
+  non-language gates, and `npm-run.sh`/`npm-tools.sh`/`check-types.sh` are
+  retired.
 
 ### Documentation
 
