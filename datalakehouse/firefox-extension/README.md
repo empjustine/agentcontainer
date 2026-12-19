@@ -30,7 +30,7 @@ install is a signed XPI through AMO, or an enterprise `policies.json`; Flatpak
 Firefox installs the XPI into its own profile and still reaches the host daemon
 over loopback.
 
-Start the daemon from the unit root (`./datalakehouse/browse-daemon.sh`), then
+Start the daemon from the repo root (`uv run datalakehouse/browse-daemon.py`), then
 open the extension's options page. Capture is **off** until the consent box is
 ticked: install is not consent, and nothing is queued or posted before it
 (d204's Privacy section). The page also carries the daemon origin (loopback

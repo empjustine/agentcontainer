@@ -54,7 +54,7 @@ process.umask(0o077);
 const args = process.argv.slice(2);
 if (args.includes("-h") || args.includes("--help")) {
   process.stdout.write(
-    "usage: managed-ingest-daemon.sh\n" +
+    "usage: ./node-run.sh datalakehouse/managed-ingest-daemon.mjs\n" +
       "  POST /ingest/v1   append {records:[...]}; every record is appended\n" +
       "env: MANAGED_INGEST_ADDR (default 127.0.0.1:8787), MANAGED_INGEST_TOKEN,\n" +
       "     MANAGED_INGEST_SPOOL, motherduck_token/MOTHERDUCK_TOKEN\n" +

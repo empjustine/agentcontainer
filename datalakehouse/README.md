@@ -169,7 +169,7 @@ relies on those must pass the path explicitly.
 ./vault/environment.sh ./datalakehouse/harness-warehouse-sync.sh \
   [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--opencode-db FILE] \
   [--spool FILE] [--dry] [--print-rows] [--report-orphans]
-./vault/environment.sh ./datalakehouse/managed-ingest-daemon.sh   # the write-only ingest route; folds the managed log when it holds the token
+./vault/environment.sh ./node-run.sh datalakehouse/managed-ingest-daemon.mjs   # the write-only ingest route; folds the managed log when it holds the token
 ./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh   # fold the spool into the warehouse, streamed
 ./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --managed   # fold the managed log, atuin history
 ./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
@@ -354,7 +354,7 @@ request.
 
 ```sh
 uv run ./datalakehouse/browse-daemon.py            # foreground, one log line per request
-BROWSE_TOKEN=… ./vault/environment.sh ./datalakehouse/browse-daemon.sh   # the static key on the write faces
+BROWSE_TOKEN=… ./vault/environment.sh uv run datalakehouse/browse-daemon.py   # the static key on the write faces
 ```
 
 One daemon serves both browser clients over one SQLite store: the stock

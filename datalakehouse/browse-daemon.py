@@ -40,7 +40,7 @@ Env: BROWSE_HISTER_ADDR (default 127.0.0.1:4433) - BROWSE_PROMNESIA_ADDR
      dir/managed-warehouse/browse.sqlite) - BROWSE_TOKEN (static key, disabled by
      default; reads are never gated).
 
-Usage: browse-daemon.sh [--print-config]
+Usage: uv run datalakehouse/browse-daemon.py [--print-config]
 """
 
 from __future__ import annotations
@@ -2182,7 +2182,7 @@ def serve(handler: type[Handler], addr: str, env: str) -> BoundedThreadingHTTPSe
 
 def main(argv: list[str]) -> int:
     if any(a in ("-h", "--help") for a in argv):
-        print("usage: browse-daemon.sh [--print-config]")
+        print("usage: uv run datalakehouse/browse-daemon.py [--print-config]")
         return 0
     if "--print-config" in argv:
         print(

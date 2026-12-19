@@ -144,12 +144,12 @@ has 'spool rows are not parsed as file entries' "$out" 'entries=5'
 
 # 10 - route mode: the sync posts records to the managed sink; a re-post
 # appends again because the server does not dedupe (docs/d291).
-daemon="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/managed-ingest-daemon.sh"
+daemon="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/managed-ingest-daemon.mjs"
 mspool="$tmp/route-managed.ndjson"
 port=$((18000 + ($$ % 1000)))
 MANAGED_INGEST_ADDR="127.0.0.1:$port" \
 	MANAGED_INGEST_SPOOL="$mspool" \
-	bash "$daemon" >"$tmp/daemon.log" 2>&1 &
+	node "$daemon" >"$tmp/daemon.log" 2>&1 &
 daemon_pid=$!
 trap 'kill "$daemon_pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
 ready=0
