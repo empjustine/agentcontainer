@@ -13,12 +13,13 @@ every registered row through `calculateCost` and `getSupportedThinkingLevels`.
 See `README.md` → "Checked against pi 1.4.0" for the two contracts that check
 corrected.
 
-### Still open — needs a running pi
+### Still open — correctness verification and OTel follow-up
 
-1. **Load it and run a real turn.** `pi -e ./pi-synthetic-provider/index.mjs`,
-   `/model synthetic …`, then a turn with a tool call and an image input, plus
-   one `syn:*` tier — confirm the display name renders, and that the TIER id
-   (not the target id) is what gets sent.
+1. **Real-turn behavior.** The extension is mostly proven "working enough":
+   beyond a smoke test, features have already been delivered in live
+   coding-agent operation. Correctness is still not fully verified — confirm the
+   display name renders, the TIER id (not the target id) is what gets sent, and
+   tool-call, image and `syn:*` paths behave as intended.
 2. **The refresh path at runtime.** `ModelsStoreEntry.stored.models` is pi's
    `readonly AnyModel[]` — a different shape from the
    `ProviderModelConfig[]` this extension returns — and `fromStore()` hands
@@ -33,7 +34,10 @@ corrected.
    env before blaming the vault. The service also offers an Anthropic-compatible
    surface (`/anthropic/v1/messages`) which the fleet does not use and this
    folder deliberately does not offer — one surface, one wire.
-4. ~~**Type-check `index.ts` for real.**~~ **CLOSED.** The folder carries
+4. **OTel follow-up — verify later.** Check whether it is possible and sensible
+   to enable pi-coding-agent's OTel export alongside this provider; it does not
+   block the current working-enough use.
+5. ~~**Type-check `index.ts` for real.**~~ **CLOSED.** The folder carries
    `@earendil-works/pi-coding-agent@1.6.1` as an exact devDependency (pnpm, one
    store copy across the six folders) and the entry — now `index.mjs` — is inside
    the `tsconfig.json` program: `./check-types.sh` checks the registration, and

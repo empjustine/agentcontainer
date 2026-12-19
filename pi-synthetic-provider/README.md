@@ -200,8 +200,11 @@ replaces extension-provided models") and its context carries `credential`,
 `stored`, `publish`, `allowNetwork`, `force` and `signal` — the fields
 `index.mjs` reads.
 
-**Not** verified: a real turn. The transport is untouched by any test here, and
-no pi process has ever loaded this extension. `TODO.md` §1 carries the rest.
+**Working enough, not fully correctness-verified.** Beyond a smoke test, features
+have already been delivered in live coding-agent operation, but the display name,
+tier-id wire shape and refresh-path corner cases remain open to verify.
+`TODO.md` §1 also tracks a later check of whether enabling pi-coding-agent's OTel
+export is possible and sensible.
 
 ## Legacy generator seam — closed
 
