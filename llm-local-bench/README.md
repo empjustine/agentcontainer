@@ -186,7 +186,7 @@ sample size supports.
 ## Running it
 
 ```sh
-./node-run.sh llm-local-bench/bench.mjs --seeds 1-4 --length 40 --arm both --agent "<agent command>"
+uv run llm-local-bench/bench.py --seeds 1-4 --length 40 --arm both --agent "<agent command>"
 ```
 
 `--length` sets the journey, `--arm steps` the control, `--deadline-ms` the
@@ -196,7 +196,9 @@ directory, and write a `trace.jsonl` of `{"call": "..."}` lines if loop counting
 matters. Absent trace data is reported as unavailable, never as zero.
 
 ```sh
-./node-run.sh --test llm-local-bench/tests/*.test.mjs
+uv run llm-local-bench/tests/test_episode.py
+uv run llm-local-bench/tests/test_score.py
+uv run llm-local-bench/tests/test_bench.py
 ```
 
 ## What it does not claim
@@ -226,7 +228,7 @@ matters. Absent trace data is reported as unavailable, never as zero.
 
 ## Status
 
-Draft. `episode.mjs`, `score.mjs`, `bench.mjs` and `tests/` exist and the
+Draft. `episode.py`, `score.py`, `bench.py` and `tests/` exist and the
 grammar is `0.2.0`. No model has been run through it, no second grammar exists,
 and the leakage control is a documented procedure rather than a runner flag. The
 two arms are shipped; a third that also isolates the workspace is not.
