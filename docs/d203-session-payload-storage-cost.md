@@ -108,12 +108,12 @@ For this table, a full Parquet export at level 3 is 118 MB, and a split export i
 4. Keep the cloud copy cheap, not fast. d275's snapshot is that half, and it ships: one zstd Parquet file per table, ordered for compression, verified by its own manifest. What it is **not** is a local tier — a snapshot that has to be restored before it can be read is a backup, and this record's remaining task is the local half (below).
 5. Keep the message content array unified for now (d167's decision); the split is a separate query decision rather than a storage change, and it needs its own record if it is ever revisited.
 
-## Settled questions and remaining ones
+## Settled questions and remaining one
 
 - **Append-only every source.** Settled: every ingest leg is an append-only data-diode implementation; no source mutates an entry, so the first-write-wins upsert is safe.
 - **First-seen `session_file`.** Settled by append-only: the first-seen path stands; the location is not rewritten.
 - **Cloud canonical.** Settled: `md:agent` remains the canonical source; the local tier is derived from cloud-acknowledged rows and is never authoritative.
-- **Transient `md:agent`.** Still open as a minor maintenance choice: it shortens failsafe recovery to one day and conflicts with an archive meant to be recoverable.
+- **Transient `md:agent`.** Settled: acceptable for now.
 - **One more migration rewrite.** Still open as a maintenance choice: it creates one more failsafe generation, so it belongs in a window with churn stopped first.
 
 ## Pending task: the local cold tier

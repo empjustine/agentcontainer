@@ -4,25 +4,28 @@ type: module-design
 status: draft
 title: "pi-session-logs-dw — the LLM session upload as a pi extension: what implementing it takes"
 parent: architecture
-references: [d026, d167, d179, d180, d181, d182, d183, d184, d192, d203, d216, d217]
+references: [d026, d167, d179, d180, d181, d182, d183, d184, d192, d203, d216, d217, d291]
 tags: [pi, extensions, datalakehouse, sessions, ingest, assessment]
 ---
 
 # pi-session-logs-dw — the session upload as a pi extension
 
 **Status: assessment only — no code in this folder.** This note records what a
-pi extension that pushes session entries to the host's ingest route (d181) needs,
-verified against pi 1.5.2's shipped docs (`extensions.md`, `session-format.md`)
-and the existing emitter analysis (d182). It is the folder's spec node, so the
-implementation lands beside this file as `index.mjs` per d192.
+pi extension that pushes session entries through the managed-ingest data diode
+(d181, d291) needs, verified against pi 1.5.2's shipped docs (`extensions.md`,
+`session-format.md`) and the existing emitter analysis (d182). It is the folder's
+spec node, so the implementation lands beside this file as `index.mjs` per d192.
 
 ## What the extension is
 
 A package extension pi loads in-process, subscribing to the session lifecycle and
-POSTing each persisted entry — with the session header — to
-`POST /ingest/session` on the host route (default `http://127.0.0.1:8787`).
-The daemon spools it (d181) and the daemon folds the spool itself (d217);
-the postmortem sweep (d184) stays the completeness guarantee.
+POSTing each persisted entry — with the session header — as managed records to
+`POST /ingest/v1` on the host managed-ingest daemon (default
+`http://127.0.0.1:8787`, overridable with `MANAGED_INGEST_ROUTE`). That is the
+same append-only ingress and record envelope the normal datalakehouse agent
+ingestion uses (d291, `datalakehouse/ingest-client.mjs`): the daemon appends to
+its managed log and folds it host-side (d217); the postmortem sweep (d184) stays
+the completeness guarantee.
 
 This is the "push" half of d179: near-real-time capture for a live session, not a
 replacement for the file sweep.
@@ -48,9 +51,13 @@ replacement for the file sweep.
 
 ## What the rows must be
 
-The daemon dedupes on the row's own identity; the warehouse keys are
-`(session_id)` for the header and `(session_id, id)` for entries (d203). Mirror
-the sync's shapes (`datalakehouse/harness-warehouse-sync.sh`):
+The managed route does not dedupe; the trusted fold owns first-write-wins and
+changed-row quarantine (d274/d291). The warehouse keys are `(session_id)` for
+the header and `(session_id, id)` for entries (d203). Use the same managed
+record envelope as the sync's route path
+(`datalakehouse/harness-warehouse-sync.sh`):
+`{schema: 1, source: "pi", kind: "session"|"entry", key: <id|message_id|session_id>, payload: <row>}`.
+The canonical rows inside `payload` mirror the sync's shapes:
 
 - header: `{session_file, store:"session", session_id, cwd, version,
   parent_session, started_at}`
@@ -69,13 +76,15 @@ own path (d216).
 
 ## Transport and credentials
 
-- **Route.** `127.0.0.1:8787` by default; the launcher runs `--network=host`,
-  so the sandbox's loopback is the host's. `MANAGED_INGEST_ROUTE` overrides it.
-- **Token.** `MANAGED_INGEST_TOKEN`, sent as `x-ingest-token`. The daemon accepts
-  an empty token (loopback only), so the extension works either way; a token is
-  the d181 contract. It reaches the sandbox only through the vault chain, so
-  `MANAGED_INGEST_TOKEN` must join `run.mjs`'s `vaultEnv` allowlist — an
-  outside-the-folder change.
+- **Route.** `POST /ingest/v1` on `127.0.0.1:8787` by default; the launcher
+  runs `--network=host`, so the sandbox's loopback is the host's.
+  `MANAGED_INGEST_ROUTE` overrides it. This is the same route the normal
+  datalakehouse agent ingestion uses (d291).
+- **Token.** `MANAGED_INGEST_TOKEN`, sent as `x-ingest-token`. This is only the
+  write-only ingress token — never a MotherDuck or archive token, and the route
+  has no read-back, update or delete verb. `coding-agent/run.mjs` forwards both
+  `MANAGED_INGEST_TOKEN` and `MANAGED_INGEST_ROUTE` through `vaultEnv`. The
+  daemon accepts an empty token on loopback, so the extension works either way.
 - **Batching.** The daemon caps a body at `MANAGED_INGEST_MAX_BODY` (default 8 MiB)
   and one message entry can exceed 100 KB, so batch by BYTES, not count. The
   sync's 4 MiB budget is the proven shape.
@@ -83,20 +92,23 @@ own path (d216).
   bounded in-memory queue, retry on the next turn, flush on `session_shutdown`
   with a short timeout, and let the sweep cover what was lost. Backoff on a
   connection refusal so a route-down host does not spin.
-- **Ordering/idempotence.** The warehouse insert is `ON CONFLICT DO NOTHING`, so
-  re-posting a row is free; a replay after a partial batch is safe.
+- **Ordering/idempotence.** The route appends every record, including a repeat
+  (d291); the trusted fold applies first-write-wins and quarantines changed-row
+  collisions (d274), so a replay after a partial batch is safe in the projection.
 
-## Placement (the integrity question d182 leaves open)
+## Data-diode boundary and placement
 
-The agent dir is a RW host mount (d054, d216), so an extension under
-`~/.pi/agent/extensions/` is writable by the sandbox it audits — it can be
-removed or replaced. The extension works, but its integrity is placement:
+The archive is protected by the route, not by trusting the emitter. The extension
+holds only the write-only `MANAGED_INGEST_TOKEN` and posts to the append-only
+`/ingest/v1` route; the host daemon/fold is the only writer of the archive and
+holds the warehouse credential. A compromised sandbox can disable, replace or
+forge the emitter, but it cannot erase or rewrite rows already appended — the
+diode property (d026/d181/d291).
 
-- install it with `pi install ./pi-session-logs-dw -l` (the d096/d192 package
-  path), or copy the folder into the host agent dir; both are agent-writable;
-- a non-writable emitter needs the launcher to `workload_ro` a dedicated
-  extensions dir over the writable one (a launcher change) or the image to bake
-  the package in (a Containerfile change). Neither exists.
+Placement is therefore emission hardening, not archive integrity. Installing
+under the RW agent dir makes the emitter removable by the sandbox it audits
+(d054, d216); a non-writable emitter would need a read-only mount or image bake,
+but that is optional hardening and does not change the diode boundary.
 
 ## What a ThinkRail extension could enforce
 
@@ -156,14 +168,20 @@ upstream.
 - **The archive.** The extension only POSTs; the host receiver remains the
   archive's only writer (d180).
 
-## What must change outside this folder
+## Outside interface and placement
 
-1. `coding-agent/run.mjs`: add `MANAGED_INGEST_TOKEN` (and, if it is a vault key,
-   `MANAGED_INGEST_ROUTE`) to `vaultEnv`, or the sandbox has no token.
-2. The host route must be running whenever a sandbox runs; a sandbox that starts
+The managed-ingest interface already exists (d291): `POST /ingest/v1`, the record
+envelope, `datalakehouse/ingest-client.mjs`, the host daemon/fold, and the
+launcher forwarding `MANAGED_INGEST_TOKEN`/`MANAGED_INGEST_ROUTE` through
+`vaultEnv`. The extension uses that interface and no other.
+
+What remains outside once code lands:
+
+1. The host route must be running whenever a sandbox runs; a sandbox that starts
    first loses emissions it cannot buffer (d181).
-3. An install step or a read-only mount, per Placement above.
-4. `datalakehouse/README.md`'s usage list and d182's "pending emitter" line, once
+2. The extension needs an install/discovery step in the agent dir (d096/d192).
+   A read-only mount is optional emission hardening, not an archive requirement.
+3. `datalakehouse/README.md`'s usage list and d182's "pending emitter" line, once
    the folder holds code.
 
 ## Folder contract (when code lands)
@@ -183,10 +201,6 @@ does not stream per-token deltas and does not need `message_end` granularity,
 which would send more than the file sweep records. It only observes session
 entries read-only; `pi.appendEntry` is not needed.
 
-Still open:
-
-- Whether to send the header on `session_start` or lazily with the first entry;
-  a fork's header carries `parentSession`, which the first POST must not lose.
-- Whether the package installs into the agent dir (writable) or ships read-only
-  (launcher/image change); the answer decides whether the emitter is
-  tamper-evident or merely present.
+Still open: whether to send the header on `session_start` or lazily with the
+first entry; a fork's header carries `parentSession`, which the first POST must
+not lose. Placement is optional hardening, not an archive-integrity decision.
