@@ -203,8 +203,9 @@ replaces extension-provided models") and its context carries `credential`,
 **Working enough, not fully correctness-verified.** Beyond a smoke test, features
 have already been delivered in live coding-agent operation, but the display name,
 tier-id wire shape and refresh-path corner cases remain open to verify.
-`TODO.md` §1 also tracks a later check of whether enabling pi-coding-agent's OTel
-export is possible and sensible.
+`TODO.md` §1 points to `docs/d298-pi-coding-agent-otel-instrumentation.md` for
+the OTel feasibility research; enabling Pi's OTel export remains an open
+implementation item.
 
 ## Legacy generator seam — closed
 

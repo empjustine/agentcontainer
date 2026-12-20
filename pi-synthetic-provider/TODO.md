@@ -34,9 +34,11 @@ corrected.
    env before blaming the vault. The service also offers an Anthropic-compatible
    surface (`/anthropic/v1/messages`) which the fleet does not use and this
    folder deliberately does not offer — one surface, one wire.
-4. **OTel follow-up — verify later.** Check whether it is possible and sensible
-   to enable pi-coding-agent's OTel export alongside this provider; it does not
-   block the current working-enough use.
+4. **OTel follow-up — researched; implementation open.** The bundled Bun
+   release can carry extension-level telemetry without switching to the Node
+   package, while native internal `pi.ai.request` spans still need a host
+   adapter hook. See `docs/d298-pi-coding-agent-otel-instrumentation.md`; it
+   does not block the current working-enough use.
 5. ~~**Type-check `index.ts` for real.**~~ **CLOSED.** The folder carries
    `@earendil-works/pi-coding-agent@1.6.1` as an exact devDependency (pnpm, one
    store copy across the six folders) and the entry — now `index.mjs` — is inside
