@@ -205,9 +205,14 @@ function sendManagedSpool(foldAnyTail = false) {
     "managed-ingest-daemon: managed spool is " + pendingBytes +
       " bytes, folding it into the warehouse\n",
   );
-  const child = spawn("bash", [senderScript, "--managed", "--spool", managedSpool], {
-    stdio: ["ignore", "inherit", "inherit"],
-  });
+  const senderArgs = ["--managed", "--spool", managedSpool];
+  const child = senderScript.endsWith(".mjs")
+    ? spawn(process.execPath, [senderScript, ...senderArgs], {
+      stdio: ["ignore", "inherit", "inherit"],
+    })
+    : spawn("bash", [senderScript, ...senderArgs], {
+      stdio: ["ignore", "inherit", "inherit"],
+    });
   activeChild = child;
   let finished = false;
   /** @param {number} code */

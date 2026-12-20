@@ -105,9 +105,9 @@ function chmodPrivate(root) {
       const stat = statSync(path);
       if (stat.isDirectory()) {
         for (const entry of readdirSync(path)) { walk(join(path, entry)); }
-        chmodSync(path, Math.floor(stat.mode / 64) * 64);
+        chmodSync(path, Math.floor((stat.mode % 4096) / 64) * 64);
       } else if (!stat.isSymbolicLink()) {
-        chmodSync(path, Math.floor(stat.mode / 64) * 64);
+        chmodSync(path, Math.floor((stat.mode % 4096) / 64) * 64);
       }
     } catch { /* best effort as in chmod -R ... || true */ }
   };

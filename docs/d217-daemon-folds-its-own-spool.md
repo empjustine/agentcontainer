@@ -12,7 +12,7 @@ tags: [datalakehouse, sessions, ingest, spool, motherduck, duckdb]
 # d217 — the daemon folds its own spool
 
 **Status: landed.** `managed-ingest-daemon.mjs` runs
-`managed-warehouse-fold.sh` itself once the spool tail crosses
+`managed-warehouse-fold.mjs` itself once the spool tail crosses
 `$MANAGED_INGEST_MAX_BYTES` (default 32 MiB), and for whatever tail an
 earlier run left when the process starts, whenever the process holds a MotherDuck
 token.
@@ -29,7 +29,7 @@ the design says why the process that owns the tail cannot fold it.
 ## Decision
 
 - **The daemon runs the SAME sender, not a second uploader.** It spawns
-  `bash managed-warehouse-fold.sh --spool <spool>` with its own
+  `bash managed-warehouse-fold.mjs --spool <spool>` with its own
   environment. That script owns the streaming, the rotation, the batching and
   the first-write-wins insert (d203); implementing any of it in node would be a
   second upload contract that can drift from the operator's (d176's rule).
@@ -132,7 +132,7 @@ rule below is enforced in `managed-ingest-daemon.mjs` and covered by
 ## References
 
 - `datalakehouse/managed-ingest-daemon.mjs` — the self-send and its state.
-- `datalakehouse/managed-warehouse-fold.sh` — the sender it runs.
+- `datalakehouse/managed-warehouse-fold.mjs` — the sender it runs.
 - docs/d181 — the route contract this does not change.
 - docs/d203 — first-write-wins, which makes frequent folds cheap.
 - docs/d184 — the sweep that still reads the spool as a third source.

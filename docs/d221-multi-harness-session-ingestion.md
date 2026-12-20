@@ -287,7 +287,7 @@ tombstone is ever written. The unified store is the first source that needs it.
 ### What the sweep keeps in bash
 
 The lock, the spool rotation and its delete-after-ack, the route post and the
-`--rm` bookkeeping stay in `harness-warehouse-sync.sh`: they are the already-tested
+`--rm` bookkeeping stay in `harness-warehouse-sync.mjs`: they are the already-tested
 side-effecting edge, and a reader that owns no side effect cannot lose a tail.
 
 ## The launcher (the landed leg outside this unit)
@@ -301,7 +301,7 @@ none of that — it reads the host's own directory — but a sandbox path does.
 
 ## The sender and the daemon: a language port, studied
 
-The question is whether `managed-warehouse-fold.sh` (bash, 577 lines) and
+The question is whether `managed-warehouse-fold.mjs` (bash, 577 lines) and
 `managed-ingest-daemon.mjs` (node, 763 lines) should move to python, the
 language of the unit's long-lived browsing server and its landing zone
 (`browse-daemon.py`, `elt/*.py`).

@@ -20,7 +20,7 @@ that remain. It changes no source's write pattern and adds no retention rule.
 
 ## Status
 
-Active. `managed-warehouse-fold.sh` measures its gain per target, keeps the
+Active. `managed-warehouse-fold.mjs` measures its gain per target, keeps the
 rows it declined but could not hold in `<spool>.changed.ndjson`, and reads a
 producer revision as text; `managed-ingest-daemon.mjs` keys a rewritten entry by
 that revision and syncs its spool append before acking.
@@ -97,7 +97,7 @@ migration to its own change.
 The transition has one gap, and it has a repair rather than a plan. A row landed
 before the `row_hash` column existed carries NULL, which the change check reads
 as unknown rather than as differing, so a revision of it could never be noticed.
-`managed-warehouse-fold.sh --backfill-hash` fills those once: one narrow
+`managed-warehouse-fold.mjs --backfill-hash` fills those once: one narrow
 upsert per table on `row_hash IS NULL`, using the expression the insert itself
 uses, so a hashed row keeps its version and the cost is one version per repaired
 row. The agreement that makes it safe is not obvious and is the reason the
