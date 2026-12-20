@@ -55,7 +55,7 @@ The managed route does not dedupe; the trusted fold owns first-write-wins and
 changed-row quarantine (d274/d291). The warehouse keys are `(session_id)` for
 the header and `(session_id, id)` for entries (d203). Use the same managed
 record envelope as the sync's route path
-(`datalakehouse/harness-warehouse-sync.sh`):
+(`datalakehouse/harness-warehouse-sync.mjs`):
 `{schema: 1, source: "pi", kind: "session"|"entry", key: <id|message_id|session_id>, payload: <row>}`.
 The canonical rows inside `payload` mirror the sync's shapes:
 
