@@ -159,7 +159,7 @@ shell has no arrays; that constraint ends when the runner changes language.
 
 ### The generator has no test
 
-`llm-local-inference/tests/` does not exist, so nothing asserts that two
+`llm-local-inference/` does not exist, so nothing asserts that two
 generations from committed inputs produce identical bytes — the property the
 static pass exists to buy.
 

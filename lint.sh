@@ -106,7 +106,7 @@ dev_tool_run shellcheck find . -name node_modules -prune -o \
 # Exit 3 is the compile-error code, tested specifically: a valid filter that
 # merely fails when run against -n's null input exits 5, which is not a
 # compile error.  Semantic mistakes are
-# coding-agent/tests/check-workload.test.mjs's job, not this gate's.
+# coding-agent/check-workload.test.mjs's job, not this gate's.
 log_info "jq compile (gating — */lib/workload-*.jq)"
 # shellcheck disable=SC2016  # $f is expanded by the inner sh, not by this one
 dev_tool_run jq sh -c '
@@ -210,8 +210,8 @@ fi
 # python in the sweep, which is how six llm-local-inference tools kept
 # resolving `<repo-root>/lib` long after it was gone: `import log` only failed
 # once an operator ran the script. Textual, like the gate above, because the
-# break is a path, not a type. `*/tests/` is excluded on purpose — a test in
-# `<unit>/tests/` climbing one level reaches its own unit's lib.
+# break is a path, not a type. A colocated test climbing one level would reach
+# another unit's lib, so the predicate has no test exemption.
 log_info "runner-copy gate (gating — tracked sources)"
 # The interpreter runners live ONCE, at the repo root (docs/d138). A unit copy
 # re-forks the pin — estige/build.sh had inlined the whole function before this
@@ -229,9 +229,11 @@ log_info "retired-root-lib gate (gating — tracked sources)"
 # HERE.parent is NOT itself a finding: llm-local-inference/run_all.py reaches the
 # repo-root node-run.sh that way, which is the d138 rule (the runner lives once,
 # at the root). What the gate must catch is that climb used to reach a root
-# lib/: parent.parent, or HERE.parent followed by a path containing lib.
+# lib/: a climb to the repo root (parent.parent, or HERE.parent followed by
+# lib) or a parent-relative lib path. Tests are colocated beside their subject
+# (docs/d297), so their own lib is `./lib` and needs no exclusion.
 if git grep -nE 'parent[.]parent|HERE[.]parent[[:space:]]*/[[:space:]]*[^[:space:]]*lib' -- '*.py' \
-	|| git grep -nE '[.][.]/lib/' -- '*.mjs' '*.sh' '*.jq' '*.ts' ':(exclude)*/tests/*'; then
+	|| git grep -nE '[.][.]/lib/' -- '*.mjs' '*.sh' '*.jq' '*.ts'; then
 	echo "reference to a lib/ outside the unit's own (docs/d113) — see lines above" >&2
 	exit 1
 fi
@@ -247,7 +249,7 @@ fi
 log_info "existence-probe gate (gating — namespace form; docs/d228)"
 # No \b here: git grep's ERE has no word boundary (measured — it silently
 # matches nothing), so the leading class is spelled out.
-if git grep -nE '(^|[^[:alnum:]_])(fs|fsp|fsPromises)[.](existsSync|exists)[(]' -- '*.mjs' '*.ts' '*.js' ':(exclude)*/tests/*'; then
+if git grep -nE '(^|[^[:alnum:]_])(fs|fsp|fsPromises)[.](existsSync|exists)[(]' -- '*.mjs' '*.ts' '*.js' ':(exclude)*.test.mjs'; then
 	echo "namespace existence probe (docs/d228) — ask the act for its own ENOENT; the allowed classifiers are biome.jsonc's overrides" >&2
 	exit 1
 fi

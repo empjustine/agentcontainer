@@ -138,13 +138,13 @@ surface, the corpus that measures a surface, and what a checkpoint leaves out.
 
 ## The artifacts
 
-| file                 | what it is                                                                                                                     | who owns the words |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
-| `surface.json`       | the decided surface: 44 POSIX and 14 Windows commands, their grants, the allowed flags, the denied flags, the deny roster      | `docs/d194`        |
-| `enumerate.mjs`      | the enumeration: reads the GTFOBins and LOLBAS mirrors, projects them onto the candidate tool names, emits the two files below | this file          |
-| `taxonomy.json`      | GENERATED — corpus tips and counts, the GTFOBins function table (total vs unprivileged), and one row per candidate tool        | `enumerate.mjs`    |
-| `attack-corpus.json` | GENERATED — the corpora's own examples for the functions a command does not expose: the red-team suite, once a runtime exists  | `enumerate.mjs`    |
-| `tests/`             | the parser and surface invariants that hold offline                                                                            | `codemode2/tests`  |
+| file                 | what it is                                                                                                                     | who owns the words     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `surface.json`       | the decided surface: 44 POSIX and 14 Windows commands, their grants, the allowed flags, the denied flags, the deny roster      | `docs/d194`            |
+| `enumerate.mjs`      | the enumeration: reads the GTFOBins and LOLBAS mirrors, projects them onto the candidate tool names, emits the two files below | this file              |
+| `taxonomy.json`      | GENERATED — corpus tips and counts, the GTFOBins function table (total vs unprivileged), and one row per candidate tool        | `enumerate.mjs`        |
+| `attack-corpus.json` | GENERATED — the corpora's own examples for the functions a command does not expose: the red-team suite, once a runtime exists  | `enumerate.mjs`        |
+| `enumerate.test.mjs` | the parser and surface invariants that hold offline                                                                            | beside `enumerate.mjs` |
 
 ## Reproduce the projection
 
@@ -177,7 +177,7 @@ test suite refuses any row that asks for `net` or `exec`.
 
 ## Folder rules
 
-- One copy unit (docs/d113): no `lib/`, and `tests/` reads only this folder. The
+- One copy unit (docs/d113): no `lib/`, and the colocated tests read only this folder. The
   farm path is an input of `enumerate.mjs`, not a dependency of anything else.
 - `taxonomy.json` and `attack-corpus.json` are generated — never hand-edited. A
   hand edit is what `--check` exists to catch.

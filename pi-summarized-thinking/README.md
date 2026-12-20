@@ -211,14 +211,14 @@ short form, and each one is a bill:
 
 ## Layout
 
-| File                         | Role                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| `summarize-turn.mjs`         | the dependency-free core, and the only code here; `tests/` covers it with `node --test`  |
-| `index.ts`, `package.json`   | the deprecated extension entry and its `pi.extensions` manifest — do not build           |
-| `README.md`                  | this file: what it is, how it runs, the model chain, the commands                        |
-| `FINDINGS.md`                | pi/ThinkRail contracts with citations, the cache rule, the superseded claims             |
-| `model-facing-compaction.md` | the other audience: verified pi and LLMLingua contracts for a compressor the model reads |
-| `AGENTS.md`, `TODO.md`       | folder rules · what is left (one supported item, the deprecations)                       |
+| File                         | Role                                                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `summarize-turn.mjs`         | the dependency-free core, and the only code here; `summarize-turn.test.mjs` covers it with `node --test` |
+| `index.ts`, `package.json`   | the deprecated extension entry and its `pi.extensions` manifest — do not build                           |
+| `README.md`                  | this file: what it is, how it runs, the model chain, the commands                                        |
+| `FINDINGS.md`                | pi/ThinkRail contracts with citations, the cache rule, the superseded claims                             |
+| `model-facing-compaction.md` | the other audience: verified pi and LLMLingua contracts for a compressor the model reads                 |
+| `AGENTS.md`, `TODO.md`       | folder rules · what is left (one supported item, the deprecations)                                       |
 
 `index.ts` stays out of `tsconfig.json`, like the sibling `pi-synthetic-provider`'s
 entry: it imports `@earendil-works/pi-coding-agent`, which this repo does not vendor.

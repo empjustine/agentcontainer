@@ -132,7 +132,7 @@ the record documenting the run) names the entry explicitly.
   `*/lib/npm-run.sh`, `*/node-run.ps1` in tracked files fails the sweep, so a
   re-forked pin is caught the day it lands.
 - **The exec bit is load-bearing** on the three runners; `100755` each.
-- **`coding-agent/tests/check-run-dirs.test.mjs` spawns the real chain** now
+- **`coding-agent/check-run-dirs.test.mjs` spawns the real chain** now
   (`node-run.sh`, then `run.mjs`) instead of a shim, so the test covers what an
   operator actually runs.
 - **The PowerShell half follows**: `node-run.ps1` is run, not dot-sourced, and

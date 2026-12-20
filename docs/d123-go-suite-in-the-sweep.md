@@ -20,7 +20,7 @@ tags: [estige, testing, sweep, egress, fail-loudly]
 
 `go test ./...` in `estige/` was red on `TestEgressFromEnv/refused` and had been
 for months, while every gate the repo runs stayed green: the sweep's globs are
-`*/tests/*.test.mjs` and `*/tests/*.sh`, and estige's suite is Go, in-package
+`*/*.test.mjs` and `*/*.test.sh`, and estige's suite is Go, in-package
 (`estige/*_test.go`). Nothing in the repo could see it. d113 recorded the
 failure as "pre-existing, reproduces unchanged on `main`" and moved on — which
 is exactly the shape of a red test that survives a refactor: attributed to

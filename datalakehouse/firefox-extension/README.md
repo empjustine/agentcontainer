@@ -118,7 +118,7 @@ wedging the stream.
 ## Tests
 
 ```sh
-./node-run.sh --test datalakehouse/firefox-extension/tests/*.test.mjs
+./node-run.sh --test datalakehouse/firefox-extension/*.test.mjs
 ```
 
 They run in the repo sweep (`./test.sh`, whose globs reach a nested unit) and

@@ -58,7 +58,7 @@ A cleaner adopts a native clean only when every condition holds:
 2. Factor the executable probe into `cleanup/lib/cleanup.sh` only when a second caller exists. `consider <path> [remover]` already provides the delegation hook.
 3. Keep each adopting script's marker, environment override, flags, and remover beside its own candidate discovery. A central tool registry would couple independent artifact types.
 4. Preserve the `[--apply] [root]` CLI. A tool override uses an environment variable, as `MVN` does, and does not add a flag.
-5. Extend `cleanup/tests/cleaners.test.sh` with a stub per adopted tool. Cover a working tool, a missing tool, a failing tool, dry-run with no tool call, one non-recursive call per project, guards that prevent the call, fallback removal, and an idempotent second run.
+5. Extend `cleanup/cleaners.test.sh` with a stub per adopted tool. Cover a working tool, a missing tool, a failing tool, dry-run with no tool call, one non-recursive call per project, guards that prevent the call, fallback removal, and an idempotent second run.
 6. Update `cleanup/README.md`'s inventory and tool section, `cleanup/DESIGN.md`'s requirements, safety invariants, logging, tests, acceptance and rationale, then run `./test.sh`, `./lint.sh`, and `./node-run.sh docs/spec-check.mjs`. `cleanup/run-all.sh` keeps its glob and membership.
 
 ## Safety boundary
@@ -67,6 +67,6 @@ The git guards protect the discovered candidate, not every path a delegated tool
 
 ## Verification status
 
-- The assessment reads `cleanup/README.md`, `cleanup/DESIGN.md`, every `clean-*.sh`, `cleanup/lib/cleanup.sh`, `cleanup/run-all.sh`, `cleanup/git-gc.sh`, and `cleanup/tests/cleaners.test.sh`.
+- The assessment reads `cleanup/README.md`, `cleanup/DESIGN.md`, every `clean-*.sh`, `cleanup/lib/cleanup.sh`, `cleanup/run-all.sh`, `cleanup/git-gc.sh`, and `cleanup/cleaners.test.sh`.
 - The Maven tests already exercise the stub CLI, the no-Maven heuristic, a failing clean, the pom boundary, nested targets, and `run-all.sh` membership.
 - No external tool was installed or benchmarked. The module verdicts are contract-level findings, not performance measurements.

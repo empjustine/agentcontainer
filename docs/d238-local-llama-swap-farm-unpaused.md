@@ -95,7 +95,7 @@ speed with the 19 GB this record's precedent would have kept.
 
 ## Verification
 
-`node --test llm-local-inference/tests/*.test.mjs` — 32 passing, including the
+`node --test llm-local-inference/*.test.mjs` — 32 passing, including the
 committed-catalog cases that regenerate the layer from the committed table and
 manifests with an empty hub (so the result is a function of committed bytes,
 not of this host). The committed `config.d/` and `lib/curated/` artifacts were

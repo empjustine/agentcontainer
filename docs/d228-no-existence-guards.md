@@ -280,7 +280,7 @@ spawn can be classified without reading the child's message.
   two host cases above plus three that are load-sensitive and pass on their own:
   `llm-local-bench`'s "a dead session leaves the rest of the journey
   unreached" (which fails with these changes stashed as well) and
-  `git/tests/git-stop-signal.test.mjs`'s two signal-timing cases, which the
+  `git/git-stop-signal.test.mjs`'s two signal-timing cases, which the
   sweep's parallel load flips in one direction or the other.
 - Lint legs, run individually because `./lint.sh` cannot complete on this host
   (the toolchain is present: `node_modules` with biome 2.6.3 and tsc 6.0.3, and
@@ -308,7 +308,7 @@ spawn can be classified without reading the child's message.
   - `knip` (the resolver fails) and `ty` / `uv sync --frozen` (`.venv` was never
     created) remain unproven for this change.
   - Both new gate legs were proved by leak test: an `existsSync` import in a
-    scratch source file produces one biome error and none inside `git/tests/`;
+    scratch source file produces one biome error and none inside `git/`;
     an `fs.existsSync` line appended to a tracked source file trips the
     `lint.sh` leg and the same line in a tracked test file does not. Note for the
     next edit of that leg: `\b` matches nothing in git grep's ERE — measured, and

@@ -213,9 +213,9 @@ stable today; only the provider and model orders inside the merge are not.
   already canonical; per-file content-preservation (canonical-vs-canonical
   deep-equal) and idempotency were checked before each write.
 - Tests: the unit test for `canonicalizeManifest` plus a **committed-manifest
-  canonicity guard** over the 8 files (`coding-agent/tests/canonical-json.test.mjs`
+  canonicity guard** over the 8 files (`coding-agent/canonical-json.test.mjs`
   and, after docs/d113 split it, the guard at
-  `coding-agent/tests/committed-manifests.test.mjs`, which sits beside the
+  `coding-agent/committed-manifests.test.mjs`, which sits beside the
   manifests it checks since docs/d108 left it a single unit). The guard
   supersedes the golden double-run this
   doc originally proposed: it needs no pinned `MODELS_DEV_JSON` and still
@@ -257,9 +257,9 @@ stable today; only the provider and model orders inside the merge are not.
 - `lib/canonical-json.mjs` — the canonicalizer (rules in code).
 - `lib/artifact.mjs` — the atomic-write + `writeJsonArtifact` contract
   (d023) this extends.
-- `coding-agent/tests/canonical-json.test.mjs` — unit rules; the
+- `coding-agent/canonical-json.test.mjs` — unit rules; the
   committed-manifest canonicity guard moved to
-  `coding-agent/tests/committed-manifests.test.mjs` (docs/d113).
+  `coding-agent/committed-manifests.test.mjs` (docs/d113).
 - `tests/lib-staging.test.mjs` — staging-list drift guard, planned and never
   built: docs/d072/d113 retired the staging lists it guarded (see Migration).
 - `docs/archive/d023-generators-dedup.md`, `docs/archive/d024-generators-split-and-provider-facts.md`

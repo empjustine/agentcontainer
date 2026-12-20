@@ -4,10 +4,10 @@
 		"harness-read.mjs",
 		"ingest-client.mjs",
 		"managed-ingest-daemon.mjs",
-		"tests/slurp-contract.mjs",
-		"tests/*.test.mjs",
+		"slurp-contract.mjs",
+		"*.test.mjs",
 		"firefox-extension/background.mjs",
 		"firefox-extension/options.mjs",
-		"firefox-extension/tests/*.test.mjs"
+		"firefox-extension/*.test.mjs"
 	]
 }

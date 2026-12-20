@@ -167,7 +167,7 @@ What an import still does not carry is what the reference schema does not model:
 
 ## Conformance
 
-The conformance suite is HTTP-level, which is the reason the port is tractable. `datalakehouse/tests/browse-daemon.sh` drives both faces over a throwaway store, and `tests/slurp-contract.mjs` posts through the Firefox extension's own record builders and reads the result back from both faces. Neither was rewritten. Two assertions are implementation-specific: the canonicaliser pair asserts the vendored Python module, and the wide-bind check starts the Python process. `BROWSE_TEST_EXTERNAL=1` makes the suite launch nothing and take `BROWSE_DB`, `BROWSE_HISTER_ADDR`, `BROWSE_PROMNESIA_ADDR` and the key from the caller; those two checks then report the external start-up contract, and every HTTP-level assertion runs unchanged. The Java fixtures cover the two: `CanonicalUrlTest` carries the golden pairs and `LakehouseApiTest` boots the real service on three ephemeral ports.
+The conformance suite is HTTP-level, which is the reason the port is tractable. `datalakehouse/browse-daemon.test.sh` drives both faces over a throwaway store, and `tests/slurp-contract.mjs` posts through the Firefox extension's own record builders and reads the result back from both faces. Neither was rewritten. Two assertions are implementation-specific: the canonicaliser pair asserts the vendored Python module, and the wide-bind check starts the Python process. `BROWSE_TEST_EXTERNAL=1` makes the suite launch nothing and take `BROWSE_DB`, `BROWSE_HISTER_ADDR`, `BROWSE_PROMNESIA_ADDR` and the key from the caller; those two checks then report the external start-up contract, and every HTTP-level assertion runs unchanged. The Java fixtures cover the two: `CanonicalUrlTest` carries the golden pairs and `LakehouseApiTest` boots the real service on three ephemeral ports.
 
 The agent leg's byte parity is checked against the Node daemon directly: the same body posted to both must produce the same spool line and the same `seen.sqlite` key, including a float, a value past 2^53 and a control character (`JsJsonTest` pins the formatting; the comparison is an operator check with `cmp` on the two spools). The run against the Java service, from the repository root, on the suite's ports and key:
 
@@ -183,7 +183,7 @@ BROWSE_DB="$tmp/browse.sqlite" BROWSE_TOKEN=secret TZ=UTC-2 \
   com.example.sbex.lakehouse.LakehouseApplication &
 BROWSE_TEST_EXTERNAL=1 BROWSE_DB="$tmp/browse.sqlite" \
   BROWSE_HISTER_ADDR=127.0.0.1:25433 BROWSE_PROMNESIA_ADDR=127.0.0.1:25434 \
-  sh datalakehouse/tests/browse-daemon.sh
+  sh datalakehouse/browse-daemon.test.sh
 ```
 
 The unpacked layout is not incidental. `/api/add_pdf` starts a second JVM whose classpath is the running one, and a repackaged Boot jar has no plain classpath to hand it; the service logs the warning at startup and answers `500` on that one route. `LAKEHOUSE_PDF_CLASSPATH` supplies the classpath explicitly when the layout is a fat jar.
@@ -239,6 +239,6 @@ The shared sender lock, the dead-letter queue, the immutable `visit` row and the
 ## References
 
 - Protocol contracts: [d204](../docs/d204-firefox-slurp-extension-requirements.md), [d205](../docs/d205-hister-shaped-backend-requirements.md), [d181](../docs/d181-session-ingest-route.md), [d184](../docs/d184-postmortem-session-sweep.md)
-- The daemons: `datalakehouse/browse-daemon.py`, `datalakehouse/managed-ingest-daemon.mjs`, `datalakehouse/cannon.py`, `datalakehouse/tests/`
+- The daemons: `datalakehouse/browse-daemon.py`, `datalakehouse/managed-ingest-daemon.mjs`, `datalakehouse/cannon.py`, `datalakehouse/`
 - The port: `sbex/sbex-lakehouse/src/main/java/com/example/sbex/lakehouse/` (`SurfaceFilter`, `SlurpIngest`, `PromnesiaService`, `HisterService`, `SearchIndex`, `CanonicalUrl`, `SessionSpool`) and its `LakehouseApiTest`
 - Sibling notes: [sbex-persistence-engines](persistence-engines.md), [sbex-optimisation-findings](optimisation-findings.md), [sbex-sqlite-replication](sqlite-replication.md), [sbex-servlet-vs-reactive](servlet-vs-reactive.md)

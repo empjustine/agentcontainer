@@ -189,7 +189,7 @@ What remains outside once code lands:
 Per d192 and the existing `pi-*` packages: `package.json` with `pi.extensions`
 and `@earendil-works/pi-coding-agent` as an exact devDependency (pnpm,
 `pnpm-lock.yaml`), the entry as `index.mjs` with the host's types via JSDoc,
-`tests/*.test.mjs` importing the entry by literal specifier (a stub HTTP server,
+`*.test.mjs` importing the entry by literal specifier (a stub HTTP server,
 fixture entries), and `./lint.sh`'s per-package pnpm install already covers the
 install. `knip.jsonc` gains the entry when the file exists.
 

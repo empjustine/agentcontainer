@@ -53,7 +53,7 @@ Four properties make it the right shape rather than a nicer grep:
   `docs/spec-graph-standard.md`'s _Mechanical enforcement_ section, so the file a
   reader finds without the tooling is the file that says what green means.
 - **The tree is one of its own test cases.**
-  `docs/tests/spec-check.test.mjs` pins one fixture per finding code _and_
+  `docs/spec-check.test.mjs` pins one fixture per finding code _and_
   asserts the committed tree is clean, so a rule that quietly stops matching is
   caught by the sweep that runs the gate.
 - **The exemption list is the short, documented one.** Records live in `docs/`
@@ -112,7 +112,7 @@ moved its `parent` to `architecture`), and `d046`/`d069` by scope too.
 
 - `./docs/spec-check.mjs` on this tree: clean (was 16 findings before the
   repair, then 18 after the parent rule landed and the tree was fixed).
-- `./node-run.sh --test docs/tests/*.test.mjs`: 19/19 pass.
+- `./node-run.sh --test docs/*.test.mjs`: 19/19 pass.
 - `./lint.sh`: the `spec graph` leg plus every pre-existing leg green.
 - The repair changed frontmatter only — no record body was rewritten (d072).
 

@@ -192,7 +192,7 @@ Both were found by running the real packages rather than by reading docs:
 
 `npm i --prefix <scratch> @earendil-works/pi-coding-agent@1.4.0` pulls
 `pi-ai`, which is enough to check the registration contract for real, and
-`tests/pi-synthetic-provider.test.mjs` imports and executes the real entry point
+`pi-synthetic-provider.test.mjs` imports and executes the real entry point
 (Node's native TypeScript stripping) and feeds every registered row through
 `calculateCost` and `getSupportedThinkingLevels`. Also confirmed: the legacy
 `ProviderConfig.refreshModels` form accepts a returned array ("the returned list

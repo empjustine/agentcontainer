@@ -27,7 +27,7 @@ loader, reads plain env, and never loads a secret itself.
 | `provision-infisical.sh` | how a host with no release binary gets the CLI (Termux: clone/pull + `go build`)               |
 | `build.mjs`              | the unit's build entry: target `infisical`, registered on Termux only                          |
 | `lib/log.sh`             | this unit's pruned copy of the shell log kernel (docs/d151)                                    |
-| `tests/`                 | the chain's contract, driven through a stub CLI (no vault, no network)                         |
+| `environment.test.sh`    | the chain's contract, driven through a stub CLI (no vault, no network)                         |
 
 ## Run it
 
@@ -96,7 +96,7 @@ It is not written: a module with no caller is indirection kept for later
 ## Tests
 
 ```sh
-sh vault/tests/environment.test.sh      # also picked up by ./test.sh
+sh vault/environment.test.sh      # also picked up by ./test.sh
 ```
 
 A stub `infisical` records the argv and execs the target, so the pinned call

@@ -68,7 +68,7 @@ Nothing about the emitted layer changes: on the fleet host the hub is visible an
 every entry resolves exactly as before, so `config.d` regenerates byte-identically
 apart from the table edits a change carries.
 
-`llm-local-inference/tests/prune-quant-display.test.mjs` pins the split: its
+`llm-local-inference/prune-quant-display.test.mjs` pins the split: its
 sandbox creates an empty hub (warn-and-bake) and one case points
 `HF_HUB_CACHE` at a missing path, asserting exit 95 and the message.
 

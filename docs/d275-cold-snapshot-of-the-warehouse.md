@@ -140,7 +140,7 @@ rather than in a second export format.
 
 ## Verification
 
-`datalakehouse/tests/cold-export.sh` drives the script against a local DuckDB
+`datalakehouse/cold-export.test.sh` drives the script against a local DuckDB
 database with the `md:` attach rewritten (no token, no network): a snapshot is
 published, its manifest matches the files it names, a re-read of each parquet
 returns the manifest's row count, `--dry` writes nothing, a missing table fails

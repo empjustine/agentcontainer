@@ -80,7 +80,7 @@ entries stay disabled and hidden (docs/d061).
 
 ## Verification
 
-`node --test pi-coding-agent-provider/tests/*.test.mjs` pins the four key
+`node --test pi-coding-agent-provider/*.test.mjs` pins the four key
 envs, the empty registration and each override, including a malformed value.
 `./check-types.sh`, `./lint.sh` and `./test.sh` pass.
 

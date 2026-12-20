@@ -48,7 +48,7 @@ keep their verdicts.
 Every serving/usage folder is **self-contained**, and the
 copy unit is the folder **alone** (docs/d113): each unit carries its own `lib/` — a hand
 copy of the kernels it actually uses — plus its own `build.mjs`/`generate.mjs`
-and its own `tests/`. The `pi-*` extension family carries no `lib/` at all
+and its own colocated tests (`*.test.mjs`, `*_test.py`, `*.test.sh`, docs/d297). The `pi-*` extension family carries no `lib/` at all
 (docs/d118): their kernels are folder-root modules imported statically by the
 folder's own files, because an extension is loaded by the pi host rather than
 bootstrapped by a shell script. Nothing one level up is implied by a folder, so
@@ -217,10 +217,11 @@ entry — device provisioning stopped being a stage of somebody else's build.
   them and no unit imports it. The two test runners split by job (docs/d279):
   `unit.sh` runs the cheap legs and stops at the first red test, `test.sh` runs
   every leg, keeps going, and prints one TAP stream with a point per test file. It owns **no test of its own** — every test sits
-  in `<unit>/tests/` beside the code it exercises (docs/d113), including
+  beside the code it exercises as `*.test.mjs`, `*_test.py` or `*.test.sh`
+  (docs/d113, docs/d297), including
   docs/d050's committed-manifest guard, which followed its manifests into
-  `coding-agent/tests/` once d108 left it a single unit. `test.sh`'s globs
-  (`*/tests/test_*.py`, `*/tests/*.test.mjs`, `*/tests/*.sh`) are the contract; a glob that matches
+  `coding-agent/` once d108 left it a single unit. `test.sh`'s globs
+  (`*/*_test.py`, `*/*.test.mjs`, `*/*.test.sh`) are the contract; a glob that matches
   nothing is skipped, not an error, because no unit has to ship a shell test
   (docs/d118 turned the last two into `*.test.mjs`, and docs/d121 left the
   repository with no shell test at all — the globs stay as the contract).
@@ -287,7 +288,7 @@ are working on, through the root runner (docs/d138).
   of docs/d272, and golangci-lint whose Go rule set is each Go unit's own
   `.golangci.yml` — docs/d107/d137/d295), `./unit.sh` (the node sweep plus the shell tests that need no host
   capability; stops at the first failure, docs/d279), `./test.sh` (runs every
-  `<unit>/tests/` plus the Go units' in-package suites as one TAP stream, and owns
+  the colocated test files plus the Go units' in-package suites as one TAP stream, and owns
   none of them), `./vm-bench.sh` (docs/vm-build-bench.md),
   and `./freshness.sh` (docs/d122) — the one sweep that needs the network,
   because a stale committed cache is otherwise a valid artifact that only

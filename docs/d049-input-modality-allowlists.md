@@ -50,7 +50,7 @@ admit-but-trim.
   projections really were behavior-identical, as d115 guessed. The
   catalog's known lie (embeddings labeled `output:["text"]`) is covered by
   the name exceptions, as decided.
-- **Contract test:** `coding-agent/tests/modality-allowlist.test.mjs` pins the gate's
+- **Contract test:** `coding-agent/modality-allowlist.test.mjs` pins the gate's
   three halves (refuse / admit-and-trim / pass-unjudgeable), the
   capability-order projection, and the agree-by-construction property.
 - Not written back: the real regeneration lands with the next full
@@ -232,6 +232,6 @@ fields. — DONE 2026-09-23 with the implementation: see the Change section
   `catalogPiModel`), `coding-agent/gen-lib.mjs` (`PI_MODALITY_CAPABILITY`,
   `modalitiesEligible`, `toInput` — the landed declaration, gate, and
   shared projection).
-- `coding-agent/tests/modality-allowlist.test.mjs` — the contract the implementation
+- `coding-agent/modality-allowlist.test.mjs` — the contract the implementation
   must keep (refuse / admit-and-trim / pass-unjudgeable /
   agree-by-construction).

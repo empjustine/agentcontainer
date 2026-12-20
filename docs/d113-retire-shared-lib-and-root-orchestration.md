@@ -11,6 +11,9 @@ tags: [architecture, copy-unit, lib, builders, generators, tests]
 
 # d113 — retire the shared lib/ and the root orchestrators
 
+> **Amended by d297.** Tests are colocated beside their subject as
+> `*.test.mjs`, `*_test.py` or `*.test.sh`; the `<unit>/tests/` folder is gone.
+
 ## Problem
 
 > Narrowed by [d138](d138-sh-interpreter-trampolines.md): the interpreter
@@ -92,11 +95,11 @@ the folder is implied by it. `lib/` at the repo root is deleted.
   cloud provider. `estige/` carries none either: with `docs/d108`, the
   allowlist edge is gone, so the unit that was the table's second consumer
   serves no provider route and reads no provider row.
-- **Tests travel with their subject.** Each `<unit>/tests/` exercises that
+- **Tests travel with their subject.** Each `colocated beside the unit code` exercises that
   unit's code and runs standalone from the folder, reading only its own copy of
   whatever it needs. Nothing is left at the repo root: the one guard that first
   seemed to need it (`docs/d050`'s committed-manifest canonicity check) followed
-  its manifests into `coding-agent/tests/`, because after `docs/d108` deleted
+  its manifests into `coding-agent/`, because after `docs/d108` deleted
   `estige/estige.json` every file it asserts on belonged to that single unit.
 
 ### The root keeps operator files and the QA sweep, nothing importable
@@ -218,7 +221,7 @@ inlined into its single consumer (`build.mjs`) rather than pruned in place.
   difference that the refreshed `catwalk-facts.json` / `models.dev.api.json`
   land in `coding-agent/lib/` instead of the deleted root `lib/`. `estige` has
   no generator to diff since `docs/d108`.
-- **Tests**: `./test.sh` (161 tests, plus every `*/tests/*.sh`) passes, each
+- **Tests**: `./test.sh` (161 tests, plus every `*/*.test.sh`) passes, each
   unit's own `tests/` passes standalone from its folder, `git` and the six
   `pi-*` units included.
 - **Gates**: `./lint.sh` (biome + knip + jq + the capability-URL pattern) and

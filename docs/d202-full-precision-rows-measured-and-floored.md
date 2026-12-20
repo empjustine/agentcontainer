@@ -109,7 +109,7 @@ windows) removes the guess.
 
 ## Verification
 
-`llm-local-inference/tests/prune-quant-display.test.mjs` pins both halves (and
+`llm-local-inference/prune-quant-display.test.mjs` pins both halves (and
 d206's speculation wiring, which shares the same spawn harness). It spawns a real
 generation over a temp copy of the unit with a fixture table, so every assertion
 is an emitted model id — the thing a caller sees:

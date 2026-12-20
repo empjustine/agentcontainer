@@ -37,7 +37,7 @@ documentation lives. The family rules bind it unchanged (docs/d100, docs/d097):
   the catalog is per-identity, so the only shape that could land is the
   `refreshModels`-only watchdog — and its probe cannot even resolve off the
   tailnet. When code does land it brings `package.json` with
-  `pi.extensions`, `index.mjs`, `tests/`, its own `pnpm-lock.yaml` and its
+  `pi.extensions`, `index.mjs`, colocated `*.test.mjs`, its own `pnpm-lock.yaml` and its
   `knip.jsonc` entry (docs/d192).
 - **This folder stays copyable** (docs/d113): no reference to a sibling unit's
   `lib/`, and the URLs it cites live in `README.md`, not in code.

@@ -92,7 +92,7 @@ the unit-wide rule rather than a forward-looking statement.
 ### Repository gates and docs name the Python files
 
 The lint and test sweeps must discover the Python suites: `unit.sh` and
-`test.sh` gain a `*/tests/test_*.py` leg, and the existing shell/Python suites
+`test.sh` gain a `*_test.py` leg (colocated by d297), and the existing shell/Python suites
 stay until their coverage is folded. `knip.jsonc`, `biome.jsonc`, `run_all.py`,
 the living architecture docs and the manifest-refresh runbook name the `.py`
 paths. `run_all.py` drops its `.mjs` numbered-step branch, and the roofline

@@ -131,10 +131,10 @@ not change, and the table remains the portable record of which name maps where.
 
 The three aliases exist on `~/Downloads/references`; `--check` reports all three `ok`, and
 `--apply` restores a deleted link in one run (exercised by deleting the link without a trailing
-slash and re-checking). `git/tests/git-farm-tool.test.mjs` pins the read path: an alias id answers
+slash and re-checking). `git/git-farm-tool.test.mjs` pins the read path: an alias id answers
 `read_file`, `repo_info` reports `entry: "alias"` with the canonical target, `search_code` finds the
 mirror once, and `list_repos` still reports the farm's real size.
-`git/tests/git-farm-posture.test.mjs` pins the selection rule: an exact alias id is selectable, a
+`git/git-farm-posture.test.mjs` pins the selection rule: an exact alias id is selectable, a
 wildcard is not resolved through links, and an unknown id stays empty.
 
 Not exercised: the Windows junction fallback, a case-insensitive collision, and an SMB root without

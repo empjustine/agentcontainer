@@ -169,7 +169,7 @@ one end-to-end `maintain.sh` run whose group SIGINT left the gc child alive and
 the lock HELD at t+0.5/1/2 s, finished the step, reported
 `interrupted: 1, stopped: 1`, exited 130 with `fsck` clean and `garbage: 0`.
 
-`git/tests/git-stop-signal.test.mjs` pins the three properties without a farm: the
+`git/git-stop-signal.test.mjs` pins the three properties without a farm: the
 first signal finishes the step and starts nothing else (exit 130, first marker
 present, second absent), the second signal aborts within the grace, and a
 requested stop refuses the next `git()` before a child exists.

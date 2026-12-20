@@ -195,9 +195,9 @@ in this repository it is partly forced: no `pi-*` provider declares
 
 1. **No code.** The measurements are a shell transcript, not a test file. The
    first artifact is `index.mjs` (four `registerTool` calls, one namespace) plus
-   `package.json`, the test suite under `tests/`, and the folder contract of
+   `package.json`, the colocated `*.test.mjs` suite, and the folder contract of
    [d096](../docs/d096-pi-synthetic-extension.md) — run with
-   `../node-run.sh --test pi-tmux/tests/*.test.mjs`.
+   `../node-run.sh --test pi-tmux/*.test.mjs`.
 2. **Terminfo in `fedora:45` is unchecked.** A static tmux needs no shared
    libraries, but panes get `TERM=screen`, so `infocmp screen` inside the built
    image is the check that settles it.

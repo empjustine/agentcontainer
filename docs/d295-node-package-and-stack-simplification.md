@@ -115,7 +115,7 @@ bootstrap (`node-run.sh`, `dev-tools.sh`, `lint.sh`, `test.sh`, `unit.sh`,
 `freshness.sh`, `vm-bench.sh`), `vault/environment.sh` and
 `vault/provision-infisical.sh`, the git farm lock and wrappers (`farm-lock.sh`,
 `maintain.sh`, `-forge-mirror.sh`) with `flock` as a runtime requirement,
-`sbex/tests/run.sh` for now, and RPM/Termux packaging scriptlets.
+`sbex/run.test.sh` for now, and RPM/Termux packaging scriptlets.
 
 The target stack is Node for orchestration and data-plane tooling, Python for
 the retained datalakehouse/Python-tool units, Go for the two static services,

@@ -14,15 +14,14 @@
 # the Go suite, and every shell test including the ones that need a host
 # capability (`# sweep-class: host`).
 #
-# The globs are the contract: a new `*/tests/test_*.py`, `*/tests/*.test.mjs`
-# or `*/tests/*.sh` is picked up without editing this file, so a unit cannot
-# add a test the sweep silently skips. It owns no test of its own.
+# The naming is the contract: tests sit beside their subject (docs/d297), as
+# `*_test.py`, `*.test.mjs` or `*.test.sh`, so a unit cannot add a test the
+# sweep silently skips. It owns no test of its own.
 #
-# Go units are the exception to "tests are files the globs can see": their suites
-# live in-package (`*_test.go`), so each is run explicitly below. That leg used to
-# be missing entirely — the egress parser's refusal cases were red on
-# `go test ./...` while the sweep stayed green, which is how a broken test sat in
-# the tree unnoticed.
+# Go units carry in-package `*_test.go` suites, so each is run explicitly below.
+# That leg used to be missing entirely — the egress parser's refusal cases were
+# red on `go test ./...` while the sweep stayed green, which is how a broken test
+# sat in the tree unnoticed.
 #
 # Usage: ./test.sh   (from any directory)
 
@@ -101,12 +100,10 @@ go_commands_compile() {
 	)
 }
 
-# Two depths on purpose: a unit is a top-level folder, and a nested unit is a
-# folder inside one (datalakehouse/firefox-extension is a copyable unit of its
-# own, docs/d204). A single-level glob would run its tests - nowhere, which is
-# the failure mode this sweep exists to prevent.
+# Tests sit beside their subject (docs/d297): one level under a unit, or two
+# under a nested copy unit (datalakehouse/firefox-extension, docs/d204).
 log_info "node tests (one point per file)"
-for t in ./*/tests/*.test.mjs ./*/*/tests/*.test.mjs; do
+for t in ./*/*.test.mjs ./*/*/*.test.mjs; do
 	[ -e "$t" ] || continue
 	run_point "$t" "$root/node-run.sh" --test "$t"
 done
@@ -129,12 +126,12 @@ python_test() {
 }
 log_info "python tests (one point per file)"
 if [ -x "$root/.venv/bin/python" ] || command -v uv >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1; then
-	for t in ./*/tests/test_*.py ./*/*/tests/test_*.py; do
+	for t in ./*/*_test.py ./*/*/*_test.py; do
 		[ -e "$t" ] || continue
 		run_point "$t" python_test "$t"
 	done
 else
-	for t in ./*/tests/test_*.py ./*/*/tests/test_*.py; do
+	for t in ./*/*_test.py ./*/*/*_test.py; do
 		[ -e "$t" ] || continue
 		skip_point "$t" "no python interpreter or uv"
 	done
@@ -157,11 +154,10 @@ else
 	skip_point "estige commands compile" "no go toolchain"
 fi
 
-# The sweep owns no test of its own and no unit has to ship a shell one: a
-# folder that moved its checks into *.test.mjs leaves this glob unmatched, and
-# an unmatched glob is a literal path, not a test — skip it rather than dying.
+# The sweep owns no test of its own; shell tests are the co-located
+# `*.test.sh` files and an unmatched glob is skipped rather than dying.
 log_info "shell tests (one point per file)"
-for t in ./*/tests/*.sh; do
+for t in ./*/*.test.sh ./*/*/*.test.sh; do
 	[ -e "$t" ] || continue
 	run_point "$t" sh "$t"
 done

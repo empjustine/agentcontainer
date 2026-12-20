@@ -235,7 +235,7 @@ the session columns as its payload (json columns parsed); message rows carry the
 `time_updated`; part rows land as their own entries with `store: "part"` and
 `parent_id` naming the message. The database is snapshotted through SQLite's
 backup API before reading (WAL included), and it is report-only: `--rm` never
-touches it. `datalakehouse/tests/opencode-read.sh` builds one fixture database
+touches it. `datalakehouse/opencode-read.test.sh` builds one fixture database
 per lineage and pins the routing, the rows, the re-read, the resolution, the
 skip gate and a WAL row.
 The local cold tier is a pending task of this unit (d203): the spool is the hot
@@ -525,10 +525,10 @@ retention rule.
 
 ### Verification status
 
-The daemon's shell suite (`tests/browse-daemon.sh`) drives a live daemon over
+The daemon's shell suite (`browse-daemon.test.sh`) drives a live daemon over
 the Promnesia face, the hister face, the slurper and the CORS/auth edges; the
 extension's Node suite runs its four streams against the fake WebExtension; and
-`tests/slurp-contract.mjs` posts through the extension's own `wire.mjs` to the
+`slurp-contract.mjs` posts through the extension's own `wire.mjs` to the
 daemon and reads the result back from both faces. The call set was compared
 against upstream `karlicoss/promnesia` `server.py`/`api.ts` and the current
 hister extension. The suite also asserts a wide bind without a key, an oversized body, a bookmark move, a history clear, a failed spool append, a quarantined malformed line with its context, the shared sender lock, an append-only visit under a late title and a bookmark title, a PDF parser crash in its worker and an RFC 9457 problem body. That repository redirects to `asciimoo/nogon`; its
@@ -537,7 +537,7 @@ pinned even though the server has grown many endpoints the extension does not
 call.
 
 No real Firefox session has run: the extension tests use
-`firefox-extension/tests/fake-webext.mjs`, so Flatpak and ESR installs remain
+`firefox-extension/fake-webext.mjs`, so Flatpak and ESR installs remain
 unverified, and the daemon's own tests use shaped HTTP payloads rather than a
 browser. The IXDTF timestamp shape is asserted, not parsed by a stock extension
 in CI.
@@ -663,7 +663,7 @@ somewhere, and `key`/`output-capture` stay out by design.
   session table's `failsafe_bytes` can exceed its live bytes by an order of
   magnitude (d203). The atuin sync and the spool sender use first-write-wins
   (`ON CONFLICT DO NOTHING`), so an unchanged row is not rewritten.
-- `tests/atuin-resolve-source.sh` covers the atuin resolution order without a token
+- `atuin-resolve-source.test.sh` covers the atuin resolution order without a token
   or the network; the managed ingress and atuin reader tests cover the producer
   path.
 

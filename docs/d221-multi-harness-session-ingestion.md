@@ -24,10 +24,10 @@ The transport prerequisites are landed: the orchestration rows carry a `source`,
 the sender routes by it, `--direct` delegates to the sender, and the daemon keys
 a foreign row on its source. The mistral-vibe readers have landed too, as
 `datalakehouse/harness-read.mjs`: both generations, the per-source report and the
-`--rm` policy, covered by `datalakehouse/tests/vibe-read.sh`. The OpenCode reader
+`--rm` policy, covered by `datalakehouse/vibe-read.test.sh`. The OpenCode reader
 has landed in the same module: both lineages by table introspection, the
 snapshot through SQLite's backup API and the per-source report, covered by
-`datalakehouse/tests/opencode-read.sh`. A producer's revision now reaches the warehouse as its own column
+`datalakehouse/opencode-read.test.sh`. A producer's revision now reaches the warehouse as its own column
 and joins the daemon's dedupe key, which answers the question this section used to
 leave open; the archive still keeps one state per key, and d274 owns why the
 revision is quarantined beside the spool rather than stored as its own version.
@@ -226,7 +226,7 @@ tombstone is ever written. The unified store is the first source that needs it.
   addressed as `<message_id>#<ordinal>`.
 - **Removal.** Report-only: the database is the harness's authoritative private
   state and is never a `--rm` candidate.
-- **Test.** `datalakehouse/tests/opencode-read.sh`: a fixture database built in
+- **Test.** `datalakehouse/opencode-read.test.sh`: a fixture database built in
   both lineages, the per-source counts, the row shapes and payloads, the
   byte-identical re-read, the root resolution, the non-OpenCode skip gate and an
   uncheckpointed WAL row.
@@ -362,32 +362,32 @@ language of the unit's long-lived browsing server and its landing zone
   mode no longer re-posts them.
 - **The daemon keys foreign rows by source** and accepts `message_id`.
 - **The vibe readers**: one node module (`datalakehouse/harness-read.mjs`) over
-  both generations, with the sweep appending its rows and `datalakehouse/tests/
+  both generations, with the sweep appending its rows and `datalakehouse/
   vibe-read.sh` pinning the counts per source, the skip set, the minor gate, a
   corrupt chunk and the `--rm` policy.
 - **The OpenCode reader**: the same module over both database lineages,
   snapshotted through SQLite's backup API, with the sweep appending its rows and
-  `datalakehouse/tests/opencode-read.sh` pinning the counts per source, the row
+  `datalakehouse/opencode-read.test.sh` pinning the counts per source, the row
   shapes, the re-read, the root resolution, the skip gate and the WAL read.
 - **The sweep's per-source report** in `--dry`, and `--rm` per source: a legacy
   folder as one unit, a unified store never.
 
 ## Verification
 
-- `datalakehouse/tests/fold-send.sh` pins the foreign envelope, the session
+- `datalakehouse/fold-send.test.sh` pins the foreign envelope, the session
   detection for all three shapes, the generation-scoped synthetic id, and the pi
   pass-through.
-- `datalakehouse/tests/harness-sync-roots.sh` pins the spool accounting change and the
+- `datalakehouse/harness-sync-roots.test.sh` pins the spool accounting change and the
   daemon's source-aware dedupe (same id under two sources is two rows), and its
   non-pi case pins that a foreign `.jsonl` outside its source's path shape
   contributes no rows.
-- `datalakehouse/tests/managed-self-send.sh` pins the fold path the delegation
+- `datalakehouse/managed-self-send.test.sh` pins the fold path the delegation
   reuses.
-- `datalakehouse/tests/vibe-read.sh` builds both generations the way their writer
+- `datalakehouse/vibe-read.test.sh` builds both generations the way their writer
   does (journal digest chain and chunk pool included) and pins the per-source
   counts, the harness's own skip set, the newer-minor refusal, the corrupt-chunk
   refusal, the config/environment resolution and the `--rm` split.
-- `datalakehouse/tests/opencode-read.sh` builds one fixture database per lineage
+- `datalakehouse/opencode-read.test.sh` builds one fixture database per lineage
   the way its migration leaves the tables, and pins the lineage routing, the
   promoted session fields, the message and part rows, the byte-identical
   re-read, the database resolution, the non-OpenCode skip gate and an

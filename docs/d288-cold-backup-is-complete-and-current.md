@@ -95,11 +95,11 @@ every database the run covered.
 
 ## Verification status
 
-- `datalakehouse/tests/cold-export.sh` covers the default two-dataset export,
+- `datalakehouse/cold-export.test.sh` covers the default two-dataset export,
   an empty table, the manifest and parquet hashes, `current` movement, a failed
   export that leaves `current` unchanged, staging cleanup, `--dry`, dataset
   narrowing and explicit `--db/--table`.
 - The same suite passes against DuckDB 2.0.1 through a CLI shim on a host with
   no duckdb binary; the committed test still skips loudly without a real engine.
-- `shellcheck -x datalakehouse/cold-export.sh datalakehouse/tests/cold-export.sh`
+- `shellcheck -x datalakehouse/cold-export.sh datalakehouse/cold-export.test.sh`
   is clean.

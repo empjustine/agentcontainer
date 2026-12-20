@@ -114,7 +114,7 @@ the worst damage, because the alternative to "applied" is not "unchanged" but
 
 ## Verification status
 
-`git/tests/git-export-patches.test.mjs` — 10 tests, all passing, and the
+`git/git-export-patches.test.mjs` — 10 tests, all passing, and the
 central one is a round trip rather than a file listing: a fixture whose
 `feature` branch is five commits ahead of a bare `origin` (a text append, an
 empty commit, a blob with NUL bytes and bytes that are not valid UTF-8, a
@@ -126,7 +126,7 @@ is restored and a dead run's staging half is removed), a failed run leaving the
 previous series untouched, "nothing to export" writing nothing, a non-repository
 being named as such, and `--help`.
 
-`git/tests/git-apply-patches.test.mjs` — 9 tests, all passing. Every failure
+`git/git-apply-patches.test.mjs` — 9 tests, all passing. Every failure
 case asserts the same three things (the branch is where the run found it, the
 work tree is clean, the local work is intact) rather than the wording of a
 message: the round trip onto a fresh clone, a series already applied, a conflict

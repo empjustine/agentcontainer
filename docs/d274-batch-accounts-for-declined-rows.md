@@ -120,11 +120,11 @@ rather than quarantining every legacy row.
 
 ## Verification
 
-`datalakehouse/tests/fold-send.sh` asserts the accounting against a canned
+`datalakehouse/fold-send.test.sh` asserts the accounting against a canned
 engine summary and, when a duckdb binary is present, against a local database
 with the `md:` attach rewritten — including the batch that carries two revisions
 of one key, the unparsable revision, and the identical repeat that must not be
-quarantined. `datalakehouse/tests/managed-self-send.sh` asserts the daemon's
+quarantined. `datalakehouse/managed-self-send.test.sh` asserts the daemon's
 revision key. Measured on the reference host: the sender's parse path fell from
 6.2 ms per row to a single pass per transcript, and the daemon's 2 020-row post
 from 223 ms to 37 ms once its ledger writes one transaction per request.

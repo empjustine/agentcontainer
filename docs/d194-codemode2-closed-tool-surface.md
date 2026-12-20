@@ -327,7 +327,7 @@ Four rules make that hold.
 ## Verification
 
 The research half is verifiable now, offline: the parser fixtures and the surface
-invariants in `codemode2/tests/` (no `net`/`exec` grant anywhere, deny roster
+invariants in `codemode2/` (no `net`/`exec` grant anywhere, deny roster
 disjoint from the surface, every surface command present in the projection, every
 attack naming a command in the surface), and `--check` against a moved corpus
 tip.

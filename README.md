@@ -38,7 +38,7 @@ each carries the modules it needs (its own `lib/`, or folder-local modules in
 the pi extension family, d118), its own build/generate entry (a `build.mjs` /
 `generate.mjs` where it builds or generates something, a `package.json` script
 table in the pi extension family — and no `.sh` of its own, d138), and its own
-`tests/`.
+`*.test.mjs`.
 There is **no root build or generate entry point** — you invoke the unit you
 are building: `./node-run.sh estige/build.mjs`, `./node-run.sh coding-agent/generate.mjs`,
 and each pi extension's `pnpm run test` in its own folder (the folder's
@@ -90,9 +90,9 @@ cloud relay is estige's.
 agentcontainer/
 ├── node-run.sh                          # → THE interpreter runner (d138): one copy, THE way to start a unit — `./node-run.sh <entry> [args]` — no per-folder copies and no per-entry shims (the pin is one edit)
 ├── log.sh / dev-tools.sh                # → operator-level shell, never imported by a unit: structured logger · the dev-host toolchain bootstrap for residual host tools, one pin table + mise-or-host acquisition (d139); `./dev-tools.sh` installs the profile
-├── lint.sh / unit.sh / test.sh / vm-bench.sh # → the repo-wide QA sweep (d113, d295): shellcheck+jq+shfmt, per-subpackage pnpm lint/typecheck scripts, oxfmt, knip, ruff+ty, golangci-lint, sbex Java static analysis (d219), spec-graph and documentation-code gates, and every unit's tests (test.sh globs `<unit>/tests/` and runs the Go units' suites explicitly, d123; unit.sh is the fast half, d279) — driven from the root because no unit imports them
+├── lint.sh / unit.sh / test.sh / vm-bench.sh # → the repo-wide QA sweep (d113, d295): shellcheck+jq+shfmt, per-subpackage pnpm lint/typecheck scripts, oxfmt, knip, ruff+ty, golangci-lint, sbex Java static analysis (d219), spec-graph and documentation-code gates, and every unit's tests (test.sh finds colocated `*.test.mjs`/`*_test.py`/`*.test.sh` and runs the Go units' suites explicitly, d123; unit.sh is the fast half, d279) — driven from the root because no unit imports them
 ├── freshness.sh                         # → the QA sweep's one NETWORK gate (d122): the offline HF manifest audit, so a stale committed cache fails a gate instead of a review; run it via ./vault/environment.sh when a keyed listing is included
-├── cleanup/                             # → tree-agnostic reproducible-artifact cleanup (README.md = its module node): one script per type, dry-run default, three git guards; own lib/ + tests/, git-gc.sh outside run-all.sh
+├── cleanup/                             # → tree-agnostic reproducible-artifact cleanup (README.md = its module node): one script per type, dry-run default, three git guards; own lib/ + *.test.sh, git-gc.sh outside run-all.sh
 ├── androidfied-bazzite/                 # → workload isolation as Android-style profiles on the Fedora Atomic hosts (README.md = its module node): empty non-wheel profile accounts running ephemeral container or VM workloads as user units, a small per-user tmpfs home, and no persistence until a secret is issued against the workload's identity gives it one (then a bucket and a slow view) — isolation here, persistence there as a capability, nothing ambient, and no privileged capability in a workload, one root-owned manager as the whole host side (d252, d256, d258); draft — helpers not yet implemented, what blocks ranked in OPEN-POINTS.md
 ├── juntapanelas/                        # → the object-store layer (README.md = its module node): byte-transparent objects, straight verified copies spread over several disks by object operations, multipathing + several disks (not availability zones), an S3 facade; no crypto, no keys, no boot chain (d263); draft — nothing built; also carries the legacy pool's reference notes (design, audit, availability, gap register, multi-uid)
 ├── gocryptfs-wire/                      # → the separable crypto layer (README.md = its module node): the gocryptfs wire format, usable with upstream gocryptfs as the interim; above the object store is the supported placement, below it puts durability at risk (d264); draft
@@ -100,7 +100,7 @@ agentcontainer/
 ├── docs/                                # docs tree, typed per docs/spec-graph-standard.md
 │   ├── requirements.md                  # → BRD: what the system must do (id: goal)
 │   ├── spec-graph-standard.md           # → this tree's frontmatter and nesting rules: five types, five statuses, placement
-│   ├── spec-check.mjs / tests/          # → the contract's executable half: `./node-run.sh docs/spec-check.mjs`, gated by lint.sh (d140)
+│   ├── spec-check.mjs / *.test.mjs          # → the contract's executable half: `./node-run.sh docs/spec-check.mjs`, gated by lint.sh (d140)
 │   ├── architecture.md                  # → systems reference: the copy unit, per-unit lib, root QA sweep
 │   ├── environments-and-variants.md     # → bazzite / a50 / work matrix
 │   ├── container-tooling.md             # → the workload-api spec every unit's own copy implements (lib/workload-runtime.mjs in coding-agent; the shell implementation retired with llm-local-inference/run.py, d170)
@@ -114,7 +114,7 @@ agentcontainer/
 │   ├── episode.py                       #   → seeded scene + journey of any length (grammar 0.2.0); traps at seeded positions, chores between them
 │   ├── score.py                         #   → judge-free scorer: decision · cited evidence · seeded facts · artifact · stop shape · phantom sources
 │   ├── bench.py                         #   → line-protocol runner: a journey (`--arm journey`, or `steps` for the context control) then repair passes (`--passes 2`); per-step deadline, journal, survival + recovery report; `uv run llm-local-bench/bench.py --seeds 1-4 --length 40 --passes 2 --agent "<cmd>"`
-│   └── tests/                           #   → journey determinism and placement, the defect ledger, span grading, the protocol driver, death and resume
+│   └── *_test.py                           #   → journey determinism and placement, the defect ledger, span grading, the protocol driver, death and resume
 │
 ├── llm-local-inference/                 # llama-swap: LOCAL GGUF inference only
 │   ├── run.py                           #   → unified-vulkan image + GPU + HF mounts on :9292 (run via `uv run`; env chain ./vault/environment.sh first)
@@ -156,52 +156,52 @@ agentcontainer/
 │   ├── config.toml                      #   → mise configuration (includes thinkrail)
 │   ├── *.md                             #   → this unit's own living docs (d117): DESIGN, plus coding-harness-persistence (scoped-models-and-proxy-overrides is archived)
 │   ├── lib/                             #   → THIS FOLDER's own copy (d113), the largest: workload-runtime.mjs (the workload_* API in node, no jq on the host), log.mjs, artifact.mjs, canonical-json.mjs, host-capabilities.mjs, cloud-providers.mjs/.json (the full table); the interpreter runners are repo-root (d138)
-│   └── tests/                           #   → this folder's own tests (canonicalization, committed-manifest guard (d050), catalog ordering, URL forms, modality gate, cost map, launcher argv + workload rendering, the jq-free guard)
+│   └── *.test.mjs                           #   → this folder's own tests (canonicalization, committed-manifest guard (d050), catalog ordering, URL forms, modality gate, cost map, launcher argv + workload rendering, the jq-free guard)
 │
 ├── pi-synthetic-provider/               # Synthetic as a pi package (d096): ONE source pair + ONE loadable extension, in this folder
 │   ├── sources.mjs                      #   → the ONE data source: the provider's /models listing, at the fact table's canonical upstream (d070)
 │   ├── merge.mjs                        #   → the ONE shaping step + both projections (pi models.json entry, pi-ai extension entry)
 │   ├── package.json                     #   → the script table and pnpm lock; `refreshModels` is the only source, no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── tests/                           #   → this folder's own tests
+│   ├── *.test.mjs                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md / TODO.md / PENDING.md #   → folder rules · install + open items · the review that collapsed the design
 │
 ├── pi-coding-agent-provider/            # the ONE pi-native provider extension (d235/d239): google + mistral + nvidia + opencode + opencode-go + openrouter, baseUrl overrides only
 │   ├── index.mjs / package.json         # → one registration per row, no models, fetch or watchdog; the folder IS the package
-│   ├── tests/                           # → pins the six key envs and the override shape
+│   ├── *.test.mjs                           # → pins the six key envs and the override shape
 │   ├── AGENTS.md / README.md            # → folder rules + install + the vendor MCP references
 │
 ├── pi-opencode-provider/                # opencode's FILTERED lineups as two providers (d286): opencode-zenf + opencode-gof, the keyed inference listings chat rows only
 │   ├── index.mjs                        # → two conditional registrations (key env present) + refreshModels; no models list, nothing committed (d190)
 │   ├── sources.mjs / merge.mjs          # → the two listing reads + the origin override + the store · the ONE shaping step: surface → pi api, effort enum → thinking map, overrides → cost tiers
-│   ├── tests/                           # → the rules, network-free (injected fetch) — never today's keyed lineup
+│   ├── *.test.mjs                           # → the rules, network-free (injected fetch) — never today's keyed lineup
 │   ├── AGENTS.md / README.md            # → folder rules · install + the surface table and the deferrals (decision, embedding, multipliers)
 
 ├── pi-hyper-provider/                   # Charm Hyper as a pi package (d100): ONE source pair + ONE loadable extension — the provider's /provider catalog is PUBLIC
 │   ├── sources.mjs / merge.mjs          #   → the ONE source read (the provider's /provider document) · the ONE shaping step + both projections (incl. the transcribed compat mirror, d033)
 │   ├── package.json                     #   → the script table and pnpm lock; `refreshModels` is the only source, no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── tests/                           #   → this folder's own tests
+│   ├── *.test.mjs                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the behavioral-copy provenance flag
 │
 ├── pi-verboo-provider/                  # Verboo as a pi package (d100): same shape against the AUTH-GATED /models listing — no prices ever asserted (d057)
 │   ├── sources.mjs / merge.mjs          #   → the ONE source read (the provider's own listing — models.dev carries no verboo row at all, d057) · the ONE shaping step + both projections
 │   ├── package.json                     #   → the script table and pnpm lock; `refreshModels` is the only source, no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── tests/                           #   → this folder's own tests
+│   ├── *.test.mjs                           #   → this folder's own tests
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the seeding provenance + the fleet seam
 │
 ├── pi-inferx-provider/                  # InferX as a pi package (d096): the lineup is the provider's PUBLIC catalog page, because its /v1/models listing is auth-gated
 │   ├── sources.mjs / merge.mjs          #   → the ONE source read (a pure, tested HTML parse — there is no JSON catalog) · the ONE shaping step + projection
 │   ├── package.json                     #   → the script table and pnpm lock; `refreshModels` is the only source, no artifact is committed (d190, d273)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── tests/                           #   → this folder's own tests (network-free: an injected fetch and one HTML fixture)
+│   ├── *.test.mjs                           #   → this folder's own tests (network-free: an injected fetch and one HTML fixture)
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the reasoning stance and its upgrade procedure
 │
 ├── pi-tlalocayotl-provider/             # the operator's llama-swap gateway as a pi package (d100): ONE loadable extension, no generator — the key-gated /v1/models listing is the lineup
 │   ├── sources.mjs / merge.mjs          #   → the ONE listing read (llama-swap's data[] + meta.llamaswap) · the ONE shaping step + the host's transcribed llama.cpp compat (window, cap, modalities, reasoning)
 │   ├── index.mjs / package.json          #   → the extension entry + its pi.extensions manifest — the folder IS the package
-│   ├── tests/                           #   → the rules, network-free (injected fetch) — never today's GGUF lineup
+│   ├── *.test.mjs                           #   → the rules, network-free (injected fetch) — never today's GGUF lineup
 │   ├── AGENTS.md / README.md            #   → folder rules · install + the field table + the verification status of the compat mirror
 │
 ├── pi-aperture-provider/                # Aperture is this tailnet's AI gateway (d061): REFERENCE ONLY — its MCP endpoint (keyless, grant-gated; an inert fleet entry) and the vendor's docs table, no code, no model data
@@ -210,7 +210,7 @@ agentcontainer/
 │
 │   ├── index.mjs / package.json          #   → the entry: four registerProvider calls (flex-10/flex-35/flex-50 + standard, docs/d100's shape) + refreshModels per tier — the folder IS the package
 │   ├── sources.mjs / merge.mjs / compat.mjs # → the ONE listing read (/v1/models) · the ONE shaping step (one listing in, standard + three named-Flex lineups out) · the documented compat, named-Flex tier table + huggingface_id-keyed thinking kwargs
-│   ├── tests/                           #   → the rules, network-free (injected fetch) — never today's lineup
+│   ├── *.test.mjs                           #   → the rules, network-free (injected fetch) — never today's lineup
 │   ├── AGENTS.md / README.md            #   → folder rules · the design record: row/tier filters, the flex pick, alias-expanded thinking levels, registered open items
 │
 ├── pi-summarized-thinking/              # end-of-turn reasoning summaries as a pi package (human-facing only): a `custom` entry per completed turn — never in the model's context
@@ -222,7 +222,7 @@ agentcontainer/
 ├── pi-session-logs-dw/                  # the LLM session upload as a pi extension (d182): ASSESSMENT ONLY — no code yet; README.md is the folder's spec node and the requirements list
 ├── pi-notify-on-settle/                 # one alert when a pi agent loop settles (d096): ONE loadable extension, no generator — in-app notice + terminal BEL/OSC 777, outcome-aware (completed/cancelled/failed)
 │   ├── index.mjs / package.json          #   → the extension entry (the three settle handlers + the OSC 777 writer) + its pi.extensions manifest
-│   ├── tests/                           #   → a fake `pi` drives the handlers; the mode guards and the OSC sanitization are pinned
+│   ├── *.test.mjs                           #   → a fake `pi` drives the handlers; the mode guards and the OSC sanitization are pinned
 │   ├── AGENTS.md / README.md            #   → folder rules · the design record: event table, channel table, prior art
 │
 ├── pi-acp/                              # ACP prior-art reference only: serve direction (adapters, native modes, JetBrains) and use direction (pi as ACP client)
@@ -243,25 +243,25 @@ agentcontainer/
 │   ├── lib/                             #   → THIS FOLDER's core library (d121): the floor (git-core, forge-remotes) + the plumbing every entry shares
 │   │                                    #     (cli, retry, farm-lock, farm-posture) + its own kernel copies (log.mjs, artifact, canonical-json); the node runners are repo-root (d138)
 │   ├── farm-lock.sh                     #   → the ONE shell that still holds logic: flock(1) has no node equivalent (d121)
-│   ├── tests/                           #   → this folder's own tests (pacer, globs, argv, retry, lock probe, and both ports end to end)
+│   ├── *.test.mjs                           #   → this folder's own tests (pacer, globs, argv, retry, lock probe, and both ports end to end)
 │   └── non-bare-issues.md               #   → why bare mirrors, the farm audit, pickaxe notes
 │
 ├── datalakehouse/                       # local history/session stores → MotherDuck, duckdb CLI only (d046's chain supplies the token)
 │   ├── atuin-warehouse-sync.sh          #   → argv-free source resolution (CWD, config, every atuin data dir), drift-tolerant first-write-wins append into md:atuin, --prune opt-in
 │   ├── README.md                        #   → module doc: usage, the data-dir file assessment, verified findings, gotchas
-│   └── tests/                           #   → source-resolution, spool-send, daemon self-send and route/sync tests (no token or network)
+│   └── *.test.mjs / *.test.sh                           #   → source-resolution, spool-send, daemon self-send and route/sync tests (no token or network)
 │
 ├── codemode2/                           # A closed core-tool surface: POSIX/Windows tools reimplemented over a runtime-owned filesystem, enumerated from the living-off-the-land corpora (d194/d198)
 │   ├── README.md                       #   → the module doc: the surface, the enumeration, what the corpora bought
 │   ├── enumerate.mjs / surface.json    #   → the generator and the table it emits
 │   ├── taxonomy.json / attack-corpus.json  # → the corpus rows the enumeration answers to
-│   ├── tests/                          #   → this folder's own tests
+│   ├── *.test.mjs                          #   → this folder's own tests
 │
 ├── tersh/                               # A sh tool that REWRITES a closed subset of read-only bash idioms into the harness's own tools (read/grep/find/ls); it executes nothing (d251)
 │   ├── README.md                       #   → the module doc: the subset, the deltas, the measurements, the open items
 │   ├── tersh.mjs                       #   → the lexer, parser, planner, runPlan and the by-hand CLI (SUBSET is the table of record)
 │   ├── index.mjs / package.json         #   → the pi entry (one sh tool) and its pi.extensions manifest
-│   ├── tests/                          #   → the differential corpus against bash, the entry's contracts, and the reference tools
+│   ├── *.test.mjs                          #   → the differential corpus against bash, the entry's contracts, and the reference tools
 │
 ├── vault/                               # → the secret chain, and the only thing that loads one (d255): `vault/environment.sh` = the one infisical round-trip then exec (d046; a bare command = the sandbox-free run path, d059) · `vault/provision-infisical.sh` builds the CLI where no release binary exists · `vault/build.mjs` is its build entry · `main(deps)` style probes so no env var re-gates a run
 ├── sbex/                                # Spring Boot best-practice example — unrelated to the pi workload; its own Maven reactor (Boot 3.5, Java 21)
@@ -270,7 +270,7 @@ agentcontainer/
 │   ├── *.md                            #   → this unit's own living docs (d117): memory, persistence, messaging, servlet-vs-reactive, container-image
 │   ├── Containerfile                   #   → multi-stage image: unpacked layers, non-root user, CDS training run, native-appliance target
 │   ├── build.mjs                       #   → this folder's own build (d083/d113): java/maven probe, then the reactor; `./node-run.sh sbex/build.mjs`
-│   └── tests/                          #   → the sweep hook (`*/tests/*.sh` picks it up): mvn test, loud skip without a JDK
+│   └── *.test.sh                          #   → the sweep hook (`*/*.test.sh` picks it up): mvn test, loud skip without a JDK
 ```
 
 ## Documentation index

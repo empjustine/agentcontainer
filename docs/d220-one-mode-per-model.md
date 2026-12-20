@@ -67,7 +67,7 @@ existed only to place those ends.
 
 ## Verification status
 
-The rule is pinned by two tests in `llm-local-inference/tests/`:
+The rule is pinned by two tests in `llm-local-inference/`:
 `prune-quant-display.test.mjs` proves a projector repo emits `--mmproj` and no
 `0text` macro while a text-less-of-projector repo emits the macro and no
 `--mmproj`, asserts no id in either layer carries a mode segment, and pins the

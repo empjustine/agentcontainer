@@ -372,7 +372,7 @@ legitimately contains the word `now`, and so does this document.
 The conditions for moving one rule into `docs/spec-check.mjs` are three. The
 sweep for that rule has landed, the check skips fenced code, inline code and
 block quotes, and its finding code is pinned by a fixture in
-`docs/tests/spec-check.test.mjs` (`docs/d140`).
+`docs/spec-check.test.mjs` (`docs/d140`).
 
 ## Add to this contract
 

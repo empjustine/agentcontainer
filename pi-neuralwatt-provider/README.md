@@ -367,7 +367,7 @@ silent assumption: where a rule would be invented, the field stays unset.
 | `sources.mjs` | the fact row, the base-url override, the ONE `GET /v1/models`                      |
 | `merge.mjs`   | the ONE shaping step: one listing in, standard + three named-Flex lineups out      |
 | `compat.mjs`  | the documented compat fields, named-Flex tier table, `huggingface_id`-keyed tables |
-| `tests/`      | the rules, network-free (injected `fetch`)                                         |
+| `*_test.mjs`  | the rules, network-free (injected `fetch`)                                         |
 
 Nothing is generated and nothing is committed as data: the folder carries no
 `generate` script (d295), so there is no artifact for a drift gate.
@@ -404,7 +404,7 @@ for the largest discount, or the `-standard` twin when latency matters most.
 ## Tests
 
 ```sh
-./node-run.sh --test pi-neuralwatt-provider/tests/*.test.mjs    # from the repo root
+./node-run.sh --test pi-neuralwatt-provider/*.test.mjs    # from the repo root
 ```
 
 Network-free (injected `fetch`) and rule-pinning: the filter order, the tier

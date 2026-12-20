@@ -70,7 +70,7 @@ already deleted once — find out why before doing it.
 `index.mjs` is INSIDE the `tsconfig.json` program: the folder carries
 `@earendil-works/pi-coding-agent` as an exact devDependency (pnpm, so six
 folders share one store copy — docs/d107), which is what makes its types real
-instead of hand-declared. `tests/pi-synthetic-provider.test.mjs` additionally IMPORTS AND
+instead of hand-declared. `pi-synthetic-provider.test.mjs` additionally IMPORTS AND
 RUNS the entry, which is the check a type pass cannot do. Keep that test
 working.
 

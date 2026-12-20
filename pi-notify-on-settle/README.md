@@ -89,10 +89,10 @@ The file lives at `/home/deck/.local/share/mise/installs/pi/1.6.1/pi/examples/ex
 
 `index.mjs` rings BEL and sends an OSC 777 notification on settle, alongside an in-app notice. A failed run reports at `error` level with the provider's own message; a cancellation reports at `warning`; a completed run reports at `info`.
 
-| File        | Role                                                                                          |
-| ----------- | --------------------------------------------------------------------------------------------- |
-| `index.mjs` | the extension entry: the three event handlers, the outcome-to-notice rule, the OSC 777 writer |
-| `tests/`    | the rules, driven through a fake `pi` and a patched stdout — no session, no terminal          |
+| File         | Role                                                                                          |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| `index.mjs`  | the extension entry: the three event handlers, the outcome-to-notice rule, the OSC 777 writer |
+| `*.test.mjs` | the rules, driven through a fake `pi` and a patched stdout — no session, no terminal          |
 
 The composite below is the shape `index.mjs` implements; the file is the authority when the two disagree.
 
@@ -166,7 +166,7 @@ control sequence.
 ## Tests
 
 ```sh
-./node-run.sh --test pi-notify-on-settle/tests/*.test.mjs    # from the repo root
+./node-run.sh --test pi-notify-on-settle/*.test.mjs    # from the repo root
 ```
 
 Network-free and session-free: a fake `pi` records the handlers, the test drives

@@ -63,7 +63,7 @@ in `uv.lock` is a type-checking copy, not a runtime client.
 ## Verification status
 
 - `shellcheck -x` on the four scripts and the three datalakehouse tests: clean.
-- `datalakehouse/tests/sync-sources.sh` and `fold-send.sh`: pass; the sender's
+- `datalakehouse/sync-sources.sh` and `fold-send.sh`: pass; the sender's
   real-engine leg skips loudly on a host with no duckdb.
 - `uv lock --upgrade-package duckdb`: the unpinned gate dependency resolves
   DuckDB 2.0.1, and the lock diff changes only that package and its metadata.

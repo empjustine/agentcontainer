@@ -188,8 +188,7 @@ the one BRD row about the tunnel credential itself; the fuller requirements
 
 - **FR-L1** — A folder is the copy unit (docs/d113): every serving/usage
   folder carries its own `lib/` — a hand copy of the kernels it uses — plus its
-  own build/generate entry (`build.mjs`/`generate.mjs`, or `build.py` in the Python-only `llm-local-inference` unit) where it has one, and `tests/`, so it can be
-  copied out whole.
+  own build/generate entry (`build.mjs`/`generate.mjs`, or `build.py` in the Python-only `llm-local-inference` unit) where it has one, and tests colocated beside their subject as `*.test.mjs`, `*_test.py` or `*.test.sh` (docs/d297), so it can be copied out whole.
   There is no repo-level `lib/`. Copies are owned outright, not vendored: no
   sync step, no hash gate, no shared upstream. Reaching into a sibling unit is
   not allowed: a unit's tests exercise that unit and read only its own folder,

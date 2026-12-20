@@ -173,13 +173,13 @@ and the max/min spread per tag.
 - `llm-local-inference/20-propose-entries.mjs`, `30-curate.mjs` — the offer's
   `params estimate` line and the prune notes' provenance.
 - `llm-local-inference/lib/hf-manifests/*.json` — refreshed, `gguf` added.
-- `llm-local-inference/tests/params-estimate.test.mjs`,
-  `llm-local-inference/tests/gguf-facts.test.sh` — the new cases.
+- `llm-local-inference/params-estimate.test.mjs`,
+  `llm-local-inference/gguf-facts.test.sh` — the new cases.
 
 ## Verification
 
-`./node-run.sh --test llm-local-inference/tests/params-estimate.test.mjs` and
-`sh llm-local-inference/tests/gguf-facts.test.sh` pin the ladder, the gate, the
+`./node-run.sh --test llm-local-inference/params-estimate.test.mjs` and
+`sh llm-local-inference/gguf-facts.test.sh` pin the ladder, the gate, the
 sidecar rejection, the header sum and the shard sum. `./lint.sh` and `./test.sh`
 are the repo gates; a synthetic 1565-parameter GGUF proves the measurement
 without a download.

@@ -439,7 +439,7 @@
 			// afterwards") is the answer, not a permission for a later act — R4
 			// again, and the same reason the doc's inventory never counted tests.
 			// The rule stays on for the sources those tests exercise.
-			"includes": ["**/tests/**"],
+			"includes": ["**/*.test.mjs", "**/harness.mjs", "**/fake-webext.mjs", "**/slurp-contract.mjs"],
 			"linter": { "rules": { "style": { "noRestrictedImports": "off" } } },
 		},
 	],

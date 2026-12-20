@@ -203,7 +203,7 @@ That hand-verified snapshot differs from the live lists in both directions: four
 ## Layout
 
 The folder itself is the pi package: `package.json` carries
-`pi.extensions`, `index.mjs` is the entry, `tests/` imports it
+`pi.extensions`, `index.mjs` is the entry, the colocated `*.test.mjs` imports it
 by literal specifier, and `pnpm-lock.yaml` pins the host types (docs/d192).
 No `lib/`, no generated artifact and no sibling module. Install with
 `pi install ./pi-coding-agent-provider -l` or load with

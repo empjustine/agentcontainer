@@ -108,7 +108,7 @@ tailnet-only limit and the docs pointer all sit in it.
 ## If code lands
 
 The family contract applies unchanged (docs/d192): `package.json` with
-`pi.extensions`, an `index.mjs` entry typed through the host's JSDoc, `tests/*.test.mjs`
+`pi.extensions`, an `index.mjs` entry typed through the host's JSDoc, `*.test.mjs`
 importing the entry by literal specifier, the exact `@earendil-works/pi-coding-agent`
 devDependency with its own `pnpm-lock.yaml`, and the `knip.jsonc` entry in the
 same change. A pi-native registration carries `baseUrl` only (docs/d235).

@@ -54,7 +54,7 @@ The servlet and reactive applications depend on the core and nothing on each oth
 
 ## Build, test and run
 
-Prerequisites: a JDK 21 or newer, Maven 3.9 or newer, and a container runtime for the integration tests. `sbex/tests/run.sh` reports a loud skip when the JDK is absent, the same posture the repository's Go suite takes.
+Prerequisites: a JDK 21 or newer, Maven 3.9 or newer, and a container runtime for the integration tests. `sbex/run.test.sh` reports a loud skip when the JDK is absent, the same posture the repository's Go suite takes.
 
 1. Build the reactor from the repository root:
 
@@ -84,10 +84,10 @@ Prerequisites: a JDK 21 or newer, Maven 3.9 or newer, and a container runtime fo
 5. Run the test sweep for this unit:
 
    ```sh
-   sh sbex/tests/run.sh
+   sh sbex/run.test.sh
    ```
 
-   `./test.sh` at the repository root reaches the same script through its `*/tests/*.sh` glob. The persistence contract tests need a container runtime and disable themselves without one; the dialect and the slice tests always run.
+   `./test.sh` at the repository root reaches the same script through its `*/*.test.sh` glob. The persistence contract tests need a container runtime and disable themselves without one; the dialect and the slice tests always run.
 
 ## Conventions the code follows
 

@@ -80,5 +80,5 @@ not a community catalog, when it changes.
 ## Nothing is committed
 
 No lineup, no artifact, no seed: `generate` is a stub that prints its own name,
-`freshness.sh` skips the unit, and `tests/` builds its own records. A stub rather
+`freshness.sh` skips the unit, and the colocated `*.test.mjs` build its own records. A stub rather
 than a deleted script keeps the unit's entrypoint table whole (docs/d113).

@@ -71,7 +71,7 @@ Four properties make it the right shape rather than a nicer grep:
   or `deprecated`: a finished document measured a tree at one moment. Neither is
   exempt from `link-missing`, because navigation that 404s is broken on the day
   it is read.
-- **The tree is one of the gate's own test cases.** `docs/tests/code-check.test.mjs`
+- **The tree is one of the gate's own test cases.** `docs/code-check.test.mjs`
   pins a fixture per code, both exemptions, the two masking traps (a `](…)`
   inside a code span is not a link; a fence inside a longer fence is body) and
   the CLI's exit statuses, then asserts the committed tree is clean.
@@ -125,7 +125,7 @@ commit, because a leg that lands red is wallpaper — the argument that took
 - `./node-run.sh docs/code-check.mjs .` reports the findings the sweep fixed
   and `clean` afterwards; the finding list is reproducible against the
   pre-change tree by checking out its parent commit.
-- `./node-run.sh --test docs/tests/code-check.test.mjs` passes 20 cases, one per
+- `./node-run.sh --test docs/code-check.test.mjs` passes 20 cases, one per
   code plus the exemptions, the masking traps and the CLI exit statuses.
 - `./check-types.sh` is green: the gate is a JSDoc-typed `.mjs` in the tsc
   program like every other script here.

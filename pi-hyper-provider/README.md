@@ -74,7 +74,7 @@ properties:
   ON_OFF thinking map are transcribed from that repo, exactly as the fleet's
   modelCompat mirror is (docs/d033). **This is the provenance risk to
   know about**: upstream can revise its compat table and this mirror has no
-  tripwire — `tests/pi-hyper-provider.test.mjs` (in this folder) pins the transcribed values so a silent LOCAL
+  tripwire — `pi-hyper-provider.test.mjs` (in this folder) pins the transcribed values so a silent LOCAL
   edit is caught, but an upstream change is caught only by a human
   re-deriving against the repo. Re-derive before changing any value.
 - **The vendor's current surface is `/provider/v3`, and it can say what the
@@ -95,7 +95,7 @@ properties:
 ## Tests
 
 ```sh
-./node-run.sh --test pi-hyper-provider/tests/*.test.mjs    # from the repo root
+./node-run.sh --test pi-hyper-provider/*.test.mjs    # from the repo root
 ```
 
 Network-free (injected fetch) and rule-pinning: the source contract, the

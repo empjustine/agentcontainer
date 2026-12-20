@@ -21,8 +21,8 @@ estige is the repository's only Go unit (docs/d102, docs/d113): one
 stdlib-only module, ~9.4k LOC across `estige/` and `estige/packaging/`. Its
 static surface was unguarded. `go vet` was run by hand and recorded in
 verification notes (docs/d084, docs/d123) but no gate ran it; `gofmt` was
-enforced nowhere; and the sweep's globs (`*/tests/*.test.mjs`,
-`*/tests/*.sh`) cannot see Go source at all. `./test.sh` runs the Go suite
+enforced nowhere; and the sweep's globs (`*/*.test.mjs`,
+`*/*.test.sh`) cannot see Go source at all. `./test.sh` runs the Go suite
 (docs/d123) but nothing checked the code that suite compiles.
 
 The JS/TS half already had the answer: biome (a pinned, explicit rule set)

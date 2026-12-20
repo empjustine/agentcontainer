@@ -289,13 +289,13 @@ supported write path for another Git for Windows process).
   same-host root/dest pair and stays silent for same-device paths.
 - `-vbs-mirror-all.sh --manifest` is exercised against a fake `git` — the
   shell version by a fake-`git` PATH stub, since docs/d121 the retry policy by
-  `git/tests/git-retry.test.mjs`: a repo that fails twice with `429` is retried
+  `git/git-retry.test.mjs`: a repo that fails twice with `429` is retried
   with backoff and then mirrors (3 attempts); consecutive failures trigger the
   cooldown; a `not found` error is NOT retried; and `--list` performs no git
   work.
 - `audit.mjs` emits the `softwareForgeRemotes` section for a software-forge-
   shaped origin and an empty one for a GitHub-shaped origin.
-- `-vbs-mirror-all.sh` (and, since docs/d121, `git/tests/git-vbs-mirror.test.mjs`)
+- `-vbs-mirror-all.sh` (and, since docs/d121, `git/git-vbs-mirror.test.mjs`)
   is exercised end-to-end against a fixture manifest,
   including the empty-field rows that exposed a `read` bug — tab is IFS
   _whitespace_, so an empty clone-URL column collapsed and shifted every later

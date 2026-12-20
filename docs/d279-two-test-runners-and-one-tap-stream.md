@@ -15,8 +15,9 @@ tags: ["tests", "gates", "entrypoints", "shell", "tap", "sweep"]
 
 Implemented and verified on this tree: `./unit.sh` → exit 0 in 29 s, `./test.sh`
 → exit 0 with `1..68` points in 1 m 22 s, and an injected failure in each runner
-behaves as described below. Amended by d294: the globs now also include
-`*/tests/test_*.py`, so Python suites get one point per file like the node ones. The Go leg's skip path is untested on this host (its
+behaves as described below. Amended by d294 and d297: the globs match the
+colocated `*_test.py`, `*.test.mjs` and `*.test.sh` names, so Python suites get one
+point per file like the node ones. The Go leg's skip path is untested on this host (its
 toolchain is present); the code is one `if`, and the TAP `# SKIP` form it emits is
 the one observed in the failing run before the toolchain was repaired.
 
@@ -38,7 +39,7 @@ and this tree had only the fail-fast shape for both jobs.
 **Two entries, two jobs, one contract each.**
 
 - **`./unit.sh`** — the loop. The node sweep in one process, the Python test
-  files, and every `*/tests/*.sh` that needs nothing beyond the host's `sh`,
+  files, and every `*.test.sh` that needs nothing beyond the host's `sh`,
   `bash`, `python3/uv` and node; `set -eu`, so the first failure ends the run.
   29 s here.
 - **`./test.sh`** — the census. Every leg, every file, no first-failure abort, one
@@ -48,8 +49,8 @@ and this tree had only the fail-fast shape for both jobs.
 The marker is a first-block comment, `# sweep-class: host`, and it is there rather
 than in a list inside `unit.sh` for two reasons: a new host-dependent test needs no
 edit to the runner, and the reason sits beside the test that owns it. Two files
-carry it today — `sbex/tests/run.sh` (JDK + maven) and
-`datalakehouse/tests/cold-export.sh` (a real duckdb). Both already skip loudly
+carry it today — `sbex/run.test.sh` (JDK + maven) and
+`datalakehouse/cold-export.test.sh` (a real duckdb). Both already skip loudly
 when the capability is missing, so `test.sh` still reports them honestly on a host
 that cannot run them.
 

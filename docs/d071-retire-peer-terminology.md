@@ -69,7 +69,7 @@ capability (see d070, which moves that capability out of sight entirely).
    existed to build has no producer. Verified rather than assumed: no `.mjs`,
    `.sh`, or `.go` source reads either name, and the only occurrences left are
    this record, a comment in `coding-agent/generate.mjs` describing the
-   retirement, and a fixture string in `coding-agent/tests/check-workload.test.mjs`.
+   retirement, and a fixture string in `coding-agent/check-workload.test.mjs`.
    Nothing is deleted: the vault's `/inference` path still sets them for
    outside consumers, exactly as this decision intended, and that is an
    out-of-repo concern this tree neither reads nor breaks.
@@ -87,7 +87,7 @@ capability (see d070, which moves that capability out of sight entirely).
    README rows, `architecture.md`, both `DESIGN.md` files,
    `environments-and-peer-variants.md` (renamed
    `environments-and-variants.md`), code comments and fileoverview headers,
-   log/error strings, `coding-agent/tests/check-workload.test.mjs`'s `workload_env` lists.
+   log/error strings, `coding-agent/check-workload.test.mjs`'s `workload_env` lists.
    Out of scope: the bodies of d022/d027/d033/d034/d047/d063 and
    `docs/archive/` — a decision record keeps the names of the day;
    misleading README index rows point at this record instead. d063 stays

@@ -73,7 +73,7 @@ inventing a fourth place for `INFISICAL_*` parameters.
 - Every documented command line moved: `./vault/environment.sh <cmd>`. The
   mechanical rewrite touched living docs and records alike — a path that is
   wrong is wrong in both — and `docs/archive/` keeps its historical spelling.
-- `vault/tests/environment.test.sh` pins the chain without a vault: a stub CLI
+- `vault/environment.test.sh` pins the chain without a vault: a stub CLI
   records the argv and execs the target, so the pinned call
   (`--env`, `--path`, `--projectId`, `--expand=false`, `--silent`, `--`), the resolution
   order (a bad target never costs a CLI call) and the exit-status pass-through

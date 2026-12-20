@@ -78,7 +78,7 @@ cleanup step. It keeps git's default reflog grace period and never passes
 
 ## Tests
 
-`tests/cleaners.test.sh` builds a throwaway tree under `mktemp` and exercises
+`cleanup/cleaners.test.sh` builds a throwaway tree under `mktemp` and exercises
 the guards, the dry-run/apply split, idempotence, exit statuses and the
 `run-all.sh` membership. `./test.sh` runs it through the repo-wide shell test
 glob.

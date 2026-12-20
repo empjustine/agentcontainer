@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "node --test tests/*.test.mjs firefox-extension/tests/*.test.mjs",
+		"test": "node --test *.test.mjs firefox-extension/*.test.mjs",
 		"lint": "biome lint . --error-on-warnings && oxlint . --deny-warnings",
 		"typecheck": "tsc -p tsconfig.json",
 		"knip": "knip"

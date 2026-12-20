@@ -111,7 +111,7 @@ procedure for upgrading the reasoning stance should a key ever be available.
 
 ## Tests
 
-`node --test tests/*.test.mjs` in this folder (also part of `./unit.sh` and
+`node --test *.test.mjs` in this folder (also part of `./unit.sh` and
 `./test.sh`). Network-free and key-free by construction: every test drives an
 injected fetch or a literal HTML fixture, which is what a PUBLIC source buys.
 

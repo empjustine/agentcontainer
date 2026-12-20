@@ -122,7 +122,7 @@ wire, and why every parameter is cast to the type the plan declares.
 
 ## Verification status
 
-- `datalakehouse/tests/pg-transport.sh` drives the transport against a scratch
+- `datalakehouse/pg-transport.test.sh` drives the transport against a scratch
   table on a caller-named database: create, column order and types, replay
   accounted as already there, union prune, and a dry run that writes nothing. It
   skips loudly without `MOTHERDUCK_PG_TEST_DB` and a token.

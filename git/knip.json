@@ -13,7 +13,7 @@
 		"vbs-har.mjs",
 		"vbs-mirror-all.mjs",
 		"lib/*.mjs",
-		"tests/*.test.mjs"
+		"*.test.mjs"
 	],
 	"ignoreBinaries": [
 		"xdg-user-dir",

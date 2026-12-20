@@ -79,8 +79,8 @@ no plain comment narrates the mechanics of the adjacent lines.
 ## Verification
 
 - Baseline `./check-types.sh` and `./test.sh` passed before the edits.
-- After the edits: `./check-types.sh`, `node --test coding-agent/tests/*.test.mjs
-  git/tests/*.test.mjs` and `./lint.sh` passed. `knip` reports no unused export.
+- After the edits: `./check-types.sh`, `node --test coding-agent/*.test.mjs
+  git/*.test.mjs` and `./lint.sh` passed. `knip` reports no unused export.
 - The generator imports were compared symbol by symbol with the removed export
   block, so every former barrel symbol has a direct owner in its consumer.
 

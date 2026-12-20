@@ -189,7 +189,7 @@ restate what the code already knows.
 - The relay container's argv: `--detach --restart=unless-stopped
   --network=host`, the chain variable _names_ forwarded (d094), the
   loopback spelling nowhere in its own chain env.
-- `estige/tests/check-vpn-relay-chain.sh` pins all four; `coding-agent/tests/check-workload.test.mjs`
+- `estige/tests/check-vpn-relay-chain.sh` pins all four; `coding-agent/check-workload.test.mjs`
   pins the `--restart` flag position.
 
 ## Not in this record

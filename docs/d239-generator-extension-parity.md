@@ -198,12 +198,12 @@ separate, later decision:
 
 ## Verification
 
-- `node --test pi-coding-agent-provider/tests/*.test.mjs` — 7 passing, the row
+- `node --test pi-coding-agent-provider/*.test.mjs` — 7 passing, the row
   table and every override env pinned.
-- `node --test coding-agent/tests/pi-cost.test.mjs` — 4 passing; the metadata
+- `node --test coding-agent/pi-cost.test.mjs` — 4 passing; the metadata
   block is asserted NOT to be a price source, and the rich-listing path still
   builds `cost.tiers`.
-- `./node-run.sh --test ./*/tests/*.test.mjs` — 434 passing; `biome lint`,
+- `./node-run.sh --test ./*/*.test.mjs` — 434 passing; `biome lint`,
   `oxlint`, `./check-types.sh` and `docs/spec-check.mjs` green.
 
 ## Alternatives rejected

@@ -183,7 +183,7 @@ through the environment proxy.
   `check-canonical-artifacts.mjs` is the one detector — run it over a file
   (`node check-canonical-artifacts.mjs <models-or-opencode-file>`) and it
   reports every provider URL that is not the fact-table upstream for its id
-  (`tests/artifact-urls.test.mjs` is its regression set). It is not a launch
+  (`artifact-urls.test.mjs` is its regression set). It is not a launch
   gate (docs/d227): the agent dir is host state, so a route-form leftover there
   is a diagnostic, not a refused launch — and there is no committed artifact to
   review for it (docs/d278).
@@ -249,7 +249,7 @@ attribution, or behavioral copy — and every behavioral copy must be flagged).
 ## Boundary
 
 Copy unit = **this folder alone** (`docs/architecture.md`, docs/d113): its own
-`lib/`, its own build/generate entry, its own `tests/`. Nothing one level
+`lib/`, its own build/generate entry, and colocated tests beside their subject. Nothing one level
 up is implied — and nothing below is shared either: every test here is about
 this folder's own code or its own output, so it travels with the folder.
 

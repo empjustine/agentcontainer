@@ -59,10 +59,10 @@ paths can disagree with the origins they point at (`non-bare-issues.md`).
   (docs/d166).
 - **Reads upstreams, never writes them.** Every mutation is local to the mirror
   (fetch, repack, commit-graph, hardlink or redownload). Nothing here pushes.
-- **`tests/` exercises the helpers, not the farm.** The pacer, the two glob
+- **The colocated `*.test.mjs` files exercise the helpers, not the farm.** The pacer, the two glob
   matchers, argv parsing, retry policy and the lock probe are unit-tested; the
   ports are covered end to end against throwaway fixture farms and manifests
-  (`tests/git-farm-tool.test.mjs`, `tests/git-vbs-mirror.test.mjs`) — those
+  (`git-farm-tool.test.mjs`, `git-vbs-mirror.test.mjs`) — those
   replaced the shell they came from, so the tests are the parity evidence.
 
 ## The pieces

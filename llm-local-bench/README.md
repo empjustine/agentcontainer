@@ -196,9 +196,9 @@ directory, and write a `trace.jsonl` of `{"call": "..."}` lines if loop counting
 matters. Absent trace data is reported as unavailable, never as zero.
 
 ```sh
-uv run llm-local-bench/tests/test_episode.py
-uv run llm-local-bench/tests/test_score.py
-uv run llm-local-bench/tests/test_bench.py
+uv run llm-local-bench/episode_test.py
+uv run llm-local-bench/score_test.py
+uv run llm-local-bench/bench_test.py
 ```
 
 ## What it does not claim
@@ -228,7 +228,7 @@ uv run llm-local-bench/tests/test_bench.py
 
 ## Status
 
-Draft. `episode.py`, `score.py`, `bench.py` and `tests/` exist and the
+Draft. `episode.py`, `score.py`, `bench.py` and their colocated `*_test.py` suites exist and the
 grammar is `0.2.0`. No model has been run through it, no second grammar exists,
 and the leakage control is a documented procedure rather than a runner flag. The
 two arms are shipped; a third that also isolates the workspace is not.

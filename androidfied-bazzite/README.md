@@ -84,7 +84,7 @@ the hosts the fleet already runs.
   yet.
 
 A helper lands in this folder as one script with its own `lib/` copy of the
-shared kernels it uses, and its tests in `tests/`. Nothing here is a resident
+shared kernels it uses, and its tests beside the subject (`*.test.sh`). Nothing here is a resident
 service: profiles hand each other data through the store's API, not calls.
 
 ## What arrived with the split

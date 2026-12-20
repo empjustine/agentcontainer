@@ -162,11 +162,11 @@ instead of silently widening the sandbox.
 
 ## Verification
 
-- `coding-agent/tests/check-run-dirs.test.mjs` renders the argv for defaults
+- `coding-agent/check-run-dirs.test.mjs` renders the argv for defaults
   and for every override name, asserts that every mount is read-write and that
   no home or XDG base is among them, and refuses HOME, `$HOME/.ssh` and a
   denylisted path before launch.
-- `coding-agent/tests/expect-run-dirs.txt` records the mount and env words;
+- `coding-agent/expect-run-dirs.txt` records the mount and env words;
   it carries no bind whose source is HOME.
 - The upstream references above were read from the pinned local mirrors, not
   from documentation sites.

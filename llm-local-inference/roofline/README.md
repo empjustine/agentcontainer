@@ -351,9 +351,9 @@ the whole context, the cache optimum is the remainder the placement leaves, and
 the facts file sums to each file's own byte count. Synthetic GGUF headers cover
 the extractor, and committed table/NDJSON/CSV snapshots cover the report.
 
-    uv run llm-local-inference/roofline/tests/test_estimate.py
-    uv run llm-local-inference/roofline/tests/test_extract.py
-    uv run llm-local-inference/roofline/tests/test_report.py
+    uv run llm-local-inference/roofline/estimate_test.py
+    uv run llm-local-inference/roofline/extract_test.py
+    uv run llm-local-inference/roofline/report_test.py
 
 ## What is not modelled
 

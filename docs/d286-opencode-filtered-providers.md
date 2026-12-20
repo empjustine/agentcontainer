@@ -119,7 +119,7 @@ previous key's rows for an afternoon.
 
 ## Verification
 
-- `node --test pi-opencode-provider/tests/*.test.mjs` — 30 passing: the two
+- `node --test pi-opencode-provider/*.test.mjs` — 30 passing: the two
   pinned rows, the origin override's rebase, the read's failure modes, surface
   routing and dropping, the d280 rules, tier pricing, the store's three phases
   and the conditional registrations.

@@ -201,7 +201,7 @@ invisible in the transcript — so it is recorded as an alternative, not built.
 
 ## Measurements
 
-`tersh/tests/tersh.test.mjs` (13 tests) plus `tersh/tests/index.test.mjs`
+`tersh/tersh.test.mjs` (13 tests) plus `tersh/index.test.mjs`
 (6 tests) run the corpus against a fixture tree, with bash as the oracle:
 
 - 12 read-window cases: the plan's output equals the command's stdout after the

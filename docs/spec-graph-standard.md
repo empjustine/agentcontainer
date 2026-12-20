@@ -316,7 +316,7 @@ tree except `.git`, `node_modules`, `.venv` and `.thinkrail`. The last two are
 skipped on purpose: `.venv` is disposable, and `.thinkrail` holds task-specs the
 durable tree does not depend on, so a spec-shaped file in either sits outside
 this gate's view — a duplicate id or a half-node there is reported by nothing
-here. Its own suite, `docs/tests/spec-check.test.mjs`, is run by `./test.sh` and
+here. Its own suite, `docs/spec-check.test.mjs`, is run by `./test.sh` and
 pins the walk's skip list, every code the gate can emit, and the committed
 tree's cleanliness — a rule added here without a fixture there is unpinned.
 

@@ -227,7 +227,7 @@ because it is a copy unit:
 - one structured log event per action, in the format `log.sh` emits — and the
   unit carries its own copy of the shared kernels it uses, because a unit does
   not import a repo-root script (docs/d113).
-- tests live in `androidfied-bazzite/tests/`. A test needing accounts, units or
+- tests sit beside their subject in `androidfied-bazzite/` as `*.test.sh`. A test needing accounts, units or
   root declares itself and skips loudly on a host that lacks them, so `./test.sh`
   stays green on a dev sandbox and no test vanishes silently.
 - a helper that changes anything outside its own folder takes `--apply` to do

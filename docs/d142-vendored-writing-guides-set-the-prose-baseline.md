@@ -167,7 +167,7 @@ first column is what a reader experiences; the second is what it cost.
 - **The mechanical legs.** A `prose` leg in `./lint.sh` for the two decidable
   rules, once the sweep for each has landed and the check skips code spans and
   quoted material. Its finding codes belong in the standard's table (d140),
-  pinned by fixtures in `docs/tests/spec-check.test.mjs`.
+  pinned by fixtures in `docs/spec-check.test.mjs`.
 
 ## Verification record
 

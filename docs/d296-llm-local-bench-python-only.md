@@ -19,7 +19,7 @@ keeps only the bench that d201 describes.
 ## Status
 
 Active. `episode.py`, `score.py` and `bench.py` replace the `.mjs` files and
-their Node test suites; `test_episode.py`, `test_score.py` and `test_bench.py`
+their Node test suites; `episode_test.py`, `score_test.py` and `bench_test.py`
 run under the repo's Python test leg. The roofline facts, estimator, report and
 snapshots live at `llm-local-inference/roofline/` as `extract.py`,
 `estimate.py` and `report.py`.
@@ -38,8 +38,8 @@ snapshots live at `llm-local-inference/roofline/` as `extract.py`,
   `roofline/extract.py`, and `estimate.py`/`report.py` keep their table,
   NDJSON and CSV contracts.
 - **The Python test leg discovers both.** `unit.sh` and `test.sh` already carry
-  the `*/tests/test_*.py` glob; the moved roofline suite at
-  `llm-local-inference/roofline/tests/` matches the two-depth glob.
+  the `*_test.py` colocated glob (docs/d297); the moved roofline suite lives at
+  `llm-local-inference/roofline/*_test.py`.
 
 ## Consequences
 

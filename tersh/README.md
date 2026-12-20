@@ -26,7 +26,7 @@ means_. That is the whole trade: less expressive power, and a proof obligation
 small enough to measure — every accepted sentence is valid bash, every
 read-window sentence prints the lines the command prints, and every search
 sentence returns the match set the command returns (measured in
-`tests/tersh.test.mjs`, with the deltas below declared, not hidden).
+`tersh.test.mjs`, with the deltas below declared, not hidden).
 
 The reasoning lives in [d251](../docs/d251-tersh-idiom-rewriter.md); this file is
 the folder's front door: the decided subset, what the suite measures, how to
@@ -130,7 +130,7 @@ operator's approval belongs to the bash call, where the human sees the sentence.
 
 ## What the suite measures
 
-`tersh/tests/tersh.test.mjs` runs the corpus against a fixture tree with bash as
+`tersh/tersh.test.mjs` runs the corpus against a fixture tree with bash as
 the oracle:
 
 - **Mapping** — every accepted idiom produces exactly the planned tool call and
@@ -157,7 +157,7 @@ Three deltas are **measured, and therefore known**, rather than asserted in pros
 - `cat`/`head`/`sed` inherit the read tool's 2000-line/50 KB cap, so a window
   larger than one read gets a continuation notice where bash would print the rest.
 
-`tersh/tests/index.test.mjs` pins the pi entry with a fake host: the registered
+`tersh/index.test.mjs` pins the pi entry with a fake host: the registered
 tool's name, parameters and `reachesTools`, a refusal that makes **no** tool call,
 the delegation and its warning prefix, the trailing-head truncation, and the
 propagation of a nested tool failure.
@@ -165,7 +165,7 @@ propagation of a nested tool failure.
 ## Reproduce
 
 ```sh
-./node-run.sh --test tersh/tests/*.test.mjs          # the corpus and the entry
+./node-run.sh --test tersh/*.test.mjs          # the corpus and the entry
 ./node-run.sh tersh/tersh.mjs --cwd . "sed -n '1,20p' notes.txt"
 ./node-run.sh tersh/tersh.mjs "cat f | python3 -m json.tool"   # exit 1, a refusal
 ```
@@ -175,15 +175,15 @@ on usage. `--workdir DIR` sets the warning boundary when it is not `--cwd`.
 
 ## The artifacts
 
-| file                   | what it is                                                           | who owns the words |
-| ---------------------- | -------------------------------------------------------------------- | ------------------ |
-| `tersh.mjs`            | the lexer, the parser, the planner, `runPlan`, and the CLI           | this file          |
-| `index.mjs`            | the pi entry: one `sh` tool, the refusal path, the delegation        | this file          |
-| `package.json`         | the pi package manifest (`pi.extensions: ["./index.mjs"]`)           | this file          |
-| `tests/tersh.test.mjs` | the mapping table and the differential corpus                        | this file          |
-| `tests/index.test.mjs` | the entry's contracts, against a fake pi                             | this file          |
-| `tests/harness.mjs`    | the four tool contracts over a fixture tree, plus bash as the oracle | this file          |
-| `GOTCHAS.md`           | the traps that outlive a design change, and a rejected direction     | `GOTCHAS.md`       |
+| file             | what it is                                                           | who owns the words |
+| ---------------- | -------------------------------------------------------------------- | ------------------ |
+| `tersh.mjs`      | the lexer, the parser, the planner, `runPlan`, and the CLI           | this file          |
+| `index.mjs`      | the pi entry: one `sh` tool, the refusal path, the delegation        | this file          |
+| `package.json`   | the pi package manifest (`pi.extensions: ["./index.mjs"]`)           | this file          |
+| `tersh.test.mjs` | the mapping table and the differential corpus                        | this file          |
+| `index.test.mjs` | the entry's contracts, against a fake pi                             | this file          |
+| `harness.mjs`    | the four tool contracts over a fixture tree, plus bash as the oracle | this file          |
+| `GOTCHAS.md`     | the traps that outlive a design change, and a rejected direction     | `GOTCHAS.md`       |
 
 ## Open items
 
@@ -193,7 +193,7 @@ on usage. `--workdir DIR` sets the warning boundary when it is not `--cwd`.
    types, the way every `pi-*` folder does (d107). That is the first change when
    this stops being a spike.
 2. **The corpus has not run against the live tools.** The reference tools in
-   `tests/harness.mjs` were written from the host's sources, and three host
+   `harness.mjs` were written from the host's sources, and three host
    behaviours are deliberately not modelled: .gitignore, the byte caps, and image
    reads. Running the same corpus through `ctx.executeTool` is the measurement
    that closes the gap, and it needs a harness session.
@@ -210,7 +210,7 @@ on usage. `--workdir DIR` sets the warning boundary when it is not `--cwd`.
 
 ## Folder rules
 
-- One copy unit (d113): no `lib/`, and `tests/` reads only this folder. The host
+- One copy unit (d113): no `lib/`, and the colocated tests read only this folder. The host
   package is a peer, not a dependency, and bash is a test oracle, not a runtime
   path.
 - `tersh.mjs` is the only implementation of the subset; `SUBSET` inside it is the

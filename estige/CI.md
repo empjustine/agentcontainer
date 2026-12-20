@@ -34,7 +34,7 @@ for that step, recorded before context is lost.
 3. Node 24 for the folder's own builder — the packaging leg only; the
    image moved to Go (d236).
    Generation itself is Go since d102 and needs no node; the old
-   `tests/canonical-json.test.mjs` guard moved to `coding-agent/tests/`
+   `tests/canonical-json.test.mjs` guard moved to `coding-agent/`
    with docs/d108, and this unit has no shell test left. The build entry resolves
    `mise exec node@24` inline; there is **no repo `mise.toml`**
    (d051/d082: the pin lives only in the shim, deliberately — a root
@@ -58,7 +58,7 @@ Node@24 is load-bearing once in this unit's pipeline: this
 folder's own builder (`estige/build.mjs`, docs/d083/d113). That is
 monorepo structure, not a unit requirement — and the list already
 shrank: the generator moved to Go in d102 and the canonical-json guard
-moved to `coding-agent/tests/`, taking both node legs out of the unit's
+moved to `coding-agent/`, taking both node legs out of the unit's
 critical path. The same node is implicitly required for `./coding-agent/`
 generation anyway and is present on every host in use — but the unit's
 product is one Go binary and no config file at all (docs/d108's

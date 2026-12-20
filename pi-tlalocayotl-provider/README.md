@@ -178,7 +178,7 @@ extension registers no lineup of its own (docs/d190).
 ## Tests
 
 ```sh
-./node-run.sh --test pi-tlalocayotl-provider/tests/*.test.mjs     # from the repo root
+./node-run.sh --test pi-tlalocayotl-provider/*.test.mjs     # from the repo root
 ```
 
 Network-free (injected fetch) and rule-pinning: the source contract, the

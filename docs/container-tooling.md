@@ -173,7 +173,7 @@ The vocabulary keeps the two halves the description has:
 host. It stays pinned in `./dev-tools.sh` for the compile leg below, which
 is kept for the day a shell copy lands.
 
-**Tests:** `coding-agent/tests/check-workload.test.mjs` renders full
+**Tests:** `coding-agent/check-workload.test.mjs` renders full
 descriptions (one per backend) and diffs the argv against the pre-refactor
 output. The differential fixture is `tests/expect-run-dirs.txt`, captured from
 the retired shell renderer (docs/d119). It exists because the leading-dash bug

@@ -59,7 +59,7 @@ its bwrap comparison, which named mutators that no longer exist.
 
 ## Verification
 
-`./check-types.sh`, `node --test coding-agent/tests/*.test.mjs`,
+`./check-types.sh`, `node --test coding-agent/*.test.mjs`,
 `./lint.sh` and `./test.sh` pass after the change.
 
 ## Alternatives rejected

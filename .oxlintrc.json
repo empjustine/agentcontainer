@@ -8,7 +8,7 @@
   },
   "overrides": [
     {
-      "files": ["**/tests/**"],
+      "files": ["**/*.test.mjs", "**/harness.mjs", "**/fake-webext.mjs", "**/slurp-contract.mjs"],
       "rules": {
         "typescript/no-floating-promises": "off"
       }

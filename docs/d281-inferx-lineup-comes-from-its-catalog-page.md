@@ -150,7 +150,7 @@ verified.
 
 ## Verification
 
-- `node --test pi-inferx-provider/tests/*.test.mjs` — 23 passing, network-free:
+- `node --test pi-inferx-provider/*.test.mjs` — 23 passing, network-free:
   the parser against a fixture of the real table markup, the dash and degenerate
   cases, the projection, and the entry's refresh paths with an injected fetch.
 - A live run of `parseCatalog` against the page — `200`, 12 rows, ids and context

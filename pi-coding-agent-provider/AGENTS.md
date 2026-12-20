@@ -17,5 +17,5 @@ The folder IS the pi package and `index.mjs` is its only source file.
   so each load reads the current environment.
 - A copied package must stand alone: no sibling module, no `lib/`, no
   import from another unit. The provider table is local.
-- `tests/` imports the entry by literal specifier and swaps env per case.
+- The colocated `*.test.mjs` imports the entry by literal specifier and swaps env per case.
   Keep the six key-env rows pinned there.

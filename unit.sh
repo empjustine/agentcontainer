@@ -17,8 +17,9 @@
 # loudly when its capability is missing, so the full sweep still reports them
 # honestly on a host that cannot run them.
 #
-# The globs are the contract, as in test.sh: a new `*/tests/test_*.py`,
-# `*/tests/*.test.mjs` or `*/tests/*.sh` is picked up without editing this file.
+# The naming is the contract, as in test.sh: tests sit beside their subject
+# (docs/d297), as `*_test.py`, `*.test.mjs` or `*.test.sh`, so a new test is
+# picked up without editing this file.
 #
 # Usage: ./unit.sh   (from any directory)
 
@@ -33,13 +34,21 @@ export LOG_TOOL
 root="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 cd "$root"
 
-# Two depths on purpose, exactly as test.sh has it: a unit is a top-level
-# folder, and a nested one (datalakehouse/firefox-extension, docs/d204) is a
-# copyable unit of its own, whose tests a single-level glob would run nowhere.
-log_info "node tests (every */tests/ and */*/tests/)"
-"$root/node-run.sh" --test ./*/tests/*.test.mjs ./*/*/tests/*.test.mjs
+# Tests sit beside their subject (docs/d297): one level under a unit, or two
+# under a nested copy unit (datalakehouse/firefox-extension, docs/d204).
+log_info "node tests (colocated *.test.mjs)"
+node_suite() {
+	set --
+	for t in ./*/*.test.mjs ./*/*/*.test.mjs; do
+		[ -e "$t" ] || continue
+		set -- "$@" "$t"
+	done
+	[ "$#" -gt 0 ] || return 0
+	"$root/node-run.sh" --test "$@"
+}
+node_suite
 
-log_info "python tests (every */tests/ and */*/tests/)"
+log_info "python tests (colocated *_test.py)"
 python_test() {
 	if [ -x "$root/.venv/bin/python" ]; then
 		"$root/.venv/bin/python" "$1"
@@ -51,14 +60,14 @@ python_test() {
 		echo "skip - no python interpreter or uv (python tests are stdlib-only)" >&2
 	fi
 }
-for t in ./*/tests/test_*.py ./*/*/tests/test_*.py; do
+for t in ./*/*_test.py ./*/*/*_test.py; do
 	[ -e "$t" ] || continue
 	log_debug "run" script="$t"
 	python_test "$t"
 done
 
-log_info "local shell tests (every */tests/*.sh without '# sweep-class: host')"
-for t in ./*/tests/*.sh; do
+log_info "local shell tests (every *.test.sh without '# sweep-class: host')"
+for t in ./*/*.test.sh ./*/*/*.test.sh; do
 	[ -e "$t" ] || continue
 	if grep -q '^# sweep-class: host' "$t"; then
 		log_debug "skipped (host capability)" script="$t"

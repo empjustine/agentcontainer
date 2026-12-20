@@ -35,7 +35,7 @@ the evidence and the options.
 from `vaultEnv` (`:206`), and `render()` forwards only allowlisted names
 (`coding-agent/lib/workload-runtime.mjs:389`), so the guest harness receives no
 override and resolves its own `~/.thinkrail`. The expected argv pins the pair
-at `coding-agent/tests/expect-run-dirs.txt:27`.
+at `coding-agent/expect-run-dirs.txt:27`.
 
 A host override changes the host source, not the guest path. State documents
 keep the host spelling: harness-state mounts bypass `guestPath()`, so a host

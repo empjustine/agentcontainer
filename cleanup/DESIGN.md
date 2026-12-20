@@ -102,16 +102,16 @@ the direct removal.
 
 ## Tests
 
-`tests/cleaners.test.sh` is hermetic: it creates a tree under `mktemp`, makes
+`cleanup/cleaners.test.sh` is hermetic: it creates a tree under `mktemp`, makes
 three repositories and plain directories, and asserts the guards, the
 dry-run/apply split, idempotence, exit statuses and `run-all.sh` membership. It
 drives the Maven cleaner with a stub `mvn` and with no Maven available.
-The repo-wide `./test.sh` runs it through the `*/tests/*.sh` glob.
+The repo-wide `./test.sh` runs it through the `*.test.sh` glob.
 
 ## Acceptance
 
 - `sh -n` on every script.
-- `cleanup/tests/cleaners.test.sh` passes.
+- `cleanup/cleaners.test.sh` passes.
 - `shellcheck -x` passes over every tracked script.
 - A dry-run lists the candidates and changes nothing; `--apply` removes only
   I3/I4 candidates; a second run reports zero items.

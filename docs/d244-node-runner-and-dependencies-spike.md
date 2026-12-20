@@ -144,7 +144,7 @@ What it means concretely:
   (d226 R2).
 - **The sweep.** `lint.sh`'s runner-copy gate and `.bin` calls, `npm-tools.sh`,
   `dev-tools.sh`'s pnpm entry, `cleanup/clean-node-modules.sh`,
-  `coding-agent/tests/check-run-dirs.test.mjs`, and the docs that spell the
+  `coding-agent/check-run-dirs.test.mjs`, and the docs that spell the
   runner: README (16 mentions), `docs/architecture.md` (12),
   `docs/container-tooling.md`, the unit READMEs.
 
