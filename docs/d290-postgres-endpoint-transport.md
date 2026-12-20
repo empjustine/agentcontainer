@@ -19,7 +19,7 @@ tags: [datalakehouse, motherduck, postgres, sqlite, termux, transport]
 ## Status
 
 Active. `warehouse-pg.py` (`datalakehouse/`) carries the transport and
-`atuin-warehouse-sync.sh --pg` is its first caller. The session spool's sender is
+`atuin-warehouse-sync.mjs --pg` is its first caller. The session spool's sender is
 not wired to it yet: its staging is `read_json` into thirteen temp tables, which
 the endpoint cannot run (see _What the endpoint refuses_).
 
@@ -54,7 +54,7 @@ One transport, addressed by the plan the native path already computes:
   `ON CONFLICT (key) DO NOTHING`, measures the gain from the target's own row
   count, and backfills `row_hash` behind its NULL predicate.
 - The plan and the native `md:` statement are emitted by **one jq program**
-  (`atuin-warehouse-sync.sh`), so which column is a `TIMESTAMP` and what the
+  (`atuin-warehouse-sync.mjs`), so which column is a `TIMESTAMP` and what the
   change hash covers cannot drift between the two transports.
 - The conversions and the hash run **server-side**, in the INSERT that carries
   the row: the endpoint executes DuckDB SQL inside MotherDuck, so a row's
@@ -126,7 +126,7 @@ wire, and why every parameter is cast to the type the plan declares.
   table on a caller-named database: create, column order and types, replay
   accounted as already there, union prune, and a dry run that writes nothing. It
   skips loudly without `MOTHERDUCK_PG_TEST_DB` and a token.
-- `atuin-warehouse-sync.sh`'s suite is unchanged and green: the native statement
+- `atuin-warehouse-sync.mjs`'s suite is unchanged and green: the native statement
   text is byte-identical, because the plan and the SQL come from one jq program.
 - A replay of an 89 803-row target has not been run from this host: the first
   `--pg` run against a target that predates `row_hash` also pays d289's backfill

@@ -26,7 +26,7 @@ This record measures where the `md:agent` warehouse spends its bytes and tests t
 
 ## Status
 
-Active — the entry and session upserts now use first-write-wins (`ON CONFLICT DO NOTHING`), so the failsafe growth described here stops. The **local** cold tier is a pending task (below); the cloud-side copy is d275's snapshot, shipped as `./datalakehouse/cold-export.sh`, so the archive half of this record is no longer open. The cloud `md:agent` stays the canonical source of data; every ingest leg is append-only, as a data-diode implementation. `md:agent` is the largest user database in MotherDuck at roughly 1.4 GB, and its size and speed are acceptable for now. The measured snapshot is `md:agent` on 2026-11-15.
+Active — the entry and session upserts now use first-write-wins (`ON CONFLICT DO NOTHING`), so the failsafe growth described here stops. The **local** cold tier is a pending task (below); the cloud-side copy is d275's snapshot, shipped as `./datalakehouse/cold-export.mjs`, so the archive half of this record is no longer open. The cloud `md:agent` stays the canonical source of data; every ingest leg is append-only, as a data-diode implementation. `md:agent` is the largest user database in MotherDuck at roughly 1.4 GB, and its size and speed are acceptable for now. The measured snapshot is `md:agent` on 2026-11-15.
 
 ## The measured shape
 
@@ -102,7 +102,7 @@ For this table, a full Parquet export at level 3 is 118 MB, and a split export i
 
 ## The change the numbers support
 
-1. **Applied** — stop rewriting unchanged rows. `harness-warehouse-sync.sh` and `managed-warehouse-fold.sh` use `INSERT ... ON CONFLICT DO NOTHING` for `mdw.pi.session` and `mdw.pi.entry`; the entry key is `(session_id, id)` and d167's no-revision rule makes first-write-wins the correct audit semantics. A repair is an explicit delete plus insert, not an every-run update.
+1. **Applied** — stop rewriting unchanged rows. `harness-warehouse-sync.mjs` and `managed-warehouse-fold.mjs` use `INSERT ... ON CONFLICT DO NOTHING` for `mdw.pi.session` and `mdw.pi.entry`; the entry key is `(session_id, id)` and d167's no-revision rule makes first-write-wins the correct audit semantics. A repair is an explicit delete plus insert, not an every-run update.
 2. Remove `session_file` from the entry row, or accept the first-seen path. The README already states that the path is a location attribute, never the key; leaving it on every entry makes the row differ across hosts.
 3. Let failsafe decay. The 5.0 GB of old versions expires after seven days once the churn stops. A transient database shortens that to one day. Recreating the database sheds it immediately, but loses the archive.
 4. Keep the cloud copy cheap, not fast. d275's snapshot is that half, and it ships: one zstd Parquet file per table, ordered for compression, verified by its own manifest. What it is **not** is a local tier — a snapshot that has to be restored before it can be read is a backup, and this record's remaining task is the local half (below).

@@ -66,7 +66,7 @@ it yet — the browsing streams still reach the daemon's own spool.
 ## Usage
 
 ```sh
-./vault/environment.sh ./datalakehouse/atuin-warehouse-sync.sh [--pg] [--prune] [--print-source] [path...]
+./vault/environment.sh ./node-run.sh datalakehouse/atuin-warehouse-sync.mjs [--pg] [--prune] [--print-source] [path...]
 ```
 
 - `--pg` — the explicit Postgres admin path: land through MotherDuck's
@@ -93,7 +93,7 @@ it yet — the browsing streams still reach the daemon's own spool.
 `warehouse-pg.py` is the second transport (d290). It takes a **plan** — the
 columns with their warehouse types, the conversions, the change hash — and
 applies it over MotherDuck's Postgres endpoint with a pure-python client: no
-duckdb binary, no extension, no libpq. `atuin-warehouse-sync.sh --pg` generates
+duckdb binary, no extension, no libpq. `atuin-warehouse-sync.mjs --pg` generates
 that plan from the _same_ jq program that emits the native `md:` statement, so
 the two transports cannot disagree about a column's type or a row's identity;
 the conversions and the `row_hash` run inside the warehouse's own engine.
@@ -126,7 +126,7 @@ appended again, and the trusted fold owns collision handling.
 Atuin is a producer in that target,
 not a direct MotherDuck uploader: `atuin-read.mjs` reads `history.db` with
 node:sqlite and posts through `ingest-client.mjs`, reachable as
-`atuin-warehouse-sync.sh`. `managed-warehouse-fold.sh --managed`
+`atuin-warehouse-sync.mjs`. `managed-warehouse-fold.mjs --managed`
 folds those records into `mdw.atuin.history`, and the daemon self-sends the
 managed log when it holds the token; `--pg` remains the explicit admin fallback.
 The browser plane stays on nogon/hister and is
@@ -166,14 +166,14 @@ relies on those must pass the path explicitly.
 ### Coding-harness sessions
 
 ```sh
-./vault/environment.sh ./datalakehouse/harness-warehouse-sync.sh \
+./vault/environment.sh ./node-run.sh datalakehouse/harness-warehouse-sync.mjs \
   [--session-dir DIR] [--agent-dir DIR] [--vibe-dir DIR] [--opencode-db FILE] \
   [--spool FILE] [--dry] [--print-rows] [--report-orphans]
 ./vault/environment.sh ./node-run.sh datalakehouse/managed-ingest-daemon.mjs   # the write-only ingest route; folds the managed log when it holds the token
-./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh   # fold the spool into the warehouse, streamed
-./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --managed   # fold the managed log, atuin history
-./vault/environment.sh ./datalakehouse/managed-warehouse-fold.sh --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
-./vault/environment.sh ./datalakehouse/cold-export.sh [--dry] [--out DIR] [--dataset NAME]...   # agent + atuin snapshot; <out>/current moves only on success
+./vault/environment.sh ./node-run.sh datalakehouse/managed-warehouse-fold.mjs   # fold the spool into the warehouse, streamed
+./vault/environment.sh ./node-run.sh datalakehouse/managed-warehouse-fold.mjs --managed   # fold the managed log, atuin history
+./vault/environment.sh ./node-run.sh datalakehouse/managed-warehouse-fold.mjs --backfill-hash [--dry]   # fill row_hash on rows landed before the column existed
+./vault/environment.sh ./node-run.sh datalakehouse/cold-export.mjs [--dry] [--out DIR] [--dataset NAME]...   # agent + atuin snapshot; <out>/current moves only on success
 ```
 
 The sync is the postmortem sweep of d184: it walks the pi session root and the
@@ -272,7 +272,7 @@ sender keys a foreign row by source and accepts `message_id` as an entry id,
 because two harnesses mint ids independently.
 
 When the process holds `motherduck_token` (the usual `./vault/environment.sh` start),
-the daemon also folds its managed log: it runs `managed-warehouse-fold.sh
+the daemon also folds its managed log: it runs `managed-warehouse-fold.mjs
 --managed` at `MANAGED_INGEST_MAX_BYTES` (default 32 MiB; `0` disables
 it), at startup for whatever tail an earlier run left (a frozen
 `managed.ndjson.rm.*` included) and after an append that crosses the threshold.
@@ -300,7 +300,7 @@ just-modified file is kept and reported as possibly live. A **route** ack only
 proves the row reached the host managed log, not the warehouse: `--rm` in route mode
 warns that the source is then the last copy only until the next fold. Use
 `--direct` when the source must not be the last copy.
-The collector is its own tool: `managed-warehouse-fold.sh` folds an existing
+The collector is its own tool: `managed-warehouse-fold.mjs` folds an existing
 spool into the warehouse by reading batches bounded by both rows (`MANAGED_FOLD_BATCH_ROWS`) and bytes
 (`MANAGED_FOLD_BATCH_BYTES`), so a hundreds-of-MiB pending spool never has to
 fit in the engine at once and one 100-KB row cannot make a 5000-row batch. It
@@ -570,7 +570,7 @@ in CI.
 
 ## The cold snapshot
 
-`cold-export.sh` backs up every datalakehouse dataset: `md:agent`'s pi,
+`cold-export.mjs` backs up every datalakehouse dataset: `md:agent`'s pi,
 harness and managed-atuin tables and `md:atuin`'s `main.history` (d275, d288). Each run builds a
 hidden staging directory, exports and verifies every parquet, writes a manifest
 that carries each file's row count, byte size and sha256, then publishes the

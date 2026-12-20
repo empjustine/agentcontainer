@@ -6,7 +6,7 @@
 [ -n "$BASH_VERSION" ] || exec bash "$0" "$@"
 set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
-SCRIPT="$UNIT/harness-warehouse-sync.sh"
+SCRIPT="$UNIT/harness-warehouse-sync.mjs"
 READER="$UNIT/harness-read.mjs"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -170,14 +170,14 @@ JSON
 build_unified "$save" unified-1 10
 
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--vibe-dir "$save" --dry 2>/dev/null)
 has 'the report names both vibe sources' "$out" 'source=vibe_legacy sessions=1 entries=3'
 has 'the unified store reports its own count' "$out" 'source=vibe_unified sessions=1 entries=4'
 has 'the totals include the vibe rows' "$out" 'sessions=2 entries=7'
 
 rows=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--vibe-dir "$save" --print-rows 2>/dev/null)
 has 'the legacy session row is source-tagged' "$rows" '"source":"vibe_legacy","kind":"session"'
 has 'the legacy session carries its cwd and start' "$rows" '"cwd":"/proj","started_at":"2026-01-01T00:00:00Z"'
@@ -204,7 +204,7 @@ printf '%s' '{"session_id":"emptyok","total_messages":0}' >"$save/session_emptyo
 printf '%s' '{"session_id":"emptybad","total_messages":3}' >"$save/session_emptybad/meta.json"
 : >"$save/session_emptybad/messages.jsonl"
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--vibe-dir "$save" --dry 2>/dev/null)
 has 'an empty log of a recorded empty session is read' "$out" 'source=vibe_legacy sessions=2 entries=3'
 skipped=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
@@ -273,7 +273,7 @@ while [ "$i" -lt 25 ]; do
 done
 if [ "$ready" = 1 ]; then
 	out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-		HARNESS_RM_GRACE=0 bash "$SCRIPT" --session-dir "$tmp/no-pi" \
+		HARNESS_RM_GRACE=0 node "$SCRIPT" --session-dir "$tmp/no-pi" \
 		--agent-dir "$tmp/no-pi-agent" --vibe-dir "$save" --route "http://127.0.0.1:$port" --rm)
 	has 'the route accepted the vibe rows' "$out" '"accepted": 10'
 	if [ -d "$save/session-legacy-1" ]; then

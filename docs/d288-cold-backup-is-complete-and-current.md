@@ -35,7 +35,7 @@ parquet is a complete export of an empty table.
 ## Decision
 
 **The default backup is the dataset registry, not one database.**
-`cold-export.sh` exports two built-in datasets by default:
+`cold-export.mjs` exports two built-in datasets by default:
 
 - `agent` — `pi.session`, `pi.entry`, `harness.session`, `harness.entry` in
   `MANAGED_WAREHOUSE_DB` (default `agent`).
@@ -101,5 +101,5 @@ every database the run covered.
   narrowing and explicit `--db/--table`.
 - The same suite passes against DuckDB 2.0.1 through a CLI shim on a host with
   no duckdb binary; the committed test still skips loudly without a real engine.
-- `shellcheck -x datalakehouse/cold-export.sh datalakehouse/cold-export.test.sh`
+- `shellcheck -x datalakehouse/cold-export.mjs datalakehouse/cold-export.test.sh`
   is clean.

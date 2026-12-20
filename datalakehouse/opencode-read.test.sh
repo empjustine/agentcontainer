@@ -8,7 +8,7 @@
 [ -n "$BASH_VERSION" ] || exec bash "$0" "$@"
 set -e
 UNIT="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
-SCRIPT="$UNIT/harness-warehouse-sync.sh"
+SCRIPT="$UNIT/harness-warehouse-sync.mjs"
 READER="$UNIT/harness-read.mjs"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -117,12 +117,12 @@ build_v2 "$tmp/oc/v2.db"
 # per message row (store=message, seq from the harness's own order) and one per
 # part row (store=part, parent_id naming its message), payloads parsed.
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--opencode-db "$tmp/oc/v1.db" --dry 2>/dev/null)
 has 'the v1 lineage is reported as opencode_v1' "$out" 'source=opencode_v1 sessions=1 entries=5'
 has 'the v2 source stays zero for a v1 database' "$out" 'source=opencode_v2 sessions=0 entries=0'
 rows=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--opencode-db "$tmp/oc/v1.db" --print-rows 2>/dev/null)
 has 'the v1 session row is source-tagged' "$rows" '"source":"opencode_v1","kind":"session"'
 has 'the v1 session promotes its columns' "$rows" '"session_id":"ses_v1","parent_session":"parent-1","cwd":"/proj","started_at":"2026-01-01T00:00:00.000Z"'
@@ -138,12 +138,12 @@ lacks 'a v1 database is never tagged opencode_v2' "$rows" '"source":"opencode_v2
 # 2 - the v2 lineage: tagged opencode_v2, seq from session_message, parts keyed
 # by message id and ordinal.
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--opencode-db "$tmp/oc/v2.db" --dry 2>/dev/null)
 has 'the v2 lineage is reported as opencode_v2' "$out" 'source=opencode_v2 sessions=1 entries=4'
 has 'the v1 source stays zero for a v2 database' "$out" 'source=opencode_v1 sessions=0 entries=0'
 rows=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--opencode-db "$tmp/oc/v2.db" --print-rows 2>/dev/null)
 has 'the v2 session row is source-tagged' "$rows" '"source":"opencode_v2","kind":"session"'
 has 'the v2 session promotes its columns' "$rows" '"session_id":"ses_v2","parent_session":null,"cwd":"/proj2","started_at":"2026-01-01T00:01:40.000Z"'
@@ -156,7 +156,7 @@ lacks 'a v2 database is never tagged opencode_v1' "$rows" '"source":"opencode_v1
 
 # 3 - a re-read produces the same rows: no loss, no doubling.
 again=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--opencode-db "$tmp/oc/v2.db" --print-rows 2>/dev/null)
 check 'a re-read of the v2 database is byte-identical' "$rows" "$again"
 
@@ -194,7 +194,7 @@ has 'an existing database reports itself present' "$out" "opencode_present=1"
 mkdir -p "$tmp/home/.local/share/opencode"
 cp "$tmp/oc/v1.db" "$tmp/home/.local/share/opencode/opencode.db"
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/home" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" --dry 2>/dev/null)
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" --dry 2>/dev/null)
 has 'the sweep reads the default database with no flag' "$out" 'source=opencode_v1 sessions=1 entries=5'
 rm -f "$tmp/home/.local/share/opencode/opencode.db"
 
@@ -211,7 +211,7 @@ out=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
 has 'a foreign sqlite file contributes no rows' "$out" '"opencode_v1":{"sessions":0,"entries":0}'
 has 'a foreign sqlite file is reported as skipped' "$out" '"reason":"not an OpenCode database'
 skip=$(env -i PATH="$PATH" HARNESS_READ_NODE="$NODE_BIN" HOME="$tmp/nohome" \
-	bash "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
+	node "$SCRIPT" --session-dir "$tmp/no-pi" --agent-dir "$tmp/no-pi-agent" \
 	--opencode-db "$tmp/oc/other.db" --dry 2>&1 >/dev/null || true)
 has 'the sweep names the skipped database on stderr' "$skip" 'not an OpenCode database'
 

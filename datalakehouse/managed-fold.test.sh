@@ -4,7 +4,7 @@
 # this needs no duckdb, token or network.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -e
-SCRIPT="$(CDPATH='' cd "$(dirname "$0")" && pwd)/managed-warehouse-fold.sh"
+SCRIPT="$(CDPATH='' cd "$(dirname "$0")" && pwd)/managed-warehouse-fold.mjs"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 repo="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
@@ -13,6 +13,7 @@ mkdir -p "$tmp/tools"
 . "$repo/log.sh"
 # shellcheck source=/dev/null
 . "$repo/dev-tools.sh"
+ln -sf "$("$repo/node-run.sh" -p 'process.execPath' 2>/dev/null || command -v node)" "$tmp/tools/node"
 ln -sf "$(dev_tool_bin jq 2>/dev/null || command -v jq)" "$tmp/tools/jq"
 PATH="$tmp/tools:$PATH"
 export PATH
@@ -25,12 +26,12 @@ has() { if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1 (miss
 managed="$tmp/managed.ndjson"
 printf '%s\n' '{"schema":1,"source":"atuin","kind":"history","key":"a","payload":{"id":"a","timestamp":"1712345678901000000","duration":"5000000000","exit":"0","command":"ls","cwd":"/","session":"s","hostname":"h"},"append":{"id":"x"}}' >"$managed"
 
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --managed --spool "$managed" --print-rows 2>/dev/null)
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" node "$SCRIPT" --managed --spool "$managed" --print-rows 2>/dev/null)
 has 'a managed atuin row normalises' "$out" '"id":"a"'
 has 'the source object stays in payload' "$out" '"payload":{"id":"a"'
 check 'a print run leaves the managed log' 1 "$(wc -l <"$managed")"
 
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --managed --spool "$managed" --dry 2>&1)
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" node "$SCRIPT" --managed --spool "$managed" --dry 2>&1)
 has 'a dry run counts the managed log' "$out" '1 line(s)'
 
 stubdir="$tmp/bin"
@@ -45,7 +46,7 @@ write="$tmp/write.ndjson"
 cp "$managed" "$write"
 rc=0
 env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb.args" \
-	motherduck_token=supersecret bash "$SCRIPT" --managed --spool "$write" >/dev/null 2>&1 || rc=$?
+	motherduck_token=supersecret node "$SCRIPT" --managed --spool "$write" >/dev/null 2>&1 || rc=$?
 check 'a managed atuin spool folds' 0 "$rc"
 if [ -e "$write" ]; then
 	bad 'a consumed managed log must be deleted after the ack'
@@ -69,7 +70,7 @@ session_managed="$tmp/session.ndjson"
 printf '%s\n' '{"schema":1,"source":"pi","kind":"session","payload":{"session_file":"f","store":"s","session_id":"sid"}}' \
 	'{"schema":1,"source":"pi","kind":"entry","payload":{"session_id":"sid","id":"e1","payload":{"x":1}}}' \
 	>"$session_managed"
-out=$(env -i PATH="$PATH" HOME="$tmp/nohome" bash "$SCRIPT" --managed --spool "$session_managed" --print-rows 2>/dev/null)
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" node "$SCRIPT" --managed --spool "$session_managed" --print-rows 2>/dev/null)
 has 'a managed pi session keeps its row shape' "$out" '"session_id":"sid"'
 has 'a managed pi entry keeps its payload' "$out" '"payload":{"x":1}'
 if printf '%s' "$out" | grep -q '"payload":{"schema"'; then

@@ -1,5 +1,9 @@
 {
 	"entry": [
+		"atuin-warehouse-sync.mjs",
+		"cold-export.mjs",
+		"harness-warehouse-sync.mjs",
+		"managed-warehouse-fold.mjs",
 		"atuin-read.mjs",
 		"harness-read.mjs",
 		"ingest-client.mjs",
@@ -9,5 +13,8 @@
 		"firefox-extension/background.mjs",
 		"firefox-extension/options.mjs",
 		"firefox-extension/*.test.mjs"
+	],
+	"ignoreBinaries": [
+		"duckdb"
 	]
 }

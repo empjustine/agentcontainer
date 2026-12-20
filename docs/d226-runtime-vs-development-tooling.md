@@ -47,7 +47,7 @@ The two audiences then guess in opposite directions:
   file's comment says "gate infrastructure", not runtime — a distinction living
   in a comment rather than in the record that owns it.
 - **A runtime dependency is acquired through the dev bootstrap.**
-  `datalakehouse/atuin-warehouse-sync.sh` needs `duckdb` and `jq` to do its job,
+  `datalakehouse/atuin-warehouse-sync.mjs` needs `duckdb` and `jq` to do its job,
   and its own "Needs" line tells the operator to run `./dev-tools.sh duckdb` —
   a dev script invoked to provision runtime tools. The acquisition path is not
   wrong (it is the one pin table); the naming and the role are.

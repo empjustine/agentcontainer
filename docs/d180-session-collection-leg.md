@@ -78,7 +78,7 @@ environments the tree runs in:
   so the reader reads the same data without any host-only path.
 
 Path resolution is a single resolver with a `--print-source`-style report, the
-pattern `atuin-warehouse-sync.sh` already proves, and the host-versus-container
+pattern `atuin-warehouse-sync.mjs` already proves, and the host-versus-container
 spelling follows `coding-harness-persistence`. The reader opens everything
 read-only: `O_RDONLY` for files, `?mode=ro&nolock=1` for SQLite, and
 `ATTACH … (TYPE sqlite, READ_ONLY)` for the OpenCode database.

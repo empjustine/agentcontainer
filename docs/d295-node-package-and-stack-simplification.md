@@ -102,8 +102,8 @@ ordinary orchestration, filesystem, JSON, HTTP, or SQLite:
   callers at the real entries;
 - port `cleanup/` to Node with `node:test`, keeping `git` and optional `mvn`;
 - port the four `datalakehouse` data-plane scripts
-  (`managed-warehouse-fold.sh`, `harness-warehouse-sync.sh`,
-  `atuin-warehouse-sync.sh`, `cold-export.sh`) to Node ESM, keeping `duckdb` as
+  (`managed-warehouse-fold.mjs`, `harness-warehouse-sync.mjs`,
+  `atuin-warehouse-sync.mjs`, `cold-export.mjs`) to Node ESM, keeping `duckdb` as
   the host subprocess (d287), replacing `jq`/`curl` with built-ins, and keeping
   the existing lock fallback or a retained lock helper;
 - keep the Python pieces (`browse-daemon.py`, `cannon.py`, `elt/*.py`,
@@ -139,7 +139,11 @@ deployment boundary.
 
 ## Verification status
 
-- Decision recorded; the implementation wave is tracked by the following
-  commits, not claimed complete here.
-- `./node-run.sh docs/spec-check.mjs` and `oxfmt --check` verify this record's
-  frontmatter and prose shape.
+- Decision recorded; the package-and-lint wave has landed.
+- The datalakehouse data-plane wave has landed: `atuin-warehouse-sync.mjs`,
+  `harness-warehouse-sync.mjs`, `managed-warehouse-fold.mjs` and
+  `cold-export.mjs` replace the four bash/jq scripts, with `duckdb` still the
+  host subprocess (d287) and the shell test suites driven through the new
+  entries.
+- `./node-run.sh docs/spec-check.mjs`, `oxfmt --check`, and the unit test
+  sweeps verify this record's frontmatter, prose and the converted entries.

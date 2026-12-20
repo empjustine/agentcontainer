@@ -80,5 +80,5 @@ owned by the first copy, matching the agent tables' rule.
   insert's target-type casts, the ALTER, and the NULL-only backfill statement.
 - A DuckDB 2.0.1 integration run inserted one row, cleared its hash, re-ran the
   sync, and read the same hash both times.
-- `shellcheck -x datalakehouse/atuin-warehouse-sync.sh datalakehouse/sync-sources.sh`
+- `shellcheck -x datalakehouse/atuin-warehouse-sync.mjs datalakehouse/sync-sources.sh`
   is clean.

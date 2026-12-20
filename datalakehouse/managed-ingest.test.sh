@@ -106,7 +106,7 @@ db.close();
 JS
 out=$(MANAGED_INGEST_ROUTE="http://127.0.0.1:$port" MANAGED_INGEST_TOKEN=secret \
 	ATUIN_WAREHOUSE_CURSOR_DIR="$tmp/cursor" \
-	bash "$UNIT/atuin-warehouse-sync.sh" "$tmp/history.db")
+	node "$UNIT/atuin-warehouse-sync.mjs" "$tmp/history.db")
 check 'the atuin reader posts through the managed client' 1 "$(printf '%s' "$out" | jq -r '.accepted')"
 check 'the atuin row reaches the managed log' 4 "$(wc -l <"$tmp/managed.ndjson")"
 check 'the managed record names its atuin source' atuin \
@@ -118,7 +118,7 @@ check 'the exact timestamp survives as text' 1712345678901000000 \
 
 out=$(MANAGED_INGEST_ROUTE="http://127.0.0.1:$port" MANAGED_INGEST_TOKEN=secret \
 	ATUIN_WAREHOUSE_CURSOR_DIR="$tmp/cursor" \
-	bash "$UNIT/atuin-warehouse-sync.sh" "$tmp/history.db")
+	node "$UNIT/atuin-warehouse-sync.mjs" "$tmp/history.db")
 check 'a second reader run sends nothing after the cursor' 0 "$(printf '%s' "$out" | jq -r '.accepted')"
 check 'the cursor prevents a duplicate managed row' 4 "$(wc -l <"$tmp/managed.ndjson")"
 

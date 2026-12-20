@@ -28,7 +28,7 @@ before it is read.
 
 ## Status
 
-Active. `datalakehouse/cold-export.sh` writes
+Active. `datalakehouse/cold-export.mjs` writes
 `<exports>/snapshot-<UTC stamp>-<pid>/{<db>/<schema>.<table>.parquet,manifest.json}`
 by publishing a staging directory with one rename, updates
 `<exports>/current` only after every file is verified, and verifies each file
@@ -77,7 +77,7 @@ artefact.
 ## Measured
 
 On a local DuckDB 1.5.6 replica built to the shape d203 measured (payload text
-carrying messages with a content array), by `cold-export.sh` itself:
+carrying messages with a content array), by `cold-export.mjs` itself:
 
 | case                                                        | text bytes | parquet zstd | ratio |
 | ----------------------------------------------------------- | ---------- | ------------ | ----- |

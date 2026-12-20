@@ -164,8 +164,8 @@ farm walk is named with a leading dot, so the walk cannot count it as a mirror.
   step never wrote.
 - **`datalakehouse/managed-ingest-daemon.mjs`** — `seedSeen` takes the
   stream's own ENOENT for a frozen tail rotation already removed.
-- **`datalakehouse/managed-warehouse-fold.sh`,
-  `harness-warehouse-sync.sh`** — the pid read, the tail-freeze `mv` in both
+- **`datalakehouse/managed-warehouse-fold.mjs`,
+  `harness-warehouse-sync.mjs`** — the pid read, the tail-freeze `mv` in both
   senders and the dead-letter `grep` ask the act instead of a test in front of
   it: `cat … || true`, `mv … || :`, `grep … 2>/dev/null`.
 - **`sbex/.../SessionSpool.java`** — `Append` sized the spool by path and
@@ -220,9 +220,9 @@ which decides which container path to bake; `coding-agent/lib/workload-runtime.m
 `llm-local-inference/roofline/extract.py`'s cached-file lookups, whose answer
 is the path to hand back;
 `coding-agent/run.mjs`'s credential-warning filter;
-`datalakehouse/atuin-warehouse-sync.sh`'s `atuin_config_file`,
+`datalakehouse/atuin-warehouse-sync.mjs`'s `atuin_config_file`,
 `atuin_history_files` and `resolve_sources`, which compute the dbs atuin itself
-could be using; `harness-warehouse-sync.sh`'s worktree-versus-session classifier;
+could be using; `harness-warehouse-sync.mjs`'s worktree-versus-session classifier;
 `vault/environment.sh`'s file-or-PATH target resolution and its `-x` binary search;
 the `[ -f x ] || continue` loops over a discovered list in `test.sh`,
 `lint.sh`, `freshness.sh` and the datalakehouse senders.

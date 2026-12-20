@@ -13,7 +13,7 @@ tags: [datalakehouse, ingest, diode, append-only, atuin, sessions, browser]
 
 > **Context.** d181 built the session route as a write-only diode sink, d217 let
 > the daemon fold its own spool, and d221 made the sender the one writer of the
-> session archive. Atuin still bypasses that path: `atuin-warehouse-sync.sh`
+> session archive. Atuin still bypasses that path: `atuin-warehouse-sync.mjs`
 > reads `history.db` and uploads straight to MotherDuck, so it carries a second
 > token path, a second schema generator and a second warehouse transport. The
 > browsing daemon is a third surface with its own store and clients.
@@ -27,7 +27,7 @@ nogon/hister container is the working browser backend for now, and the
 `browse-daemon.py` Promnesia/slurp work stays experimental until the browser
 surface has a useful read or write path.
 
-The managed path is now the default: `atuin-warehouse-sync.sh` posts through
+The managed path is now the default: `atuin-warehouse-sync.mjs` posts through
 `ingest-client.mjs` and the cursor checkpoint. The native direct SQL generator
 is retired; `--pg` remains the explicit Postgres admin path for the hosts that
 need it and for `--prune`. The legacy `/ingest/session` adapter and its
@@ -150,7 +150,7 @@ The first implementation slice adds:
 2. Land the atuin reader (`atuin-read.mjs`) on the shared client;
    it has no warehouse token and no SQL of its own.
 3. Teach the fold the atuin plan and add a managed-log sender (landed:
-   `managed-warehouse-fold.sh --managed`); the native direct SQL generator
+   `managed-warehouse-fold.mjs --managed`); the native direct SQL generator
    is retired, and `--pg` remains the explicit admin path for pruning.
 4. The session client route is on `/ingest/v1`; the legacy adapter and its
    `seen.sqlite` dedupe are retired.
@@ -170,7 +170,7 @@ The first implementation slice adds:
   duplicate.
 - The atuin reader has its own unit test (bigint timestamp preservation, the
   record envelope, cursor selection, a missing history table) and the
-  managed-ingress shell test drives it through `atuin-warehouse-sync.sh` into the live log, then proves the cursor suppresses a second
+  managed-ingress shell test drives it through `atuin-warehouse-sync.mjs` into the live log, then proves the cursor suppresses a second
   full re-post.
 - The managed-fold shell test drives an atuin record through the atuin staging
   and insert SQL, asserts the fold consumes the log, and checks the token stays

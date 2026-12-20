@@ -38,8 +38,8 @@ in `uv.lock` is a type-checking copy, not a runtime client.
 
 ## Consequences
 
-- `atuin-warehouse-sync.sh`, `managed-warehouse-fold.sh`,
-  `harness-warehouse-sync.sh` and `cold-export.sh` run the host's binary.
+- `atuin-warehouse-sync.mjs`, `managed-warehouse-fold.mjs`,
+  `harness-warehouse-sync.mjs` and `cold-export.mjs` run the host's binary.
 - `./dev-tools.sh duckdb` no longer exists. `duckdb` stays runtime tooling in
   d226's list, acquired by the host package manager rather than mise.
 - A Termux/bioniclibc host runs its own duckdb build; a dev host runs whatever

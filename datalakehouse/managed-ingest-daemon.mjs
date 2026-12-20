@@ -10,7 +10,7 @@
  * which is the diode property.
  *
  * WHY the process is host-side: the managed log below is the archive's
- * append-only tail, and managed-warehouse-fold.sh --managed folds it into
+ * append-only tail, and managed-warehouse-fold.mjs --managed folds it into
  * MotherDuck. If this ran inside the sandbox it would be under the adversary's
  * control, which is worse than no route because it looks like one.
  *
@@ -105,7 +105,7 @@ const spoolMaxBytes = envNumber("MANAGED_INGEST_MAX_BYTES", 32 * 1024 * 1024);
 const sendRetryMs = envNumber("MANAGED_INGEST_RETRY_MS", 60_000);
 const senderScript =
   process.env.MANAGED_INGEST_SENDER ||
-  fileURLToPath(new URL("./managed-warehouse-fold.sh", import.meta.url));
+  fileURLToPath(new URL("./managed-warehouse-fold.mjs", import.meta.url));
 
 /**
  * A caught value's message, for the stderr lines below.
@@ -503,7 +503,7 @@ server.listen(port, host, () => {
   if (!warehouseToken) {
     process.stdout.write(
       "managed-ingest-daemon: no motherduck_token — managed self-send is off; run" +
-        " managed-warehouse-fold.sh --managed\n",
+        " managed-warehouse-fold.mjs --managed\n",
     );
   } else if (spoolMaxBytes <= 0) {
     process.stdout.write(
