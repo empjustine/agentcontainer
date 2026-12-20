@@ -285,6 +285,13 @@ func TestMain(m *testing.M) {
 
 func TestHelperChild(_ *testing.T) {
 	mode := os.Getenv("OTFR_HELPER")
+	if mode == "capture" {
+		fmt.Fprintln(os.Stdout, `{"msg":"capture-stdout","ts":1700000000000,"severityNumber":9,"tool":"capture-helper","answer":7}`)
+		fmt.Fprintln(os.Stderr, `{"msg":"capture-stderr","ts":1700000000001,"severityNumber":9,"tool":"capture-helper","ok":true}`)
+		fmt.Fprintln(os.Stdout, "plain-stdout-line")
+		fmt.Fprintln(os.Stderr, "plain-stderr-line")
+		os.Exit(5)
+	}
 	if mode == "" {
 		return
 	}
@@ -382,7 +389,7 @@ func TestSupervisorWarningTriggerDuringRun(t *testing.T) {
 
 func TestChildEnvReplacesExistingExporterEndpoint(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://old.example:4317")
-	env := childEnv("/tmp/test.sock")
+	env := childEnv("/tmp/test.sock", "")
 	found := false
 	for _, kv := range env {
 		if strings.HasPrefix(kv, "OTEL_EXPORTER_OTLP_ENDPOINT=") {

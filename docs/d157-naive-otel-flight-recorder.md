@@ -26,7 +26,9 @@ Design accepted, first slice implemented (`draft`): the core binary lives in
 `otel-flightrecorder/` (see its README). It is a standalone Go OTLP/gRPC
 receiver with the ring, triggers, projection and dump writer; the
 `otelcol-builder` distribution/config compatibility, the systemd/d155 adapter
-and nested-chain coalescing remain unimplemented. The record shape the dump
+and nested-chain coalescing remain unimplemented. A later slice added the
+stdout/stderr d151 JSONL capture adapter (`--capture-jsonl`) and forward-only
+OTLP metrics handling. The record shape the dump
 complements is d151's, the spike it extends is d154's, and the systemd slice of
 the same problem is d155's — that slice is one adapter here, not a dependency.
 The trigger projection table and the pruning rules are new to this record.
@@ -338,6 +340,12 @@ Deliberate first-slice differences from the prose above:
 - `--mode live` writes received OTLP JSON lines to stderr; `quiet` is the
   default for a supervised batch run and holds until a trigger.
 - Metrics are not retained (the design already says they never are).
+
+`--capture-jsonl` extends the exec supervisor to children that do not speak OTLP:
+it assigns a run trace (`TRACEPARENT` in the child environment and a child span),
+turns d151 JSON log lines from stdout/stderr into OTLP log records, and passes
+other lines through unchanged. OTLP metrics are forwarded to an upstream when
+configured and never retained in the ring, matching the scope rule above.
 
 The first instrumentation step in the observed runtimes is also in tree: Go
 `estige/otel.go` uses the official OTel Go SDK (traces, logs via the d151 sink,

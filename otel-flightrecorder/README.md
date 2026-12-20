@@ -41,11 +41,16 @@ Implemented:
   configured.
 - Optional `--upstream` OTLP/gRPC pass-through before the ring (cloned request,
   separate goroutine) and `--mode live|quiet`.
+- `--capture-jsonl`: captures child stdout/stderr, converts d151 JSON log lines
+  into OTLP log records on a run trace (with `TRACEPARENT` in the child env and
+  a supervisor child span), and passes non-JSON lines through unchanged
+  (docs/d293, d298).
+- OTLP/gRPC metrics forwarding: metrics are passed to `--upstream` when set and
+  are never retained in the recorder ring (docs/d157).
 
 Not yet: full `otelcol` config compatibility, the in-process serviced-product
-adapter (`d155`'s systemd slice), nested-chain dump coalescing beyond the
-parent's generation, and metrics forwarding/retention (metrics are deliberately
-not retained by `d157`).
+adapter (`d155`'s systemd slice), and nested-chain dump coalescing beyond the
+parent's generation.
 
 ## Usage
 
@@ -55,6 +60,9 @@ otel-flightrecorder --exec --dump-dir /var/tmp/dumps -- service --flags
 
 # no writable directory: a terminal sees the dump on stderr
 otel-flightrecorder --exec --dump-to stderr -- service
+
+# capture a d151 JSONL producer that does not speak OTLP itself
+otel-flightrecorder --exec --capture-jsonl --dump-dir /var/tmp/dumps -- script
 ```
 
 `SIGUSR1` dumps the current ring without stopping the child. `SIGINT`,
@@ -66,6 +74,14 @@ an OTLP log request carrying `recorder.trigger`, `recorder.scope`,
 `recorder.keep_min`, `recorder.keep_max`, `recorder.truncated`, and per-slot
 `recorder.slot.<id>.kept`/`.dropped` attributes. `jq` reads it without a decoder,
 and every record line decodes with OTLP tooling.
+
+`--capture-jsonl` maps a d151 line (`msg`, `ts`, `severityNumber`, `tool`, and
+any additional fields) to an OTLP log record: `msg` becomes the body, `ts`
+epoch milliseconds becomes `timeUnixNano`, `severityNumber` is preserved,
+`tool` names the resource's `service.name` (or `captured-stdio`), `trace_id`
+and `span_id` attach when valid hex, and the remaining fields become typed
+attributes. A line that is not a JSON object with a string `msg` is written
+back to the original stdout/stderr stream unchanged.
 
 Build with the unit's own entry:
 

@@ -13,11 +13,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 
 	collectlogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	collectmetrics "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	collecttrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
@@ -26,17 +28,18 @@ import (
 var version = "dev"
 
 type options struct {
-	exec        bool
-	dumpDir     string
-	dumpTo      string
-	mode        string
-	upstream    string
-	maxSlots    int
-	perSlot     int
-	keepDumps   int
-	writeBudget time.Duration
-	showVersion bool
-	command     []string
+	exec         bool
+	captureJSONL bool
+	dumpDir      string
+	dumpTo       string
+	mode         string
+	upstream     string
+	maxSlots     int
+	perSlot      int
+	keepDumps    int
+	writeBudget  time.Duration
+	showVersion  bool
+	command      []string
 }
 
 func parseArgs(args []string) (options, error) {
@@ -44,6 +47,7 @@ func parseArgs(args []string) (options, error) {
 	fs := flag.NewFlagSet("otel-flightrecorder", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	fs.BoolVar(&o.exec, "exec", false, "run and supervise the command after --")
+	fs.BoolVar(&o.captureJSONL, "capture-jsonl", false, "capture child stdout/stderr, parse d151 JSONL records into OTLP logs, pass other lines through")
 	fs.StringVar(&o.dumpDir, "dump-dir", "", "directory for dump files (empty writes to stderr)")
 	fs.StringVar(&o.dumpTo, "dump-to", "", "dump destination: \"stderr\" or a directory path")
 	fs.StringVar(&o.mode, "mode", "quiet", "emission mode: live (relay as records arrive) or quiet (hold until a trigger)")
@@ -105,6 +109,14 @@ func run(args []string) int {
 		defer fwd.close()
 		rec.cfg.forward = fwd
 	}
+	var capture *jsonlCapture
+	if o.captureJSONL {
+		capture, err = newJSONLCapture(rec, o.command)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] capture: %v\n", err)
+			return 1
+		}
+	}
 
 	runDir, err := os.MkdirTemp("", "otel-flightrecorder-run-*")
 	if err != nil {
@@ -121,16 +133,56 @@ func run(args []string) int {
 	}
 	grpcServer := grpc.NewServer()
 	collectlogs.RegisterLogsServiceServer(grpcServer, logService{r: rec})
+	collectmetrics.RegisterMetricsServiceServer(grpcServer, metricsService{r: rec})
 	collecttrace.RegisterTraceServiceServer(grpcServer, traceService{r: rec})
 	go func() { _ = grpcServer.Serve(lis) }()
 
 	cmd := exec.CommandContext(context.Background(), o.command[0], o.command[1:]...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = childEnv(sockPath)
+	cmd.Stdin = os.Stdin
+	cmd.Env = childEnv(sockPath, traceparentOf(capture))
+	var captureOut, captureErr, captureOutW, captureErrW *os.File
+	if capture != nil {
+		if captureOut, captureOutW, err = os.Pipe(); err != nil {
+			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] capture stdout: %v\n", err)
+			grpcServer.Stop()
+			return 1
+		}
+		if captureErr, captureErrW, err = os.Pipe(); err != nil {
+			_ = captureOut.Close()
+			_ = captureOutW.Close()
+			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] capture stderr: %v\n", err)
+			grpcServer.Stop()
+			return 1
+		}
+		cmd.Stdout, cmd.Stderr = captureOutW, captureErrW
+	} else {
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	}
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintf(os.Stderr, "[otel-flightrecorder] start %s: %v\n", o.command[0], err)
+		if capture != nil {
+			_ = captureOut.Close()
+			_ = captureErr.Close()
+			_ = captureOutW.Close()
+			_ = captureErrW.Close()
+		}
 		grpcServer.Stop()
 		return 127
+	}
+	var captureWG sync.WaitGroup
+	if capture != nil {
+		_ = captureOutW.Close()
+		_ = captureErrW.Close()
+		captureWG.Add(2)
+		go func() {
+			defer captureWG.Done()
+			capture.consume(captureOut, os.Stdout)
+		}()
+		go func() {
+			defer captureWG.Done()
+			capture.consume(captureErr, os.Stderr)
+		}()
 	}
 
 	done := make(chan struct{})
@@ -161,6 +213,13 @@ func run(args []string) int {
 	waitErr := cmd.Wait()
 	signal.Stop(sigs)
 	close(done)
+	code := exitCode(cmd.ProcessState)
+	if capture != nil {
+		captureWG.Wait()
+		_ = captureOut.Close()
+		_ = captureErr.Close()
+		capture.recordSpan(started, code)
+	}
 
 	stopServer := func() {
 		finished := make(chan struct{})
@@ -174,7 +233,6 @@ func run(args []string) int {
 	stopServer()
 
 	state := cmd.ProcessState
-	code := exitCode(state)
 	if code != 0 || !state.Success() {
 		if !terminating.Load() {
 			rec.Dump(trigger{reason: "child-failure", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true})
@@ -189,7 +247,14 @@ func run(args []string) int {
 	return code
 }
 
-func childEnv(sockPath string) []string {
+func traceparentOf(capture *jsonlCapture) string {
+	if capture == nil {
+		return ""
+	}
+	return capture.traceparent()
+}
+
+func childEnv(sockPath string, traceparent string) []string {
 	drop := []string{
 		"OTEL_EXPORTER_OTLP_ENDPOINT=",
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=",
@@ -202,7 +267,10 @@ func childEnv(sockPath string) []string {
 		"OTEL_EXPORTER_OTLP_TRACES_INSECURE=",
 		"OTEL_EXPORTER_OTLP_LOGS_INSECURE=",
 	}
-	env := make([]string, 0, len(os.Environ())+3)
+	if traceparent != "" {
+		drop = append(drop, "TRACEPARENT=")
+	}
+	env := make([]string, 0, len(os.Environ())+4)
 	for _, kv := range os.Environ() {
 		skip := false
 		for _, prefix := range drop {
@@ -220,6 +288,9 @@ func childEnv(sockPath string) []string {
 		"OTEL_EXPORTER_OTLP_PROTOCOL=grpc",
 		"OTEL_EXPORTER_OTLP_INSECURE=true",
 	)
+	if traceparent != "" {
+		env = append(env, "TRACEPARENT="+traceparent)
+	}
 	return env
 }
 
@@ -259,5 +330,10 @@ func cloneLogsRequest(req *collectlogs.ExportLogsServiceRequest) *collectlogs.Ex
 
 func cloneTracesRequest(req *collecttrace.ExportTraceServiceRequest) *collecttrace.ExportTraceServiceRequest {
 	cloned, _ := proto.Clone(req).(*collecttrace.ExportTraceServiceRequest)
+	return cloned
+}
+
+func cloneMetricsRequest(req *collectmetrics.ExportMetricsServiceRequest) *collectmetrics.ExportMetricsServiceRequest {
+	cloned, _ := proto.Clone(req).(*collectmetrics.ExportMetricsServiceRequest)
 	return cloned
 }

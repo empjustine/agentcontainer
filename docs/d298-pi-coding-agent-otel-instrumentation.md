@@ -132,9 +132,9 @@ as well, because it observes the child process rather than its runtime.
 ## Recommended path
 
 1. **Use the process-boundary bridge first.** Run Pi under
-   `otel-flightrecorder --exec` and use the stdout/stderr JSONL capture adapter
-   so non-OTel output is not lost while the ecosystem is still using d151
-   records.
+   `otel-flightrecorder --exec --capture-jsonl` so non-OTel d151 output is not
+   lost while the ecosystem is still using structured logs; the capture adapter
+   now lives on the supervisor.
 2. **Build an extension adapter for Pi runtime telemetry.** It targets the
    bundled release and the Node package alike, reconstructs session, turn,
    provider, message and tool spans from the documented event surface, and
