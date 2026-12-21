@@ -20,7 +20,8 @@ ARG USER=dev
 #   is the Termux shape: the host package manager owns the runtimes and
 #   their dependency metadata (libatomic is named beside them because no
 #   rpm declares it and an upstream tarball never did — d283's original
-#   fix). See docs/d283.
+#   fix). libxcb rides along for pi's X11 clipboard addon, a mise-shipped
+#   native module the package manager otherwise never sees (d283). See docs/d283.
 # - THE gate tools dnf can ship join them: ruff (0.17.6 — the exact
 #   version dev-tools.sh pins), shellcheck (0.11.0 — same), ty (0.0.107 —
 #   one patch behind the dev pin, the accepted dnf-first cost), plus
@@ -41,7 +42,7 @@ ARG USER=dev
 # Build-time output is captured line-orientation by build.mjs (docs/d045),
 # which is what every tool in these RUN layers must stay compatible with.
 RUN dnf install -y --setopt=install_weak_deps=False \
-git curl ca-certificates findutils libatomic \
+git curl ca-certificates findutils libatomic libxcb \
 fd-find ripgrep jq uv \
 nodejs24 nodejs24-npm nodejs26 nodejs26-npm \
 python3.14 pnpm12 ShellCheck patch ruff ty && \

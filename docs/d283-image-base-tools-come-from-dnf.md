@@ -360,6 +360,23 @@ The four keep the runner shape: they are self-contained binaries whose
 only runtime inputs are the dnf-owned runtimes (node for biome/oxlint's
 npm backends, nothing for oxfmt/shfmt's aqua ones).
 
+## Fifth amendment — pi's X11 clipboard addon needs libxcb
+
+**R10 — a shared library a mise-shipped native addon links is named beside the
+runtimes.** A full `ldd` sweep of the image's executables and native modules
+found exactly one unresolved reference: `libxcb.so.1`, named by pi's
+`native/linux/prebuilds/linux-x64/linux-platform-x11.node` in both the mise
+install and the repo's `pi-tui` packages. Fedora's `libxcb` package supplies
+it and pulls `libXau`; the addon falls back to command-line clipboard tools
+when the library is absent, so the omission never failed a build. The package
+layer now carries `libxcb`, and a `libxcb.so.1` dlopen of the addon under
+`node-26` succeeds. Node 26 itself needs no further package: a fresh
+installroot of the dnf layer resolves every `NEEDED` entry of `node-26`
+(`libnode.so.147`, `libatomic`, `libstdc++`, `libgcc_s`, and the rest) and runs
+`node-26` 26.12.1, `node:sqlite`, zstd and FFI; the only extra library the
+upstream `mise` tarball names beyond the base is `libatomic`, which is already
+named.
+
 ## Alternatives rejected
 
 - **Install `nodejs24` from dnf and drop mise's `node` entry.** It fixes
