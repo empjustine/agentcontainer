@@ -38,7 +38,7 @@
  *   --json        emit the result as JSON on stdout instead of text
  */
 
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { parseFlags, runEntry } from "./lib/cli.mjs";
@@ -143,6 +143,10 @@ async function commitsIn(repo, range) {
  * is the rollback: it resets to the head `git am` recorded when it started, so
  * asking for it is a request to undo, not a check of whether undoing is needed.
  * Its exit status says whether there was anything to undo.
+ *
+ * Safe only because main refuses a pre-existing am/rebase state before the
+ * first am: the abort can then only ever undo state THIS invocation created,
+ * never another run's series in progress.
  * @param {string} repo
  * @returns {Promise<boolean>} whether an apply was rolled back
  */
@@ -188,22 +192,24 @@ async function main() {
 		return;
 	}
 
+	// A pre-existing am/rebase state belongs to another run: git am would
+	// refuse to start on it, and the rollback below would abort THAT run's
+	// series. Refuse before touching anything, so the abort only ever undoes
+	// state this invocation created.
+	const gitDir = (await git(o.repo, ["rev-parse", "--absolute-git-dir"])).stdout.trim();
+	if (existsSync(join(gitDir, "rebase-apply")) || existsSync(join(gitDir, "rebase-merge"))) {
+		throw Object.assign(new Error("a previous git am or rebase is in progress — refusing to touch it"), {
+			repo: o.repo,
+			gitDir,
+		});
+	}
+
 	const branch = (await git(o.repo, ["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim();
 	const headBefore = (await git(o.repo, ["rev-parse", "HEAD"])).stdout.trim();
 	const outcome = await am(o.repo, files, o.threeway);
 	if (outcome.code !== 0) {
 		const rolledBack = await rollBack(o.repo);
 		const headAfter = (await git(o.repo, ["rev-parse", "HEAD"])).stdout.trim();
-		// After a rollback the branch must be exactly where the run found it. A
-		// difference means the abort restored some OTHER run's starting point —
-		// a series was already in progress when this one began — and that is
-		// reported rather than smoothed over (docs/d228 R7).
-		if (rolledBack && headAfter !== headBefore) {
-			logWarn("an apply was in progress before this run; it was rolled back too", {
-				headBefore,
-				headAfter,
-			});
-		}
 		throw Object.assign(new Error("the series did not apply"), {
 			repo: o.repo,
 			series: o.series,

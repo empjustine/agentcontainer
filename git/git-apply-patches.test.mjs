@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -302,3 +302,39 @@ test("--help prints the usage", () => {
 	assert.match(res.stdout, /usage: \.\/node-run\.sh git\/apply-patches\.mjs/);
 });
 
+
+test("a pre-existing git am is refused and left in place", () => {
+	const { root, origin, work } = fixture();
+	try {
+		const series = seriesFor(root, work);
+		const rx = cloneOf(origin, join(root, "rx"));
+		// Start a real `git am` that stops on the b.txt conflict: the state
+		// belongs to THAT am, not to the apply-patches run below. Before the
+		// refusal guard, apply-patches ran its own am (which refuses to start
+		// on the existing state) and then `am --abort`ed THIS series.
+		writeFileSync(join(rx, "b.txt"), "squatter\n");
+		git(rx, ["add", "b.txt"]);
+		git(rx, ["commit", "-qm", "squat b"]);
+		const files = readdirSync(series)
+			.filter((name) => name.endsWith(".git.patch"))
+			.sort()
+			.map((name) => join(series, name));
+		const amRes = spawnSync("git", ["-C", rx, "am", "--empty=keep", ...files], {
+			encoding: "utf8",
+			env: { ...process.env, ...IDENTITY },
+		});
+		assert.notEqual(amRes.status, 0, "the fixture am must stop on the conflict");
+		const gitDir = git(rx, ["rev-parse", "--absolute-git-dir"]);
+		assert.ok(existsSync(join(gitDir, "rebase-apply")), "the fixture am left its state");
+		const head = git(rx, ["rev-parse", "HEAD"]);
+
+		const res = run(APPLY, ["--repo", rx, "--series", series], root);
+		assert.equal(res.status, 1);
+		assert.ok(res.stderr.includes("previous git am or rebase is in progress"), res.stderr);
+		// The other run's series is NOT aborted: its state and its commits survive.
+		assert.ok(existsSync(join(gitDir, "rebase-apply")), "the pre-existing am state must survive");
+		assert.equal(git(rx, ["rev-parse", "HEAD"]), head);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
