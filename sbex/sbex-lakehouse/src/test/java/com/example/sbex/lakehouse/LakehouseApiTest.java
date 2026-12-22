@@ -199,6 +199,30 @@ class LakehouseApiTest {
 	}
 
 	@Test
+	void aRefusedSequenceMarkRollsTheBatchBackWithIt() throws Exception {
+		String origin = url(Surface.HISTER);
+		// A trigger that refuses the stream-mark write makes the transaction
+		// split observable: the records must roll back with the mark, not
+		// stay committed without it.
+		writer.execute("CREATE TRIGGER fail_stream_mark BEFORE INSERT ON stream"
+			+ " BEGIN SELECT RAISE(ABORT, 'mark refused'); END;");
+		String batch = """
+			{"schema":1,"stream":"atomic","stream_seq":{"low":1,"high":1},"records":[
+			 {"src":"firefox-history","kind":"visit","key":"atomic-j1","url":"https://atomic-java.example/p",
+			  "visit_time":1712345710000,"title":"Atomic","via":"live"}]}
+			""";
+		try {
+			assertEquals(500, post(origin, "/ingest/slurp", batch, "secret").statusCode());
+			assertEquals(0, writer.queryForObject(
+				"SELECT count(*) FROM visit WHERE key = 'atomic-j1'", Integer.class));
+		} finally {
+			writer.execute("DROP TRIGGER fail_stream_mark");
+		}
+		// With the trigger gone the same batch is accepted again.
+		assertTrue(post(origin, "/ingest/slurp", batch, "secret").body().contains("\"accepted\":1"));
+	}
+
+	@Test
 	void histerCaptureSearchAndDelete() throws Exception {
 		String origin = url(Surface.HISTER);
 		assertEquals(200, call("GET", origin, "/api/profile", null, null).statusCode());

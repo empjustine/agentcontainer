@@ -456,6 +456,41 @@ out=$(curl -sS -m 10 -X POST -H 'content-type: application/json' \
 	--data-binary '{"urls":["https://www.example.com/post?id=7"]}' "$pm/visited")
 has 'a history clear keeps the visited archive mark' "$out" 'A Post'
 
+# The stream mark commits in the SAME transaction as the records: a mark
+# write that fails must roll the batch back with it, not leave the records
+# committed without their mark. A trigger that refuses the mark write makes
+# the split observable (the old code committed the records first and wrote
+# the mark in a second transaction).
+py - "$BROWSE_DB" <<'PY'
+import sqlite3, sys
+conn = sqlite3.connect(sys.argv[1], timeout=10)
+conn.execute("CREATE TRIGGER fail_stream_mark BEFORE INSERT ON stream"
+	" BEGIN SELECT RAISE(ABORT, 'mark refused'); END;")
+conn.commit()
+PY
+is 'a refused mark fails the batch' '500' "$(code -X POST -H 'X-Access-Token: secret' \
+	-H 'content-type: application/json' --data-binary \
+	'{"schema":1,"stream":"atomic","stream_seq":{"low":1,"high":1},"records":[
+	  {"src":"firefox-history","kind":"visit","key":"atomic-1","url":"https://atomic.example/p",
+	   "visit_time":1712345710000,"title":"Atomic","via":"live"}]}' \
+	"$base/ingest/slurp")"
+rows=$(py - "$BROWSE_DB" <<'PY'
+import sqlite3, sys
+conn = sqlite3.connect(sys.argv[1], timeout=10)
+print(conn.execute("SELECT count(*) FROM visit WHERE key = 'atomic-1'").fetchone()[0])
+conn.execute("DROP TRIGGER fail_stream_mark")
+conn.commit()
+PY
+)
+is 'a refused mark rolls the records back with it' '0' "$rows"
+# With the trigger gone the same batch is accepted again.
+out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: application/json' --data-binary \
+	'{"schema":1,"stream":"atomic","stream_seq":{"low":1,"high":1},"records":[
+	  {"src":"firefox-history","kind":"visit","key":"atomic-1","url":"https://atomic.example/p",
+	   "visit_time":1712345710000,"title":"Atomic","via":"live"}]}' \
+	"$base/ingest/slurp")
+has 'the retried batch is accepted once the mark can be written' "$out" '"accepted":1'
+
 # A body over the ceiling is refused before it is read into memory. The
 # limit is deliberately generous, so the fixture is just over the default.
 head -c 9000000 /dev/zero | tr '\0' ' ' >"$tmp/big.json"

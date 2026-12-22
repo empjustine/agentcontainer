@@ -643,9 +643,11 @@ def ingest_batch(envelope: dict[str, Any]) -> dict[str, Any]:
                 accepted += 1
             else:
                 duplicates += 1
-
-    if high is not None:
-        with _write_lock, connect() as conn:
+        if high is not None:
+            # The mark rides in the same transaction as the records: split
+            # across two transactions, a crash between them could commit the
+            # batch without its mark, and the one-batch/one-transaction
+            # contract (the ack counts and the mark disagree) breaks.
             conn.execute(
                 "INSERT INTO stream(name, acked_high) VALUES(?,?)"
                 " ON CONFLICT(name) DO UPDATE SET acked_high=excluded.acked_high",

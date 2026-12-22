@@ -76,14 +76,19 @@ class SlurpIngest {
 			if (parser.nextToken() != JsonToken.START_OBJECT) {
 				throw new LakehouseProblems.BadRequestException("body must be an object");
 			}
-			transactions.executeWithoutResult(status -> readEnvelope(parser, counters, envelope));
+			transactions.executeWithoutResult(status -> {
+				readEnvelope(parser, counters, envelope);
+				// The mark rides in the same transaction as the records: split
+				// across two, a crash between them could commit the batch
+				// without its mark (or the mark without the batch).
+				recordSequence(envelope);
+			});
 		} catch (JacksonException exception) {
 			// A malformed body is the client's error, not a handler failure: the
 			// same 400 the daemon answers with (docs/d204).
 			throw new LakehouseProblems.BadRequestException(
 				"invalid json: " + exception.getOriginalMessage(), exception);
 		}
-		recordSequence(envelope);
 		return new Ack(counters.accepted, counters.duplicates, envelope.checkpoint);
 	}
 
@@ -171,7 +176,8 @@ class SlurpIngest {
 	 * The sequence mark is recorded for observability and never used to skip a
 	 * batch: a producer that resets its own sequence would otherwise be answered
 	 * as duplicates forever while nothing was written (docs/d204). It is written
-	 * after the batch transaction, as the daemon writes it.
+	 * inside the batch's transaction, so the records and their mark commit or
+	 * roll back together.
 	 */
 	private void recordSequence(Envelope envelope) {
 		JsonNode high = envelope.sequence == null ? null : envelope.sequence.get("high");
