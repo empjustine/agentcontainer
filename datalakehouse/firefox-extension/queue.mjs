@@ -21,6 +21,30 @@
 const META_KEY = "qmeta";
 
 /**
+ * WHY a mutex: enqueue, take and ack each read the queue meta, mutate it and
+ * write it back, and two sources act on the queue at once (history and
+ * bookmarks both enqueue, and a flush acks while an event enqueues). Two
+ * read-modify-write cycles that overlap read the same tail and clobber each
+ * other's records and marks. The extension runs in one context, so a promise
+ * chain serializes the cycles without a worker.
+ */
+let queueTail = Promise.resolve();
+
+/**
+ * @template T
+ * @param {() => Promise<T>} operation
+ * @returns {Promise<T>}
+ */
+function serialized(operation) {
+	const result = queueTail.then(operation);
+	queueTail = result.then(
+		() => undefined,
+		() => undefined,
+	);
+	return result;
+}
+
+/**
  * @typedef {"visit" | "bookmark" | "title" | "tombstone"} StreamName
  * @typedef {object} StreamMeta
  * @property {number} head lowest live sequence number
@@ -227,7 +251,12 @@ function mergeEvicted(into, from) {
  * @param {number} limitBytes
  * @returns {Promise<{ seqs: number[], evicted: Record<string, number> }>}
  */
-export async function enqueue(storage, records, limitBytes) {
+export function enqueue(storage, records, limitBytes) {
+	return serialized(() => enqueueLocked(storage, records, limitBytes));
+}
+
+/** @param {StorageArea} storage @param {QueuedRecord[]} records @param {number} limitBytes */
+async function enqueueLocked(storage, records, limitBytes) {
 	/** @type {Record<string, unknown>} */
 	const items = {};
 	/** @type {number[]} */
@@ -271,7 +300,12 @@ export async function enqueue(storage, records, limitBytes) {
  * @param {{ rows: number, bytes: number }} limits
  * @returns {Promise<Batch | null>}
  */
-export async function take(storage, stream, limits) {
+export function take(storage, stream, limits) {
+	return serialized(() => takeLocked(storage, stream, limits));
+}
+
+/** @param {StorageArea} storage @param {StreamName} stream @param {{ rows: number, bytes: number }} limits */
+async function takeLocked(storage, stream, limits) {
 	const meta = await readMeta(storage);
 	const live = meta[stream];
 	if (live.count <= 0) {
@@ -323,7 +357,12 @@ export async function take(storage, stream, limits) {
  * @param {Batch} batch
  * @returns {Promise<QueueMeta>}
  */
-export async function ack(storage, batch) {
+export function ack(storage, batch) {
+	return serialized(() => ackLocked(storage, batch));
+}
+
+/** @param {StorageArea} storage @param {Batch} batch */
+async function ackLocked(storage, batch) {
 	const meta = await readMeta(storage);
 	const live = meta[batch.stream];
 	await storage.remove(batch.records.map((record) => recordKey(batch.stream, record.seq)));

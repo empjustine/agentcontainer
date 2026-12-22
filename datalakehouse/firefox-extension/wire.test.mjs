@@ -247,3 +247,52 @@ test("a silent daemon is a retry, not a lost batch", async () => {
 		},
 	);
 });
+
+test("a 2xx without a valid ack body is a retry, never an ack", async () => {
+	// The daemon answers every accepted batch with a JSON body whose `accepted`
+	// count proves the rows were stored. A 2xx with anything else is ambiguous:
+	// acking it would drop records the daemon never stored.
+	const cases = [
+		["not json", "text/plain"],
+		["{}", "application/json"],
+		[JSON.stringify({ accepted: "two" }), "application/json"],
+		[JSON.stringify({ duplicates: 1 }), "application/json"],
+	];
+	for (const [body, type] of cases) {
+		await withDaemon(
+			(_req, res) => {
+				res.writeHead(200, { "content-type": type });
+				res.end(body);
+			},
+			async (origin) => {
+				const result = await postBatch({
+					fetchImpl: fetch,
+					origin,
+					key: "",
+					envelope: envelope(origin),
+				});
+				assert.equal(result.kind, "retry", `body [${body}] must not ack`);
+			},
+		);
+	}
+});
+
+test("a valid ack body still acks", async () => {
+	await withDaemon(
+		(_req, res) => {
+			res.writeHead(200, { "content-type": "application/json" });
+			res.end(JSON.stringify({ accepted: 2, duplicates: 1, version: "0.1.0" }));
+		},
+		async (origin) => {
+			const result = await postBatch({
+				fetchImpl: fetch,
+				origin,
+				key: "",
+				envelope: envelope(origin),
+			});
+			assert.equal(result.kind, "ack");
+			assert.equal(result.accepted, 2);
+			assert.equal(result.duplicates, 1);
+		},
+	);
+});

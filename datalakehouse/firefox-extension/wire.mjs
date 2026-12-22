@@ -291,12 +291,25 @@ export async function postBatch(args) {
 		const text = await response.text();
 		if (response.ok) {
 			const body = parseJson(text);
+			// A 2xx alone is not an ack: the daemon answers every batch with a
+			// JSON body whose `accepted` count proves the rows were stored. A 2xx
+			// with a missing or invalid body is an ambiguous answer — the rows may
+			// or may not have landed — so it is a retry, never an ack: acking
+			// would drop records the daemon never stored, and the daemon absorbs
+			// a repost by row identity, so the retry is safe either way.
+			if (body !== null && typeof body.accepted === "number") {
+				return {
+					kind: "ack",
+					status: response.status,
+					accepted: body.accepted,
+					duplicates: typeof body.duplicates === "number" ? body.duplicates : 0,
+					version: typeof body.version === "string" ? body.version : "",
+				};
+			}
 			return {
-				kind: "ack",
+				kind: "retry",
 				status: response.status,
-				accepted: typeof body?.accepted === "number" ? body.accepted : 0,
-				duplicates: typeof body?.duplicates === "number" ? body.duplicates : 0,
-				version: typeof body?.version === "string" ? body.version : "",
+				reason: `daemon answered ${response.status} without a valid ack body: ${clip(text)}`,
 			};
 		}
 		const retryable =

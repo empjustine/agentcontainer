@@ -280,7 +280,7 @@ function nextStream(meta) {
  * @param {WebExtApi} api
  * @returns {Promise<{ drained: number }>} rows the daemon acknowledged
  */
-async function flushOnce(api) {
+export async function flushOnce(api) {
 	const storage = api.storage.local;
 	const settings = await loadSettings(storage);
 	if (!settings.enabled) {
@@ -345,6 +345,10 @@ async function flushOnce(api) {
 				rejected_batches: rejected,
 			});
 			state = { meta: await ack(storage, batch), total_bytes: state.total_bytes - batch.bytes };
+			// The drop is final, so the checkpoint moves with the queue mark like
+			// an ack does: without it a rejected batch that drained last leaves
+			// the window pending forever and the history sync never runs again.
+			advanceVisitCheckpoint(state.meta, streams);
 			continue;
 		}
 		state = { meta: await ack(storage, batch), total_bytes: state.total_bytes - batch.bytes };

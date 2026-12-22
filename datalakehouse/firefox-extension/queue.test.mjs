@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ack as ackBatch, enqueue, snapshot, take } from "./queue.mjs";
-import { createStorage } from "./fake-webext.mjs";
+import { createStorage, queuedRecords } from "./fake-webext.mjs";
 
 /**
  * @param {number} n
@@ -112,4 +112,46 @@ test("garbage metadata reads as an empty queue", async () => {
 	const state = await snapshot(storage);
 	assert.equal(state.meta.visit.head, 1);
 	assert.equal(state.total_bytes, 0);
+});
+
+test("concurrent enqueues of one stream keep every record and distinct seqs", async () => {
+	const storage = createStorage();
+	// Two sources enqueue at once (history and bookmarks share the queue). Without
+	// the queue's mutex both cycles read the same tail, hand out the same seq and
+	// one record overwrites the other.
+	const [first, second] = await Promise.all([
+		enqueue(storage, [visit(1)], 1_000_000),
+		enqueue(storage, [visit(2)], 1_000_000),
+	]);
+	assert.deepEqual(
+		[...first.seqs, ...second.seqs].sort((a, b) => a - b),
+		[1, 2],
+	);
+	assert.deepEqual(
+		queuedRecords(storage)
+			.map((record) => record.key),
+		["k1", "k2"],
+	);
+	const { meta } = await snapshot(storage);
+	assert.equal(meta.visit.tail, 2);
+	assert.equal(meta.visit.count, 2);
+});
+
+test("an ack concurrent with an enqueue keeps both effects", async () => {
+	const storage = createStorage();
+	await enqueue(storage, [visit(1), visit(2)], 1_000_000);
+	const batch = await take(storage, "visit", { rows: 1, bytes: 1_000_000 });
+	assert.ok(batch);
+	// The flush acks the oldest batch while an event enqueues a new one. Without
+	// the mutex the enqueue reads a stale meta and its write erases the ack.
+	await Promise.all([ackBatch(storage, batch), enqueue(storage, [visit(3)], 1_000_000)]);
+	const { meta } = await snapshot(storage);
+	assert.equal(meta.visit.acked, 1);
+	assert.equal(meta.visit.count, 2);
+	assert.equal(meta.visit.tail, 3);
+	assert.deepEqual(
+		queuedRecords(storage)
+			.map((record) => record.key),
+		["k2", "k3"],
+	);
 });
