@@ -11,7 +11,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -379,7 +383,11 @@ class LakehouseApiTest {
 		assertTrue(replay.body().contains("\"accepted\":2"), replay.body());
 		assertFalse(replay.body().contains("duplicates"), replay.body());
 
-		List<String> lines = Files.readAllLines(HOME.resolve("managed.ndjson"));
+		// Only this test's own rows are counted: the store is shared across the
+		// class, so a total line count would depend on the method order.
+		List<String> lines = Files.readAllLines(HOME.resolve("managed.ndjson")).stream()
+			.filter(line -> line.contains("\"key\":\"e1\"") || line.contains("\"key\":\"a\""))
+			.toList();
 		assertEquals(4, lines.size());
 		for (String line : lines) {
 			assertTrue(line.contains("\"append\":{\"id\":\""), line);
@@ -403,6 +411,63 @@ class LakehouseApiTest {
 		assertEquals(404, post(agent, "/ingest/session", "{}", "agents").statusCode());
 		assertEquals(405, call("GET", agent, "/ingest/v1", null, "agents").statusCode());
 		assertEquals(404, post(agent, "/other", "{}", "agents").statusCode());
+	}
+
+	@Test
+	void concurrentBatchesNeverLoseOrInventRows() throws Exception {
+		String agent = url(Surface.AGENT);
+		int validBatches = 6;
+		int rowsPerBatch = 10;
+		// Valid and refused batches in flight together: every accepted row must
+		// land exactly once and no refused row may appear. Under the old
+		// held-handle design a refused batch truncated the tail back to a start
+		// size another batch had already grown past, dropping its rows.
+		ExecutorService pool = Executors.newFixedThreadPool(validBatches * 2);
+		try {
+			List<Future<?>> futures = new ArrayList<>();
+			for (int b = 0; b < validBatches; b++) {
+				int batch = b;
+				futures.add(pool.submit(() -> {
+					StringBuilder body = new StringBuilder("{\"records\":[");
+					for (int r = 0; r < rowsPerBatch; r++) {
+						if (r > 0) {
+							body.append(',');
+						}
+						body.append("{\"source\":\"conc\",\"kind\":\"k\",\"key\":\"cvb")
+							.append(batch).append("r").append(r).append("\"}");
+					}
+					body.append("]}");
+					try {
+						assertEquals(200, post(agent, "/ingest/v1", body.toString(), "agents")
+							.statusCode());
+					} catch (IOException | InterruptedException exception) {
+						throw new RuntimeException(exception);
+					}
+				}));
+				futures.add(pool.submit(() -> {
+					try {
+						assertEquals(400, post(agent, "/ingest/v1",
+							"{\"records\":[{\"source\":\"conc\",\"kind\":\"k\",\"key\":\"crb"
+								+ batch + "\"},{\"source\":\"\",\"kind\":\"k\"}]}",
+							"agents").statusCode());
+					} catch (IOException | InterruptedException exception) {
+						throw new RuntimeException(exception);
+					}
+				}));
+			}
+			for (Future<?> future : futures) {
+				future.get();
+			}
+		} finally {
+			pool.shutdownNow();
+		}
+		List<String> lines = Files.readAllLines(HOME.resolve("managed.ndjson"));
+		long landed = lines.stream()
+			.filter(line -> line.contains("\"source\":\"conc\"") && line.contains("\"key\":\"cvb"))
+			.count();
+		long refused = lines.stream().filter(line -> line.contains("\"key\":\"crb")).count();
+		assertEquals(validBatches * rowsPerBatch, landed);
+		assertEquals(0, refused);
 	}
 
 	/**

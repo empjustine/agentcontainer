@@ -4,7 +4,6 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +12,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -85,73 +85,37 @@ final class SessionSpool {
 
 	// --- the tail ----------------------------------------------------------
 
-	/** One batch's append; opening is lazy so a rejected body touches no file. */
-	final class Append implements AutoCloseable {
-
-		private volatile long start;
-		private FileChannel channel;
-		private BufferedWriter writer;
-		private volatile boolean rolledBack;
-
-		private void open() throws IOException {
-			if (channel != null) {
-				return;
-			}
-			// ONE handle answers both questions: `start` is the size of the very
-			// file this batch appends to, and a refused batch truncates that same
-			// handle. Sizing the path first left the two describing different files
-			// whenever rotation renamed the spool in between, and the rollback then
-			// truncated a tail it never wrote (docs/d228).
-			channel = FileChannel.open(spool, StandardOpenOption.CREATE,
-				StandardOpenOption.WRITE, StandardOpenOption.APPEND);
-			start = channel.size();
-			writer = new BufferedWriter(Channels.newWriter(channel, StandardCharsets.UTF_8));
+	/**
+	 * Append one batch's lines to the tail as a single locked write burst.
+	 *
+	 * WHY buffered and locked rather than streamed through a held handle: the
+	 * sender freezes the tail by renaming it (`spool.rm.<pid>`), so a handle
+	 * held across the body parse keeps writing an inode nobody reads; and two
+	 * concurrent batches that each sized the file at open let one refused
+	 * batch truncate the other's rows back to a stale start. A refused batch
+	 * now writes nothing at all, so there is no truncate to get wrong and
+	 * d228's one-handle rule (R6) dissolves with it. The handle never outlives
+	 * the write burst, which the body ceiling bounds.
+	 */
+	synchronized void append(List<String> lines) throws IOException {
+		if (lines.isEmpty()) {
+			return;
+		}
+		try (FileChannel channel = FileChannel.open(spool, StandardOpenOption.CREATE,
+				StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
 			makePrivate(spool);
-		}
-
-		void line(String json) {
-			try {
-				open();
-				writer.write(json);
+			BufferedWriter writer = new BufferedWriter(
+				Channels.newWriter(channel, StandardCharsets.UTF_8));
+			for (String line : lines) {
+				writer.write(line);
 				writer.write("\n");
-			} catch (IOException exception) {
-				throw new UncheckedIOException(exception);
 			}
+			writer.flush();
+			// The ack follows this return: sync the data before the caller sees
+			// a 200, as the reference daemon's fdatasync does.
+			channel.force(false);
+			writer.close();
 		}
-
-		/**
-		 * Mark the batch refused: closing then truncates the tail back to where
-		 * the batch started, so no partial row is ever consumed.
-		 */
-		void fail() {
-			rolledBack = true;
-		}
-
-		@Override
-		public void close() {
-			if (channel == null) {
-				return;
-			}
-			try {
-				// Flush, then truncate, then close: the buffered lines must reach the
-				// channel before the truncate, and closing first would take the handle
-				// the truncate needs with it.
-				writer.flush();
-				if (rolledBack) {
-					channel.truncate(start);
-				}
-				// The ack follows this close: sync the data before the caller sees
-				// a 200, as the reference daemon's fdatasync does.
-				channel.force(false);
-				writer.close();
-			} catch (IOException exception) {
-				throw new UncheckedIOException(exception);
-			}
-		}
-	}
-
-	Append append() {
-		return new Append();
 	}
 
 	private void repairPartialTail(Path file) throws IOException {
