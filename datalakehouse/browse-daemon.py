@@ -411,11 +411,20 @@ def _title(conn: sqlite3.Connection, url: str, title: str, at: str) -> bool:
     existing = conn.execute(
         "SELECT title FROM page_title WHERE norm_url = ?", (norm,)
     ).fetchone()
-    if existing is not None and existing["title"] == title:
-        return False
+    if existing is not None:
+        known = existing["title"] or ""
+        if known == title:
+            return False
+        if known:
+            # A known title stands: a different one is enrichment that must
+            # not rewrite it (docs/d204, d205 fill page_title, they never
+            # overwrite). The row is untouched, so the fact counts as a
+            # duplicate and the producer's backoff stays quiet.
+            return False
     conn.execute(
         "INSERT INTO page_title(norm_url, title, seen_at) VALUES(?,?,?)"
-        " ON CONFLICT(norm_url) DO UPDATE SET title=excluded.title, seen_at=excluded.seen_at",
+        " ON CONFLICT(norm_url) DO UPDATE SET title=excluded.title, seen_at=excluded.seen_at"
+        " WHERE page_title.title IS NULL OR page_title.title = ''",
         (norm, title, at),
     )
     conn.execute(
@@ -494,8 +503,8 @@ def _bookmark(conn: sqlite3.Connection, src: str, record: dict[str, Any]) -> boo
             (title, url, norm),
         )
         # A bookmark title is context, not a visit mutation. page_title is the
-        # derived read-time locator, so a later real title event can replace it;
-        # the visit row itself stays append-only.
+        # derived read-time locator and fills only a blank, exactly like a
+        # title event; the visit row itself stays append-only.
         if title:
             conn.execute(
                 "INSERT INTO page_title(norm_url, title, seen_at) VALUES(?,?,?)"

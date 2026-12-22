@@ -160,6 +160,28 @@ out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: appli
 	"$base/ingest/slurp")
 has 'a title batch is accepted' "$out" '"accepted":1'
 
+# A known title is never overwritten (docs/d204, d205: a title fact fills, it
+# does not rewrite): a different title for the same URL counts as a duplicate
+# and leaves the stored title alone, and an exact replay is a duplicate too.
+out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: application/json' --data-binary \
+	'{"schema":1,"stream":"title","stream_seq":{"low":2,"high":2},"records":[
+	  {"src":"firefox-history","kind":"title","key":"title:p1","url":"https://untitled.example/x","title":"Replacement Title","seen_at":1712345700000}]}' \
+	"$base/ingest/slurp")
+has 'a different title against a known one is not accepted' "$out" '"accepted":0'
+has 'the conflicting title is counted as a duplicate' "$out" '"duplicates":1'
+out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: application/json' --data-binary \
+	'{"schema":1,"stream":"title","stream_seq":{"low":3,"high":3},"records":[
+	  {"src":"firefox-history","kind":"title","key":"title:p1","url":"https://untitled.example/x","title":"Later Title","seen_at":1712345701000}]}' \
+	"$base/ingest/slurp")
+has 'an exact title replay is a duplicate' "$out" '"accepted":0'
+# A blank stored title is still fillable by a later real title.
+out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: application/json' --data-binary \
+	'{"schema":1,"stream":"title","stream_seq":{"low":4,"high":5},"records":[
+	  {"src":"firefox-history","kind":"title","key":"title:p2","url":"https://blank.example/y","title":"","seen_at":1712345702000},
+	  {"src":"firefox-history","kind":"title","key":"title:p2","url":"https://blank.example/y","title":"Filled Title","seen_at":1712345703000}]}' \
+	"$base/ingest/slurp")
+has 'a blank title is fillable by a later title' "$out" '"accepted":2'
+
 # A page-level removal hides the visit list, and the visited check stays true.
 out=$(curl -sS -m 10 -X POST -H 'X-Access-Token: secret' -H 'content-type: application/json' --data-binary \
 	'{"schema":1,"stream":"tombstone","stream_seq":{"low":1,"high":2},"records":[

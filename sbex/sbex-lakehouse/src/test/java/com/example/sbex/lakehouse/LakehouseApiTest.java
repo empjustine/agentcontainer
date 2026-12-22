@@ -162,6 +162,43 @@ class LakehouseApiTest {
 	}
 
 	@Test
+	void aTitleFactFillsABlankAndNeverOverwritesAKnownTitle() throws Exception {
+		String origin = url(Surface.HISTER);
+		String first = """
+			{"schema":1,"stream":"title","stream_seq":{"low":1,"high":1},"records":[
+			 {"src":"firefox-history","kind":"title","key":"title:j1","url":"https://java-title.example/x",
+			  "title":"First Title","seen_at":1712345699000}]}
+			""";
+		assertTrue(post(origin, "/ingest/slurp", first, "secret").body().contains("\"accepted\":1"));
+		// A different title against a known one is enrichment, not a rewrite
+		// (d204/d205): it counts as a duplicate and the stored title stands.
+		String conflict = """
+			{"schema":1,"stream":"title","stream_seq":{"low":2,"high":2},"records":[
+			 {"src":"firefox-history","kind":"title","key":"title:j1","url":"https://java-title.example/x",
+			  "title":"Replacement Title","seen_at":1712345700000}]}
+			""";
+		HttpResponse<String> refused = post(origin, "/ingest/slurp", conflict, "secret");
+		assertTrue(refused.body().contains("\"accepted\":0"), refused.body());
+		assertTrue(refused.body().contains("\"duplicates\":1"), refused.body());
+		// An exact replay is a duplicate as well.
+		HttpResponse<String> replay = post(origin, "/ingest/slurp", first, "secret");
+		assertTrue(replay.body().contains("\"accepted\":0"), replay.body());
+		assertEquals("First Title", writer.queryForObject(
+			"SELECT title FROM page_title WHERE norm_url = ?", String.class, "java-title.example/x"));
+		// A blank stored title is still fillable by a later real title.
+		String fill = """
+			{"schema":1,"stream":"title","stream_seq":{"low":3,"high":4},"records":[
+			 {"src":"firefox-history","kind":"title","key":"title:j2","url":"https://java-blank.example/y",
+			  "title":"","seen_at":1712345702000},
+			 {"src":"firefox-history","kind":"title","key":"title:j2","url":"https://java-blank.example/y",
+			  "title":"Filled Title","seen_at":1712345703000}]}
+			""";
+		assertTrue(post(origin, "/ingest/slurp", fill, "secret").body().contains("\"accepted\":2"));
+		assertEquals("Filled Title", writer.queryForObject(
+			"SELECT title FROM page_title WHERE norm_url = ?", String.class, "java-blank.example/y"));
+	}
+
+	@Test
 	void histerCaptureSearchAndDelete() throws Exception {
 		String origin = url(Surface.HISTER);
 		assertEquals(200, call("GET", origin, "/api/profile", null, null).statusCode());

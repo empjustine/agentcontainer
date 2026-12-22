@@ -253,12 +253,23 @@ class SlurpIngest {
 		String norm = CanonicalUrl.normalise(url);
 		List<String> existing = writer.queryForList(
 			"SELECT title FROM page_title WHERE norm_url = ?", String.class, norm);
-		if (!existing.isEmpty() && Objects.equals(existing.get(0), value)) {
-			return false;
+		if (!existing.isEmpty()) {
+			String known = Objects.toString(existing.get(0), "");
+			if (known.equals(value)) {
+				return false;
+			}
+			if (!known.isEmpty()) {
+				// A known title stands: a different one is enrichment that must
+				// not rewrite it (d204/d205 fill page_title, they never
+				// overwrite). The row is untouched, so the fact counts as a
+				// duplicate and the producer's backoff stays quiet.
+				return false;
+			}
 		}
 		writer.update(
 			"INSERT INTO page_title(norm_url, title, seen_at) VALUES(?,?,?)"
-				+ " ON CONFLICT(norm_url) DO UPDATE SET title=excluded.title, seen_at=excluded.seen_at",
+				+ " ON CONFLICT(norm_url) DO UPDATE SET title=excluded.title, seen_at=excluded.seen_at"
+				+ " WHERE page_title.title IS NULL OR page_title.title = ''",
 			norm, value, at);
 		writer.update(
 			"UPDATE presence SET locator_title = ? WHERE norm_url = ? AND (locator_title IS NULL OR locator_title = '')",
@@ -337,8 +348,9 @@ class SlurpIngest {
 					+ " locator_href=COALESCE(locator_href, ?) WHERE norm_url=?",
 				recordTitle, url, norm);
 			if (recordTitle != null && !recordTitle.isEmpty()) {
-				// page_title is the derived read-time locator, so a later real
-				// title event can replace it; the visit row stays append-only.
+				// page_title is the derived read-time locator and fills only a
+				// blank, exactly like a title event; the visit row stays
+				// append-only.
 				writer.update(
 					"INSERT INTO page_title(norm_url, title, seen_at) VALUES(?,?,?)"
 						+ " ON CONFLICT(norm_url) DO NOTHING",
