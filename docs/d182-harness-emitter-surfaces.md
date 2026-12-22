@@ -33,7 +33,8 @@ them forces emission.
 ## Status
 
 Draft; read from the harness mirrors at pi `7072e20ec`, opencode `a11e5782354` and
-mistral-vibe `b20313e0`, all 2026-11-10. No emitter is written.
+mistral-vibe `b20313e0`, all 2026-11-10; the vibe surface is re-verified at
+`c3b1461b2` (v3.2.7) since. No emitter is written.
 
 ## pi-coding-agent — extensions
 
@@ -89,6 +90,77 @@ Because a hook is an **external command**, vibe needs no in-harness code at all:
 
 The caveat is the same shape: hook and plugin config are files the agent can
 reach unless they sit in a read-only or host-mounted location.
+
+## The vibe surface at v3.2.7
+
+> **Re-verified 2026-12-22 at `c3b1461b2` (mistral-vibe v3.2.7) against the local
+> mirror.** The facts above were read at `b20313e0` (v3.1.5); the mechanism has not
+> changed, but the mirror has, and the facts below are now load-bearing for the
+> emitter this record points at.
+
+**Files and sources.** The global hooks file is `$VIBE_HOME/hooks.toml` — the vibe
+home, the mount this unit RW-mounts — read ahead of the project's
+`<project>/.vibe/hooks.toml`. A plugin package is `~/.vibe/plugins/<name>/`:
+`plugin.json` (`name`, `version`, `schemaVersion`, `defaultEnabled`), its own
+`hooks.toml` and a script; the mirror's herdr plugin is the reference
+(`plugin.json` + `hooks.toml` + `scripts/report_herdr.py`). The host-side variant
+is the MDM-managed path vibe already reads: `/etc/mistral-vibe/hooks.toml` and
+`hooks.d/*.toml` — read-only MDM-style deployment with symlink and junction refusal,
+the one emitter placement here the RW mount cannot offer. A bare `hooks.toml`
+embeds its command in the file; a plugin gives the command a root-stable
+`$PLUGIN_ROOT` and an enablement switch.
+
+**Wire protocol.** The command is spawned in the session cwd, inherits the session
+environment — so the launcher's allowlist-forwarded `MANAGED_INGEST_TOKEN` and
+`MANAGED_INGEST_ROUTE` reach the command without extra plumbing — and reads JSON
+on stdin discriminated by `hook_event_name`: `session_id`, `transcript_path`,
+`cwd`, `parent_session_id`, `agent_name`, `turn_id`, plus per-event fields
+(`prompt`/`response_text`/`model`, `tool_name`/`tool_input`/`tool_output`,
+`source`/`reason`, `notification_type`). The command's stdout is parsed for a
+decision and **empty output defaults to accept** — a capture-only hook fails
+open by construction.
+
+**Cost is in model calls and tool invocations, never tokens.** Vibe has no
+per-token event: the events are boundaries, so firing does not scale with a turn's
+tokens. They split into two cadences. Host hooks — `session_start`, `session_end`
+and `notification` — run as tracked background tasks: the next message waits on the
+session_start task, the next session opening waits on the session_end task, both
+bounded by the hooks' own timeouts, and neither runs on a turn's critical path.
+Turn hooks — `pre_agent`, `post_agent`, `pre_llm`, `post_llm`, `pre_tool`,
+`post_tool` — are **awaited serially**, and the harness consumes the decision:
+`pre_agent_turn` can skip or hide the turn, `post_agent_turn` can retry,
+`post_llm_call` can retry or reject the candidate, `pre_tool` can deny. A 10-tool
+turn therefore fires ~40 awaited spawns on its critical path — two per model call
+and two per tool invocation — each in its own process with a 60-second timeout budget.
+
+**What to bind.** `session_start`/`session_end` (the run bracket) plus
+`notification` for blocked/failed evidence is the free emitter. If a turn-boundary
+record is wanted, bind `post_agent` only — one spawn per turn, fail-open. Do not
+bind `pre_agent` (its decision can skip the turn — a capture-only hook must return
+accept), and do not bind `pre_llm`/`post_llm`/`pre_tool`/`post_tool` for capture
+purposes: that multiplies a turn by its model calls and tool invocations and adds
+no evidence — the transcript is persisted by the harness throughout the turn
+regardless of what fires. `SESSION_START`/`SESSION_END` bracket the run; the
+per-entry rows stay the file sweep's job.
+
+**What the emitter posts.** The payload is an event, not persisted entries, so the
+emitter posts session/turn-boundary rows (a record with the source or the turn's
+event fields, the sweep owning per-entry rows and source attribution); a hook that
+re-reads the store on every turn is the sweep's reader again.
+
+**The store it feeds.** Generation-based stores in the mirror still write minor
+10/11 (readable — the reader refuses 12). v3.2.7 also ships a new "log" layout
+(`LogPointerV1`, `layout: "log"`, `store_format_minor` ≥ 12) — a different storage
+design, not a minor bump — which the reader refuses loudly
+(`store minor 12 needs a newer reader`). A reader that learns the log layout is a
+separate decision; a v3.2.7 log session is unread until then.
+
+**The mount.** Verified: `buildLaunch` renders `rw required=true /home/deck/.vibe ->
+/home/deck/.vibe` and `check-run-dirs.test.mjs` passes, so the mount is present. When
+`VIBE_HOME` is unset the harness reads its default `~/.vibe`, the mount target, so no
+pin is needed. The plugin lives inside that mount — agent-writable, the same
+placement caveat as pi's extension directory, with the MDM path above as the host-side
+mitigation.
 
 ## Host curation and child reach
 
