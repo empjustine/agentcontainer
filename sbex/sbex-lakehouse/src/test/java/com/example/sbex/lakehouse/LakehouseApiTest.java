@@ -23,7 +23,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * The conformance floor, over real HTTP: the same shapes the unit's shell suite
  * asserts against the daemon (slurp and ack counts, the Promnesia envelopes,
  * the hister read and write faces, CORS, the RFC 9457 bodies, the surface rule)
- * plus the session route's diode behaviour.
+ * plus the managed-ingest route's diode behaviour.
  *
  * WHY a live server on three connectors rather than a MockMvc slice: the
  * contract under test is the port-to-protocol rule and the wire shapes the
@@ -67,7 +67,7 @@ class LakehouseApiTest {
 	@DynamicPropertySource
 	static void store(DynamicPropertyRegistry registry) {
 		registry.add("lakehouse.store", () -> HOME.resolve("browse.sqlite").toString());
-		registry.add("lakehouse.spool", () -> HOME.resolve("spool.ndjson").toString());
+		registry.add("lakehouse.spool", () -> HOME.resolve("managed.ndjson").toString());
 	}
 
 	private static Path createTempDirectory() {
@@ -278,25 +278,46 @@ class LakehouseApiTest {
 	}
 
 	@Test
-	void sessionRouteIsADiode() throws Exception {
+	void managedIngestRouteIsADiode() throws Exception {
 		String agent = url(Surface.AGENT);
-		String rows = """
-			[{"source":"pi","session_id":"s1","id":"e1","payload":{"b":1,"a":2}},
-			 {"session_id":"s1","id":"e2","payload":"text"}]
+		String records = """
+			{"records":[
+			 {"source":"pi","kind":"entry","key":"e1","payload":{"b":1,"a":2}},
+			 {"source":"atuin","kind":"history","key":"a","payload":{"id":"a"}}]}
 			""";
-		assertEquals(401, post(agent, "/ingest/session", rows, null).statusCode());
-		HttpResponse<String> first = post(agent, "/ingest/session", rows, "agents");
+		assertEquals(401, post(agent, "/ingest/v1", records, null).statusCode());
+		HttpResponse<String> first = post(agent, "/ingest/v1", records, "agents");
 		assertEquals(200, first.statusCode());
 		assertTrue(first.body().contains("\"accepted\":2"), first.body());
-		HttpResponse<String> replay = post(agent, "/ingest/session", rows, "agents");
-		assertTrue(replay.body().contains("\"accepted\":0"), replay.body());
-		assertTrue(replay.body().contains("\"duplicates\":2"), replay.body());
+		assertTrue(first.body().contains("\"append_ids\":["), first.body());
+		HttpResponse<String> replay = post(agent, "/ingest/v1", records, "agents");
+		assertEquals(200, replay.statusCode());
+		assertTrue(replay.body().contains("\"accepted\":2"), replay.body());
+		assertFalse(replay.body().contains("duplicates"), replay.body());
 
-		List<String> lines = Files.readAllLines(HOME.resolve("spool.ndjson"));
-		assertEquals(2, lines.size());
-		assertTrue(lines.get(0).contains("\"session_id\":\"s1\""));
+		List<String> lines = Files.readAllLines(HOME.resolve("managed.ndjson"));
+		assertEquals(4, lines.size());
+		for (String line : lines) {
+			assertTrue(line.contains("\"append\":{\"id\":\""), line);
+			assertTrue(line.contains("\"received_at\":\""), line);
+		}
+		assertTrue(lines.get(0).contains("\"source\":\"pi\""), lines.get(0));
 
-		assertEquals(405, call("GET", agent, "/ingest/session", null, "agents").statusCode());
+		// The route accepts the bare array form as well as the records envelope.
+		HttpResponse<String> array = post(agent, "/ingest/v1",
+			"[{\"source\":\"s\",\"kind\":\"k\"}]", "agents");
+		assertEquals(200, array.statusCode());
+		assertTrue(array.body().contains("\"accepted\":1"), array.body());
+
+		int before = Files.readAllLines(HOME.resolve("managed.ndjson")).size();
+		assertEquals(400, post(agent, "/ingest/v1",
+			"{\"records\":[{\"source\":\"\",\"kind\":\"history\"}]}", "agents").statusCode());
+		assertEquals(before, Files.readAllLines(HOME.resolve("managed.ndjson")).size());
+		assertEquals(400, post(agent, "/ingest/v1",
+			"{\"source\":\"s\",\"kind\":\"k\"}", "agents").statusCode());
+
+		assertEquals(404, post(agent, "/ingest/session", "{}", "agents").statusCode());
+		assertEquals(405, call("GET", agent, "/ingest/v1", null, "agents").statusCode());
 		assertEquals(404, post(agent, "/other", "{}", "agents").statusCode());
 	}
 
@@ -430,26 +451,5 @@ class LakehouseApiTest {
 			"SELECT count(*) FROM click WHERE url = 'https://imported.example/a'", Integer.class));
 		assertEquals(1600000100L, writer.queryForObject(
 			"SELECT updated FROM document WHERE norm_url = 'imported.example/a'", Long.class));
-	}
-
-	@Test
-	void canonicalIdentityIsOrderIndependent() {
-		var mapper = tools.jackson.databind.json.JsonMapper.shared();
-		assertEquals(
-			SessionIngest.rowKey(mapper.readTree("{\"session_id\":\"s\",\"id\":\"e\",\"a\":1}"), mapper),
-			SessionIngest.rowKey(mapper.readTree("{\"id\":\"e\",\"a\":1,\"session_id\":\"s\"}"), mapper));
-		assertEquals(
-			SessionIngest.rowHash(mapper.readTree("{\"a\":1,\"b\":[1,2]}")),
-			SessionIngest.rowHash(mapper.readTree("{\"b\":[1,2],\"a\":1}")));
-		// The reference daemon hashes the JSON.parse shape, so a float and the
-		// integer it equals are one row, and a value past 2^53 hashes as the
-		// rounded double. Without this a row posted before the switch and
-		// re-posted after it would land in the warehouse twice.
-		assertEquals(
-			SessionIngest.rowHash(mapper.readTree("{\"n\":1}")),
-			SessionIngest.rowHash(mapper.readTree("{\"n\":1.0}")));
-		assertEquals(
-			SessionIngest.rowHash(mapper.readTree("{\"n\":9007199254740993}")),
-			SessionIngest.rowHash(mapper.readTree("{\"n\":9007199254740992}")));
 	}
 }

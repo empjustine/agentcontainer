@@ -6,10 +6,10 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The agent leg's bytes are a contract: the spool line is stored verbatim by the
- * warehouse, and the row key is a hash of the row. The reference daemon parses
- * every number to a double and prints it with ECMAScript's rules, so these pairs
- * were taken from `node -e 'JSON.stringify(x)'`.
+ * The managed-ingest bytes are a contract: the spool line is stored verbatim by
+ * the warehouse. The reference daemon parses every number to a double and prints
+ * it with ECMAScript's rules, so these pairs were taken from
+ * `node -e 'JSON.stringify(x)'`.
  */
 class JsJsonTest {
 
@@ -41,11 +41,9 @@ class JsJsonTest {
 	}
 
 	@Test
-	void compactKeepsInputOrderAndCanonicalSorts() {
+	void compactKeepsInputOrder() {
 		JsonMapper mapper = JsonMapper.shared();
 		assertEquals("{\"b\":1,\"a\":[true,null]}",
 			JsJson.compact(mapper.readTree("{\"b\":1.0,\"a\":[true,null]}")));
-		assertEquals("{\"a\":[true,null],\"b\":1}",
-			JsJson.canonical(mapper.readTree("{\"b\":1.0,\"a\":[true,null]}")));
 	}
 }

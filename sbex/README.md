@@ -48,7 +48,7 @@ sbex is a worked Spring Boot example whose subject is doing the ordinary things 
 | `sbex-core`      | The shared half: domain records, JdbcTemplate repositories, the vendor dialect, Flyway migrations, Rabbit topology and the after-commit publisher. No web types. |
 | `sbex-servlet`   | Tomcat, virtual threads, JdbcTemplate on the request thread, the Rabbit listener, a streaming report endpoint.                                                   |
 | `sbex-reactive`  | Netty, WebClient with a bounded pool, the blocking core offloaded to the bounded-elastic scheduler.                                                              |
-| `sbex-lakehouse` | The datalakehouse daemons ported: SQLite hot store, the Promnesia and hister protocols, the slurp ingest edge and the write-only session route.                  |
+| `sbex-lakehouse` | The datalakehouse daemons ported: SQLite hot store, the Promnesia and hister protocols, the slurp ingest edge and the write-only managed-ingest route.           |
 
 The servlet and reactive applications depend on the core and nothing on each other: the point of the split is that one implementation of the domain serves both stacks, so the differences a reader compares are the stacks' and not the business logic's. `sbex-lakehouse` is standalone on purpose — it shares no domain with the order example, and its store, its pools and its protocols are described in `datalakehouse-port.md`.
 

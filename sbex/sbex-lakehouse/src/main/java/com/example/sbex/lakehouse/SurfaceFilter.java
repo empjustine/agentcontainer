@@ -137,7 +137,7 @@ class SurfaceFilter extends OncePerRequestFilter {
 				|| path.startsWith("/actuator/");
 			case PROMNESIA -> "/status".equals(path) || "/visited".equals(path) || "/visits".equals(path)
 				|| "/search".equals(path) || "/search_around".equals(path) || path.startsWith("/actuator/");
-			case AGENT -> "/ingest/session".equals(path) || path.startsWith("/actuator/");
+			case AGENT -> "/ingest/v1".equals(path) || path.startsWith("/actuator/");
 		};
 	}
 

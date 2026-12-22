@@ -1,20 +1,14 @@
 package com.example.sbex.lakehouse;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The JSON spelling the reference session daemon produces, for the two places
- * where bytes are the contract:
- *
- * - the spool line, which the shell sender hands to the warehouse verbatim
- *   (docs/d221), so a row the reference wrote and a row this service wrote must
- *   be the same text;
- * - the canonical row JSON a key is hashed from, which is what makes a row
- *   posted before the switch and re-posted after it the same row.
+ * The JSON spelling the reference managed-ingest daemon produces: the spool
+ * line is handed to the warehouse verbatim (docs/d221, docs/d291), so a row the
+ * reference wrote and a row this service wrote must be the same text.
  *
  * The serializer is hand-written rather than a Jackson generator because two
  * JavaScript rules are not settings: numbers print through ECMAScript's
@@ -35,34 +29,24 @@ final class JsJson {
 	/** The input's own key order, as JSON.stringify keeps it. */
 	static String compact(JsonNode node) {
 		StringBuilder out = new StringBuilder(256);
-		writeValue(node, out, false);
+		writeValue(node, out);
 		return out.toString();
 	}
 
-	/** Sorted keys, for an identity that must not depend on field order. */
-	static String canonical(JsonNode node) {
-		StringBuilder out = new StringBuilder(256);
-		writeValue(node, out, true);
-		return out.toString();
-	}
-
-	private static void writeValue(JsonNode node, StringBuilder out, boolean sorted) {
+	private static void writeValue(JsonNode node, StringBuilder out) {
 		if (node == null || node.isNull()) {
 			out.append("null");
 			return;
 		}
 		if (node.isObject()) {
 			List<Map.Entry<String, JsonNode>> entries = new ArrayList<>(node.properties());
-			if (sorted) {
-				entries.sort(Comparator.comparing(Map.Entry::getKey));
-			}
 			out.append('{');
 			for (int index = 0; index < entries.size(); index++) {
 				if (index > 0) {
 					out.append(',');
 				}
 				out.append(jsString(entries.get(index).getKey())).append(':');
-				writeValue(entries.get(index).getValue(), out, sorted);
+				writeValue(entries.get(index).getValue(), out);
 			}
 			out.append('}');
 			return;
@@ -73,7 +57,7 @@ final class JsJson {
 				if (index > 0) {
 					out.append(',');
 				}
-				writeValue(node.get(index), out, sorted);
+				writeValue(node.get(index), out);
 			}
 			out.append(']');
 			return;

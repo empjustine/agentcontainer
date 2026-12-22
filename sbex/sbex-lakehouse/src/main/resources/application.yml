@@ -59,8 +59,8 @@ lakehouse:
   # A command prefixed to the worker, for a namespace/container wrapper
   # (browse-daemon.py's BROWSE_PDF_RUNNER).
   pdf-runner: ${BROWSE_PDF_RUNNER:}
-  # The session leg's append tail and durable dedupe ledger.
-  spool: ${MANAGED_FOLD_SPOOL:${XDG_DATA_HOME:${user.home}/.local/share}/managed-warehouse/spool.ndjson}
+  # The managed ingress append tail; the trusted fold owns dedupe.
+  spool: ${MANAGED_INGEST_SPOOL:${XDG_DATA_HOME:${user.home}/.local/share}/managed-warehouse/managed.ndjson}
   ingest-max-body: ${MANAGED_INGEST_MAX_BODY:8388608}
   ingest-max-rows: ${MANAGED_INGEST_MAX_ROWS:10000}
   # The fold is the shell sender the sync and the Node daemon share; an unset

@@ -15,11 +15,11 @@ import org.springframework.validation.annotation.Validated;
  * @param histerAddress host:port of the hister listener, the port the stock
  *     extension already defaults to
  * @param promnesiaAddress host:port of the Promnesia listener
- * @param agentAddress host:port of the write-only session route
+ * @param agentAddress host:port of the write-only managed ingress route
  * @param store the hot SQLite store; created 0600 in a 0700 directory
  * @param token the static key the hister write faces require; empty disables
  *     the gate, which a non-loopback bind then refuses
- * @param agentToken the session route's key, the whole boundary on a wide bind
+ * @param agentToken the managed ingest route's key, the whole boundary on a wide bind
  * @param maxBody bytes one request may carry, on every surface
  * @param maxFormFields fields one form body may carry
  * @param maxPdfBytes the decoded PDF ceiling
@@ -34,9 +34,9 @@ import org.springframework.validation.annotation.Validated;
  * @param pdfHeap the child JVM's heap cap
  * @param pdfRunner an operator prefix for the worker command, for a
  *     namespace/container wrapper
- * @param spool the session leg's append tail
- * @param ingestMaxBody bytes one session post may carry
- * @param ingestMaxRows rows one session post may carry
+ * @param spool the managed ingress append tail
+ * @param ingestMaxBody bytes one managed ingest post may carry
+ * @param ingestMaxRows rows one managed ingest post may carry
  * @param sender the shared shell sender; empty disables the self-fold
  * @param warehouseToken the MotherDuck token the sender needs; empty disables the
  *     self-fold
@@ -75,7 +75,7 @@ public record LakehouseProperties(
 		return token == null ? "" : token;
 	}
 
-	/** The session route's key, or empty when the bind is loopback. */
+	/** The managed ingest route's key, or empty when the bind is loopback. */
 	public String ingestToken() {
 		return agentToken == null ? "" : agentToken;
 	}

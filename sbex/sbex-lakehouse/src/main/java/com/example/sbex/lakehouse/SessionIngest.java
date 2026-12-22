@@ -1,36 +1,39 @@
 package com.example.sbex.lakehouse;
 
-import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.io.UncheckedIOException;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * POST /ingest/session: the host-side, write-only sink of docs/d181. One JSON
- * row or an array of them, keyed on the transcript's own session and entry ids,
- * appended to the spool only when the row is new.
+ * POST /ingest/v1: the managed write-only ingress of docs/d291. No read-back,
+ * no update and no delete; every valid record is appended with a server-assigned
+ * append identity.
  *
- * WHY the identity is the row's, never the spool line: the sender renames the
- * live tail to `.rm.<pid>` and a direct fold renumbers the same line on every
- * run, so a file/line key minted a new primary key each time and the warehouse
- * stored a duplicate (docs/d221). A row without an identity is keyed by the
- * SHA-256 of its canonical JSON.
+ * WHY no dedupe: a client-supplied key is payload identity, not permission to
+ * suppress a later row. The trusted fold owns first-write-wins and the
+ * changed-row quarantine, so a replay is accepted and appended again.
  */
 @Component
 class SessionIngest {
 
 	private static final Logger log = LoggerFactory.getLogger(SessionIngest.class);
+
+	private static final DateTimeFormatter RECEIVED_AT =
+		DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
 	private final SessionSpool spool;
 	private final LakehouseProperties properties;
@@ -42,34 +45,18 @@ class SessionIngest {
 		this.mapper = mapper;
 	}
 
-	record Ack(int accepted, int duplicates) {}
-
-	private static final class Counters {
-		private int accepted;
-		private int duplicates;
-
-		int total() {
-			return accepted + duplicates;
-		}
-	}
+	record Ack(int accepted, List<String> appendIds) {}
 
 	Ack ingest(InputStream body) {
-		Counters counters = new Counters();
-		List<String> fresh = new ArrayList<>();
+		List<String> appendIds = new ArrayList<>();
 		try (SessionSpool.Append append = spool.append();
 				JsonParser parser = mapper.createParser(body)) {
 			try {
-				JsonToken first = parser.nextToken();
-				if (first == JsonToken.START_ARRAY) {
-					while (parser.nextToken() != JsonToken.END_ARRAY) {
-						appendRow(parser.readValueAsTree(), append, fresh, counters);
-					}
-				} else if (first == JsonToken.START_OBJECT) {
-					appendRow(parser.readValueAsTree(), append, fresh, counters);
-				} else {
-					throw new LakehouseProblems.BadRequestException(
-						"body must be an object or an array of objects");
-				}
+				read(parser, append, appendIds);
+			} catch (JacksonException exception) {
+				// A malformed body is the client's error, not a handler failure.
+				append.fail();
+				throw new LakehouseProblems.BadRequestException("invalid json", exception);
 			} catch (RuntimeException refusal) {
 				// The body was refused after some rows had landed: truncate the
 				// tail back to where this batch started on close, so no partial
@@ -77,100 +64,86 @@ class SessionIngest {
 				append.fail();
 				throw refusal;
 			}
-		} catch (IOException cannotAppend) {
-			log.error("cannot append to the spool", cannotAppend);
-			throw new LakehouseProblems.StoreUnavailableException("cannot append to the spool", cannotAppend);
+		} catch (UncheckedIOException cannotAppend) {
+			log.error("cannot append to the managed log", cannotAppend);
+			throw new LakehouseProblems.StoreUnavailableException(
+				"cannot append to the managed log", cannotAppend);
 		}
-		// Keys are recorded only after the append: marking first would let a
-		// disk-full append lose the rows forever, because the replay would then be
-		// answered as a duplicate (docs/d181).
-		spool.remember(fresh);
-		spool.fold(false);
-		return new Ack(counters.accepted, counters.duplicates);
+		if (!appendIds.isEmpty()) {
+			spool.fold(false);
+		}
+		return new Ack(appendIds.size(), List.copyOf(appendIds));
 	}
 
-	private void appendRow(JsonNode row, SessionSpool.Append append, List<String> fresh, Counters counters) {
-		String key = rowKey(row, mapper);
-		if (spool.seen(key, fresh)) {
-			counters.duplicates++;
+	private void read(JsonParser parser, SessionSpool.Append append, List<String> appendIds) {
+		JsonToken first = parser.nextToken();
+		if (first == null) {
+			throw new LakehouseProblems.BadRequestException("empty body");
+		}
+		if (first == JsonToken.START_ARRAY) {
+			readRecords(parser, append, appendIds);
+		} else if (first == JsonToken.START_OBJECT) {
+			readEnvelope(parser, append, appendIds);
 		} else {
-			append.line(JsJson.compact(row));
-			counters.accepted++;
+			throw new LakehouseProblems.BadRequestException("the body needs a records array");
 		}
-		if (counters.total() > properties.ingestMaxRows()) {
-			throw new LakehouseProblems.PayloadTooLargeException(
-				"too many rows (limit " + properties.ingestMaxRows() + ")");
+		if (parser.nextToken() != null) {
+			throw new LakehouseProblems.BadRequestException("invalid json");
 		}
 	}
 
-	/**
-	 * The row's natural identity, in the daemon's spelling. pi keeps the
-	 * [entry, session_id, entry_id] key; a foreign harness carries its source, so
-	 * the same id string from two harnesses is two rows (docs/d221).
-	 */
-	static String rowKey(JsonNode row, JsonMapper mapper) {
-		if (row != null && row.isObject()) {
-			String source = Json.text(row, "source");
-			String sessionId = Json.text(row, "session_id");
-			String id = Json.text(row, "id");
-			String messageId = Json.text(row, "message_id");
-			String sessionFile = Json.text(row, "session_file");
-			if (source != null && !source.isEmpty() && !"pi".equals(source)) {
-				if (id != null && !id.isEmpty()) {
-					return json(mapper, List.of("entry", source, sessionId == null ? "" : sessionId, id));
+	private void readEnvelope(JsonParser parser, SessionSpool.Append append, List<String> appendIds) {
+		boolean recordsSeen = false;
+		while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+			String field = parser.currentName();
+			parser.nextToken();
+			if ("records".equals(field)) {
+				if (parser.currentToken() != JsonToken.START_ARRAY) {
+					throw new LakehouseProblems.BadRequestException("the body needs a records array");
 				}
-				if (messageId != null && !messageId.isEmpty()) {
-					return json(mapper,
-						List.of("message", source, sessionId == null ? "" : sessionId, messageId));
-				}
-				return json(mapper, List.of("row", source, rowHash(row)));
-			}
-			if (sessionId != null && !sessionId.isEmpty() && id != null && !id.isEmpty()) {
-				return json(mapper, List.of("entry", sessionId, id));
-			}
-			if (sessionId != null && !sessionId.isEmpty()) {
-				return json(mapper, List.of("session", sessionId));
-			}
-			if (sessionFile != null && !sessionFile.isEmpty() && id != null && !id.isEmpty()) {
-				return json(mapper, List.of("entry", sessionFile, id));
-			}
-			if (sessionFile != null && !sessionFile.isEmpty()) {
-				return json(mapper, List.of("session", sessionFile));
+				readRecords(parser, append, appendIds);
+				recordsSeen = true;
+			} else {
+				parser.skipChildren();
 			}
 		}
-		return json(mapper, List.of("raw", rowHash(row)));
-	}
-
-	/** A spool line's identity; an unreadable line is keyed by its own bytes. */
-	static String lineKey(String line, JsonMapper mapper) {
-		try {
-			return rowKey(mapper.readTree(line), mapper);
-		} catch (RuntimeException malformed) {
-			return json(mapper, List.of("raw-line", sha256(line)));
+		if (parser.currentToken() != JsonToken.END_OBJECT) {
+			throw new LakehouseProblems.BadRequestException("invalid json");
+		}
+		if (!recordsSeen) {
+			throw new LakehouseProblems.BadRequestException("the body needs a records array");
 		}
 	}
 
-	/**
-	 * The content identity of a row that carries no id of its own, hashed from
-	 * canonical JSON (sorted keys, so a re-post with a different key order is the
-	 * same row) in the reference daemon's spelling, including its number
-	 * formatting — a row posted before the switch and re-posted after it must be
-	 * the same row, or the warehouse stores it twice.
-	 */
-	static String rowHash(JsonNode row) {
-		return sha256(JsJson.canonical(row));
-	}
-
-	private static String json(JsonMapper mapper, List<String> parts) {
-		return mapper.writeValueAsString(parts);
-	}
-
-	private static String sha256(String value) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-		} catch (NoSuchAlgorithmException impossible) {
-			throw new IllegalStateException("SHA-256 is required", impossible);
+	private void readRecords(JsonParser parser, SessionSpool.Append append, List<String> appendIds) {
+		JsonToken token = parser.nextToken();
+		while (token != JsonToken.END_ARRAY) {
+			if (token == null) {
+				throw new LakehouseProblems.BadRequestException("invalid json");
+			}
+			appendRecord(parser.readValueAsTree(), append, appendIds);
+			token = parser.nextToken();
 		}
+	}
+
+	private void appendRecord(JsonNode row, SessionSpool.Append append, List<String> appendIds) {
+		JsonNode source = row == null ? null : row.get("source");
+		JsonNode kind = row == null ? null : row.get("kind");
+		if (row == null || !row.isObject() || source == null || !source.isString()
+				|| source.asString().trim().isEmpty() || kind == null || !kind.isString()
+				|| kind.asString().trim().isEmpty()) {
+			throw new LakehouseProblems.BadRequestException(
+				"each record needs a non-empty source and kind");
+		}
+		if (appendIds.size() >= properties.ingestMaxRows()) {
+			throw new LakehouseProblems.PayloadTooLargeException("too many rows");
+		}
+		String id = UUID.randomUUID().toString();
+		ObjectNode appended = (ObjectNode) row;
+		ObjectNode metadata = appended.putObject("append");
+		metadata.put("id", id);
+		metadata.put("received_at", RECEIVED_AT.format(Instant.now()));
+		append.line(JsJson.compact(appended));
+		appendIds.add(id);
 	}
 }

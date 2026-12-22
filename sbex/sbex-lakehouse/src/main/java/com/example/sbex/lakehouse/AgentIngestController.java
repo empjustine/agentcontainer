@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The write-only session route of docs/d181: no read-back, no delete, no
- * update. A compromised sandbox can add rows and can never remove or rewrite
- * one, which is the diode property — so this controller has one mapping and no
- * other verb.
+ * The write-only managed ingress route of docs/d291: no read-back, no delete,
+ * no update. A compromised client can add records and can never remove or
+ * rewrite one, which is the diode property — so this controller has one mapping
+ * and no other verb.
  */
 @RestController
 class AgentIngestController {
@@ -26,13 +26,13 @@ class AgentIngestController {
 		this.ingest = ingest;
 	}
 
-	@PostMapping("/ingest/session")
+	@PostMapping("/ingest/v1")
 	Map<String, Object> session(HttpServletRequest request) throws IOException {
 		SessionIngest.Ack ack = ingest.ingest(request.getInputStream());
-		log.info("accepted={} duplicates={}", ack.accepted(), ack.duplicates());
+		log.info("accepted={}", ack.accepted());
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("accepted", ack.accepted());
-		body.put("duplicates", ack.duplicates());
+		body.put("append_ids", ack.appendIds());
 		return body;
 	}
 }

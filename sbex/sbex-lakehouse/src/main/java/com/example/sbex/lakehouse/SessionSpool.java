@@ -13,13 +13,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -28,21 +21,16 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The session leg's transport (docs/d181, docs/d217): an append-only NDJSON
- * tail, a durable dedupe ledger, and the one shared sender.
+ * The managed ingest leg's transport (docs/d291): an append-only NDJSON tail
+ * and the one shared sender. The server appends every accepted record without
+ * dedupe; the trusted fold owns first-write-wins and the changed-row quarantine.
  *
  * WHY the tail is appended by path and never through a held file handle: the
  * sender freezes the tail by renaming it (`spool.rm.<pid>`), so a process
  * holding the old inode would keep writing a file nobody reads. Every append
- * opens the path.
- *
- * WHY the ledger is a SQLite table and not a set: a restart must not forget
- * every key and re-append rows. The key is recorded only after the line is
- * appended — recording it first would let a disk-full append lose the row
- * forever, because the replay would then be answered as a duplicate.
+ * opens the path and syncs before the ack.
  */
 @Component
 final class SessionSpool {
@@ -53,10 +41,7 @@ final class SessionSpool {
 	private static final int SENDER_BUSY = 75;
 
 	private final LakehouseProperties properties;
-	private final JsonMapper mapper;
 	private final Path spool;
-	private final Path ledgerPath;
-	private final Connection ledger;
 	private final ScheduledExecutorService timer;
 	private volatile boolean sending;
 	private volatile long retryAt;
@@ -64,11 +49,9 @@ final class SessionSpool {
 		new java.util.concurrent.atomic.AtomicReference<>();
 	private volatile boolean shuttingDown;
 
-	SessionSpool(LakehouseProperties properties, JsonMapper mapper) throws IOException, SQLException {
+	SessionSpool(LakehouseProperties properties) throws IOException {
 		this.properties = properties;
-		this.mapper = mapper;
 		this.spool = Path.of(properties.spool()).toAbsolutePath();
-		this.ledgerPath = spool.resolveSibling("seen.sqlite");
 		this.timer = Executors.newSingleThreadScheduledExecutor(runnable -> {
 			Thread thread = new Thread(runnable, "spool-fold");
 			thread.setDaemon(true);
@@ -76,37 +59,11 @@ final class SessionSpool {
 		});
 		prepareDirectory(spool);
 		repairPartialTail(spool);
-		this.ledger = DriverManager.getConnection("jdbc:sqlite:" + ledgerPath);
-		try (Statement statement = ledger.createStatement()) {
-			statement.execute("PRAGMA journal_mode=WAL");
-			statement.execute("PRAGMA synchronous=NORMAL");
-			statement.execute("PRAGMA busy_timeout=10000");
-			statement.execute("CREATE TABLE IF NOT EXISTS seen(key TEXT PRIMARY KEY)");
-		}
 	}
 
-	/**
-	 * Every start reseeds from every tail the sender still globs, so a ledger
-	 * that missed a line after a crash repairs itself. The scan is streamed line
-	 * by line: startup memory is one line, not a hundreds-of-MiB backlog.
-	 */
 	@PostConstruct
 	void start() {
-		seed();
-		try {
-			try (Statement statement = ledger.createStatement()) {
-				statement.execute("PRAGMA optimize");
-				statement.execute("VACUUM");
-				statement.execute("PRAGMA wal_checkpoint(TRUNCATE)");
-			}
-			log.info("dedupe ledger vacuumed ({} keys)", keys());
-		} catch (SQLException upkeep) {
-			log.warn("ledger upkeep failed ({}); continuing", upkeep.getMessage());
-		}
-		for (Path file : List.of(spool, ledgerPath,
-				Path.of(ledgerPath + "-wal"), Path.of(ledgerPath + "-shm"))) {
-			makePrivate(file);
-		}
+		makePrivate(spool);
 		log.info("spool={} max_bytes={} sender={}", spool, properties.spoolMaxBytes(),
 			properties.spoolSender().isEmpty() ? "off" : properties.spoolSender());
 		// Startup is the one moment nobody is appending, so a tail an earlier run
@@ -125,38 +82,37 @@ final class SessionSpool {
 			// sender removes its own lock rather than leaving it stale.
 			child.onExit().orTimeout(5, TimeUnit.SECONDS);
 		}
-		try {
-			ledger.close();
-		} catch (SQLException ignored) {
-			// The process is going away; the kernel closes it.
-		}
 	}
 
 	// --- the tail ----------------------------------------------------------
 
-	/** One batch's append; closing it flushes, and a failed batch truncates. */
+	/** One batch's append; opening is lazy so a rejected body touches no file. */
 	final class Append implements AutoCloseable {
 
-		private final long start;
-		private final FileChannel channel;
-		private final BufferedWriter writer;
+		private long start;
+		private FileChannel channel;
+		private BufferedWriter writer;
 		private volatile boolean rolledBack;
 
-		private Append() throws IOException {
+		private void open() throws IOException {
+			if (channel != null) {
+				return;
+			}
 			// ONE handle answers both questions: `start` is the size of the very
 			// file this batch appends to, and a refused batch truncates that same
 			// handle. Sizing the path first left the two describing different files
 			// whenever rotation renamed the spool in between, and the rollback then
 			// truncated a tail it never wrote (docs/d228).
-			this.channel = FileChannel.open(spool, StandardOpenOption.CREATE,
+			channel = FileChannel.open(spool, StandardOpenOption.CREATE,
 				StandardOpenOption.WRITE, StandardOpenOption.APPEND);
-			this.start = channel.size();
-			this.writer = new BufferedWriter(Channels.newWriter(channel, StandardCharsets.UTF_8));
+			start = channel.size();
+			writer = new BufferedWriter(Channels.newWriter(channel, StandardCharsets.UTF_8));
 			makePrivate(spool);
 		}
 
 		void line(String json) {
 			try {
+				open();
 				writer.write(json);
 				writer.write("\n");
 			} catch (IOException exception) {
@@ -174,6 +130,9 @@ final class SessionSpool {
 
 		@Override
 		public void close() {
+			if (channel == null) {
+				return;
+			}
 			try {
 				// Flush, then truncate, then close: the buffered lines must reach the
 				// channel before the truncate, and closing first would take the handle
@@ -182,6 +141,9 @@ final class SessionSpool {
 				if (rolledBack) {
 					channel.truncate(start);
 				}
+				// The ack follows this close: sync the data before the caller sees
+				// a 200, as the reference daemon's fdatasync does.
+				channel.force(false);
 				writer.close();
 			} catch (IOException exception) {
 				throw new UncheckedIOException(exception);
@@ -189,97 +151,8 @@ final class SessionSpool {
 		}
 	}
 
-	Append append() throws IOException {
+	Append append() {
 		return new Append();
-	}
-
-	/** Whether a row identity is already recorded, or already in this batch. */
-	boolean seen(String key, List<String> freshKeys) {
-		if (freshKeys.contains(key)) {
-			return true;
-		}
-		try (PreparedStatement statement = ledger.prepareStatement("SELECT 1 FROM seen WHERE key = ?")) {
-			statement.setString(1, key);
-			try (ResultSet rows = statement.executeQuery()) {
-				if (rows.next()) {
-					return true;
-				}
-			}
-		} catch (SQLException failure) {
-			// A broken ledger is the one place the safe direction is to answer
-			// "not seen" (the warehouse's first-write-wins absorbs the duplicate)
-			// and to say so.
-			log.error("cannot read the dedupe ledger; treating the row as new", failure);
-			return false;
-		}
-		freshKeys.add(key);
-		return false;
-	}
-
-	/** Record the keys only after the append: the append is the durable act. */
-	void remember(List<String> keys) {
-		if (keys.isEmpty()) {
-			return;
-		}
-		try {
-			ledger.setAutoCommit(false);
-			try (PreparedStatement statement = ledger.prepareStatement("INSERT OR IGNORE INTO seen(key) VALUES(?)")) {
-				for (String key : keys) {
-					statement.setString(1, key);
-					statement.addBatch();
-				}
-				statement.executeBatch();
-			}
-			ledger.commit();
-		} catch (SQLException failure) {
-			log.error("cannot record dedupe keys; a replay may duplicate the spool line", failure);
-		} finally {
-			try {
-				ledger.setAutoCommit(true);
-			} catch (SQLException ignored) {
-				// The connection is single-writer and this is the only writer.
-			}
-		}
-	}
-
-	private void seed() {
-		List<Path> tails = new ArrayList<>();
-		tails.add(spool);
-		Path directory = java.util.Objects.requireNonNull(spool.getParent(), "spool directory");
-		String base = java.util.Objects.requireNonNull(spool.getFileName(), "spool file name").toString();
-		try (Stream<Path> files = Files.list(directory)) {
-			files.filter(file -> {
-				Path name = file.getFileName();
-				return name != null && name.toString().startsWith(base + ".rm.");
-			}).forEach(tails::add);
-		} catch (IOException unreadable) {
-			log.warn("cannot list {} for frozen tails: {}", directory, unreadable.getMessage());
-		}
-		List<String> keys = new ArrayList<>();
-		for (Path tail : tails) {
-			try (var lines = Files.lines(tail, StandardCharsets.UTF_8)) {
-				lines.forEach(line -> {
-					if (!line.isBlank()) {
-						keys.add(SessionIngest.lineKey(line, mapper));
-					}
-				});
-			} catch (NoSuchFileException rotated) {
-				// Rotation renamed the tail between the listing and the open: the keys
-				// it held were seeded on a previous start, and a warn here would
-				// report routine upkeep as a fault (docs/d228).
-				log.debug("frozen tail {} rotated before it could be seeded", tail);
-			} catch (IOException | UncheckedIOException unreadable) {
-				log.warn("cannot seed from {}: {}", tail, unreadable.getMessage());
-			}
-		}
-		remember(keys);
-	}
-
-	private long keys() throws SQLException {
-		try (Statement statement = ledger.createStatement();
-				ResultSet rows = statement.executeQuery("SELECT count(*) FROM seen")) {
-			return rows.next() ? rows.getLong(1) : 0;
-		}
 	}
 
 	private void repairPartialTail(Path file) throws IOException {
@@ -333,7 +206,7 @@ final class SessionSpool {
 		log.info("spool is {} bytes, folding it into the warehouse", pending);
 		Process child;
 		try {
-			child = new ProcessBuilder("bash", sender, "--spool", spool.toString())
+			child = new ProcessBuilder("bash", sender, "--managed", "--spool", spool.toString())
 				.inheritIO().start();
 		} catch (IOException cannotStart) {
 			sending = false;
