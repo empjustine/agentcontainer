@@ -220,9 +220,20 @@ export function farmGit(args, { buffer = false } = {}) {
 			"git",
 			["--no-pager", "-c", "core.fsmonitor=false", "--literal-pathspecs", ...args],
 			{
+				// A minimal allowlist, not process.env: GIT_DIR/GIT_WORK_TREE
+				// would re-point the repository away from -C, GIT_CONFIG_COUNT/
+				// KEY/VALUE would inject config (core.fsmonitor, diff.external,
+				// textconv drivers) past the NOSYSTEM/GLOBAL guards, and
+				// GIT_EXTERNAL_DIFF/GIT_SSH_COMMAND are execution primitives.
+				// The read-side boundary is "repository config can execute
+				// nothing" — the environment must not re-open what the argv
+				// guards close. LC_ALL=C keeps git's output deterministic for
+				// the parsers.
 				env: {
-					...process.env,
+					PATH: process.env.PATH ?? "/usr/bin:/bin",
 					HOME: scratchHome,
+					TMPDIR: process.env.TMPDIR ?? "/tmp",
+					LC_ALL: "C",
 					GIT_CONFIG_NOSYSTEM: "1",
 					GIT_CONFIG_GLOBAL: "/dev/null",
 					GIT_OPTIONAL_LOCKS: "0",

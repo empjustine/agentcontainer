@@ -914,6 +914,8 @@ async function diff(argv, root) {
 			repoPath,
 			"diff",
 			"--name-only",
+			"--no-ext-diff",
+			"--no-textconv",
 			"--no-color",
 			shaA,
 			shaB,

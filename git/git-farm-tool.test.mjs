@@ -692,3 +692,27 @@ test("an alias resolves through the read verbs without doubling the farm", () =>
 		cleanup();
 	}
 });
+
+test("the read-side git environment ignores a polluted caller env", () => {
+	const f = farm();
+	try {
+		// GIT_DIR would re-point every -C away from the requested repo (a
+		// missing path makes the read fail outright); GIT_CONFIG_COUNT/KEY/
+		// VALUE would inject config (core.fsmonitor) past the NOSYSTEM/GLOBAL
+		// guards; GIT_EXTERNAL_DIFF is an execution primitive. None of them
+		// may reach the read-side git.
+		const res = run(["read_file", "acme/alpha", "HEAD", "readme.txt"], {
+			...f.env,
+			GIT_DIR: join(f.root, "missing.git"),
+			GIT_CONFIG_COUNT: "1",
+			GIT_CONFIG_KEY_0: "core.fsmonitor",
+			GIT_CONFIG_VALUE_0: "true",
+			GIT_EXTERNAL_DIFF: "/bin/false",
+		});
+		assert.equal(res.status, 0, res.err);
+		assert.equal(res.json?.ok, true);
+		assert.ok(res.json?.content.includes("alpha line one"), JSON.stringify(res.json));
+	} finally {
+		f.cleanup();
+	}
+});
