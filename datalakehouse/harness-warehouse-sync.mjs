@@ -540,8 +540,22 @@ async function main() {
           process.stderr.write(`harness-warehouse-sync: route post to ${route} failed (${Buffer.byteLength(body)} bytes; raise MANAGED_INGEST_MAX_BODY on the daemon)\n`);
           process.exit(1);
         }
-        const json = /** @type {any} */ (await response.json());
-        acceptedTotal += typeof json.accepted === "number" ? json.accepted : 0;
+        let json;
+        try { json = /** @type {any} */ (await response.json()); } catch {
+          process.stderr.write(`harness-warehouse-sync: route post to ${route} returned no JSON ack; keeping the sources\n`);
+          process.exit(1);
+        }
+        // The ack must account for every record of the batch before the
+        // sources are removed: accepted equals the batch's record count and
+        // carries one append id per record.
+        if (
+          typeof json?.accepted !== "number" || json.accepted !== batch.length ||
+          !Array.isArray(json?.append_ids) || json.append_ids.length !== batch.length
+        ) {
+          process.stderr.write(`harness-warehouse-sync: route post to ${route} returned an ack that does not account for every record; keeping the sources\n`);
+          process.exit(1);
+        }
+        acceptedTotal += json.accepted;
         batch = [];
         bytes = 0;
       };

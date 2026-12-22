@@ -115,3 +115,42 @@ test("a 400 is not retried and carries the problem type", async () => {
   );
   assert.equal(calls, 1);
 });
+
+test("a 200 ack that does not account for every record is a failure", async () => {
+  const record = () => makeRecord({ source: "pi", kind: "entry", payload: {} });
+  const post = (fakeFetch, records = [record(), record()]) =>
+    postRecords({
+      route: "http://127.0.0.1:8787",
+      records,
+      fetchImpl: fakeFetch,
+      retryDelayMs: 0,
+    });
+  // A short count: one of two records accounted for.
+  await assert.rejects(
+    post(async () => response(200, { accepted: 1, append_ids: ["a"] })),
+    IngestError,
+  );
+  // No count at all.
+  await assert.rejects(post(async () => response(200, {})), IngestError);
+  // Count present but no append ids.
+  await assert.rejects(
+    post(async () => response(200, { accepted: 2 }), [record(), record()]),
+    IngestError,
+  );
+  // Append ids of the wrong length.
+  await assert.rejects(
+    post(async () => response(200, { accepted: 2, append_ids: ["only-one"] })),
+    IngestError,
+  );
+  // A 200 whose body is not JSON at all.
+  await assert.rejects(
+    post(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError("Unexpected token");
+      },
+    })),
+    (error) => error instanceof IngestError && error.type === "ack-error",
+  );
+});

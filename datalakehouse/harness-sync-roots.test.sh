@@ -234,6 +234,59 @@ else
 fi
 kill "$daemon_pid" 2>/dev/null || true
 
+# 10b - a route ack that does not account for every record is a failure, not a
+# success: the sources are kept, also under --rm. A stub sink answers every
+# post with a short count (or a non-JSON body); the real daemon always answers
+# accepted == batch size with one append id per record, so only a broken or
+# hostile sink triggers these cases.
+stubport=$((19000 + ($$ % 1000)))
+cat >"$tmp/bad-ack-stub.mjs" <<'STUB'
+import http from "node:http";
+const port = Number(process.argv[2]);
+const mode = process.argv[3];
+http
+	.createServer((req, res) => {
+		req.resume();
+		req.on("end", () => {
+			if (mode === "nonjson") {
+				res.writeHead(200, { "content-type": "text/plain" });
+				res.end("ok");
+				return;
+			}
+			res.writeHead(200, { "content-type": "application/json" });
+			res.end(JSON.stringify({ accepted: 0, append_ids: [] }));
+		});
+	})
+	.listen(port, "127.0.0.1");
+STUB
+for mode in short nonjson; do
+	node "$tmp/bad-ack-stub.mjs" "$stubport" "$mode" &
+	stub_pid=$!
+	i=0
+	while [ "$i" -lt 25 ]; do
+		if curl -s -o /dev/null "http://127.0.0.1:$stubport/" 2>/dev/null; then break; fi
+		i=$((i + 1))
+		sleep 0.2
+	done
+	ackroot="$tmp/bad-ack-$mode"
+	mkdir -p "$ackroot/proj--worktree"
+	cp "$sessdir/proj--worktree/s1.jsonl" "$ackroot/proj--worktree/old.jsonl"
+	if env -i PATH="$PATH" HARNESS_READ_NODE=node HOME="$tmp/nohome" HARNESS_RM_GRACE=0 \
+		node "$SCRIPT" --session-dir "$ackroot" --agent-dir "$tmp/no-agent" \
+		--route "http://127.0.0.1:$stubport" --rm >/dev/null 2>&1; then
+		bad "a $mode ack must fail the route post"
+	else
+		ok "a $mode ack fails the route post"
+	fi
+	if [ -f "$ackroot/proj--worktree/old.jsonl" ]; then
+		ok "a $mode ack keeps the sources (even under --rm)"
+	else
+		bad "a $mode ack removed the sources"
+	fi
+	kill "$stub_pid" 2>/dev/null || true
+	wait "$stub_pid" 2>/dev/null || true
+done
+
 # 11 - the route is the default transport; --direct opts into MotherDuck
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE=node HOME="$tmp/h11" node "$SCRIPT" --print-roots)
 has 'route defaults to the local daemon' "$out" 'route=http://127.0.0.1:8787'

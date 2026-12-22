@@ -186,7 +186,18 @@ async function postBatch({ url, token, body, fetchImpl, attempts, retryDelayMs }
       throw new IngestError("ingest transport failed", lastProblem);
     }
     if (response.ok) {
-      return /** @type {Record<string, any>} */ (await response.json());
+      try {
+        return /** @type {Record<string, any>} */ (await response.json());
+      } catch {
+        // A 200 without a JSON ack is a contract violation, not a transient
+        // failure: the daemon may already have appended the records, so a
+        // retry could duplicate them. Fail closed; the caller keeps its
+        // cursor and sources.
+        throw new IngestError("ingest ack was not JSON", {
+          status: response.status,
+          type: "ack-error",
+        });
+      }
     }
     /** @type {{status: number, type: string, detail: string}} */
     let problem = {
@@ -263,10 +274,24 @@ export async function postRecords({
       attempts: Math.max(1, attempts),
       retryDelayMs: Math.max(0, retryDelayMs),
     });
-    accepted += typeof result.accepted === "number" ? result.accepted : chunk.length;
-    if (Array.isArray(result.append_ids)) {
-      appendIds.push(...result.append_ids.filter((id) => typeof id === "string"));
+    // The daemon's ack confirms every record of the batch: accepted equals
+    // the chunk's record count and carries one append id per record. A
+    // missing or short count must not read as success — the caller advances
+    // its cursor and removes its sources on this answer.
+    if (typeof result.accepted !== "number" || result.accepted !== chunk.length) {
+      throw new IngestError(
+        `ingest ack accounted for ${typeof result.accepted === "number" ? result.accepted : "no"} of ${chunk.length} record(s)`,
+      );
     }
+    if (
+      !Array.isArray(result.append_ids) ||
+      result.append_ids.length !== chunk.length ||
+      !result.append_ids.every((id) => typeof id === "string")
+    ) {
+      throw new IngestError(`ingest ack did not carry one append id per record (${chunk.length})`);
+    }
+    accepted += result.accepted;
+    appendIds.push(...result.append_ids);
   }
   return { accepted, append_ids: appendIds, batches: chunks.length };
 }
