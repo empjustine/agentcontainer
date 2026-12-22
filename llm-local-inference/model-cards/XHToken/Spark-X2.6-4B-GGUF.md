@@ -14,16 +14,54 @@ base_model:
 
 # Spark-X2.6-4B: Advancing the Frontier of On-Device Agents for Real-World Tasks
 
+> [!IMPORTANT]
+> **Empty final answer?** Thinking can use the whole output allowance. Turn thinking **Off** for direct extraction. For a short verification, start a fresh request with **Low + a separate 16–64 token reasoning cap** when supported. Give the visible answer room within `max_tokens`. Treat an empty final answer or a `length` stop as incomplete and validate the visible result.
+
+> [!WARNING]
+> **Transformers 5.0.0 can silently overwrite loaded Spark-X2.6-4B weights.** When loading the original BF16 checkpoint through the model's Transformers implementation, `_init_weights` can randomly reinitialize parameters after a successful load. The PR author found **25 of 34 checked tensors** overwritten. In our CPU reproduction on the pre-fix code, all four generation checks produced the same repeated token, with and without KV caching.
+>
+> Use **`transformers==4.57.1`** with the published Transformers quickstart. If you need Transformers 5.x, use **`transformers>=5.15.0` with the compatible model code in [anantshri's PR #69](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/69)**. The CPU matrix verified 5.15.0 and 5.24.1 on the PR branch. The PR also adds a guard against reinitializing loaded weights. This warning applies to the Transformers checkpoint loader. llama.cpp loads the GGUF directly and does not run `_init_weights`. [Tensor diagnosis](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/69#6b1ee5f53afa5f079918a04c) · [CPU reproduction](https://github.com/FenjuFu/Spark-X2.5/actions/runs/47824610452)
+
+## Thinking-budget quick reference
+
+| Preset        | Start here                                                     | llama-server settings                                                                                                                                                                           |
+| ------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Off**       | Copy IDs, labels, or structured fields directly from a source. | `enable_thinking: false`. Try `max_tokens: 64` for a tiny answer and size it for the expected output.                                                                                           |
+| **Low + cap** | Verify a few flagged fields against their source.              | `enable_thinking: true` and `reasoning_effort: "low"`. Start with `thinking_budget_tokens: 16–64` on a supported build. Raise `max_tokens` enough for the reasoning cap and the visible answer. |
+| **High**      | Use for tasks that benefit from longer reasoning.              | `enable_thinking: true` and `reasoning_effort: "high"`. Try `max_tokens: 4096` as a starting total and measure completion before adjusting it.                                                  |
+
+Set `enable_thinking` and `reasoning_effort` inside `chat_template_kwargs`. Put `thinking_budget_tokens` at the request root on llama.cpp b12556. Verify support in your runtime. [Full settings](./THINKING-BUDGET.md) · [Runnable Off and Low smoke checks](./THINKING-BUDGET.md#copy-and-run-the-subagent-smoke-checks) · [Empty-answer FAQ](./FAQ.md#why-did-extraction-return-an-empty-string)
+
+### Subagent budget and evidence FAQ
+
+- **Why is the final answer empty?** Reasoning can consume the full generation allowance. Start extraction Off, then use Low with an independent reasoning cap for a narrow verification if the runtime supports it. Check visible text and the actual stop reason. [Runnable Off and Low requests](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/THINKING-BUDGET.md#copy-and-run-the-subagent-smoke-checks)
+- **What if reasoning revisits the same decision?** The INT8/OpenCode report includes repeated decisions. Stop the repeated step and retry against the specific evidence and fields that still need checking. [Known subagent issues](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SUBAGENT-KNOWN-ISSUES.md)
+- **What counts as verified?** Resolve the cited record, check the saved artifact and require exit code `0` from the actual validator. The countdown replay caught an unsupported citation and also exposed an incorrect extracted value. [Completion checks and evidence](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/THINKING-BUDGET.md#require-evidence-before-accepting-subagent-completion)
+
+### SkillHub documentation
+
+[English README](https://github.com/iflytek/skillhub/blob/main/README.md) · [English quickstart](https://github.com/iflytek/skillhub/blob/main/docs/skillhub/en/quickstart.md)  
+[日本語 README](https://github.com/iflytek/skillhub/blob/fc652c19d44c1ce9f6f515f895e7abda57f3afcf/README_ja.md) · [日本語クイックスタート](https://github.com/iflytek/skillhub/blob/fc652c19d44c1ce9f6f515f895e7abda57f3afcf/docs/skillhub/ja/quickstart.md) · [Japanese docs PR](https://github.com/iflytek/skillhub/pull/1257)  
+[中文 README](https://github.com/iflytek/skillhub/blob/main/README_zh.md) · [中文快速开始](https://github.com/iflytek/skillhub/blob/main/docs/skillhub/quickstart.md)
+
+[Run the CrossFoot example with Spark and SkillHub](./SKILLHUB-CROSSFOOT-QUICKSTART.md)
+
+### Community Error Locator comparison
+
+MadMike477 ran Spark-X2.6 1.7B and 4B Q8_0 locally in Unsloth with the same two synthetic Python fixtures, one response per model and fixture. The matched rerun used seed 42, temperature 0, thinking On, a 4,096-token reasoning cap, and a no-shell instruction. Both models found the initiating error in both cases. With the attached traceback, 4B traced the exception through lines 12 → 14 → 21 → 24 → 29 without requesting terminal execution. The 1.7B transcript includes terminal requests. Both final answers omitted the synthetic Bearer value and answered in Chinese despite the English prompt. [Author’s matched results and original transcripts](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20#6b1c349d6e94f543205f2530)
+
+The public regression scores the inferred verdict for missing evidence, exact traceback lines, redaction, analyzer status, and tool requests separately. In a separate condensed CPU replay, both checkpoints (1.7B Q8_0 and 4B Q4_K_M) marked the source-only diagnosis as inferred and both missed the exact initiating exception name. The 4B replay also used the caller line as the root line in the attached case. [Runnable checks and raw CPU results](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/5a93ded38a6d1d1be7ee87761ca096131dd3a4b3/SUBAGENT-KNOWN-ISSUES.md#error-locator-evidence-and-tool-boundaries)
+
 ## Agentic and subagent workflows
 
 - **Round 1 — bulk field extraction.** Turn thinking **Off** (`chat_template_kwargs.enable_thinking: false` in llama.cpp). Size the output limit for the expected JSON, then parse it and check the required fields.
 - **Phase C — targeted verification.** Send only the flagged fields and their source evidence. Start with **Low** and a separate **16–64 token reasoning budget** on runtimes that support it (`thinking_budget_tokens` on llama.cpp b12556). Leave room for the final answer in `max_tokens`, which also counts reasoning. Treat empty or truncated output as incomplete.
-- **Runner completion gate.** Require a successful exit code from the actual check and verify that each expected artifact exists and passes validation before marking the task complete. Verify cited evidence against its source.
+- **Runner completion gate.** Require the validator’s actual exit code to be `0` and check the saved artifact against its source. The [two-stage smoke example](./THINKING-BUDGET.md#copy-and-run-the-subagent-smoke-checks) shows the Off request, a bounded Low request, and a validator that returns a failing exit code for empty or wrong output.
 
-[Thinking budget guide](./THINKING-BUDGET.md) · [Subagent field report](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/29#6b173a88edbea5398d304d2c)
+[Thinking budget guide](./THINKING-BUDGET.md) · [Known subagent issues and regression fixtures](./SUBAGENT-KNOWN-ISSUES.md) · [Subagent field report](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/29#6b173a88edbea5398d304d2c)
 
-> **Thinking and output budgets.** Turn thinking **Off** for direct JSON extraction, copying identifiers, or classification. In llama.cpp's OpenAI-compatible request, set `"chat_template_kwargs": {"enable_thinking": false}`. When a task needs thinking, try **Low** for a short verification step. For longer reasoning, start testing with `max_tokens` of **4,096 or more** and adjust to the task and available context. On Ollama, the output limit is `options.num_predict`. The generation budget covers reasoning and the final answer. Treat an empty `message.content` or a `length` stop as an incomplete result, and parse and validate JSON before using it.
->
+[Structured extraction and source evidence](./FAQ.md#structured-extraction-and-source-evidence) · [Transformers compatibility for the 4B Safetensors checkpoint](https://huggingface.co/XHToken/Spark-X2.6-4B#transformers-inference-compatibility)
+
 > **Observed limits.** In [GGUF discussion #12](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/12#6b0fb88e96a51ae538d9afd7), the independent llama.cpp replay on AtomicChat Q5_K_M returned empty final content in 9 of 10 turns across five original-prompt configurations at 1,024 or 2,048 generated tokens per turn. In [4B discussion #70](https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/70), the reporter's Q4_K_M / Ollama 0.40.19 test included a thinking-on turn that reached 6,000 tokens without a final answer. In a separate local Q4_K_M / llama.cpp extraction check using the same 64-token cap, High exhausted the cap with reasoning and empty final content. Off returned the expected JSON in 23 generated tokens. [The DSpark quick start](https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF#quick-start-on-cpu) uses the same extraction prompt. [Deployment and thinking FAQ](./FAQ.md) · [Thinking budget settings](./THINKING-BUDGET.md)
 
 <div align="center">
@@ -77,6 +115,8 @@ We compare high and low reasoning effort across agent, code, math, long-context,
 <p align="center">
   <img src="./images/reasoning_effort.svg" alt="Spark-X2.6 reasoning_effort" width="1010">
 </p>
+
+[Thinking and output budgets](./THINKING-BUDGET.md) · [Known subagent issues and runner checks](./SUBAGENT-KNOWN-ISSUES.md) · [GitHub troubleshooting](https://github.com/XHToken/Spark-X2.6/wiki/Thinking-Budget)
 
 ## Quickstart
 
@@ -501,3 +541,7 @@ If you find our work helpful, feel free to give us a cite.
     year   = {2026}
 }
 ```
+
+## Follow for updates
+
+[Follow SparkLLM](https://huggingface.co/XHToken) for new model releases, local runtime guides, and fixes. [Find updates and share feedback](https://huggingface.co/spaces/XHToken/README/discussions/2).

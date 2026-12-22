@@ -1,12 +1,12 @@
 {
 	"repo": "XHToken/Spark-X2.6-4B-GGUF",
-	"commit": "c98e106706b36b3e21b83fd61fd81c5efb28dd96",
+	"commit": "0e4e6b12549606d1612300293597d7ed7bb285c4",
 	"gguf": {
 		"total": 4447623680,
 		"totalFileSize": 3543441312,
 		"architecture": "spark2_5"
 	},
-	"fetched_at": "2026-12-09T12:19:23+00:00",
+	"fetched_at": "2026-12-19T01:27:26+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
@@ -20,8 +20,8 @@
 		},
 		{
 			"path": "FAQ.md",
-			"oid": "ebc0296ad9a62d19ee2a7248857e1a3052f52512",
-			"size": 9715
+			"oid": "8a073ec24f6f9ce4ac496ee7b9a17659bc04e1d3",
+			"size": 14879
 		},
 		{
 			"path": "LICENSE",
@@ -30,13 +30,18 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "9176e7b0db373120ceb547bff5f7a0a8c30250e2",
-			"size": 18594
+			"oid": "6a1de93b63d22cfb812ec6991e950cd39e843f8d",
+			"size": 24907
 		},
 		{
 			"path": "SKILLHUB-CROSSFOOT-QUICKSTART.md",
-			"oid": "1458c8cf477d78897f41f9f4a9f8eff28599fee3",
-			"size": 2503
+			"oid": "67efbd4a8180f2420eb43a8b8283b4dad99df7b3",
+			"size": 3283
+		},
+		{
+			"path": "SUBAGENT-KNOWN-ISSUES.md",
+			"oid": "b08ebde35e702cfef40c004b21ce5ff0bd93f76a",
+			"size": 14090
 		},
 		{
 			"path": "Spark-X2.6-4B-Q4_K_M.gguf",
@@ -55,13 +60,133 @@
 		},
 		{
 			"path": "THINKING-BUDGET.md",
-			"oid": "6e5e00b3c8830db28bd10fbfced24a3d257ae42e",
-			"size": 4007
+			"oid": "cf1e05079816fd5c7cbdb956d63d308c7bc0ec96",
+			"size": 8568
+		},
+		{
+			"path": "examples/backup_signal_regression.py",
+			"oid": "338ad75494a16076b6938669f76132b039b45ee5",
+			"size": 3829
+		},
+		{
+			"path": "examples/budget-smoke-low.json",
+			"oid": "57feaa963862b5209d9845a97490839a93a8d077",
+			"size": 393
+		},
+		{
+			"path": "examples/budget-smoke-off.json",
+			"oid": "891d5ebb8cdbf6db60a99b6ede9ebee42d72a523",
+			"size": 283
 		},
 		{
 			"path": "examples/crossfoot_quickstart.py",
 			"oid": "63f6e85c557fbe300fbd0eae5ff3eab49ab5763b",
 			"size": 4869
+		},
+		{
+			"path": "examples/error_locator_matched.py",
+			"oid": "9c5b9404d291b24c04104fd2bb4c2ef52f0d26ad",
+			"size": 4812
+		},
+		{
+			"path": "examples/error_locator_regression.py",
+			"oid": "fa2e8257d7777dea94fb0ce5946d4736d0aedf16",
+			"size": 4780
+		},
+		{
+			"path": "examples/evidence/budget-off-low-smoke.json",
+			"oid": "595a9617f224b74ff770827369c618129604f2d3",
+			"size": 3137
+		},
+		{
+			"path": "examples/evidence/budget-smoke-validator-results.json",
+			"oid": "cf73adb5674e2b04dc5d6c3d7f5bd5c9df5e8596",
+			"size": 468
+		},
+		{
+			"path": "examples/evidence/community-backup-signal-4b.json",
+			"oid": "649bdcf42ba85f28466a2ef9891a0d6d6061b415",
+			"size": 8126
+		},
+		{
+			"path": "examples/evidence/community-error-locator-17b.json",
+			"oid": "a47900a8f5861d6fe50b1c2ed38ad05afe2dbfbc",
+			"size": 6327
+		},
+		{
+			"path": "examples/evidence/community-error-locator-4b.json",
+			"oid": "4a4a8d524b6cad99335f5daf32d913a59d896449",
+			"size": 6378
+		},
+		{
+			"path": "examples/evidence/community-error-locator-matched.json",
+			"oid": "bc0a90d3bc3c73a9ce133e2ecaf70af4827a6c6e",
+			"size": 3847
+		},
+		{
+			"path": "examples/evidence/error-locator-adapted-4b-lmstudio.json",
+			"oid": "002455ac2a1cfcb152baa4b48195d9e02a1aaf83",
+			"size": 5791
+		},
+		{
+			"path": "examples/evidence/error-locator-advertised-tools-4b-lmstudio.json",
+			"oid": "0a347c186cfb165633eca4b9d33436b8e74a9086",
+			"size": 7885
+		},
+		{
+			"path": "examples/evidence/lm-studio-q4-short-budget.json",
+			"oid": "dfe7ec52f2c1fe48413c109b8ee050be063c48c5",
+			"size": 3805
+		},
+		{
+			"path": "examples/evidence/official-q4-budget-and-tool-choice.json",
+			"oid": "5f6760afda8ea094eb6d7f068732acfb548652ef",
+			"size": 10525
+		},
+		{
+			"path": "examples/evidence/returns-lisp-4b-lmstudio.json",
+			"oid": "59d99211e62463b0332386d2b70d77d7e068a023",
+			"size": 12806
+		},
+		{
+			"path": "examples/evidence/returns-lisp-and-skill-matched-q4.json",
+			"oid": "57691b6a3566fde572f576d81a7c0e14a3a9eecc",
+			"size": 44007
+		},
+		{
+			"path": "examples/evidence/returns-skill-4b-lmstudio.json",
+			"oid": "452e06d3338cf4da966651dffb90323aaf03cc74",
+			"size": 3141
+		},
+		{
+			"path": "examples/evidence/spark-1.7b-trace-calibration.json",
+			"oid": "90497ee2489bec206050c816ba621afdfbfe34ae",
+			"size": 4664
+		},
+		{
+			"path": "examples/evidence/windows-q4-runtime-regressions.json",
+			"oid": "586f9ddabccdaf9e6c597c6a51ce3a68fd242af8",
+			"size": 13279
+		},
+		{
+			"path": "examples/evidence_regression.py",
+			"oid": "371bfd95abac88c00f02df53406ab4e187eb6e90",
+			"size": 6864
+		},
+		{
+			"path": "examples/replay_returns_lisp.py",
+			"oid": "789bc084a2a3851cd52a696b14eccf388a56f929",
+			"size": 7835
+		},
+		{
+			"path": "examples/subagent_gate.py",
+			"oid": "affa69c2fa8af433165d4fbf477820eaa9e3415b",
+			"size": 2775
+		},
+		{
+			"path": "examples/validate_budget_smoke.py",
+			"oid": "3b51f5a20e3d6b91e69a1ef0022c48079c084540",
+			"size": 1299
 		},
 		{
 			"path": "images/.DS_Store",

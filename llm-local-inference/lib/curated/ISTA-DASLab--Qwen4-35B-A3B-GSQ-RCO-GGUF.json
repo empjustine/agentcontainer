@@ -1,14 +1,14 @@
 {
   "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
-  "manifestCommit": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+  "manifestCommit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
   "entries": [
     "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
   ],
   "files": [
-    "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+    "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf",
     "mmproj-Qwen4-35B-A3B-BF16.gguf",
     "ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
   ],
   "optional": [],
-  "bytes": 57401653888
+  "bytes": 58478475904
 }

@@ -14,6 +14,14 @@ base_model:
 
 # Spark-X2.6-1.7B
 
+## Thinking budget and known issues
+
+**Documentation updated 2026-12-14 (UTC).** For short extraction, start with **Off**. For targeted verification, start with **Low and a separate 16–64 token reasoning cap** on a runtime that supports it. Reserve room for visible output within the total generation limit. An empty final answer or a length stop needs another attempt or application-level error handling.
+
+[THINKING-BUDGET.md](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/THINKING-BUDGET.md) · [SUBAGENT-KNOWN-ISSUES.md](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SUBAGENT-KNOWN-ISSUES.md) · [Error Locator matched baseline](https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SUBAGENT-KNOWN-ISSUES.md#error-locator-evidence-and-tool-boundaries)
+
+The runnable budget smoke timings in the shared guide come from **4B Q4_K_M**. The matched community Error Locator baseline includes **1.7B Q8_0** and **4B Q8_0**. In the two reported cases, 1.7B acknowledged the missing traceback while assigning overall High confidence, and requested terminal probes on the attached-trace case. Verify applied template settings and tool behaviour with the 1.7B quantization and runtime you plan to ship.
+
 <div align="center">
 
 [![Slack](https://img.shields.io/badge/Slack-Join-4A154B?logo=slack&logoColor=white)](https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw)

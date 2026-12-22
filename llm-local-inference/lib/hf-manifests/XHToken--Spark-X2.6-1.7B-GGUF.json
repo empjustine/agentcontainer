@@ -1,12 +1,12 @@
 {
 	"repo": "XHToken/Spark-X2.6-1.7B-GGUF",
-	"commit": "c4bc25be0e537d55266d90a08bdef931f4cf580a",
+	"commit": "547ea7e236a6021ff027eab8e393f1bc38b6de81",
 	"gguf": {
 		"total": 1976092672,
 		"totalFileSize": 1768720512,
 		"architecture": "spark2_5"
 	},
-	"fetched_at": "2026-12-09T12:19:23+00:00",
+	"fetched_at": "2026-12-19T01:27:25+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
@@ -20,8 +20,8 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "5b9c02152e9e86716c6efe0c235f1b1aa05927e6",
-			"size": 15059
+			"oid": "855cb610462055c1f8f49860e5a37991e97587c6",
+			"size": 16292
 		},
 		{
 			"path": "Spark-X2.6-1.7B-Q4_K_M.gguf",

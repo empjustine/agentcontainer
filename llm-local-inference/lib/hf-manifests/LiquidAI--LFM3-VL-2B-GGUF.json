@@ -1,0 +1,97 @@
+{
+	"repo": "LiquidAI/LFM3-VL-2B-GGUF",
+	"commit": "1add221a5ea6c047fcf1eaaf2d247939d7cf8849",
+	"gguf": {
+		"total": 1728801600,
+		"totalFileSize": 3466626336,
+		"architecture": "lfm3"
+	},
+	"fetched_at": "2026-12-19T01:27:24+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "dac222b099b26c6e6010e0fee5f045a353e1cf19",
+			"size": 2231
+		},
+		{
+			"path": "LFM3-VL-2B-BF16.gguf",
+			"oid": "a7a514bd201faba4d329ec6d252253272904652576f0557ee84a106544d90298",
+			"size": 3466626336
+		},
+		{
+			"path": "LFM3-VL-2B-F16.gguf",
+			"oid": "a9996199a258a936b270ac70ceec9766289429fdf15c1a69050ca9f0182d569b",
+			"size": 3466626336
+		},
+		{
+			"path": "LFM3-VL-2B-NVFP4.gguf",
+			"oid": "6101000cf8311ade517f4786ee906dd44f1b9834ebee6acaf37c34c264d4101c",
+			"size": 1280020064
+		},
+		{
+			"path": "LFM3-VL-2B-Q4_K_M.gguf",
+			"oid": "56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb",
+			"size": 1099627808
+		},
+		{
+			"path": "LFM3-VL-2B-Q5_K_M.gguf",
+			"oid": "613496a9437bc72b09f57cb54365a9759dd639e20ce7715470bdd7ac1cf22790",
+			"size": 1258663200
+		},
+		{
+			"path": "LFM3-VL-2B-Q6_K.gguf",
+			"oid": "ca44f8ccafd906c359d603b74689c50a939ea099b4f414e7ab86c02dd36c2769",
+			"size": 1427638304
+		},
+		{
+			"path": "LFM3-VL-2B-Q8_0.gguf",
+			"oid": "e138e54189a751d90ea8c0b236360490613ecd465d28d68fa6094d3db7fa6727",
+			"size": 1846238496
+		},
+		{
+			"path": "LFM3-VL-2B-QAD-Q4_0.gguf",
+			"oid": "621c455376cb96a20891697deb9975c6fb47dd5ea98ed3ad1f3b7e8f24f0b1e6",
+			"size": 1049615648
+		},
+		{
+			"path": "LICENSE",
+			"oid": "2a513f17eb4b8008fb100349fd2b7551d009fed0",
+			"size": 10574
+		},
+		{
+			"path": "README.md",
+			"oid": "e4c1a5dce9d7302d44bad0a9de83cc0e20ee5860",
+			"size": 6363
+		},
+		{
+			"path": "leap/F16.json",
+			"oid": "bad9384a1ae71ebb5bb10832d534268b4770351c",
+			"size": 401
+		},
+		{
+			"path": "leap/Q4_0.json",
+			"oid": "a9359847c0589709abb1b6826a80851f3fdfd852",
+			"size": 407
+		},
+		{
+			"path": "leap/Q8_0.json",
+			"oid": "d56ba199280f5e826c95e446d943574f0602f4b4",
+			"size": 403
+		},
+		{
+			"path": "mmproj-LFM3-VL-2B-BF16.gguf",
+			"oid": "8e75a88afc0e6a3bcd637becbe720447ea0794934b7b417a1f42d5cfe0d9c288",
+			"size": 378996032
+		},
+		{
+			"path": "mmproj-LFM3-VL-2B-F16.gguf",
+			"oid": "1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e",
+			"size": 378996032
+		},
+		{
+			"path": "mmproj-LFM3-VL-2B-Q8_0.gguf",
+			"oid": "c5c5b58d544a18da919172d2d0368090ea1a4a351b6feb7f8a326a264a5918ab",
+			"size": 203031872
+		}
+	]
+}

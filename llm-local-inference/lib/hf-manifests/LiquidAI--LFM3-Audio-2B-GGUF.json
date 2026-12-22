@@ -1,0 +1,77 @@
+{
+	"repo": "LiquidAI/LFM3-Audio-2B-GGUF",
+	"commit": "16545e15b5d3a32fb419bc7a35a5874eff7ff830",
+	"gguf": {
+		"total": 1728801600,
+		"totalFileSize": 3466624544,
+		"architecture": "lfm3"
+	},
+	"fetched_at": "2026-12-19T01:27:24+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "8cec3bb9645f85f65e7666d8bace42b9edcba63c",
+			"size": 2256
+		},
+		{
+			"path": "LFM3-Audio-2B-BF16.gguf",
+			"oid": "80948b38aa7b9c86c8afdc74ad785d73ed6929f8912212b6679d06858eaf3a15",
+			"size": 3466624544
+		},
+		{
+			"path": "LFM3-Audio-2B-F16.gguf",
+			"oid": "aaac1e611220b38fb73da44118480acafab0c1076acd25a99088f35960b6f47d",
+			"size": 3466624544
+		},
+		{
+			"path": "LFM3-Audio-2B-Q4_0.gguf",
+			"oid": "112e4acb79be79dcd8df5749495614817e51c064cd9ca576aead02b64b2b7584",
+			"size": 1049613856
+		},
+		{
+			"path": "LFM3-Audio-2B-Q4_K_M.gguf",
+			"oid": "9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2",
+			"size": 1099626016
+		},
+		{
+			"path": "LFM3-Audio-2B-Q8_0.gguf",
+			"oid": "d4e36902ba8f0ee7b333596030a59d650f88ac76660b4d9ba5ff77c3c2258fc0",
+			"size": 1846236704
+		},
+		{
+			"path": "LICENSE",
+			"oid": "25e731c697c4fe4c52ee654cedf7106a827748d2",
+			"size": 10574
+		},
+		{
+			"path": "README.md",
+			"oid": "bbd7a6a8ec56b25436f7aa4eccceca23023e059e",
+			"size": 6103
+		},
+		{
+			"path": "mmproj-LFM3-Audio-2B-BF16.gguf",
+			"oid": "683b3648484cb5b0bf06185eac8be37b1a9bff03591360641248bd482119afc1",
+			"size": 570846400
+		},
+		{
+			"path": "mmproj-LFM3-Audio-2B-F16.gguf",
+			"oid": "bd0fce0670c96e405a753f996701dee6568bc6a1318a80091d74fb58f7510d79",
+			"size": 570846400
+		},
+		{
+			"path": "mmproj-LFM3-Audio-2B-Q4_0.gguf",
+			"oid": "d869f00a6b761c437d7c6dd1aeb46c394625fd4458df90d7585f1a070775d595",
+			"size": 179553536
+		},
+		{
+			"path": "mmproj-LFM3-Audio-2B-Q4_K_M.gguf",
+			"oid": "1a3a895160aad17c1f52117a6ee4cea8e68988651ea5a33c5b990539e8eae81d",
+			"size": 172418048
+		},
+		{
+			"path": "mmproj-LFM3-Audio-2B-Q8_0.gguf",
+			"oid": "2b6648b1fd48af16aa0877b0592b144d15070783673e038a379fdbc51d40e365",
+			"size": 303811840
+		}
+	]
+}

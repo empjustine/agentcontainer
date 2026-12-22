@@ -1,0 +1,152 @@
+{
+	"repo": "bartowski/granite-4.2-8b-GGUF",
+	"commit": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
+	"gguf": {
+		"total": 8791592960,
+		"totalFileSize": 17587421312,
+		"architecture": "granite"
+	},
+	"fetched_at": "2026-12-19T01:27:27+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "9c999ea4be44a895d5713485b8ac0bb4c5c054b0",
+			"size": 3083
+		},
+		{
+			"path": "README.md",
+			"oid": "258ff97252d994796bd3546f3e8e337ddd92dfe7",
+			"size": 12919
+		},
+		{
+			"path": "granite-4.2-8b-IQ2_M.gguf",
+			"oid": "77df6b5a4a2a71c4465fa4d049090cda76448838c032ac285cd751472fd411d7",
+			"size": 3510387104
+		},
+		{
+			"path": "granite-4.2-8b-IQ3_M.gguf",
+			"oid": "2d2b4dac668a78751b90912ddea1157587ef4657362ff8e13ca948a98f780dd8",
+			"size": 4241228192
+		},
+		{
+			"path": "granite-4.2-8b-IQ3_XS.gguf",
+			"oid": "c14f40b378e22af0abcd0bb7dceb4df68bfc18c4feb3b1321e4aed084077cf8f",
+			"size": 3948855712
+		},
+		{
+			"path": "granite-4.2-8b-IQ3_XXS.gguf",
+			"oid": "5317537413439a229c0ca501999395655d47a3bebad3e5d6c26fa0ed4713d603",
+			"size": 3723215264
+		},
+		{
+			"path": "granite-4.2-8b-IQ4_NL.gguf",
+			"oid": "0f3f7dbbe0abb6a2ca555aa2d84d1cd6c124560b92b2677f9c315b48d40874d2",
+			"size": 5185716640
+		},
+		{
+			"path": "granite-4.2-8b-IQ4_XS.gguf",
+			"oid": "729d7338f221e3f080a43a0c29ba0ea4b862e2c4b08c52d85426022c0cf5e71b",
+			"size": 4939563424
+		},
+		{
+			"path": "granite-4.2-8b-Q2_K.gguf",
+			"oid": "a465c49d0000029d09d1de7bd8e37b9d7848dfc39d6cf1aa450a4e7162c3160c",
+			"size": 3577463200
+		},
+		{
+			"path": "granite-4.2-8b-Q2_K_L.gguf",
+			"oid": "8fda7ee0c1ab4cb205cabbf4b549b314362187510f55e2cea9779dc862d0a00b",
+			"size": 3978871200
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_L.gguf",
+			"oid": "08c6eed56474e28faacb22da1faee6f9dc5535dd98641550061365a5262551a8",
+			"size": 4747084192
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_M.gguf",
+			"oid": "773f469667d2510f3bdf6bf2067926f592917a1929b1501fa48dcf4838e7ade8",
+			"size": 4487561632
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_S.gguf",
+			"oid": "8bd70d70ab24669a27a44fe575e3c2b818a805ebbecf1e600671ec501c7cb1b1",
+			"size": 4074029472
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_XL.gguf",
+			"oid": "3b327b2fa9b856deb88b36dffcac325e20e943d0194734ecdc45f35ab1d67839",
+			"size": 5106745760
+		},
+		{
+			"path": "granite-4.2-8b-Q4_0.gguf",
+			"oid": "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5",
+			"size": 5158846880
+		},
+		{
+			"path": "granite-4.2-8b-Q4_1.gguf",
+			"oid": "cdafb3168a9d8b564b5bef8847e0cc531acb1df9136a5c36ab341ec994ffaec3",
+			"size": 5645255072
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_L.gguf",
+			"oid": "208f31f98a73a6554b975808d1753e91671777236e112bcc272912e4a10fcc45",
+			"size": 5844353440
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_M.gguf",
+			"oid": "142c0fe97ec32d9c9cbc66460761e1d3375ee679f60a6534ae0fd3189cc7f5ea",
+			"size": 5539283360
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_S.gguf",
+			"oid": "82d6a149cbfdf5fcef769d3bae6fa575bc4398755f0040e45531df9098a35af2",
+			"size": 5185716640
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_L.gguf",
+			"oid": "01bc7821b5ecb1ce28cf486db906e023dcc4ef3972a69f6ea7c0f46adae184c1",
+			"size": 6663553440
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_M.gguf",
+			"oid": "da9c8d5126a1201532e8f02cbacfaf5758352ee4dcc48ee2ee733ee543c9d96f",
+			"size": 6409863584
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_S.gguf",
+			"oid": "607ed907eca362e7f0f3bfb0ccbe4a3ce8edba8adc01e1fba4779b22a26a6510",
+			"size": 6148047264
+		},
+		{
+			"path": "granite-4.2-8b-Q6_K.gguf",
+			"oid": "f39edecda3cfc42f2448caa44c4b1753dbf511ccdf4eb18b09f1e9f5922f900d",
+			"size": 7521223072
+		},
+		{
+			"path": "granite-4.2-8b-Q6_K_L.gguf",
+			"oid": "7795391e7a0e1e2f64adbea724508bb6d6abf7b0e57b24a99486cfa876fad941",
+			"size": 7720321440
+		},
+		{
+			"path": "granite-4.2-8b-Q8_0.gguf",
+			"oid": "b06eac4b12ee3b65a8bf9c6fd122fe46203291fd9c09cba7765d4d6400419aa9",
+			"size": 9345614240
+		},
+		{
+			"path": "granite-4.2-8b-bf16.gguf",
+			"oid": "d82690e0dc827f2c43effeb3d489f572afbe2541fa8b4895b0d958ce473925a6",
+			"size": 17587421312
+		},
+		{
+			"path": "granite-4.2-8b-calibration-v6.txt",
+			"oid": "960270f0c60d8e3b371c535b76a9edfe191aa82c",
+			"size": 1162098
+		},
+		{
+			"path": "granite-4.2-8b-imatrix.gguf",
+			"oid": "4b1e6eaa27638619424d45f8f234d9720ffdb4da5ac30c26a8b5a1d2ce32f8a0",
+			"size": 6023296
+		}
+	]
+}

@@ -34,10 +34,20 @@
 		"ctx-native": 1048576,
 		"params": 26070390272
 	},
+	"unsloth/Muse-Glimmer-1.5-30B-GGUF": {
+		"arch": "muse-glimmer",
+		"ctx-native": 1048576,
+		"params": 27854794240
+	},
 	"unsloth/Muse-Glimmer-30B-GGUF": {
 		"arch": "muse-glimmer",
 		"ctx-native": 131072,
 		"params": 27854794240
+	},
+	"unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF": {
+		"arch": "nemochonk",
+		"ctx-native": 1048576,
+		"params": 95192439439
 	},
 	"unsloth/Qwen3.6-35B-A3B-GGUF": {
 		"arch": "qwen35moe",

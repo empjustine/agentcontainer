@@ -1,0 +1,67 @@
+{
+	"repo": "LiquidAI/d1-2B-GGUF",
+	"commit": "929bede74eacc1f46df9785207e979717818c639",
+	"gguf": {
+		"total": 1728801600,
+		"totalFileSize": 3466629888,
+		"architecture": "lfm3"
+	},
+	"fetched_at": "2026-12-19T01:27:25+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "3e175761233fedf3d82972be7a05e5f930e367b2",
+			"size": 1956
+		},
+		{
+			"path": "LICENSE",
+			"oid": "25e731c697c4fe4c52ee654cedf7106a827748d2",
+			"size": 10574
+		},
+		{
+			"path": "README.md",
+			"oid": "8efb20bbe704457f3c27fb167765ca979a9af4aa",
+			"size": 8137
+		},
+		{
+			"path": "d1-2B-BF16.gguf",
+			"oid": "5a926f9dcef7df84b449821dbe0b34285f525f6ebdc631f021a25317c43fc87f",
+			"size": 3466629888
+		},
+		{
+			"path": "d1-2B-F16.gguf",
+			"oid": "32e06412595acbb0669c23576ee88d2037caff77ce48e95a378127ddcc7bc2ce",
+			"size": 3466629888
+		},
+		{
+			"path": "d1-2B-Q4_0.gguf",
+			"oid": "c28038f83f9585e271035e5e6757a33d14612cefc93a2df4767e61e87090495a",
+			"size": 1049624768
+		},
+		{
+			"path": "d1-2B-Q4_K_M.gguf",
+			"oid": "cffbc50726df43a4e398253e160e3ea1f36ae9c8707082eabe1744016f97220a",
+			"size": 1099636928
+		},
+		{
+			"path": "d1-2B-Q8_0.gguf",
+			"oid": "21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687",
+			"size": 1846242048
+		},
+		{
+			"path": "mmproj-d1-2B-BF16.gguf",
+			"oid": "5189f0b93d829a4ed69b372d9762fbabf9a30c70b94f0b0d195fd569247b87cf",
+			"size": 378996032
+		},
+		{
+			"path": "mmproj-d1-2B-F16.gguf",
+			"oid": "c1ac46e4155c672b1ce294ba86839b3b45a4486da5abec012be95b6da9ed6f28",
+			"size": 378996032
+		},
+		{
+			"path": "mmproj-d1-2B-Q8_0.gguf",
+			"oid": "577bf3ff355e0d68c3c6e06897e4aa3554b371114e063aabc8c8839fc2f3eecc",
+			"size": 203031872
+		}
+	]
+}

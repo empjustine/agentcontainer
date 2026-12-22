@@ -1,0 +1,14 @@
+{
+  "repo": "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "manifestCommit": "25d0e9572ce7fec24a70273d1b1e745f5f052290",
+  "entries": [
+    "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF"
+  ],
+  "files": [
+    "UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf",
+    "UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00002-of-00002.gguf",
+    "mmproj-BF16.gguf"
+  ],
+  "optional": [],
+  "bytes": 56758324128
+}

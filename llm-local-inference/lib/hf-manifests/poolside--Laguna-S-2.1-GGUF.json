@@ -1,0 +1,52 @@
+{
+	"repo": "poolside/Laguna-S-2.1-GGUF",
+	"commit": "19036076775e9ba6758595f78af99cb976ef8ff0",
+	"gguf": {
+		"total": 117561977600,
+		"totalFileSize": 235202258240,
+		"architecture": "laguna"
+	},
+	"fetched_at": "2026-12-19T01:27:30+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "861f1cb7aeafcdfd75bf3b0082371a9aa424233e",
+			"size": 2343
+		},
+		{
+			"path": "README.md",
+			"oid": "8b302c981145e383b0a92b5b17554f254a067ba6",
+			"size": 2850
+		},
+		{
+			"path": "chat_template.jinja",
+			"oid": "b193b1bdcba33acb935dd59567ad827b1821cbc8",
+			"size": 4028
+		},
+		{
+			"path": "laguna-s-2.1-DFlash-BF16.gguf",
+			"oid": "2ee8aa30338d6599bc7a8ce008cc57c56f2c2b2fdc21f6db9ecda203c751bfd4",
+			"size": 2233764224
+		},
+		{
+			"path": "laguna-s-2.1-F16.gguf",
+			"oid": "2036c9dcf70f59738d480d1da2a2a59c0a3a3c5bd4ab8c43a61d77fba031e1f8",
+			"size": 235202258240
+		},
+		{
+			"path": "laguna-s-2.1-Q4_K_M.gguf",
+			"oid": "a8b55c75714ea73fd90ec85de5defdc0b8d88ca0ad2108343cdd8fc22f7583e4",
+			"size": 96031829760
+		},
+		{
+			"path": "laguna-s-2.1-Q8_0.gguf",
+			"oid": "d946b221d69f2c5f87a986952bcd3cfb75831e5a6a2184e626e361663e1bfe2b",
+			"size": 128750823168
+		},
+		{
+			"path": "laguna-s-2.1.imatrix",
+			"oid": "4a4f480f57a3251e3acfb1d35ffba64720662536135e4ca4f4d05b0732539be2",
+			"size": 351195360
+		}
+	]
+}

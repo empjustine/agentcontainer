@@ -6,7 +6,7 @@
 		"totalFileSize": 21706144736,
 		"architecture": "qwen35moe"
 	},
-	"fetched_at": "2026-12-09T12:19:32+00:00",
+	"fetched_at": "2026-12-19T05:26:31+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",

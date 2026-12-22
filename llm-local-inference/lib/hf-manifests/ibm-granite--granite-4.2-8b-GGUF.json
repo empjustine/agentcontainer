@@ -1,0 +1,177 @@
+{
+	"repo": "ibm-granite/granite-4.2-8b-GGUF",
+	"commit": "40810e10af3567962da08f06a982d795f4238bd5",
+	"gguf": {
+		"total": 8791592960,
+		"totalFileSize": 17587421312,
+		"architecture": "granite"
+	},
+	"fetched_at": "2026-12-19T05:26:25+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "da4ae53c5c8740bf5260a424237b779e62116d2b",
+			"size": 2448
+		},
+		{
+			"path": "README.md",
+			"oid": "5942f9f3d2e06dca426b1d08c3be4762595c14fa",
+			"size": 472
+		},
+		{
+			"path": "granite-4.2-8b-Q2_K.gguf",
+			"oid": "dbaf5bba1dff2e37fb4e9563ae322001f2228d37d2080e55796fef6c8b81ef1f",
+			"size": 3412312192
+		},
+		{
+			"path": "granite-4.2-8b-Q2_K.sig",
+			"oid": "186051d45ab566a31cdb7883c48e4635dcebc10e",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_L.gguf",
+			"oid": "6230bceb89841b65d0455019f134a47fb6f4316dbc1f909747ec4329518220eb",
+			"size": 4699897984
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_L.sig",
+			"oid": "4663c718d87f9d8b30319fe73e2c935bc198b627",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_M.gguf",
+			"oid": "921fd8b015a34420607300831cf70ed306581b9bf33742ae804e42b894a2ca9a",
+			"size": 4347052160
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_M.sig",
+			"oid": "417c08ce604961ff32c17e6085ba65558c331908",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_S.gguf",
+			"oid": "7b9849e1d501e7d85a6a7ef1c9acc23733c5bb1b63ecf0bac1c48bbdb6b5500c",
+			"size": 3942957184
+		},
+		{
+			"path": "granite-4.2-8b-Q3_K_S.sig",
+			"oid": "185f8c82e06979b3e9b3642a0a48a8bf69f4394f",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q4_0.gguf",
+			"oid": "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2",
+			"size": 5055955072
+		},
+		{
+			"path": "granite-4.2-8b-Q4_0.sig",
+			"oid": "67fc13f15d501b90e98eaa83eef7a2982f79900f",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-Q4_1.gguf",
+			"oid": "02c58f69dcd7a5f75ce2dbb22da706872c859fe6fa4b321d33f22dab19180463",
+			"size": 5579718784
+		},
+		{
+			"path": "granite-4.2-8b-Q4_1.sig",
+			"oid": "ba4501a81443e2ea8bcaaa4de7ac931871dca7bf",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_M.gguf",
+			"oid": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+			"size": 5347917952
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_M.sig",
+			"oid": "2415fa9ff8d9fff4dfe2d639a1dc9521c7dee766",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_S.gguf",
+			"oid": "6b2438a9177be0883b27722dadd5271c8e18806e068a7fc30a42c481c000c092",
+			"size": 5090820224
+		},
+		{
+			"path": "granite-4.2-8b-Q4_K_S.sig",
+			"oid": "e26accb7fbe0ab8c6cd8ef242741d649979430a3",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q5_0.gguf",
+			"oid": "49efb3a7a5bd51c92d72f5d3f858ab5f2a00cbf05f853909d443da1e53725bf5",
+			"size": 6103482496
+		},
+		{
+			"path": "granite-4.2-8b-Q5_0.sig",
+			"oid": "3f9d3881c1c11c15d5cd065e126db10f6482834b",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-Q5_1.gguf",
+			"oid": "76f9e24373c2848c207f669ceac1755f8b851606c4de7d4f22c0dfac0a7a8d2b",
+			"size": 6627246208
+		},
+		{
+			"path": "granite-4.2-8b-Q5_1.sig",
+			"oid": "e906f494acb43342e8f399d72d518091a09daef9",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_M.gguf",
+			"oid": "074ac7ee98b1703674657a65051caebe188d543656e0ad71eb1f6bb3ae063407",
+			"size": 6253887616
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_M.sig",
+			"oid": "0bbae0f593d448de2cdf109f450006bf6bf6d0dc",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_S.gguf",
+			"oid": "fd9866f3fdd5b3fd8a0a7942ede9f7e96f53a02e13b9ad77f295b8e08446b0dd",
+			"size": 6103482496
+		},
+		{
+			"path": "granite-4.2-8b-Q5_K_S.sig",
+			"oid": "878b2201f8adb207d3eab6c3836e90cad3115646",
+			"size": 5677
+		},
+		{
+			"path": "granite-4.2-8b-Q6_K.gguf",
+			"oid": "5ad3d67f6fe09a448031029bead7f6a088697ca2787c0c5640bf964c59df1a21",
+			"size": 7216480384
+		},
+		{
+			"path": "granite-4.2-8b-Q6_K.sig",
+			"oid": "d629542bfdeb8b0fc943b56d0a6714ff7aacba0d",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-Q8_0.gguf",
+			"oid": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
+			"size": 9345613952
+		},
+		{
+			"path": "granite-4.2-8b-Q8_0.sig",
+			"oid": "626d805caa7dad1eccd573db44a19be76208d737",
+			"size": 5673
+		},
+		{
+			"path": "granite-4.2-8b-bf16.gguf",
+			"oid": "d82690e0dc827f2c43effeb3d489f572afbe2541fa8b4895b0d958ce473925a6",
+			"size": 17587421312
+		},
+		{
+			"path": "granite-4.2-8b-bf16.sig",
+			"oid": "1f5f24b709082f2ccb11b0e026d75522c9a644ea",
+			"size": 5673
+		},
+		{
+			"path": "granite_thinking_parser.py",
+			"oid": "92f1f87e36d9fddc44330340f5487a3cbbd0901e",
+			"size": 4649
+		}
+	]
+}

@@ -1,16 +1,16 @@
 {
 	"repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
-	"commit": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+	"commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
 	"gguf": {
 		"total": 20480458752,
 		"totalFileSize": 40960917696
 	},
-	"fetched_at": "2026-12-09T12:19:22+00:00",
+	"fetched_at": "2026-12-19T05:26:23+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "c9491cf0356aa8b6337623b29fb9f61bb368f185",
-			"size": 2630
+			"oid": "39b28323e0b0ddbbfc2d3249dac6d02679d07746",
+			"size": 3060
 		},
 		{
 			"path": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
@@ -33,9 +33,29 @@
 			"size": 14462927136
 		},
 		{
+			"path": "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf",
+			"oid": "9dfb9b4696d471f16497e8053fd209550858f3dd64ebee7e2572a6e76cfc54f5",
+			"size": 16614736160
+		},
+		{
+			"path": "Qwen4-35B-A3B-GSQ-RCO-Q3_K_XL-00001-of-00002.gguf",
+			"oid": "4e2eb154f46317735a9d6ab93e6dc20526b648d2e3840ce6e8e543e8dbd735ad",
+			"size": 18772705568
+		},
+		{
+			"path": "Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf",
+			"oid": "34b840dd43e0fe8a261718571c7e0d114a201cdf2369e2bdbe492ee292d1a6fe",
+			"size": 14460526880
+		},
+		{
+			"path": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+			"oid": "1176f80cdc04a581ce8490405217ee98112fd96fec488d02d8bd6d4f4390f374",
+			"size": 20924383520
+		},
+		{
 			"path": "README.md",
-			"oid": "a84a02b798be0971d939f49d346e41025fa0efed",
-			"size": 19930
+			"oid": "f9fb623e59e90fbca87ae7478a26d1b96aee3b99",
+			"size": 23322
 		},
 		{
 			"path": "assets/banner.png",
@@ -51,6 +71,11 @@
 			"path": "assets/plots/Qwen4-35B-A3B-benchmarks_bars.png",
 			"oid": "1353409235db89391243f7c2c4d59e00b9b2d934bae14677f51be13841161308",
 			"size": 477525
+		},
+		{
+			"path": "assets/plots/Qwen4-35B-A3B-benchmarks_split_bars.png",
+			"oid": "5c5e228e75aef5bbf0327d291a8d4f2ac7f612f8399e4850e480693f303ce304",
+			"size": 778113
 		},
 		{
 			"path": "mmproj-Qwen4-35B-A3B-BF16.gguf",
@@ -101,6 +126,26 @@
 			"path": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL.rco-allocation.txt",
 			"oid": "b8b9868bc21016b7ff11fd396f3df6c1080e335b",
 			"size": 30278
+		},
+		{
+			"path": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q3_K.rco-allocation.txt",
+			"oid": "060eac69f0f740ab09165d870e651c31e8a1e83c",
+			"size": 29964
+		},
+		{
+			"path": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XL.rco-allocation.txt",
+			"oid": "92461656e4e678157fb5e93d43cfb5c8f72f113a",
+			"size": 30042
+		},
+		{
+			"path": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS.rco-allocation.txt",
+			"oid": "6e0f5bfc2ebf76aaae14adfcac95184a7c483401",
+			"size": 29964
+		},
+		{
+			"path": "tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S.rco-allocation.txt",
+			"oid": "f7424704de8f10018e3fe1bb04324ef9c4009f12",
+			"size": 30143
 		}
 	]
 }
