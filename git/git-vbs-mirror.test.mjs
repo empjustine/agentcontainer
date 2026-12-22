@@ -9,7 +9,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -355,6 +355,108 @@ test("a real clone mirrors, the next run aligns, and a hard failure leaves nothi
 			"the failed repo keeps failing",
 		);
 		assert.throws(() => execFileSync("git", ["-C", join(dest, "acme/two/gone.git"), "rev-parse", "HEAD"], { stdio: "ignore" }));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a manifest identity that escapes dest is refused and deletes nothing", () => {
+	const dir = mkdtempSync(join(tmpdir(), "vbs-escape-"));
+	const dest = join(dir, "dest");
+	const manifest = join(dir, "manifest.json");
+	try {
+		// Without component validation, `../../../victim` resolves the target
+		// to dir/victim.git — outside dest — and the clone-failure cleanup
+		// would rmSync that file. It is a regular file on purpose: an
+		// existing directory would take the align path instead.
+		const victim = join(dir, "victim.git");
+		writeFileSync(victim, "precious\n");
+		writeFileSync(
+			manifest,
+			JSON.stringify({
+				base: TENANT,
+				org: "acme",
+				repositories: [
+					{ projectId: "p1", projectSlug: "one", repo: "../../../victim", sshUrl: join(dir, "missing.git") },
+					// A separator inside a component is the same escape.
+					{ projectId: "p2", projectSlug: "a/b", repo: "beta", sshUrl: join(dir, "missing.git") },
+				],
+			}),
+		);
+		const out = run([
+			"--manifest", manifest, "--dest", dest,
+			"--throttle", "0", "--retries", "0", "--cooldown", "0",
+		]);
+		assert.equal(out.status, 1);
+		assert.ok(out.stderr.includes("plain path segment"), out.stderr);
+		assert.equal(readFileSync(victim, "utf8"), "precious\n", "the escaped target must survive");
+		assert.ok(!existsSync(dest), "no mirror may be created for a refused row");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("an existing non-directory at the mirror target is refused, not removed", () => {
+	const dir = mkdtempSync(join(tmpdir(), "vbs-file-"));
+	const dest = join(dir, "dest");
+	const manifest = join(dir, "manifest.json");
+	try {
+		// The `[ -d ]` parity this replaces treated a pre-existing FILE as a
+		// failed clone and rmSync'd it; the file must survive now.
+		const target = join(dest, "acme", "one", "local.git");
+		mkdirSync(dirname(target), { recursive: true });
+		writeFileSync(target, "precious\n");
+		writeFileSync(
+			manifest,
+			JSON.stringify({
+				base: TENANT,
+				org: "acme",
+				repositories: [
+					{ projectId: "p1", projectSlug: "one", repo: "local", sshUrl: join(dir, "missing.git") },
+				],
+			}),
+		);
+		const out = run([
+			"--manifest", manifest, "--dest", dest,
+			"--throttle", "0", "--retries", "0", "--cooldown", "0",
+		]);
+		assert.equal(out.status, 1);
+		assert.ok(out.stderr.includes("refusing to remove it"), out.stderr);
+		assert.equal(readFileSync(target, "utf8"), "precious\n");
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a symlink at the mirror target is refused, not aligned through", () => {
+	const dir = mkdtempSync(join(tmpdir(), "vbs-symlink-"));
+	const dest = join(dir, "dest");
+	const manifest = join(dir, "manifest.json");
+	try {
+		// stat follows the link and would align (git remote update) inside
+		// wherever it points; lstat refuses the link itself.
+		const elsewhere = join(dir, "elsewhere");
+		mkdirSync(elsewhere, { recursive: true });
+		const target = join(dest, "acme", "one", "local.git");
+		mkdirSync(dirname(target), { recursive: true });
+		symlinkSync(elsewhere, target);
+		writeFileSync(
+			manifest,
+			JSON.stringify({
+				base: TENANT,
+				org: "acme",
+				repositories: [
+					{ projectId: "p1", projectSlug: "one", repo: "local", sshUrl: join(dir, "missing.git") },
+				],
+			}),
+		);
+		const out = run([
+			"--manifest", manifest, "--dest", dest,
+			"--throttle", "0", "--retries", "0", "--cooldown", "0",
+		]);
+		assert.equal(out.status, 1);
+		assert.ok(out.stderr.includes("refusing to remove it"), out.stderr);
+		assert.ok(lstatSync(target).isSymbolicLink(), "the symlink must be left alone");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

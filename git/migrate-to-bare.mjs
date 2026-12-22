@@ -34,10 +34,12 @@
  *
  * Originals are KEPT by default: shrinking disk is a separate, deliberate
  * step (`--delete-originals`), and it can only fire after the conversion's
- * own `git fsck --connectivity-only` passed — the clone being deleted is the
- * only working copy (docs/d044). Every conversion is fsck'd regardless, so
- * "did it convert?" is answered by the run itself rather than by remembering
- * to pass a verifier flag (docs/d060).
+ * own `git fsck --connectivity-only` passed AND every ref the source names is
+ * still represented in the mirror — same ref at the same tip, or a tip its
+ * refs still reach. The clone being deleted is the only working copy
+ * (docs/d044). Every conversion is fsck'd regardless, so "did it convert?" is
+ * answered by the run itself rather than by remembering to pass a verifier
+ * flag (docs/d060).
  *
  * CAVEAT on prune alignment: a mirror's refspec is `+refs/*:refs/*`, so the
  * later `maintain-mirrors.mjs` run treats upstream as the source of truth and
@@ -74,12 +76,12 @@ import {
   DEFAULT_ROOT,
   filterByGlobs,
   findCloneRoots,
-  requireReadableRoot,
   git,
   logInfo,
   logWarn,
   originUrl,
   pool,
+  requireReadableRoot,
   setLogTool,
 } from "./lib/git-core.mjs";
 
@@ -132,9 +134,16 @@ function parseArgs(argv) {
 
 /**
  * Remove the remote-tracking refs a `--local` mirror inherits from its source
- * clone (`refs/remotes/origin/*`). A mirror's truth is `refs/heads` +
- * `refs/tags`; leaving the duplicates would make the next pruned fetch churn
- * them. Objects are untouched — they remain reachable from the heads.
+ * clone (`refs/remotes/origin/*`) — the duplicates whose commits the heads and
+ * tags still reach. A mirror's truth is `refs/heads` + `refs/tags`; leaving the
+ * duplicates would make the next pruned fetch churn them.
+ *
+ * The reachability half is the load-bearing one: a remote-tracking ref can be
+ * the ONLY ref a branch's commits have (an unmerged branch that was never
+ * pushed back), and dropping it would strand those commits as unreachable
+ * objects while `--delete-originals` removes the source that still names them.
+ * Such refs are kept, and said so in the log. Every step fails safe: a
+ * listing, reachability or deletion that fails leaves the ref in place.
  * @param {string} repo
  * @returns {Promise<number>} refs deleted
  */
@@ -142,14 +151,94 @@ async function dropRemoteTrackingRefs(repo) {
   const listed = await git(repo, ["for-each-ref", "--format=%(refname)", "refs/remotes"], {
     must: false,
   });
+  if (listed.code !== 0) {
+    logWarn("could not list remote-tracking refs — keeping them all", {
+      repo,
+      stderr: listed.stderr.trim(),
+    });
+    return 0;
+  }
   const refs = listed.stdout
     .split("\n")
     .map((s) => s.trim())
     .filter(Boolean);
-  for (const ref of refs) {
-    await git(repo, ["update-ref", "-d", ref], { must: false });
+  if (refs.length === 0) {
+    return 0;
   }
-  return refs.length;
+  // Every commit the kept refs (heads and tags) reach. A remote ref whose tip
+  // is outside this set is the only name those commits have, so it stays.
+  const reachable = await git(repo, ["rev-list", "--branches", "--tags"], { must: false });
+  if (reachable.code !== 0) {
+    logWarn("could not compute reachable commits — keeping all remote-tracking refs", {
+      repo,
+      stderr: reachable.stderr.trim(),
+    });
+    return 0;
+  }
+  const kept = new Set(reachable.stdout.split("\n").filter(Boolean));
+  let dropped = 0;
+  for (const ref of refs) {
+    const tip = await git(repo, ["rev-parse", "--verify", ref], { must: false });
+    if (tip.code !== 0 || !kept.has(tip.stdout.trim())) {
+      logWarn("keeping a remote-tracking ref heads/tags do not reach", { repo, ref });
+      continue;
+    }
+    const del = await git(repo, ["update-ref", "-d", ref], { must: false });
+    if (del.code !== 0) {
+      logWarn("could not drop a remote-tracking ref — keeping it", {
+        repo,
+        ref,
+        stderr: del.stderr.trim(),
+      });
+      continue;
+    }
+    dropped += 1;
+  }
+  return dropped;
+}
+
+/**
+ * Every ref the SOURCE clone names must still be named by the mirror — the
+ * same ref at the same tip, or at least a tip the mirror's refs still
+ * reach — before `--delete-originals` removes the source. The conversion
+ * deliberately drops remote-tracking refs whose commits the heads and tags
+ * reach, so a missing ref name is not by itself a loss: the reachability
+ * fallback is what makes the check exact. Any step that fails fails safe
+ * (the original is kept).
+ * @param {string} source
+ * @param {string} mirror
+ * @returns {Promise<boolean>}
+ */
+async function refsRepresented(source, mirror) {
+  const listed = await git(source, ["for-each-ref", "--format=%(refname) %(objectname)"], {
+    must: false,
+  });
+  const mirrored = await git(mirror, ["for-each-ref", "--format=%(refname) %(objectname)"], {
+    must: false,
+  });
+  const reachable = await git(mirror, ["rev-list", "--all"], { must: false });
+  if (listed.code !== 0 || mirrored.code !== 0 || reachable.code !== 0) {
+    return false;
+  }
+  const mirrorTips = new Map(
+    mirrored.stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [name, tip] = line.split(" ");
+        return [name, tip];
+      }),
+  );
+  const reachableSet = new Set(reachable.stdout.split("\n").filter(Boolean));
+  for (const line of listed.stdout.split("\n").filter(Boolean)) {
+    const [name, tip] = line.split(" ");
+    if (mirrorTips.get(name) === tip || reachableSet.has(tip)) {
+      continue;
+    }
+    logWarn("a source ref is not represented in the mirror", { source, mirror, ref: name, tip });
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -326,6 +415,19 @@ async function convertOne(clone, o) {
       target,
       staging,
       stderr: fsck.stderr.trim().split("\n").slice(-3).join(" | "),
+    });
+    return "failed";
+  }
+
+  // Before --delete-originals removes the source — the only working copy
+  // (docs/d044) — every ref it names must still be represented in the
+  // mirror. A conversion that cannot prove that keeps the original and
+  // leaves the staging build beside the target for inspection.
+  if (o.deleteOriginals && !(await refsRepresented(clone, staging))) {
+    logWarn("source refs are not all represented in the mirror — keeping the original clone", {
+      clone,
+      target,
+      staging,
     });
     return "failed";
   }

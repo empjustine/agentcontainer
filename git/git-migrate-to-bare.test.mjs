@@ -5,8 +5,8 @@
  * directions, not only the one that contains root.
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -63,6 +63,68 @@ test("allows a separate mirror root", () => {
   try {
     const res = migrate(root, dest);
     assert.equal(res.status, 0, res.stderr);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+/**
+ * @param {string[]} args
+ * @param {string} cwd
+ * @returns {string} stdout, trimmed
+ */
+function git(args, cwd) {
+  const res = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+  assert.equal(res.status, 0, `git ${args.join(" ")}: ${res.stderr}`);
+  return res.stdout.trim();
+}
+
+test("an unmerged remote-tracking branch survives conversion and --delete-originals", () => {
+  const base = mkdtempSync(join(tmpdir(), "migrate-refs-"));
+  const root = join(base, "references");
+  const dest = join(base, "mirrors");
+  const upstream = join(base, "upstream.git");
+  mkdirSync(root, { recursive: true });
+  try {
+    // An upstream with one commit on main, HEAD attached so clones check it
+    // out as a local branch.
+    execFileSync("git", ["init", "-q", "--bare", upstream]);
+    const seed = join(base, "seed");
+    execFileSync("git", ["clone", "-q", upstream, seed]);
+    writeFileSync(join(seed, "f"), "one\n");
+    git(["add", "f"], seed);
+    git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "one"], seed);
+    git(["push", "-q", "origin", "HEAD:refs/heads/main"], seed);
+    execFileSync("git", ["-C", upstream, "symbolic-ref", "HEAD", "refs/heads/main"]);
+
+    // The reference clone: main, plus a branch whose commits NO head or tag
+    // reaches — it lives only as refs/remotes/origin/feature.
+    const clone = join(root, "myrepo");
+    execFileSync("git", ["clone", "-q", upstream, clone]);
+    git(["checkout", "-q", "-b", "feature"], clone);
+    writeFileSync(join(clone, "g"), "two\n");
+    git(["add", "g"], clone);
+    git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "two"], clone);
+    const featureSha = git(["rev-parse", "HEAD"], clone);
+    git(["update-ref", "refs/remotes/origin/feature", featureSha], clone);
+    git(["update-ref", "-d", "refs/heads/feature"], clone);
+    git(["checkout", "-q", "main"], clone);
+
+    const res = run(["--root", root, "--dest", dest, "--delete-originals"]);
+    assert.equal(res.status, 0, res.stderr);
+    const mirror = join(dest, "myrepo.git");
+    assert.ok(!existsSync(clone), "the original goes only once every ref is represented");
+
+    // The reachable duplicate (origin/main) is dropped; the ref heads/tags do
+    // not reach (origin/feature) is KEPT — dropping it would strand the
+    // feature commits once the source is gone.
+    const remoteRefs = git(["for-each-ref", "--format=%(refname)", "refs/remotes"], mirror);
+    assert.ok(remoteRefs.includes("refs/remotes/origin/feature"), remoteRefs);
+    assert.ok(!remoteRefs.includes("refs/remotes/origin/main"), remoteRefs);
+    assert.ok(
+      git(["rev-list", "--all"], mirror).split("\n").includes(featureSha),
+      "the kept ref must still name the feature commit in the mirror",
+    );
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

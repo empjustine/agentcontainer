@@ -37,7 +37,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { parseFlags, runEntry } from "./lib/cli.mjs";
@@ -195,6 +195,18 @@ function slugFromProjectId(projectId, org) {
 }
 
 /**
+ * One plain path segment: non-empty, not "." or "..", and carrying no
+ * separator or control character. The manifest's identity fields become
+ * path components under dest, so anything else could point a mirror — or
+ * its clone-failure cleanup — outside the mirror root.
+ * @param {string} s
+ * @returns {boolean}
+ */
+function safeComponent(s) {
+	return s.length > 0 && s !== "." && s !== ".." && !/[/\\\p{Cc}\p{Cf}]/u.test(s);
+}
+
+/**
  * Insert userinfo into a URL that lacks it. HAR clone URLs are userinfo-less;
  * the configured identity supplies it, while a URL that already carries one is
  * untouched.
@@ -279,7 +291,24 @@ async function mirrorOne(url, target) {
 	for (let attempt = 1; ; attempt += 1) {
 		let phase;
 		let failure = "";
-		if (isDirectory(target)) {
+		// lstat, not stat: a symlink at the target would align — or be
+		// removed — through to wherever it points, outside the mirror root.
+		const st = lstatSync(target, { throwIfNoEntry: false });
+		if (st && (st.isSymbolicLink() || !st.isDirectory())) {
+			// An existing non-directory is an obstacle, not a failed clone:
+			// refuse and leave it alone. The clone-failure cleanup below may
+			// only ever remove a partial mirror this invocation created —
+			// treating a pre-existing FILE as a clone (the shell `[ -d ]`
+			// parity this replaces) deleted it.
+			logError("step failed", {
+				phase: "clone",
+				url,
+				target,
+				output: "target exists and is not a plain directory — refusing to remove it",
+			});
+			return false;
+		}
+		if (st) {
 			phase = "align";
 			const res = await git(target, ["remote", "update", "--prune"], {
 				must: false,
@@ -333,21 +362,6 @@ async function mirrorOne(url, target) {
 			{ phase, delay, attempt, retries: flags.retries },
 		);
 		await sleepSeconds(delay);
-	}
-}
-
-/**
- * `-d`, spelled so an absent path is simply not a directory: an existing FILE
- * where a mirror belongs is treated as a clone (it fails, gets removed, and the
- * next attempt starts clean), which is what `[ -d ]` gave the shell.
- * @param {string} target
- * @returns {boolean}
- */
-function isDirectory(target) {
-	try {
-		return statSync(target).isDirectory();
-	} catch {
-		return false;
 	}
 }
 
@@ -493,6 +507,19 @@ async function main() {
 		}
 		slug ||= "unknown";
 		const identity = `${tenant.org}/${slug}/${repo}`;
+		// The manifest names the mirror layout, so every identity component
+		// must be one plain path segment: a `..`, a separator or an empty
+		// component would point the target outside dest, and the
+		// clone-failure cleanup would delete what it resolved to.
+		if (![tenant.org, slug, repo].every(safeComponent)) {
+			logError("step failed", {
+				phase: "manifest",
+				identity,
+				output: "identity component is not a plain path segment",
+			});
+			failed += 1;
+			continue;
+		}
 		if (only && !only(identity)) {
 			continue;
 		}
