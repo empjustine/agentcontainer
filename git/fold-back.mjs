@@ -702,7 +702,7 @@ async function processOne(clone, rel, o, ctx) {
 		result.reasons.push("no matching bare mirror found");
 	}
 
-	if (!o.apply || result.action === "leave") {
+	if (!o.apply) {
 		return result;
 	}
 	try {

@@ -202,7 +202,10 @@ test("dry-run reports prune without touching the clone, and --apply removes a fu
 
 test("ignored, untracked and unstaged work is left untouched", () => {
 	const f = fixture();
-	const rels = ["A/ignored", "A/untracked", "A/unstaged"];
+	const ignoredRel = "A/ignored";
+	const untrackedRel = "A/untracked";
+	const unstagedRel = "A/unstaged";
+	const rels = [ignoredRel, untrackedRel, unstagedRel];
 	try {
 		for (const rel of rels) {
 			makeFull(f.base, rel);
@@ -228,14 +231,14 @@ test("ignored, untracked and unstaged work is left untouched", () => {
 			assert.equal(repo(res.report, rel).applied, false);
 			assert.ok(existsSync(join(f.base, "full", rel)), `${rel} must stay`);
 		}
-		const ignored = repo(res.report, rels[0]);
+		const ignored = repo(res.report, ignoredRel);
 		assert.equal(ignored.uncommitted.ignored, 1);
-		const untracked = repo(res.report, rels[1]);
+		const untracked = repo(res.report, untrackedRel);
 		assert.equal(untracked.uncommitted.untracked, 1);
-		const unstaged = repo(res.report, rels[2]);
+		const unstaged = repo(res.report, unstagedRel);
 		assert.equal(unstaged.uncommitted.unstaged, 1);
 		assert.equal(
-			readFileSync(join(f.base, "full", rels[2], "file.txt"), "utf8"),
+			readFileSync(join(f.base, "full", unstagedRel, "file.txt"), "utf8"),
 			"modified\n",
 		);
 	} finally {

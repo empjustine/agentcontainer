@@ -35,6 +35,8 @@ class SessionIngest {
 	private static final DateTimeFormatter RECEIVED_AT =
 		DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
+	private static final String RECORDS = "records";
+
 	private final SessionSpool spool;
 	private final LakehouseProperties properties;
 	private final JsonMapper mapper;
@@ -97,7 +99,7 @@ class SessionIngest {
 		while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
 			String field = parser.currentName();
 			parser.nextToken();
-			if ("records".equals(field)) {
+			if (RECORDS.equals(field)) {
 				if (parser.currentToken() != JsonToken.START_ARRAY) {
 					throw new LakehouseProblems.BadRequestException("the body needs a records array");
 				}
@@ -130,8 +132,8 @@ class SessionIngest {
 		JsonNode source = row == null ? null : row.get("source");
 		JsonNode kind = row == null ? null : row.get("kind");
 		if (row == null || !row.isObject() || source == null || !source.isString()
-				|| source.asString().trim().isEmpty() || kind == null || !kind.isString()
-				|| kind.asString().trim().isEmpty()) {
+				|| source.asString().isBlank() || kind == null || !kind.isString()
+				|| kind.asString().isBlank()) {
 			throw new LakehouseProblems.BadRequestException(
 				"each record needs a non-empty source and kind");
 		}

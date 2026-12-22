@@ -13,7 +13,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -89,7 +88,7 @@ final class SessionSpool {
 	/** One batch's append; opening is lazy so a rejected body touches no file. */
 	final class Append implements AutoCloseable {
 
-		private long start;
+		private volatile long start;
 		private FileChannel channel;
 		private BufferedWriter writer;
 		private volatile boolean rolledBack;
