@@ -112,6 +112,8 @@ async function main() {
 	const detached = [];
 	/** @type {string[]} */
 	const dirty = [];
+	/** @type {{ path: string, step: string, detail: string }[]} */
+	const probeErrors = [];
 
 	for (let i = 0; i < repos.length; i += 1) {
 		const repo = repos[i];
@@ -181,16 +183,25 @@ async function main() {
 		}
 
 		// Always on, not a --deep mode: see the usage note (docs/d060).
+		// Exit 1 from `symbolic-ref -q` means a detached HEAD; any OTHER
+		// failure is a probe that could not answer, and unknown is not clean.
 		const head = await git(repo, ["symbolic-ref", "-q", "HEAD"], {
 			must: false,
 		});
-		if (head.code !== 0) {
+		if (head.code === 1) {
 			detached.push(rel);
+		} else if (head.code !== 0) {
+			probeErrors.push({ path: rel, step: "symbolic-ref", detail: head.stderr.trim() });
 		}
 		const status = await git(repo, ["status", "--porcelain"], {
 			must: false,
 		});
-		if (status.stdout.trim()) {
+		if (status.code !== 0) {
+			// A status that failed is UNKNOWN, not clean: the repo goes on the
+			// probeErrors list and the run exits nonzero, so a failed probe can
+			// never read as "nothing local" ahead of archiving or deletion.
+			probeErrors.push({ path: rel, step: "status", detail: status.stderr.trim() });
+		} else if (status.stdout.trim()) {
 			dirty.push(rel);
 		}
 	}
@@ -213,8 +224,14 @@ async function main() {
 		softwareForgeRemotes,
 		detached,
 		dirty,
+		probeErrors,
 	};
 	process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+
+	// A probe that could not answer is a failed audit, not a clean one.
+	if (probeErrors.length > 0) {
+		process.exitCode = 1;
+	}
 
 	logInfo("audit summary", {
 		root: o.root,
@@ -228,6 +245,7 @@ async function main() {
 		softwareForge: softwareForgeRemotes.length,
 		detached: detached.length,
 		dirty: dirty.length,
+		probeErrors: probeErrors.length,
 	});
 
 	// Non-GitHub hosts are the "non-github-repos inside by mistake" class; call

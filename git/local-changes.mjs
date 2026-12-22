@@ -156,7 +156,10 @@ async function statusBuckets(repo, includeIgnored) {
 	if (includeIgnored) {
 		args.push("--ignored");
 	}
-	const r = await git(repo, args, { must: false });
+	// must: a status that FAILS is unknown, not clean — this tool precedes
+	// archiving and deletion, so a failed probe aborts the run nonzero
+	// instead of reporting empty buckets.
+	const r = await git(repo, args);
 	const tokens = r.stdout.split("\0");
 	/** @type {StatusEntry[]} */
 	const staged = [];
@@ -231,16 +234,8 @@ async function branchInfo(repo) {
 		"%(upstream:track)",
 		"%(objectname:short)",
 	].join("\t");
-	const local = await git(
-		repo,
-		["for-each-ref", `--format=${format}`, "refs/heads"],
-		{ must: false },
-	);
-	const remote = await git(
-		repo,
-		["for-each-ref", "--format=%(refname:short)", "refs/remotes"],
-		{ must: false },
-	);
+	const local = await git(repo, ["for-each-ref", `--format=${format}`, "refs/heads"]);
+	const remote = await git(repo, ["for-each-ref", "--format=%(refname:short)", "refs/remotes"]);
 
 	const remoteNames = new Set();
 	for (const line of remote.stdout.split("\n")) {
@@ -281,9 +276,8 @@ async function branchInfo(repo) {
  * @returns {Promise<StashEntry[]>}
  */
 async function stashInfo(repo) {
-	const r = await git(repo, ["stash", "list", "--format=%gd%x1f%ct%x1f%gs"], {
-		must: false,
-	});
+	// must: a stash list that fails is unknown, not empty (see statusBuckets).
+	const r = await git(repo, ["stash", "list", "--format=%gd%x1f%ct%x1f%gs"]);
 	/** @type {StashEntry[]} */
 	const stashes = [];
 	for (const line of r.stdout.split("\n")) {
@@ -315,9 +309,11 @@ async function stashInfo(repo) {
  * @returns {Promise<RepoInfo>}
  */
 async function inspectRepo(repo, o) {
+	// must: without this probe succeeding there is no repository to inspect;
+	// a failure aborts the run nonzero rather than reporting a clean repo.
 	const bare =
 		(
-			await git(repo, ["rev-parse", "--is-bare-repository"], { must: false })
+			await git(repo, ["rev-parse", "--is-bare-repository"])
 		).stdout.trim() === "true";
 	const headRef = await git(repo, ["symbolic-ref", "-q", "HEAD"], {
 		must: false,
