@@ -5,6 +5,7 @@
 		"export-patches.mjs",
 		"farm-aliases.mjs",
 		"farm-tool.mjs",
+		"fold-back.mjs",
 		"forge-mirror.mjs",
 		"local-changes.mjs",
 		"maintain-mirrors.mjs",

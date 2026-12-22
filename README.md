@@ -238,6 +238,7 @@ agentcontainer/
 │   ├── -vbs-mirror-all.sh → vbs-mirror-all.mjs  # → mirror a whole VBS tenant from a manifest (no jq, no live session, d121)
 │   ├── audit.mjs                        #   → report anomalies in the reference farm (git/non-bare-issues.md)
 │   ├── migrate-to-bare.mjs              #   → convert full clones to bare mirrors (local hardlink or redownload)
+│   ├── fold-back.mjs                    #   → verify full clones against their mirror and prune/empty-checkout only what is redundant
 │   ├── maintain-mirrors.mjs             #   → align mirrors + repack/commit-graph (pickaxe fast; --deep-optimize adds gc --aggressive, d089)
 │   ├── search-references.mjs            #   → opt-in cross-repo/cross-branch search via Zoekt container (d043)
 │   ├── lib/                             #   → THIS FOLDER's core library (d121): the floor (git-core, forge-remotes) + the plumbing every entry shares

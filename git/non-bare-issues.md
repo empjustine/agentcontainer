@@ -146,6 +146,32 @@ pass (docs/d060).
   converted — and before `--delete-originals` may remove the only working copy
   (docs/d060).
 
+### `./node-run.sh git/fold-back.mjs` — fold full clones back into mirrors
+
+`docs/d301` owns the classification and safety contract this entry implements.
+
+```sh
+./node-run.sh git/fold-back.mjs [--root DIR] [--mirrors DIR] [--jobs N] \
+                                [--max-depth N] [--apply] [--json] \
+                                [--only GLOB]... [--exclude GLOB]...
+```
+
+- The full-clone root defaults to `~/gruponosrms` and the bare-mirror root to
+  `~/refs-gruponos-gruponosrms`; `--root` and `--mirrors` override them.
+- The default is a dry run; `--apply` performs the actions.
+- `prune` removes a clone whose checkout has no staged, unstaged, untracked
+  or ignored files, no stash, and whose local branches and tags are all
+  contained in its matching bare mirror. The mirror is re-verified immediately
+  before removal.
+- `orphan-empty` preserves a clean clone that is not fully in the mirror: it
+  keeps `.git` (every branch, tag, stash and detached HEAD's commit) and
+  points HEAD at a root empty-tree commit on `fold-back/orphan-empty`, then
+  resets the checkout so no working-tree files remain.
+- `leave` never touches a clone with staged, unstaged, untracked or ignored
+  files, a nested clone, or a previous fold-back orphan.
+- Mirror lookup tries the parallel `group/repo.git` path first, then a
+  normalized origin-URL match across the mirror root.
+
 ### `./git/maintain.sh` — align + optimize
 
 ```sh
