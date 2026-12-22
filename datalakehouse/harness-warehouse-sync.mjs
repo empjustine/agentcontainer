@@ -484,12 +484,23 @@ async function main() {
     }
 
     if (route !== "") {
-      if (!route.startsWith("https://") && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):/.test(route)) {
-        if (route.startsWith("http://")) {
-          process.stderr.write("harness-warehouse-sync: a plaintext route off loopback would carry the ingest token in the clear; use https or loopback\n");
-        } else {
-          process.stderr.write("harness-warehouse-sync: MANAGED_INGEST_ROUTE must be an http(s) URL\n");
-        }
+      // Parse the route instead of pattern-matching it: a prefix regex cannot
+      // tell `http://127.0.0.1:8787@evil.example` (userinfo smuggles the real
+      // host past the loopback rule) from a loopback URL, and would send the
+      // ingest token to the attacker's host.
+      let routeUrl;
+      try { routeUrl = new URL(route); } catch {
+        process.stderr.write("harness-warehouse-sync: MANAGED_INGEST_ROUTE must be an http(s) URL\n");
+        process.exit(64);
+      }
+      const loopbackHost = routeUrl.hostname === "127.0.0.1" || routeUrl.hostname === "localhost" ||
+        routeUrl.hostname === "::1" || routeUrl.hostname === "[::1]";
+      if (routeUrl.protocol === "http:" && (!loopbackHost || routeUrl.username !== "" || routeUrl.password !== "")) {
+        process.stderr.write("harness-warehouse-sync: a plaintext route off loopback would carry the ingest token in the clear; use https or loopback\n");
+        process.exit(64);
+      }
+      if (routeUrl.protocol !== "http:" && routeUrl.protocol !== "https:") {
+        process.stderr.write("harness-warehouse-sync: MANAGED_INGEST_ROUTE must be an http(s) URL\n");
         process.exit(64);
       }
       const ingestToken = envOr("MANAGED_INGEST_TOKEN", "", process.env);

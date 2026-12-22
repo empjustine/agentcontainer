@@ -123,6 +123,16 @@ check 'a second reader run sends nothing after the cursor' 0 "$(printf '%s' "$ou
 check 'the cursor prevents a duplicate managed row' 4 "$(wc -l <"$tmp/managed.ndjson")"
 
 
+# The ingest token must never appear in a child's argv: it travels in the
+# inherited environment (atuin-read.mjs reads MANAGED_INGEST_TOKEN), and the
+# runs above prove the daemon still receives it. A command line is visible in
+# /proc to every local user.
+if grep -q '"--token"' "$UNIT/atuin-warehouse-sync.mjs"; then
+	bad 'the ingest token must not be passed in argv'
+else
+	ok 'the ingest token travels in the environment, not argv'
+fi
+
 if [ "$fails" -gt 0 ]; then
 	printf '%s managed ingest test(s) FAILED\n' "$fails" >&2
 	exit 1

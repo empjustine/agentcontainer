@@ -315,15 +315,16 @@ async function main() {
       process.exit(64);
     }
     const route = envOr("MANAGED_INGEST_ROUTE", "http://127.0.0.1:8787");
-    const ingestToken = envOr("MANAGED_INGEST_TOKEN", "");
     const cursorDir = envOr(
       "ATUIN_WAREHOUSE_CURSOR_DIR",
       `${envOr("XDG_STATE_HOME", `${envOr("HOME", "", process.env)}/.local/state`)}/managed-warehouse/atuin`,
     );
     const reader = join(here, "atuin-read.mjs");
     for (const src of sources) {
+      // The ingest token travels in the inherited environment — atuin-read.mjs
+      // reads MANAGED_INGEST_TOKEN — never in argv, which is visible in
+      // /proc to every local user.
       const args = ["--db", src, "--route", route, "--cursor-dir", cursorDir];
-      if (ingestToken !== "") { args.push("--token", ingestToken); }
       const result = run(process.execPath, [reader, ...args], { inherit: true, inheritErr: true });
       if (result.status !== 0) { process.exit(result.status ?? 1); }
     }

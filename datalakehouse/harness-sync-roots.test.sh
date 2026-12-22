@@ -243,6 +243,31 @@ has 'route env override, trailing slash stripped' "$out" 'route=http://example:9
 out=$(env -i PATH="$PATH" HARNESS_READ_NODE=node HOME="$tmp/h11" node "$SCRIPT" --print-roots --direct)
 has '--direct disables the route' "$out" 'route=(direct)'
 
+# The route guard parses the URL instead of pattern-matching it: userinfo must
+# not smuggle a non-loopback host past the plaintext loopback rule (an earlier
+# prefix regex accepted `http://127.0.0.1:8787@evil.example`, whose real host
+# is evil.example). The guard runs before any post or removal, so the session
+# fixture is never touched by the refused cases.
+rc=0
+env -i PATH="$PATH" HOME="$tmp/nohome" MANAGED_INGEST_ROUTE="http://127.0.0.1:8787@evil.example" \
+	node "$SCRIPT" --session-dir "$sessdir" --agent-dir "$agentdir" >/dev/null 2>&1 || rc=$?
+check 'a userinfo route hiding a foreign host is refused' 64 "$rc"
+rc=0
+env -i PATH="$PATH" HOME="$tmp/nohome" MANAGED_INGEST_ROUTE="http://evil.example:8787/" \
+	node "$SCRIPT" --session-dir "$sessdir" --agent-dir "$agentdir" >/dev/null 2>&1 || rc=$?
+check 'a plaintext route off loopback is refused' 64 "$rc"
+rc=0
+env -i PATH="$PATH" HOME="$tmp/nohome" MANAGED_INGEST_ROUTE="ftp://127.0.0.1/" \
+	node "$SCRIPT" --session-dir "$sessdir" --agent-dir "$agentdir" >/dev/null 2>&1 || rc=$?
+check 'a non-http(s) route is refused' 64 "$rc"
+# An exact loopback route passes the guard and reaches the post, which fails
+# here only because no daemon listens on 8787.
+rc=0
+out=$(env -i PATH="$PATH" HOME="$tmp/nohome" MANAGED_INGEST_ROUTE="http://localhost:8787/" \
+	node "$SCRIPT" --session-dir "$sessdir" --agent-dir "$agentdir" 2>&1) || rc=$?
+check 'an exact loopback route passes the guard' 1 "$rc"
+has 'the loopback route reached the post' "$out" 'route post'
+
 # 13 - a concatenated file carries a second header; each header opens a session
 csess="$tmp/concat-sessions"
 mkdir -p "$csess"
