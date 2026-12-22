@@ -131,7 +131,10 @@ if [ -n "$DUCKDB_SUMMARY" ]; then
 	printf '%s\n' "$DUCKDB_SUMMARY"
 	exit 0
 fi
-echo '{"sessions":1,"entries":1,"harness_entries":1}'
+# The default answer is a valid zeroed per-target summary: the batch accounting
+# must see a well-formed array, and an empty or object answer is a failed
+# batch, not an ack (the sender fails closed on those).
+echo '[{"target":"harness.entry","staged":0,"keys":0,"before":0,"same":0,"changed":0,"after":0,"changed_rows":null}]'
 STUB
 chmod +x "$stubdir/duckdb"
 
@@ -299,6 +302,53 @@ if wait "$lockpid"; then ok 'the first sender still finishes'; else bad 'the fir
 rc=0
 env -i PATH="$PATH" HOME="$tmp/nohome" node "$SCRIPT" --db 'bad-name; DROP TABLE x' --dry >/dev/null 2>&1 || rc=$?
 check 'a non-identifier database name is refused' 64 "$rc"
+
+# A batch answer that does not account for the staged rows is not an ack: the
+# sender must fail and keep the tail, never clear the spool on a zero exit
+# (the rows were never confirmed inserted).
+emptybin="$tmp/emptybin"
+mkdir -p "$emptybin"
+cat >"$emptybin/duckdb" <<'STUB'
+#!/bin/sh
+exit 0
+STUB
+chmod +x "$emptybin/duckdb"
+badsum=0
+for bad_summary in '__empty__' 'not json' '{}' '[]'; do
+	badsum=$((badsum + 1))
+	badsum_spool="$tmp/badsum-$badsum.ndjson"
+	printf '%s\n' '{"source":"vibe_legacy","session_id":"s9","id":"e9","payload":{}}' >"$badsum_spool"
+	rc=0
+	if [ "$bad_summary" = '__empty__' ]; then
+		env -i PATH="$emptybin:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-badsum-$badsum.args" \
+			motherduck_token=supersecret node "$SCRIPT" --spool "$badsum_spool" >/dev/null 2>&1 || rc=$?
+	else
+		env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-badsum-$badsum.args" \
+			DUCKDB_SUMMARY="$bad_summary" motherduck_token=supersecret \
+			node "$SCRIPT" --spool "$badsum_spool" >/dev/null 2>&1 || rc=$?
+	fi
+	check "a batch answer [$bad_summary] fails the batch" 1 "$rc"
+	kept=0
+	for tail in "$badsum_spool".rm.*; do [ -e "$tail" ] && kept=$((kept + 1)); done
+	check "a batch answer [$bad_summary] keeps the tail" 1 "$kept"
+done
+
+# An unreadable spool is kept and fails the run: a read error must not turn
+# into empty content that the tail deletion then consumes.
+unread="$tmp/unread.ndjson"
+printf '%s\n' '{"source":"vibe_legacy","session_id":"s8","id":"e8","payload":{}}' >"$unread"
+chmod 000 "$unread"
+rc=0
+env -i PATH="$stubdir:$PATH" HOME="$tmp/nohome" DUCKDB_ARGS="$tmp/duckdb-unread.args" \
+	motherduck_token=supersecret node "$SCRIPT" --spool "$unread" >/dev/null 2>&1 || rc=$?
+# The sender rotates the spool aside before reading, so the tail now lives at
+# "$unread".rm.<pid>; the trap's rm -rf removes it (the directory is writable).
+check 'an unreadable spool fails the run' 1 "$rc"
+if [ -e "$unread" ] || ls "$unread".rm.* >/dev/null 2>&1; then
+	ok 'an unreadable spool keeps its tail'
+else
+	bad 'an unreadable spool lost its tail'
+fi
 
 if [ "$fails" -gt 0 ]; then
 	printf '%s fold-send test(s) FAILED\n' "$fails" >&2

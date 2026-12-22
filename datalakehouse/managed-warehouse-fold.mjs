@@ -413,8 +413,25 @@ SELECT
 
   /** @param {any} parsed */
   const accountGain = (parsed) => {
-    if (!Array.isArray(parsed) || parsed.length === 0 || parsed[0].target === null || parsed[0].target === undefined) {
-      return true;
+    // Fail closed: the per-target summary is the only accounting for the
+    // staged rows, so a zero exit with empty or malformed output must not
+    // clear the spool — the rows were never confirmed inserted.
+    const malformed = (why) => {
+      process.stderr.write(`managed-warehouse-fold: batch output ${why}; keeping the spool\n`);
+      return false;
+    };
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return malformed("was not a non-empty summary array");
+    }
+    for (const row of parsed) {
+      if (row === null || typeof row !== "object" || typeof row.target !== "string" || row.target === "") {
+        return malformed("carried a row without a target");
+      }
+      for (const field of ["staged", "before", "after", "same", "changed", "keys"]) {
+        if (typeof row[field] !== "number" || !Number.isFinite(row[field])) {
+          return malformed(`carried a non-numeric ${field} for ${row.target}`);
+        }
+      }
     }
     let unexplained = 0;
     for (const row of parsed) {
@@ -765,7 +782,17 @@ ${summary};`;
       let n = 0;
       currentFile = file;
       let content = "";
-      try { content = readFileSync(file, "utf8"); } catch { content = ""; }
+      let readFailed = false;
+      try { content = readFileSync(file, "utf8"); } catch (error) {
+        readFailed = true;
+        process.stderr.write(`managed-warehouse-fold: cannot read ${file}: ${error instanceof Error ? error.message : String(error)}; keeping the tail\n`);
+      }
+      if (readFailed) {
+        // A file that could not be read was never processed; deleting it
+        // would destroy the only copy of its rows on a transient error.
+        failed = 1;
+        continue;
+      }
       for (const line of content.split("\n")) {
         if (line === "") { continue; }
         n += 1;
@@ -810,7 +837,9 @@ ${summary};`;
   }
 
   if (failed !== 0) {
-    process.stderr.write(`managed-warehouse-fold: ${skipped} malformed line(s) left unread\n`);
+    if (skipped > 0) {
+      process.stderr.write(`managed-warehouse-fold: ${skipped} malformed line(s) left unread\n`);
+    }
     process.exit(1);
   }
   if (quarantined > 0) {

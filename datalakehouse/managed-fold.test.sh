@@ -39,6 +39,11 @@ mkdir -p "$stubdir"
 cat >"$stubdir/duckdb" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >>"$DUCKDB_ARGS"
+# A -json batch query answers with a valid zeroed per-target summary; the
+# sender fails closed on an empty or malformed batch answer.
+case " $* " in
+  *" -json "*) printf '%s\n' '[{"target":"atuin.history","staged":0,"keys":0,"before":0,"same":0,"changed":0,"after":0,"changed_rows":null}]' ;;
+esac
 exit 0
 STUB
 chmod +x "$stubdir/duckdb"
