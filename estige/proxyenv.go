@@ -6,13 +6,17 @@ import (
 	"strings"
 )
 
-// proxyEnvNoProxy is the fixed always-direct set: the local services a child
-// talks to must not go back through the relay, and registry.npmjs.org,
-// github.com, and nodejs.org are the non-loopback download exceptions
-// (docs/d293) kept off the relay's bandwidth-limited path.
+// proxyEnvNoProxy is the fixed always-direct set: loopback for host-local
+// services, and the package-registry and toolchain download hosts whose mass
+// transfers must stay off the relay's bandwidth-limited path (docs/d300,
+// docs/d303). Entries are exact hostnames; inherited host entries stay out.
 var proxyEnvNoProxy = []string{
 	"127.0.0.1", localhostName, "::1",
-	"registry.npmjs.org", "github.com", "nodejs.org",
+	"registry.npmjs.org", "github.com", "release-assets.githubusercontent.com", "nodejs.org",
+	"mise-versions.jdx.dev", "mise-java.jdx.dev",
+	"dl.google.com", "go.dev", "proxy.golang.org", "sum.golang.org",
+	"archive.apache.org", "repo.maven.apache.org",
+	"pypi.org", "files.pythonhosted.org",
 }
 
 // runProxyEnv is the d095 CHAIN STEP, now a binary verb: print the loopback

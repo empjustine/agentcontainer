@@ -180,9 +180,10 @@ the retired shell renderer (docs/d119). It exists because the leading-dash bug
 found during this refactor was semantic and neither shellcheck nor the jq
 compile gate in `./lint.sh` could see it.
 The relay half of that surface is Go-side: `estige/proxyenv_test.go` pins
-the `proxy-env` export shape, quoting and the fixed `NO_PROXY` set including `registry.npmjs.org`, `github.com`, and `nodejs.org` — including the two
-values docs/d130 exists for, the `socks5h` scheme and both cases of every
-variable — and `estige/relaynode_selfchain_test.go` pins the self-chain refusal
+the `proxy-env` export shape, quoting and the fixed `NO_PROXY` download set of
+docs/d303 — including the two values docs/d130 exists for, the `socks5h`
+scheme and both cases of every variable — and
+`estige/relaynode_selfchain_test.go` pins the self-chain refusal
 (exit 94) and the foreign-chain accept; an end-to-end case in
 `estige/vpn_e2e_test.go` drives the SOCKS5 listener with a literal-address
 target to keep the spelling and the listener's VPN-R22 refusal in agreement.

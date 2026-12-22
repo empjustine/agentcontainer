@@ -5,7 +5,7 @@ status: active
 title: "d300 — the chain step keeps npm, GitHub, and Node downloads direct"
 parent: estige
 depends-on: [d095, d130]
-references: [d074, d120]
+references: [d074, d120, d303]
 tags: ["estige", "proxy", "no-proxy", "npm", "github", "nodejs", "chain-step"]
 ---
 
@@ -19,7 +19,9 @@ dial outside the relay.
 
 ## Status
 
-Accepted — the implementing change landed in `estige/proxyenv.go` and its tests.
+Accepted — the implementing change landed in `estige/proxyenv.go` and its
+tests. Amended by d303, which extends the fixed set with the toolchain and
+package-registry download hosts.
 
 ## Problem
 

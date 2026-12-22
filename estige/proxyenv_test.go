@@ -6,12 +6,14 @@ import (
 	"testing"
 )
 
+const wantNoProxy = "127.0.0.1,localhost,::1,registry.npmjs.org,github.com,release-assets.githubusercontent.com,nodejs.org,mise-versions.jdx.dev,mise-java.jdx.dev,dl.google.com,go.dev,proxy.golang.org,sum.golang.org,archive.apache.org,repo.maven.apache.org,pypi.org,files.pythonhosted.org"
+
 // The exact line set is a contract, not a snapshot: an operator evals this
 // output, so a missing or misspelled variable is a child that dials direct
 // (docs/d130). socks5h is part of it — the relay's SOCKS listener refuses a
 // literal-IP target by design (VPN-R22), so a client told `socks5://` resolves
 // first, sends ATYP=IPv4/6, and is refused.
-func TestProxyEnvLinesLoopbackNoProxyAndQuotes(t *testing.T) {
+func TestProxyEnvLinesNoProxyAndQuotes(t *testing.T) {
 	t.Setenv("NO_PROXY", "internal.test, 127.0.0.1")
 
 	got := proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080")
@@ -22,8 +24,8 @@ func TestProxyEnvLinesLoopbackNoProxyAndQuotes(t *testing.T) {
 		"export https_proxy='http://127.0.0.1:3128'",
 		"export ALL_PROXY='socks5h://127.0.0.1:1080'",
 		"export all_proxy='socks5h://127.0.0.1:1080'",
-		"export NO_PROXY='127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org'",
-		"export no_proxy='127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org'",
+		"export NO_PROXY='" + wantNoProxy + "'",
+		"export no_proxy='" + wantNoProxy + "'",
 		"export NODE_USE_ENV_PROXY='1'",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -38,11 +40,11 @@ func TestProxyEnvLinesLoopbackNoProxyAndQuotes(t *testing.T) {
 // therefore carry the same value, always (docs/d130).
 // An inherited NO_PROXY is a direct-dial license: the host's own entries are
 // ignored; the exported set is the fixed loopback list plus the download
-// exceptions for npm, GitHub, and Node (docs/d293).
+// exceptions for toolchains and package registries (docs/d300, docs/d303).
 func TestProxyEnvIgnoresHostNoProxy(t *testing.T) {
 	for _, hostile := range []string{"*", ".internal,169.254.169.254", "internal.test"} {
 		t.Setenv("NO_PROXY", hostile)
-		if got, want := proxyEnvValue(t, "NO_PROXY"), "'127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org'"; got != want {
+		if got, want := proxyEnvValue(t, "NO_PROXY"), "'"+wantNoProxy+"'"; got != want {
 			t.Errorf("NO_PROXY=%q: got %s, want %s", hostile, got, want)
 		}
 	}

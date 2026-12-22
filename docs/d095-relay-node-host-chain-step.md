@@ -5,7 +5,7 @@ status: active
 title: "d095 — the relay node is a host service, and vpn-relay.sh is its chain step"
 parent: estige
 depends-on: [d046, d088, d093, d094]
-references: [d059, d070, d079, d082, d084, d090, d300]
+references: [d059, d070, d079, d082, d084, d090, d300, d303]
 ---
 
 # d095 — the relay node is a host service, and vpn-relay.sh is its chain step
@@ -111,15 +111,14 @@ restate what the code already knows.
    4. **Derive the child's env and exec.** `HTTP_PROXY`/`HTTPS_PROXY` (and
       their lowercase spellings) point at the CONNECT listener,
       `ALL_PROXY`/`all_proxy` at the SOCKS5h listener (VPN-R24), and
-      `NO_PROXY`/`no_proxy` is
-      `127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org`
-      (d300): loopback stays direct — the relay itself, and any host-local
-      service, must not depend on the tunnel being up — and the npm registry,
-      GitHub, and Node downloads are the non-loopback direct exceptions; the
-      host's own list is ignored, since any other non-loopback exception would
-      bypass the tunnel and its egress policy. Both cases of every variable, and the `h` in `socks5h`, are
-      load-bearing: docs/d130 records what each buys and what a regression
-      costs.
+      `NO_PROXY`/`no_proxy` is the fixed loopback set plus the direct download
+      hosts d300 and d303 name: loopback stays direct — the relay itself, and
+      any host-local service, must not depend on the tunnel being up — and the
+      package registries, toolchains, and release CDNs are the non-loopback
+      direct exceptions; the host's own list is ignored, since any other
+      non-loopback exception would bypass the tunnel and its egress policy.
+      Both cases of every variable, and the `h` in `socks5h`, are load-bearing:
+      docs/d130 records what each buys and what a regression costs.
 
 5. **The env sequencing is the whole point, and it is pinned.** The relay's
    own upstream chain (d094) is read from the HOST environment, so the chain
