@@ -22,13 +22,28 @@
 # and a status/lock file inside the farm would itself be a write.
 
 # Echo the farm mutation lock path. XDG_RUNTIME_DIR is already per-user; the
-# /tmp fallback needs the uid because /tmp is shared.
+# /tmp fallback is a per-user DIRECTORY, not a predictable file name: /tmp is
+# shared, a predictable name there can be pre-created as a symlink, and
+# `exec 9>`/status writes follow symlinks (the redirect would truncate another
+# writable file). The directory is created 0700 and verified not-a-link before
+# chmod — chmod follows links and succeeds only for the owner, which is the
+# ownership proof — and /tmp's sticky bit then stops anyone but its owner from
+# replacing it. A directory that cannot be verified makes the function fail:
+# a mutation that cannot name a private lock refuses to run.
 farm_mutation_lock_path() {
 	if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
 		printf '%s/agentcontainer-farm-mutation.lock' "$XDG_RUNTIME_DIR"
-	else
-		printf '%s/agentcontainer-farm-mutation-%s.lock' "${TMPDIR:-/tmp}" "$(id -u)"
+		return 0
 	fi
+	_flock_dir="${TMPDIR:-/tmp}/agentcontainer-$(id -u)"
+	mkdir -p "$_flock_dir" 2>/dev/null
+	if [ ! -d "$_flock_dir" ] || [ -L "$_flock_dir" ] ||
+		! chmod 700 "$_flock_dir" 2>/dev/null; then
+		printf 'farm mutation lock: %s is not a private directory owned by uid %s — refusing to lock\n' \
+			"$_flock_dir" "$(id -u)" >&2
+		return 1
+	fi
+	printf '%s/agentcontainer-farm-mutation.lock' "$_flock_dir"
 }
 
 # How long a mutation waits when its entry states no policy of its own
@@ -99,7 +114,13 @@ farm_lock_unlock_hint() {
 # every mutation on a host without util-linux, and the warning keeps the
 # degradation visible.
 with_farm_mutation_lock() {
-	_flock_lock=$(farm_mutation_lock_path)
+	# A path function that cannot verify a private lock directory fails the
+	# wrapper: a mutation runs only while it holds the lock, never unlocked
+	# because the lock could not be named.
+	if ! _flock_lock=$(farm_mutation_lock_path); then
+		printf 'farm mutation lock: no private lock directory — refusing to run without the lock\n' >&2
+		return 1
+	fi
 	if ! command -v flock >/dev/null 2>&1; then
 		printf 'Warning: flock(1) not found — running WITHOUT the farm mutation lock\n' >&2
 		if "$@"; then _flock_rc=0; else _flock_rc=$?; fi

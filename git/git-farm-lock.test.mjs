@@ -9,7 +9,15 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -41,13 +49,41 @@ test("the path rule agrees with farm-lock.sh — XDG runtime dir", () => {
 	assert.equal(farmMutationLockPath({ env, uid: 1234 }), shellLockPath(env));
 });
 
-test("the path rule agrees with farm-lock.sh — /tmp fallback carries the uid", () => {
-	// The fallback is what makes the uid load-bearing: /tmp is shared, so a
-	// lock without it would serialize two different users against each other.
-	const env = { XDG_RUNTIME_DIR: "", TMPDIR: "/tmp" };
-	const path = farmMutationLockPath({ env, uid: 1000 });
-	assert.equal(path, shellLockPath(env));
-	assert.match(path, /agentcontainer-farm-mutation-1000\.lock$/);
+test("the path rule agrees with farm-lock.sh — private per-user fallback dir", () => {
+	// The fallback is a per-user DIRECTORY under TMPDIR (created 0700,
+	// verified not-a-link and owner-chmodded), not a predictable file name in
+	// shared /tmp: a pre-created symlink there would be followed by exec 9>
+	// and writeFileSync. Both copies must agree, so the test uses the
+	// process's own uid — the shell's `id -u` — and a scratch TMPDIR.
+	const base = mkdtempSync(join(tmpdir(), "farm-lock-path-"));
+	try {
+		const env = { XDG_RUNTIME_DIR: "", TMPDIR: base };
+		const uid = typeof process.getuid === "function" ? process.getuid() : 0;
+		const path = farmMutationLockPath({ env, uid });
+		assert.equal(path, shellLockPath(env));
+		assert.match(path, new RegExp(`agentcontainer-${uid}/agentcontainer-farm-mutation\\.lock$`));
+		// The fallback directory is private to the user.
+		assert.equal(statSync(dirname(path)).mode & 0o077, 0);
+	} finally {
+		rmSync(base, { recursive: true, force: true });
+	}
+});
+
+test("a pre-created symlink at the fallback directory is refused by both copies", () => {
+	const base = mkdtempSync(join(tmpdir(), "farm-lock-link-"));
+	try {
+		const uid = typeof process.getuid === "function" ? process.getuid() : 0;
+		const elsewhere = join(base, "elsewhere");
+		mkdirSync(elsewhere);
+		// A symlink where the private directory belongs: mkdir -p follows it,
+		// so the not-a-link check is what refuses it.
+		symlinkSync(elsewhere, join(base, `agentcontainer-${uid}`));
+		const env = { XDG_RUNTIME_DIR: "", TMPDIR: base };
+		assert.throws(() => farmMutationLockPath({ env, uid }), /symlink/);
+		assert.throws(() => shellLockPath(env), /refusing to lock/);
+	} finally {
+		rmSync(base, { recursive: true, force: true });
+	}
 });
 
 test("a free lock probes free, and a held one probes held", async () => {

@@ -21,7 +21,15 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	lstatSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -38,8 +46,30 @@ export function farmMutationLockPath({
 	if (runtime) {
 		return join(runtime, "agentcontainer-farm-mutation.lock");
 	}
-	// The /tmp fallback is shared, so the uid is part of the name.
-	return join(env.TMPDIR || tmpdir(), `agentcontainer-farm-mutation-${uid}.lock`);
+	// /tmp is shared: a predictable lock NAME there can be pre-created as a
+	// symlink, and both `exec 9>` (shell) and writeFileSync (node) follow
+	// symlinks — the redirect would truncate another writable file. The
+	// fallback is therefore a per-user DIRECTORY: created 0700, verified
+	// not-a-link before chmod (chmod follows links and succeeds only for the
+	// owner, which is the ownership proof), and /tmp's sticky bit then stops
+	// anyone but its owner from replacing it. A directory that cannot be
+	// verified throws — a mutation that cannot name a private lock refuses
+	// to run rather than locking nothing.
+	const dir = join(env.TMPDIR || tmpdir(), `agentcontainer-${uid}`);
+	try {
+		mkdirSync(dir, { recursive: true, mode: 0o700 });
+	} catch {
+		throw new Error(`farm mutation lock: cannot create ${dir} — refusing to lock`);
+	}
+	if (lstatSync(dir).isSymbolicLink()) {
+		throw new Error(`farm mutation lock: ${dir} is a symlink — refusing to use it`);
+	}
+	try {
+		chmodSync(dir, 0o700);
+	} catch {
+		throw new Error(`farm mutation lock: ${dir} is not owned by uid ${uid} — refusing to use it`);
+	}
+	return join(dir, "agentcontainer-farm-mutation.lock");
 }
 
 /**
