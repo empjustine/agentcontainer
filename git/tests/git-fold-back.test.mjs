@@ -393,3 +393,46 @@ test("overlapping root and mirror roots are refused", () => {
 		f.cleanup();
 	}
 });
+
+test("a branch that lives only in refs/remotes is never pruned", () => {
+	const f = fixture();
+	const rel = "GRUPO_NOS_ADS/ADS-21";
+	try {
+		const full = makeFull(f.base, rel);
+		makeMirror(f.base, rel);
+		// A branch fetched into the clone AFTER the mirror was made: it lives
+		// only as refs/remotes/origin/feature, and its commits are in no
+		// head, tag or mirror ref. Before the all-namespaces check,
+		// mirrorProblems looked only at refs/heads and refs/tags and the
+		// clone — commits and all — was pruned.
+		git(full, ["checkout", "-q", "-b", "feature"]);
+		write(full, "feature.txt", "feature work\n");
+		git(full, ["add", "-A"]);
+		git(full, ["commit", "-qm", "feature work"]);
+		const featureSha = git(full, ["rev-parse", "HEAD"]).trim();
+		// Switch back to main BEFORE deleting the branch ref: deleting the
+		// branch HEAD points at leaves the index dirty (feature.txt staged),
+		// which would classify the clone "leave" and never reach the ref
+		// comparison this test pins.
+		git(full, ["checkout", "-q", "main"]);
+		git(full, ["update-ref", "refs/remotes/origin/feature", featureSha]);
+		git(full, ["update-ref", "-d", "refs/heads/feature"]);
+
+		const dry = run(f.base, []);
+		assert.equal(dry.status, 0, dry.stderr);
+		assert.notEqual(
+			repo(dry.report, rel).action,
+			"prune",
+			"a remote-tracking-only branch must not be pruned",
+		);
+		const applied = run(f.base, ["--apply"]);
+		assert.equal(applied.status, 0, applied.stderr);
+		assert.ok(existsSync(full), "the clone must survive --apply");
+		assert.ok(
+			git(full, ["rev-list", "--all"]).includes(featureSha),
+			"the feature commits must still be named by the clone",
+		);
+	} finally {
+		f.cleanup();
+	}
+});

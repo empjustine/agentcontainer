@@ -41,9 +41,9 @@
  *   --exclude GLOB   skip clones whose relative path matches
  */
 
-import { lstatSync, rmSync } from "node:fs";
+import { lstatSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseFlags, runEntry } from "./lib/cli.mjs";
 import {
@@ -386,8 +386,9 @@ async function refsMap(repo, prefix) {
  * branch must exist on the mirror with the same name and the local tip must
  * be an ancestor of (or equal to) the mirror tip — a behind branch is
  * contained, an ahead/diverged or local-only branch is not. Tags must match
- * their mirror tag exactly, and a detached HEAD must be reachable from some
- * mirror ref.
+ * their mirror tag exactly, every other ref namespace (remote-tracking,
+ * notes, replace, custom) must have its commits reachable from some mirror
+ * ref, and a detached HEAD must be reachable from some mirror ref.
  * @param {string} clone
  * @param {string} mirror
  * @returns {Promise<string[]>} human-readable mismatch descriptions
@@ -427,6 +428,27 @@ async function mirrorProblems(clone, mirror) {
 		}
 	}
 
+	// Every OTHER ref — remote-tracking, notes, replace, custom: the mirror
+	// need not carry the same NAME, but the commits the ref names must be
+	// reachable from some mirror ref. A remote-tracking ref can be the only
+	// name a branch's commits have, and pruning the clone would delete them;
+	// the fileoverview's "refs are all contained" holds only when every
+	// namespace is checked, not just heads and tags.
+	const localOther = await refsMap(clone, "refs");
+	for (const [ref, oid] of localOther) {
+		if (ref.startsWith("refs/heads/") || ref.startsWith("refs/tags/")) {
+			continue;
+		}
+		const contains = await git(
+			mirror,
+			["for-each-ref", "--count=1", `--contains=${oid}`, "--format=%(refname)"],
+			{ must: false },
+		);
+		if (contains.code !== 0 || !contains.stdout.trim()) {
+			problems.push(`ref not contained in mirror: ${ref}`);
+		}
+	}
+
 	const head = await git(clone, ["rev-parse", "--verify", "HEAD"], {
 		must: false,
 	});
@@ -440,16 +462,10 @@ async function mirrorProblems(clone, mirror) {
 				? symbolic.stdout.trim().replace(/^refs\/heads\//, "")
 				: null;
 		if (branch === null || !localHeads.has(`refs/heads/${branch}`)) {
+			// Any mirror ref may hold the commit, not only heads and tags.
 			const contains = await git(
 				mirror,
-				[
-					"for-each-ref",
-					"--count=1",
-					`--contains=${headOid}`,
-					"--format=%(refname)",
-					"refs/heads",
-					"refs/tags",
-				],
+				["for-each-ref", "--count=1", `--contains=${headOid}`, "--format=%(refname)"],
 				{ must: false },
 			);
 			if (contains.code !== 0 || !contains.stdout.trim()) {
@@ -597,6 +613,15 @@ async function foldToOrphanEmpty(clone) {
 	}
 
 	const commit = await ensureOrphanCommit(clone);
+	// Re-check immediately before the destructive step: the operations above
+	// spawn git processes, and an edit landing in that window would be
+	// destroyed by the reset (docs/d228 R10). The check runs against the
+	// current HEAD, before the symbolic-ref switch below changes what status
+	// compares against.
+	const late = await worktreeStatus(clone);
+	if (uncommittedTotal(late) > 0) {
+		throw new Error("worktree changed before folding; refusing to clear it");
+	}
 	await git(clone, ["symbolic-ref", "HEAD", `refs/heads/${ORPHAN_BRANCH}`]);
 	await git(clone, ["reset", "--hard", commit]);
 }
@@ -610,13 +635,6 @@ async function foldToOrphanEmpty(clone) {
  * @returns {Promise<void>}
  */
 async function pruneClone(clone, mirror) {
-	const status = await worktreeStatus(clone);
-	if (uncommittedTotal(status) > 0) {
-		throw new Error("worktree holds uncommitted changes; refusing to prune");
-	}
-	if ((await stashCount(clone)) > 0) {
-		throw new Error("stash appeared; refusing to prune");
-	}
 	if (!mirror || !(await isBareRepo(mirror))) {
 		throw Object.assign(
 			new Error("matching mirror is gone; refusing to prune"),
@@ -636,7 +654,25 @@ async function pruneClone(clone, mirror) {
 	if (!stat.isDirectory() || stat.isSymbolicLink()) {
 		throw new Error("clone path is not a directory; refusing to remove it");
 	}
-	rmSync(clone, { recursive: true, force: true });
+	// Cleanliness is re-checked LAST, immediately before the destructive
+	// act: the mirror verification above spawns several git processes, and
+	// an edit landing in that window must not be deleted with the clone
+	// (docs/d228 R10).
+	if ((await stashCount(clone)) > 0) {
+		throw new Error("stash appeared; refusing to prune");
+	}
+	const status = await worktreeStatus(clone);
+	if (uncommittedTotal(status) > 0) {
+		throw new Error("worktree holds uncommitted changes; refusing to prune");
+	}
+	// Rename aside before deleting: the path stops existing at once, so a
+	// concurrent editor gets a visible ENOENT instead of silently losing an
+	// edit inside the doomed directory, and a failed delete leaves the clone
+	// recoverable under the quarantine name. The dot-prefix keeps the
+	// quarantine out of the discovery walk.
+	const quarantine = join(dirname(clone), `.fold-back-pruned-${process.pid}`);
+	renameSync(clone, quarantine);
+	rmSync(quarantine, { recursive: true, force: true });
 }
 
 /**
