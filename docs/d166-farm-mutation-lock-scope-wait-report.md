@@ -5,11 +5,15 @@ status: active
 title: "d166 — the farm mutation lock guards the align and the sweep, waits ten seconds by default, and reports every wait"
 parent: git
 depends-on: [d099, d121, d164]
-references: [d044, d045, d075, d076, d137, d138]
+references: [d044, d045, d075, d076, d137, d138, d302]
 tags: ["git", "mirror", "lock", "flock", "maintenance", "cli"]
 ---
 
 # d166 — the farm mutation lock guards the align and the sweep
+
+> **Superseded in part by d302.** Lock ownership moves into the MCP server as
+> an in-process semaphore; the shell flock pair retires when that server lands.
+> The wait policy and the wait reporting below stay in force.
 
 > **Superseded in part (2026-11-29).** The environment spelling
 > `FG_FARM_MUTATION_LOCK_TIMEOUT_S` is retired (docs/d060's rule that the

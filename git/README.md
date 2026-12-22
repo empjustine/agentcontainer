@@ -20,6 +20,7 @@ references:
     d166,
     d229,
     d253,
+    d302,
   ]
 tags: ["mirrors", "search", "host-side", "tooling"]
 ---
@@ -56,7 +57,8 @@ paths can disagree with the origins they point at (`non-bare-issues.md`).
   one runner copy in the tree); the surviving `.sh` files are the farm `flock`
   pair, whose fd mode keeps the lock in the caller's own process (docs/d121)
   and whose guard is one step of each entry rather than the whole command
-  (docs/d166).
+  (docs/d166). d302 moves lock ownership into the MCP server; that pair retires
+  when the server lands.
 - **Reads upstreams, never writes them.** Every mutation is local to the mirror
   (fetch, repack, commit-graph, hardlink or redownload). Nothing here pushes.
 - **The colocated `*.test.mjs` files exercise the helpers, not the farm.** The pacer, the two glob
@@ -84,7 +86,8 @@ unknown-flag error, and the report tail (docs/d121).
 
 The d099 MCP façade is the one piece still missing: the CLI surface it will
 wrap already exists, so it lands here beside the discovery it needs rather than
-as a new module.
+as a new module. d302 freezes its closed tool table, moves lock ownership into
+the server, and makes the operator client a thin multi-call dispatcher.
 
 ## What the storage layer actually costs
 

@@ -5,11 +5,16 @@ status: active
 title: "d121 — git/ takes the copy-unit fold last: a core lib, shim entries, and the farm tool in node"
 parent: git
 depends-on: [d043, d044, d062, d075, d076, d089, d099, d113]
-references: [d039, d041, d045, d060, d118, d119, d120]
+references: [d039, d041, d045, d060, d118, d119, d120, d302]
 tags: ["git", "fold", "node-port", "shell-retirement", "search"]
 ---
 
 # d121 — git/ takes the copy-unit fold last
+
+> **Superseded in part by d302.** The logic behind the MCP surface moves into
+> the server and its `lib/` modules rather than into wrapped operator scripts,
+> and the flock pair retires with server-owned locking. The parity evidence and
+> the typed-envelope item below stand.
 
 ## Problem
 

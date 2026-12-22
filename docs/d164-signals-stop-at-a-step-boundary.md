@@ -5,11 +5,15 @@ status: active
 title: "d164 — a signal stops a sweep at a step boundary, and the lock outlives the work"
 parent: git
 depends-on: [d089, d099, d121]
-references: [d044, d075, d138, d150, d162]
+references: [d044, d075, d138, d150, d162, d302]
 tags: ["git", "mirror", "signals", "sigint", "maintenance", "lock", "recovery"]
 ---
 
 # d164 — a signal stops a sweep at a step boundary
+
+> **Superseded in part by d302.** The semaphore belongs to the MCP server once
+> the farm runs through it; the step-boundary contract below carries over to
+> that process unchanged.
 
 **Status:** active — the mechanism is implemented and measured (the probes below);
 the treatment of a SIGKILLed parent is a documented corner, not a solved one.

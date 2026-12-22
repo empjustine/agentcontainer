@@ -5,13 +5,17 @@ status: active
 title: "d099 — reference-farm code search as an MCP server: capped read surface, two serialized maintenance verbs, host-side"
 parent: architecture
 depends-on: [d043, d075]
-references: [git-non-bare-issues, d044, d115, d061, d076, d121]
+references: [git-non-bare-issues, d044, d115, d061, d076, d121, d302]
 tags: ["git", "references", "search", "mcp", "tooling", "safety"]
 ---
 
 # d099 — reference-farm code search as an MCP server
 
 ## Status
+
+> **Superseded in part by d302.** The closed tool table, server-owned mutex,
+> append-only maintenance and stdio-first transport are decided there. This
+> record keeps the read-surface contract and its verification.
 
 The tool surface landed as the CLI git/farm-tool.sh — capped reads + the two flocked maintenance verbs; since docs/d121 a shim over `git/farm-tool.mjs`; the MCP façade, worker pool and Zoekt-backed wide search still to land; amended: the strictly-read-only posture narrowed to two serialized maintenance verbs (upsert/compact).
 
