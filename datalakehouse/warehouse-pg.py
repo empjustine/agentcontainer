@@ -49,6 +49,7 @@ Exit: 64 usage, 65 no token, 3 source unreadable.
 import argparse
 import json
 import os
+import re
 import ssl
 import sys
 
@@ -114,6 +115,42 @@ def qident(name):
     return '"' + name.replace('"', '""') + '"'
 
 
+IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# A SQL type name, optionally with a size: VARCHAR(255), DECIMAL(10, 2).
+TYPE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\s*\(\s*\d+\s*(,\s*\d+\s*)?\))?$")
+
+
+def ident(value, field):
+    # qident makes any string safe to interpolate, but a name the plan never
+    # agreed on is a usage error at this boundary, not a quoted identifier the
+    # warehouse answers with an error.
+    if not isinstance(value, str) or not IDENT.match(value):
+        fail(64, f"{field} is not a plain identifier: {value!r}")
+    return value
+
+
+def sqltype(value, field):
+    if not isinstance(value, str) or not TYPE.match(value):
+        fail(64, f"{field} is not a SQL type name: {value!r}")
+    return value
+
+
+def split_target(target):
+    """A schema.table string into its validated parts."""
+    if not isinstance(target, str):
+        fail(64, f"target must be a string: {target!r}")
+    parts = target.split(".")
+    if len(parts) != 2:
+        fail(64, f"target must be schema.table: {target!r}")
+    return ident(parts[0], "target"), ident(parts[1], "target")
+
+
+def qtarget(target):
+    """A schema.table string quoted for direct interpolation into SQL."""
+    schema, table = split_target(target)
+    return f"{qident(schema)}.{qident(table)}"
+
+
 def run(conn, sql, params=None):
     cur = conn.cursor()
     try:
@@ -135,7 +172,7 @@ def describe(conn, db, target):
     The database filter is required: one connection sees every catalog, so a
     same-named table in a neighbour database would be read as the target's.
     """
-    schema, table = target.split(".", 1)
+    schema, table = split_target(target)
     rows = run(
         conn,
         "SELECT column_name, data_type FROM duckdb_columns() "
@@ -249,12 +286,12 @@ def ensure_target(conn, plan, existing):
     """
     wanted = plan_columns(plan)
     if not existing:
-        schema = plan["target"].split(".", 1)[0]
+        schema, _table = split_target(plan["target"])
         run(conn, f"CREATE SCHEMA IF NOT EXISTS {qident(schema)}")
         cols = ", ".join(f"{qident(c['name'])} {c['type']}" for c in wanted)
         run(
             conn,
-            f"CREATE TABLE {plan['target']} ({cols}, PRIMARY KEY ({qident(plan['key'])}))",
+            f"CREATE TABLE {qtarget(plan['target'])} ({cols}, PRIMARY KEY ({qident(plan['key'])}))",
         )
         return
     seen = {c["name"] for c in existing}
@@ -264,7 +301,7 @@ def ensure_target(conn, plan, existing):
             continue
         run(
             conn,
-            f"ALTER TABLE {plan['target']} ADD COLUMN {qident(column['name'])} {column['type']}",
+            f"ALTER TABLE {qtarget(plan['target'])} ADD COLUMN {qident(column['name'])} {column['type']}",
         )
         added += 1
     if added:
@@ -302,7 +339,7 @@ def insert_statement(plan, nrows):
         out_names.append(plan["row_hash"]["column"])
         select.append(plan["row_hash"]["expr"])
     return (
-        f"INSERT INTO {plan['target']} ({', '.join(qident(n) for n in out_names)}) "
+        f"INSERT INTO {qtarget(plan['target'])} ({', '.join(qident(n) for n in out_names)}) "
         f"SELECT {', '.join(select)} FROM (VALUES {', '.join([slot] * nrows)}) "
         f"AS r({', '.join(qident(n) for n in names)}) "
         f"ON CONFLICT ({qident(plan['key'])}) DO NOTHING"
@@ -310,7 +347,7 @@ def insert_statement(plan, nrows):
 
 
 def count(conn, target):
-    return run(conn, f"SELECT count(*) FROM {target}")[0][0]
+    return run(conn, f"SELECT count(*) FROM {qtarget(target)}")[0][0]
 
 
 def backfill(conn, plan):
@@ -321,15 +358,15 @@ def backfill(conn, plan):
     (d289). The gain is read from the target, not assumed from the statement.
     """
     column = qident(plan["row_hash"]["column"])
-    before = run(conn, f"SELECT count(*) FROM {plan['target']} WHERE {column} IS NULL")[
+    before = run(conn, f"SELECT count(*) FROM {qtarget(plan['target'])} WHERE {column} IS NULL")[
         0
     ][0]
     if before:
         run(
             conn,
-            f"UPDATE {plan['target']} AS t SET {column} = {plan['backfill']} WHERE t.{column} IS NULL",
+            f"UPDATE {qtarget(plan['target'])} AS t SET {column} = {plan['backfill']} WHERE t.{column} IS NULL",
         )
-    after = run(conn, f"SELECT count(*) FROM {plan['target']} WHERE {column} IS NULL")[
+    after = run(conn, f"SELECT count(*) FROM {qtarget(plan['target'])} WHERE {column} IS NULL")[
         0
     ][0]
     return {"null": before, "remaining": after}
@@ -344,23 +381,63 @@ def prune(conn, plan, key_values):
     """
     column = qident(plan["key"])
     remote = {
-        str(row[0]) for row in run(conn, f"SELECT {column} FROM {plan['target']}")
+        str(row[0]) for row in run(conn, f"SELECT {column} FROM {qtarget(plan['target'])}")
     }
     gone = sorted(remote - {str(v) for v in key_values})
     for start in range(0, len(gone), 500):
         chunk = gone[start : start + 500]
         run(
             conn,
-            f"DELETE FROM {plan['target']} WHERE {column} IN "
+            f"DELETE FROM {qtarget(plan['target'])} WHERE {column} IN "
             f"({', '.join(['%s'] * len(chunk))})",
             chunk,
         )
     return len(gone)
 
 
+def validate_plan(plan):
+    """A plan names structure, not SQL: every identifier and type in it is
+    checked here, at the step that owns SQL construction. `expr` and
+    `backfill` stay operator-authored SQL fragments by design (the module
+    docstring); everything around them is validated before a byte reaches a
+    statement, so a crafted plan fails as a usage error instead of injecting
+    warehouse statements.
+    """
+    if not isinstance(plan, dict):
+        fail(64, "plan must be a JSON object")
+    if not isinstance(plan.get("db"), str) or not plan["db"]:
+        fail(64, "plan field db must be a non-empty string")
+    split_target(plan.get("target"))
+    ident(plan.get("key"), "key")
+    columns = plan.get("columns")
+    if not isinstance(columns, list) or not columns:
+        fail(64, "plan field columns must be a non-empty array")
+    for column in columns:
+        if not isinstance(column, dict):
+            fail(64, "each plan column must be an object")
+        ident(column.get("name"), "columns[].name")
+        sqltype(column.get("type"), "columns[].type")
+        if "source_type" in column:
+            sqltype(column["source_type"], "columns[].source_type")
+        if "expr" in column and not isinstance(column["expr"], str):
+            fail(64, "columns[].expr must be a string")
+    row_hash = plan.get("row_hash")
+    if row_hash is not None:
+        if not isinstance(row_hash, dict):
+            fail(64, "plan field row_hash must be an object")
+        ident(row_hash.get("column"), "row_hash.column")
+        sqltype(row_hash.get("type"), "row_hash.type")
+        if not isinstance(row_hash.get("expr"), str):
+            fail(64, "plan field row_hash.expr must be a string")
+    if "backfill" in plan and not isinstance(plan["backfill"], str):
+        fail(64, "plan field backfill must be a string")
+
+
 def load_plan(path):
     with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+        plan = json.load(handle)
+    validate_plan(plan)
+    return plan
 
 
 def sync(args):
@@ -495,6 +572,9 @@ def main():
     if args.command == "prune":
         return prune_ids(args)
     if args.command in ("describe", "count"):
+        # A malformed target is a usage error, reported before any connection
+        # or token is needed.
+        split_target(args.target)
         conn = connect(args.db)
         result = (
             describe(conn, args.db, args.target)
