@@ -223,6 +223,29 @@ class LakehouseApiTest {
 	}
 
 	@Test
+	void theEnvelopeIsValidatedRegardlessOfFieldOrder() throws Exception {
+		String origin = url(Surface.HISTER);
+		// An empty object is not a batch: the schema is required.
+		assertEquals(409, post(origin, "/ingest/slurp", "{}", "secret").statusCode());
+		// A schema without a stream is refused like the daemon answers it.
+		assertEquals(400, post(origin, "/ingest/slurp", "{\"schema\":1}", "secret").statusCode());
+		// Nothing may follow the closing brace.
+		assertEquals(400, post(origin, "/ingest/slurp",
+			"{\"schema\":1,\"stream\":\"x\",\"records\":[]} {}", "secret").statusCode());
+		// The field order is not significant: records may precede the schema
+		// (the daemon parses the whole envelope before validating it).
+		String reordered = """
+			{"records":[
+			 {"src":"firefox-history","kind":"visit","key":"reordered-1","url":"https://reordered.example/p",
+			  "visit_time":1712345710000,"title":"Reordered","via":"live"}],
+			 "stream":"reordered","schema":1}
+			""";
+		HttpResponse<String> accepted = post(origin, "/ingest/slurp", reordered, "secret");
+		assertEquals(200, accepted.statusCode());
+		assertTrue(accepted.body().contains("\"accepted\":1"), accepted.body());
+	}
+
+	@Test
 	void histerCaptureSearchAndDelete() throws Exception {
 		String origin = url(Surface.HISTER);
 		assertEquals(200, call("GET", origin, "/api/profile", null, null).statusCode());

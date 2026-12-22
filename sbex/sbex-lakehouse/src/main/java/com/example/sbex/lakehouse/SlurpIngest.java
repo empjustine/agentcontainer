@@ -97,6 +97,8 @@ class SlurpIngest {
 		private String stream = "";
 		private JsonNode sequence;
 		private JsonNode checkpoint;
+		/** A records array seen before the schema, applied once it is known. */
+		private JsonNode deferredRecords;
 	}
 
 	private void readEnvelope(JsonParser parser, Counters counters, Envelope envelope) {
@@ -112,7 +114,7 @@ class SlurpIngest {
 					int schema = parser.getIntValue();
 					if (schema != SCHEMA_VERSION) {
 						throw new LakehouseProblems.UnsupportedSchemaException(
-							"unsupported schema " + schema + "; this daemon speaks 1");
+							"unsupported schema " + schema + "; this daemon speaks " + SCHEMA_VERSION);
 					}
 					schemaSeen = true;
 				}
@@ -126,17 +128,38 @@ class SlurpIngest {
 					envelope.checkpoint = parser.readValueAsTree();
 				}
 				case "records" -> {
-					// The producer sends the schema first; a body that records
-					// before its schema cannot be checked, so it is refused rather
-					// than applied and then rejected (which claimed a 409 after
-					// writing rows).
-					if (!schemaSeen) {
-						throw new LakehouseProblems.BadRequestException(
-							"schema must precede records");
+					if (schemaSeen) {
+						applyRecords(parser, counters);
+					} else {
+						// The daemon parses the whole envelope before validating
+						// it, so the field order is not significant: a records
+						// array that precedes the schema is deferred and applied
+						// once the schema is known. The surrounding transaction
+						// rolls back if the envelope is then refused.
+						envelope.deferredRecords = parser.readValueAsTree();
 					}
-					applyRecords(parser, counters);
 				}
 				default -> parser.skipChildren();
+			}
+		}
+		if (!schemaSeen) {
+			throw new LakehouseProblems.UnsupportedSchemaException(
+				"schema is required; this daemon speaks " + SCHEMA_VERSION);
+		}
+		if (envelope.stream.isEmpty()) {
+			throw new LakehouseProblems.BadRequestException("missing stream");
+		}
+		// Nothing may follow the closing brace: the daemon's json.loads refuses
+		// trailing content, and a second value would be silently dropped here.
+		if (parser.nextToken() != null) {
+			throw new LakehouseProblems.BadRequestException("trailing content after the envelope");
+		}
+		if (envelope.deferredRecords != null) {
+			if (!envelope.deferredRecords.isArray()) {
+				throw new LakehouseProblems.BadRequestException("records must be an array");
+			}
+			for (JsonNode record : envelope.deferredRecords) {
+				applyRecord(record, counters);
 			}
 		}
 	}
@@ -146,29 +169,32 @@ class SlurpIngest {
 			throw new LakehouseProblems.BadRequestException("records must be an array");
 		}
 		while (parser.nextToken() != JsonToken.END_ARRAY) {
-			JsonNode record = parser.readValueAsTree();
-			if (record == null || !record.isObject()) {
-				throw new LakehouseProblems.BadRequestException("each record must be an object");
-			}
-			String src = Json.textOr(record, "src", "unknown");
-			String kind = Json.textOr(record, "kind", "");
-			boolean fresh = switch (kind) {
-				case "visit" -> visit(src, record);
-				case "title" -> title(record);
-				case "bookmark" -> bookmark(src, record);
-				case "bookmark-removed" -> bookmarkRemoved(record);
-				case "visit-removed" -> visitRemoved(record);
-				case "history-cleared" -> historyCleared(record);
-				case "document" -> importDocument(record);
-				case "rule" -> importRule(record);
-				case "click" -> importClick(record);
-				default -> throw new LakehouseProblems.BadRequestException("unknown record kind: '" + kind + "'");
-			};
-			if (fresh) {
-				counters.accepted++;
-			} else {
-				counters.duplicates++;
-			}
+			applyRecord(parser.readValueAsTree(), counters);
+		}
+	}
+
+	private void applyRecord(JsonNode record, Counters counters) {
+		if (record == null || !record.isObject()) {
+			throw new LakehouseProblems.BadRequestException("each record must be an object");
+		}
+		String src = Json.textOr(record, "src", "unknown");
+		String kind = Json.textOr(record, "kind", "");
+		boolean fresh = switch (kind) {
+			case "visit" -> visit(src, record);
+			case "title" -> title(record);
+			case "bookmark" -> bookmark(src, record);
+			case "bookmark-removed" -> bookmarkRemoved(record);
+			case "visit-removed" -> visitRemoved(record);
+			case "history-cleared" -> historyCleared(record);
+			case "document" -> importDocument(record);
+			case "rule" -> importRule(record);
+			case "click" -> importClick(record);
+			default -> throw new LakehouseProblems.BadRequestException("unknown record kind: '" + kind + "'");
+		};
+		if (fresh) {
+			counters.accepted++;
+		} else {
+			counters.duplicates++;
 		}
 	}
 
