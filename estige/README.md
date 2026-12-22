@@ -365,7 +365,8 @@ session set, the endpoint and the degraded flag; never the credential.
 
 `estige proxy-env [-proxy-listen ADDR] [-socks-listen ADDR]` is the CHAIN STEP
 (docs/d095): it prints `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`
-(loopback direct only; the host list is ignored) and `NODE_USE_ENV_PROXY=1` as
+(fixed loopback set plus `registry.npmjs.org`, `github.com`, and `nodejs.org`; the host list is ignored) and
+`NODE_USE_ENV_PROXY=1` as
 single-quoted `export` assignments for `eval "$(estige proxy-env)"`. It starts no
 relay and waits for no health answer: the service manager already owns the
 relay, and the relay's own upstream chain is read from the ambient env before

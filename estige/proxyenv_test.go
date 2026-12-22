@@ -22,8 +22,8 @@ func TestProxyEnvLinesLoopbackNoProxyAndQuotes(t *testing.T) {
 		"export https_proxy='http://127.0.0.1:3128'",
 		"export ALL_PROXY='socks5h://127.0.0.1:1080'",
 		"export all_proxy='socks5h://127.0.0.1:1080'",
-		"export NO_PROXY='127.0.0.1,localhost,::1'",
-		"export no_proxy='127.0.0.1,localhost,::1'",
+		"export NO_PROXY='127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org'",
+		"export no_proxy='127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org'",
 		"export NODE_USE_ENV_PROXY='1'",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -36,12 +36,13 @@ func TestProxyEnvLinesLoopbackNoProxyAndQuotes(t *testing.T) {
 // only the lowercase spelling — so a spelling exported in one case sends that
 // child to the internet DIRECT, past the kill switch (VPN-R26). Both cases
 // therefore carry the same value, always (docs/d130).
-// An inherited NO_PROXY is a direct-dial license: any non-loopback entry
-// would send a child past the tunnel and past the exit's egress policy.
+// An inherited NO_PROXY is a direct-dial license: the host's own entries are
+// ignored; the exported set is the fixed loopback list plus the download
+// exceptions for npm, GitHub, and Node (docs/d293).
 func TestProxyEnvIgnoresHostNoProxy(t *testing.T) {
 	for _, hostile := range []string{"*", ".internal,169.254.169.254", "internal.test"} {
 		t.Setenv("NO_PROXY", hostile)
-		if got, want := proxyEnvValue(t, "NO_PROXY"), "'127.0.0.1,localhost,::1'"; got != want {
+		if got, want := proxyEnvValue(t, "NO_PROXY"), "'127.0.0.1,localhost,::1,registry.npmjs.org,github.com,nodejs.org'"; got != want {
 			t.Errorf("NO_PROXY=%q: got %s, want %s", hostile, got, want)
 		}
 	}

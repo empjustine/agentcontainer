@@ -5,7 +5,7 @@ status: active
 title: "d130 — the chain step's spelling is a contract with the relay's listener: socks5h for ALL_PROXY, both env cases for every variable"
 parent: estige
 depends-on: [d073, d094, d095, d120]
-references: [d080, d103, d110, d123]
+references: [d080, d103, d110, d123, d300]
 tags: ["estige", "proxy", "socks5", "env", "chain-step", "regression"]
 ---
 
@@ -16,8 +16,8 @@ tags: ["estige", "proxy", "socks5", "env", "chain-step", "regression"]
 Accepted — the implementing change landed: `estige proxy-env` prints
 `ALL_PROXY='socks5h://…'` and exports every conventional variable in both
 cases, with the exported line set pinned by test. A later hardening pass
-removed the inherited `NO_PROXY` entries: the exported value is now the
-loopback set alone.
+removed the inherited `NO_PROXY` entries; d300 amends the fixed value to the
+loopback set plus `registry.npmjs.org`, `github.com`, and `nodejs.org`.
 
 ## Problem
 
@@ -109,10 +109,10 @@ pinned:
   `ALL_PROXY`/`all_proxy`, `NO_PROXY`/`no_proxy`. One table in
   `proxyEnvLines` is the single source of both spellings, so a future edit
   cannot separate them.
-- **`NO_PROXY` is the loopback set only.** The host's own list is ignored. Any
-  inherited non-loopback entry would hand a child a direct dial past the
-  tunnel and past the exit node's egress policy, which is precisely the
-  bypass the chain step exists to close.
+- **`NO_PROXY` is the fixed direct set: loopback plus `registry.npmjs.org`,
+  `github.com`, and `nodejs.org` (d300).** The host's own list is ignored. Any inherited non-loopback entry
+  would hand a child a direct dial past the tunnel and past the exit node's
+  egress policy, which is precisely the bypass the chain step exists to close.
 - **`NODE_USE_ENV_PROXY` stays one assignment.** It is node's own switch, has
   no lowercase form and no case convention, and node ignores the proxy
   variables entirely without it (d074).

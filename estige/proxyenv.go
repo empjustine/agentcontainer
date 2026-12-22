@@ -6,9 +6,14 @@ import (
 	"strings"
 )
 
-// proxyEnvLoopback is the always-direct set: a client must be able to reach
-// the local services it talks to without going back through the relay.
-var proxyEnvLoopback = []string{"127.0.0.1", localhostName, "::1"}
+// proxyEnvNoProxy is the fixed always-direct set: the local services a child
+// talks to must not go back through the relay, and registry.npmjs.org,
+// github.com, and nodejs.org are the non-loopback download exceptions
+// (docs/d293) kept off the relay's bandwidth-limited path.
+var proxyEnvNoProxy = []string{
+	"127.0.0.1", localhostName, "::1",
+	"registry.npmjs.org", "github.com", "nodejs.org",
+}
 
 // runProxyEnv is the d095 CHAIN STEP, now a binary verb: print the loopback
 // proxy spelling as shell assignments so an operator's shell can
@@ -42,7 +47,7 @@ func runProxyEnv(args []string) {
 // source of both spellings, so they cannot drift apart.
 func proxyEnvLines(proxyAddr, socksAddr string) []string {
 	httpURL := "http://" + proxyAddr
-	noProxy := strings.Join(proxyEnvLoopback, ",")
+	noProxy := strings.Join(proxyEnvNoProxy, ",")
 
 	// WHY socks5h and not socks5 (docs/d130): the relay's SOCKS listener
 	// refuses a literal-IP target because the exit node owns resolution and
