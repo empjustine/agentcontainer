@@ -52,7 +52,7 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -324,10 +324,24 @@ async function planMirror(input, o) {
 		fetchUrl = url;
 	}
 
+	// Containment against --dest is checked HERE, not downstream: the identity
+	// components are validated at parse, but an argv or parser mistake must
+	// still not turn into a fetch into a path outside the farm (the same rule
+	// alignExisting states for --align).
+	const dest = resolve(o.dest);
+	const target = resolve(dest, rel);
+	if (!target.startsWith(`${dest}/`)) {
+		throw Object.assign(new Error("mirror target is outside --dest"), {
+			input,
+			target,
+			dest,
+		});
+	}
+
 	return {
 		input,
 		fetchUrl,
-		target: `${o.dest}/${rel}`,
+		target,
 		glass: softwareForge ? (softwareForgeGlassUrl(softwareForge) ?? "") : "",
 	};
 }
@@ -455,18 +469,28 @@ async function alignExisting(o) {
 		throw new Error("--align needs the mirror's absolute path");
 	}
 	const target = resolve(o.align);
+	if (!existsSync(target)) {
+		throw Object.assign(new Error("--align target does not exist — clone it, do not align it"), {
+			target,
+		});
+	}
 	const dest = resolve(o.dest);
-	if (target !== dest && !target.startsWith(`${dest}/`)) {
+	// realpath, not resolve: a symlink inside --dest that points outside must
+	// not pass a lexical prefix check — the fetch would write outside the
+	// farm. A dest that does not exist cannot contain an existing target.
+	let realTarget;
+	let realDest;
+	try {
+		realTarget = realpathSync(target);
+		realDest = realpathSync(dest);
+	} catch {
+		throw Object.assign(new Error("--align target is outside --dest"), { target, dest });
+	}
+	if (realTarget !== realDest && !realTarget.startsWith(`${realDest}/`)) {
 		throw Object.assign(new Error("--align target is outside --dest"), {
 			target,
 			dest,
 		});
-	}
-	if (!existsSync(target)) {
-		throw Object.assign(
-			new Error("--align target does not exist — clone it, do not align it"),
-			{ target },
-		);
 	}
 	const r = await git(target, ["remote", "update", "--prune"], {
 		must: false,

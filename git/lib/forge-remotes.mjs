@@ -79,9 +79,27 @@ function orgFromHost(host) {
 }
 
 /**
+ * One identity component must be able to name a path segment under the
+ * mirror root: not "" or "." or "..", and no whitespace or URL delimiter.
+ * parsePublicForgeUrl applies the same rule to its segments; the
+ * software-forge identity becomes `softwareForgeMirrorRelPath` — a path — so
+ * an unsafe component is not a remote, it is a traversal: an ssh project id
+ * like `foo_.._123` derives the slug `..`, which would redirect the mirror
+ * target outside the farm.
+ * @param {...string} parts
+ * @returns {boolean}
+ */
+function safeIdentity(...parts) {
+	return parts.every((part) => part !== "" && part !== "." && part !== ".." && !/[\s?#\\]/.test(part));
+}
+
+/**
  * Decode any of the three software-forge URL shapes into one identity.
  * Returns null for a URL that is not a software-forge repo, so callers can
  * fall through to the forge-agnostic path (`-forge-mirror.sh`, `audit.mjs`).
+ * Also null for one whose identity components cannot name a safe mirror
+ * path, or whose shape carries the wrong protocol (the https and glass
+ * shapes are https URLs; the ssh shape is ssh:).
  * @param {string|null|undefined} raw
  * @returns {SoftwareForgeRemote|null}
  */
@@ -105,7 +123,7 @@ export function parseSoftwareForgeRemote(raw) {
 	const segments = url.pathname.split("/").filter(Boolean);
 
 	// Glass pane: the repo identity lives in the fragment, not the path.
-	if (url.hash) {
+	if (url.hash && url.protocol === "https:") {
 		// split() always yields the first element; the fallback is the type gate's
 		// form of that fact.
 		const fragment = url.hash.replace(/^#/, "").split("?")[0] ?? "";
@@ -116,7 +134,7 @@ export function parseSoftwareForgeRemote(raw) {
 			// rejects — and avoids handing undefined to stripGitSuffix.
 			const repo = stripGitSuffix(parts[3] ?? "");
 			const org = segments[0] || orgFromHost(host);
-			if (projectSlug && repo && org) {
+			if (projectSlug && repo && org && safeIdentity(org, projectSlug, repo)) {
 				return {
 					kind: "glass",
 					host,
@@ -131,19 +149,26 @@ export function parseSoftwareForgeRemote(raw) {
 	}
 
 	// https: /<org>/s/<projectId>/scm/<repo>.git
-	if (segments[1] === "s" && segments[3] === "scm") {
+	if (url.protocol === "https:" && segments[1] === "s" && segments[3] === "scm") {
 		const org = segments[0];
 		const projectId = segments[2];
 		// An absent segment yields an empty repo, which the guard below
 		// rejects — and avoids handing undefined to stripGitSuffix.
 		const repo = stripGitSuffix(segments[4] ?? "");
-		if (org && projectId && repo) {
+		const projectSlug = slugFromProjectId(projectId, org);
+		if (
+			org &&
+			projectId &&
+			repo &&
+			safeIdentity(org, projectId, repo) &&
+			(projectSlug === null || safeIdentity(projectSlug))
+		) {
 			return {
 				kind: "https",
 				host,
 				org,
 				projectId,
-				projectSlug: slugFromProjectId(projectId, org),
+				projectSlug,
 				repo,
 				user,
 			};
@@ -157,13 +182,20 @@ export function parseSoftwareForgeRemote(raw) {
 		// rejects — and avoids handing undefined to stripGitSuffix.
 		const repo = stripGitSuffix(segments[1] ?? "");
 		const org = orgFromHost(host);
-		if (projectId && repo && org) {
+		const projectSlug = projectId ? slugFromProjectId(projectId, org ?? "") : null;
+		if (
+			projectId &&
+			repo &&
+			org &&
+			safeIdentity(org, projectId, repo) &&
+			(projectSlug === null || safeIdentity(projectSlug))
+		) {
 			return {
 				kind: "ssh",
 				host,
 				org,
 				projectId,
-				projectSlug: slugFromProjectId(projectId, org),
+				projectSlug,
 				repo,
 				user,
 			};

@@ -511,6 +511,14 @@ export function resolveRepo(root, id) {
 	if (!existsAsMirror(path)) {
 		refuse(3, "no such mirror in the farm", { repo: repoId, root });
 	}
+	// existsAsMirror stats through symlinks (aliases are farm members), so the
+	// containment check must be on the REAL path: a link pointing outside the
+	// farm is not a farm mirror, and no read may go through it (docs/d099's
+	// boundary). Aliases that stay inside keep working.
+	const rel = relative(realpathSync(root), realpathSync(path));
+	if (rel.startsWith("..")) {
+		refuse(3, "mirror resolves outside the farm", { repo: repoId, root });
+	}
 	return path;
 }
 
