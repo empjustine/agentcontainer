@@ -123,12 +123,7 @@ func (t *tunnelServer) serveH2Window(w http.ResponseWriter, r *http.Request, key
 		writeFunnel404(lw, r)
 		return
 	}
-	s, compromised := t.accept(context.WithoutCancel(r.Context()), traceID, span, key)
-	if compromised != nil {
-		_ = compromised.Close()
-		writeFunnel404(lw, r)
-		return
-	}
+	s := t.accept(context.WithoutCancel(r.Context()), traceID, span, key)
 	if s == nil || !s.beginWindow(span) {
 		writeFunnel404(lw, r)
 		return

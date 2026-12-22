@@ -92,6 +92,17 @@ func isGuaranteedBogon(addr netip.Addr) bool {
 	return false
 }
 
+// guaranteedBogonDial is the post-resolution half of the d163 guarantee
+// ("no path dials a guaranteed-bogon target"): targetVerdict sees only the
+// target's spelling, so every RESOLVED address is checked here, before the
+// operator's table — a name is not a literal, and its answers are addresses
+// the door never saw. It is a variable because the engine-level suite dials
+// its loopback upstreams through alias names that resolve into the
+// guaranteed set (TestMain's staticHostLookup) and swaps the check off beside
+// defaultHostLookup; the guarantee's own tests pin the real predicate.
+// Production code never swaps it.
+var guaranteedBogonDial = isGuaranteedBogon
+
 // isBogonName is the DNS half of the same refusal (d163): RFC 6761 reserves
 // localhost, every name under the .localhost TLD resolves inside the host by
 // the same rule, and guaranteedBogonNames carries the /etc/hosts family
@@ -335,9 +346,23 @@ func dialValidated(dialCtx context.Context, p *egressPolicy, host string, port u
 		return nil, netip.Addr{}, resolutionError{host: host, err: err}
 	}
 	var chosen netip.Addr
+	sawBogon := false
 	for _, ip := range ips {
 		addr, ok := netip.AddrFromSlice(ip.IP)
 		if !ok {
+			continue
+		}
+		// The guarantee answers before the operator's table, on the RESOLVED
+		// address unmapped: LookupIPAddr reports v4 addresses v4-in-6, which
+		// is an artifact of the API, not a target spelling — the mapped
+		// prefix in guaranteedBogonCidrs exists to catch a LITERAL that
+		// dodges 127/8 by being spelled ::ffff:127.0.0.1 at the door (d146),
+		// and checking resolved answers as-spelled would refuse every
+		// routable IPv4 answer along with it. The unmap matches what
+		// allowAddr and the pinned dial already do to these addresses; a v6
+		// answer is unaffected by it.
+		if guaranteedBogonDial(addr.Unmap()) {
+			sawBogon = true
 			continue
 		}
 		if p.allowAddr(addr) {
@@ -350,6 +375,9 @@ func dialValidated(dialCtx context.Context, p *egressPolicy, host string, port u
 		}
 	}
 	if !chosen.IsValid() {
+		if sawBogon {
+			return nil, netip.Addr{}, guaranteedBogonError{host: host}
+		}
 		return nil, netip.Addr{}, egressDeniedError{host: host}
 	}
 	conn, err := (&net.Dialer{}).DialContext(dialCtx, "tcp", net.JoinHostPort(chosen.String(), strconv.Itoa(int(port))))
@@ -365,6 +393,15 @@ func dialValidated(dialCtx context.Context, p *egressPolicy, host string, port u
 type egressDeniedError struct{ host string }
 
 func (e egressDeniedError) Error() string { return "egress policy denied " + e.host }
+
+// guaranteedBogonError is the post-resolution half of the d163 guarantee: the
+// name passed the door (it is neither a bogon name nor a literal) but every
+// address it resolved to is guaranteed-refused space. It reports target-bogon
+// rather than egress-denied because the guarantee is not the operator's to
+// lift — no table entry, however broad, re-enables it.
+type guaranteedBogonError struct{ host string }
+
+func (e guaranteedBogonError) Error() string { return "guaranteed-bogon resolution of " + e.host }
 
 // resolutionError and dialError keep the three CONNECT_ERR vocabularies
 // (denied / resolve-failed / dial-failed) separable WITHOUT the caller
@@ -395,7 +432,10 @@ func (e dialError) Unwrap() error { return e.err }
 func egressFailureReason(err error) string {
 	var denied egressDeniedError
 	var resolve resolutionError
+	var bogon guaranteedBogonError
 	switch {
+	case errors.As(err, &bogon):
+		return errReasonBogon
 	case errors.As(err, &denied):
 		return errReasonDenied
 	case errors.As(err, &resolve):

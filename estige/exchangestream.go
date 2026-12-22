@@ -127,18 +127,17 @@ func newExchangeSessions() *exchangeSessions {
 // The session is bound to the key that MINTED it: a window bearing a
 // different (but individually valid) operator key is refused, and the refusal
 // is indistinguishable from every other one (VPN-R34). Without the binding any
-// operator key that learned a trace-id could drive — or destroy — a session it
-// never authenticated for. This is a session-authentication rule, not a
-// per-key right: d078 §1 keeps scopes, egress policy and namespaces out of
-// scope, and this adds none of them.
+// operator key that learned a trace-id could drive a session it never
+// authenticated for. This is a session-authentication rule, not a per-key
+// right: d078 §1 keeps scopes, egress policy and namespaces out of scope, and
+// this adds none of them.
 //
-// The third return says the refusal was an AUTHENTICATION event on a live
-// session rather than a routing one, and hands that session back so the caller
-// can destroy it OUTSIDE this lock (Close takes the registry lock). It is
-// non-nil only for the key-mismatch case: a desynced span or an unknown
-// trace-id is a misrouted window, not evidence that someone else holds the
-// carrier.
-func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint64, key *operatorKey) (session *exchangeStream, compromised *exchangeStream) {
+// A refused window never touches the session it named. The trace-id travels
+// in the clear (Traceparent, logs, traces), so every admitted principal can
+// name every other's session — a refusal that closed the named session would
+// hand each of them a remote kill switch over all the others. The refusal is
+// only the 404; the session keeps serving its minting key.
+func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint64, key *operatorKey) *exchangeStream {
 	t.sessions.mu.Lock()
 	defer t.sessions.mu.Unlock()
 	if s := t.sessions.byTrace[traceID]; s != nil {
@@ -147,23 +146,23 @@ func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint6
 			// authenticated), never in the response, and the session's own key
 			// is deliberately NOT logged here — a refusal must not report who
 			// else holds the trace-id.
-			logLine(sevWarn, "[estige] tunnel h2-post-windowed: AUTH FAILURE — window authenticated as key=%s, but this session was minted by another principal; killing the session", key.id)
-			return nil, s
+			logLine(sevWarn, "[estige] tunnel h2-post-windowed: AUTH FAILURE — window authenticated as key=%s, but this session was minted by another principal", key.id)
+			return nil
 		}
-		return s, nil
+		return s
 	}
 	if span != firstWindowSpan {
 		// A continuation without state: unknown trace-id is camouflage
 		// 404 by decision (d077 §3, VPN-R34) — the answer must not tell a
 		// prober that minting works.
-		return nil, nil
+		return nil
 	}
 	if len(t.sessions.byTrace) >= maxExchangeSessions {
 		// Loud, not silent: a full registry means a session leak or an
 		// operator burst, and refusing a NEW session is survivable while a
 		// half-minted one would not be (NFR-2).
 		logLine(sevWarn, "[estige] tunnel h2-post-windowed: session registry full (%d) — refusing new session", maxExchangeSessions)
-		return nil, nil
+		return nil
 	}
 	s := newExchangeStream(traceID, t.sessions, key.id)
 	t.sessions.byTrace[traceID] = s
@@ -171,7 +170,7 @@ func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint6
 	// the id and key appear there, once, instead of a second line per
 	// session that said almost nothing.
 	go t.runSession(runCtx, s, key)
-	return s, nil
+	return s
 }
 
 // exchangeStream is h2-post-windowed's tunnelStream on the exit-node side:

@@ -117,36 +117,41 @@ func TestWindowedSessionAdmission(t *testing.T) {
 	ctx := t.Context()
 
 	t.Run("span 1 mints a session bound to its key", func(t *testing.T) {
-		session, compromised := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice})
-		if session == nil || compromised != nil {
-			t.Fatalf("accept = (%v, %v), want a minted session", session, compromised)
+		session := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice})
+		if session == nil {
+			t.Fatal("accept = nil, want a minted session")
 		}
 		t.Cleanup(func() { _ = session.Close() })
 		if session.keyID != alice {
 			t.Fatalf("session key = %q, want %q", session.keyID, alice)
 		}
 		// A continuation on the same trace-id from the same key is the session.
-		if again, _ := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice}); again != session {
+		if again := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice}); again != session {
 			t.Fatal("a same-key continuation minted a second session")
 		}
-		// A different (individually valid) key must not drive it, and the
-		// refusal hands the session back so the caller can kill it.
-		if _, compromised := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: mallory}); compromised != session {
+		// A different (individually valid) key must not drive it — and the
+		// refusal must not destroy it either: the trace-id travels in the
+		// clear, so a kill-on-refusal would hand every admitted principal a
+		// remote kill switch over everyone else's sessions.
+		if foreign := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: mallory}); foreign != nil {
 			t.Fatal("a foreign key was allowed to reach another principal's session")
+		}
+		if again := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice}); again != session {
+			t.Fatal("a foreign-key refusal destroyed the session it named")
 		}
 	})
 
 	t.Run("a continuation on an unknown trace-id is refused", func(t *testing.T) {
 		// Span > 1 with no state is a misrouted window, not a new session:
 		// answering "minting works" would be an oracle (VPN-R34).
-		if session, _ := server.accept(ctx, other, firstWindowSpan+1, &operatorKey{id: alice}); session != nil {
+		if session := server.accept(ctx, other, firstWindowSpan+1, &operatorKey{id: alice}); session != nil {
 			t.Fatal("a continuation without state minted a session")
 		}
 	})
 
 	t.Run("only the next span in sequence is admitted, one at a time", func(t *testing.T) {
 		id := "000000000000000000000000000000aa"
-		session, _ := server.accept(ctx, id, firstWindowSpan, &operatorKey{id: alice})
+		session := server.accept(ctx, id, firstWindowSpan, &operatorKey{id: alice})
 		if session == nil {
 			t.Fatal("fresh session not minted")
 		}

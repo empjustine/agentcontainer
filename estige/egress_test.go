@@ -182,8 +182,10 @@ func TestParseIPLiteral(t *testing.T) {
 
 // VPN-R36 end to end: resolve once, filter EVERY address, dial the pinned
 // one. "localhost" resolves to loopback — refused when the operator reserves
-// that range, and (the important half) the default posture dials a validated
-// literal address.
+// that range, and admitted when the table does not reserve it. The suite
+// swaps the post-resolution guarantee off (TestMain), so this test exercises
+// the table path only; the guarantee's own half is pinned in
+// TestDialValidatedGuarantee below.
 func TestDialValidated(t *testing.T) {
 	target, err := new(net.ListenConfig).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -210,7 +212,8 @@ func TestDialValidated(t *testing.T) {
 	}
 
 	// No reservation: the same name passes the table and the connection lands
-	// — the default posture is "route it".
+	// — the table path of the default posture is "route it" (the guarantee
+	// half is swapped off for the suite; see TestDialValidatedGuarantee).
 	p2, err := newEgressPolicy(egressConfig{Ports: []uint16{port}})
 	if err != nil {
 		t.Fatal(err)
@@ -342,4 +345,96 @@ func TestTargetVerdictOrder(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fakeLookup is a table resolver for the guarantee tests: each name maps to
+// the exact address list the case under test needs (staticHostLookup maps one
+// address per name, and the mixed-answer case needs two).
+type fakeLookup map[string][]string
+
+func (r fakeLookup) LookupIPAddr(_ context.Context, host string) ([]net.IPAddr, error) {
+	addrs, ok := r[host]
+	if !ok {
+		return nil, &net.DNSError{Err: "no test record", Name: host, IsNotFound: true}
+	}
+	out := make([]net.IPAddr, 0, len(addrs))
+	for _, a := range addrs {
+		out = append(out, net.IPAddr{IP: net.ParseIP(a)})
+	}
+	return out, nil
+}
+
+// TestDialValidatedGuarantee pins the post-resolution half of d163: no path
+// dials a guaranteed-bogon target, so every RESOLVED address is checked
+// before the operator's table — a name is not a literal, and targetVerdict
+// never saw these spellings. The suite swaps guaranteedBogonDial off (its
+// upstreams are loopback), so this test pins the real predicate and drives
+// dialValidated with a fake resolver. The asserted property is the CONNECT_ERR
+// vocabulary (egressFailureReason), the one place the classification lives.
+func TestDialValidatedGuarantee(t *testing.T) {
+	prev := guaranteedBogonDial
+	guaranteedBogonDial = isGuaranteedBogon
+	t.Cleanup(func() { guaranteedBogonDial = prev })
+
+	dialCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	newPolicy := func(cfg egressConfig, answers map[string][]string) *egressPolicy {
+		p, err := newEgressPolicy(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.resolver = fakeLookup(answers)
+		return p
+	}
+
+	for _, tc := range []struct {
+		name   string
+		answer string
+		cfg    egressConfig
+	}{
+		{"loopback v4", "127.0.0.1", egressConfig{}},
+		{"loopback v6", "::1", egressConfig{}},
+		{"v4-mapped spelling", "::ffff:127.0.0.1", egressConfig{}},
+		// The guarantee is not a reservation: no allow list re-enables it,
+		// resolved or literal alike (d163).
+		{"allow-list exception cannot re-enable", "127.0.0.1", egressConfig{AllowCidrs: []string{"127.0.0.0/8"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newPolicy(tc.cfg, map[string][]string{"bogon.test": {tc.answer}})
+			if _, _, err := dialValidated(dialCtx, p, "bogon.test", 443); err == nil {
+				t.Fatal("a guaranteed-bogon answer must not dial")
+			} else if got := egressFailureReason(err); got != errReasonBogon {
+				t.Fatalf("expected target-bogon vocabulary, got %v → %s", err, got)
+			}
+		})
+	}
+
+	t.Run("a bogon answer is skipped and the next address pinned", func(t *testing.T) {
+		p := newPolicy(egressConfig{}, map[string][]string{"mixed.test": {"127.0.0.1", "192.0.2.1"}})
+		// 192.0.2.1 is TEST-NET-1: not a listening fixture, so the dial
+		// fails — but the pinned address the error carries proves the bogon
+		// answer was skipped and the routable one chosen (VPN-R36).
+		shortCtx, shortCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer shortCancel()
+		_, pinned, err := dialValidated(shortCtx, p, "mixed.test", 443)
+		if err == nil {
+			t.Fatal("192.0.2.1 is not a listening fixture; expected a dial failure")
+		}
+		if want := netip.MustParseAddr("192.0.2.1"); pinned != want {
+			t.Fatalf("pinned = %s, want %s (the bogon answer skipped)", pinned, want)
+		}
+		if got := egressFailureReason(err); got != errReasonDial {
+			t.Fatalf("expected dial-failed vocabulary, got %v → %s", err, got)
+		}
+	})
+
+	t.Run("an operator-reserved answer is still egress-denied", func(t *testing.T) {
+		p := newPolicy(egressConfig{DenyCidrs: []string{"192.0.2.0/24"}}, map[string][]string{"reserved.test": {"192.0.2.1"}})
+		if _, _, err := dialValidated(dialCtx, p, "reserved.test", 443); err == nil {
+			t.Fatal("a reserved address must not dial")
+		} else if got := egressFailureReason(err); got != errReasonDenied {
+			t.Fatalf("expected egress-denied vocabulary, got %v → %s", err, got)
+		}
+	})
 }

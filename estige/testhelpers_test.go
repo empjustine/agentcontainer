@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
+	"net/netip"
 	"net/textproto"
 	"net/url"
 	"os"
@@ -257,6 +258,12 @@ func TestMain(m *testing.M) {
 		testTargetAlias: "127.0.0.1",
 		"loopback.test": "127.0.0.1",
 	}
+	// The post-resolution guarantee refuses every resolved loopback address
+	// — exactly where the suite's upstreams live. Engine-level tests dial
+	// past both doors by design, so the suite swaps the check off here next
+	// to the resolver swap; the guarantee's own tests pin the real predicate
+	// (TestDialValidatedGuarantee, egress_test.go).
+	guaranteedBogonDial = func(netip.Addr) bool { return false }
 	os.Exit(m.Run())
 }
 
