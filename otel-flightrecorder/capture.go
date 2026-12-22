@@ -139,6 +139,9 @@ func (c *jsonlCapture) handleLine(text string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	_, _ = c.rec.exportLogs(context.Background(), req)
+	if c.rec.cfg.mode != modeLive {
+		c.rec.cfg.log.emitLog(req.GetResourceLogs()[0].GetResource(), logRecord)
+	}
 	return true
 }
 

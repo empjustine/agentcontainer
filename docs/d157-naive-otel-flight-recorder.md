@@ -26,12 +26,17 @@ Design accepted, first slice implemented (`draft`): the core binary lives in
 `otel-flightrecorder/` (see its README). It is a standalone Go OTLP/gRPC
 receiver with the ring, triggers, projection and dump writer; the
 `otelcol-builder` distribution/config compatibility, the systemd/d155 adapter
-and nested-chain coalescing remain unimplemented. A later slice added the
-stdout/stderr d151 JSONL capture adapter (`--capture-jsonl`) and forward-only
-OTLP metrics handling. The record shape the dump
-complements is d151's, the spike it extends is d154's, and the systemd slice of
-the same problem is d155's — that slice is one adapter here, not a dependency.
-The trigger projection table and the pruning rules are new to this record.
+and cross-process nested-chain coalescing remain unimplemented. A later slice
+added the stdout/stderr d151 JSONL capture adapter (`--capture-jsonl`) and
+forward-only OTLP metrics handling. Within one recorder, triggers arriving
+during a dump coalesce into one next-generation dump (R4), and dumps go only to
+stderr (the amendment below withdraws the earlier on-disk `--dump-dir` path).
+Journald structured output (recorder logs and live OTLP records under systemd)
+is implemented in `otel-flightrecorder/journald.go` (docs/d299); inbound
+journald datagram capture remains open. The record shape the dump complements
+is d151's, the spike it extends is d154's, and the systemd slice of the same
+problem is d155's — that slice is one adapter here, not a dependency. The
+trigger projection table and the pruning rules are new to this record.
 
 ## The gap
 
@@ -78,7 +83,7 @@ output must be trusted.
 The primary topology is therefore the exec chain:
 
 ```sh
-otel-flightrecorder --exec --dump-dir /var/tmp/dumps -- ./service --flags
+otel-flightrecorder --exec -- ./service --flags
 ```
 
 The recorder binds an OTLP receiver on a per-run Unix socket, exports the endpoint
@@ -242,15 +247,12 @@ The parts that are not obvious, each a finding rather than an implementation not
 
 ## Where a dump lands, with no supervisor assumed
 
-`--dump-dir` writes one file per event, named for its wall clock, its reason and
-its generation, with a header record carrying the trigger, the band, and the
-per-slot `kept N, dropped M`. Rotation keeps the most recent files and deletes the
-rest, so the disk cost is a number again.
-
-The environment decides only where the directory is: `StateDirectory=` under
-systemd, a volume under a container, a plain path under runit, `--dump-to stderr`
-on a terminal. When no directory is writable the dump goes to stderr and the
-header says so; a recorder that fails to record must still say that it failed.
+The dump is NDJSON on stderr, with a header record carrying the trigger, the
+band, and the per-slot `kept N, dropped M`. Under systemd stderr is the journal;
+in a container it is the runtime's log stream; on a terminal the operator reads
+it directly. The recorder owns no filesystem path and no retention policy: a
+host that needs durable capture gives the stream to its log pipeline. The
+earlier `--dump-dir` file sink is withdrawn by the amendment below.
 
 ## What is OTel-shaped and what is not
 
@@ -296,8 +298,9 @@ configuration is the point of the exercise.
 - **R12 — the ring holds bytes.** Serialized OTLP, never pooled pdata.
 - **R13 — pass-through is never gated.** The upstream exporter never waits on the
   ring, and the ring never waits on the upstream.
-- **R14 — a bounded write.** The dump has a time budget, and a hit budget is
-  recorded in the header rather than extending the shutdown.
+- **R14 — a bounded dump.** The dump is a projection of the bounded ring and is
+  written only to the stderr stream; no filesystem destination or rotation is
+  supported (see the amendment below).
 - **R15 — the dump is OTLP.** A dump is decodable by OTel tooling and readable by
   `jq`; no bespoke format is introduced.
 
@@ -329,8 +332,9 @@ The first slice is `otel-flightrecorder/` (docs/d113 copy unit, its own
 Unix socket, OTLP/gRPC logs and traces (official protobuf service definitions),
 marshalled single-record `Export*ServiceRequest` ring entries, the fixed-slot
 fair-share plus global ring, the trigger table including app-declared
-`recorder.dump` attributes, prune-after-durable, the bounded write with a
-`truncated` header field, rotation, and an optional upstream forwarder.
+`recorder.dump` attributes, prune-after-durable, the stderr NDJSON dump (the
+on-disk path is withdrawn by the amendment below), and an optional upstream
+forwarder.
 
 Deliberate first-slice differences from the prose above:
 
@@ -363,9 +367,21 @@ activate and speak gRPC to the recorder's `unix://` endpoint.
   a wrapper that does have one.
 - A ring in the Go heap dies with `SIGKILL` and the OOM killer. Whether the
   service case needs an fd-backed ring in `tmpfs` (d154's ceiling) is unsettled.
-- The default budgets — ring bytes, per-slot bytes, dump files kept — are
-  unmeasured, and the numbers above are placeholders chosen to be stated rather
-  than discovered.
-- Feeding a tree's existing hand-rolled JSONL into the recorder needs a `filelog`
-  receiver with a `json` operator; whether that is a supported mode or a
-  documented workaround is open.
+- The default budgets — ring bytes and per-slot bytes — are unmeasured, and the
+  numbers above are placeholders chosen to be stated rather than discovered.
+- Raw JSONL from a supervised child's stdout/stderr is covered by
+  `--capture-jsonl`; tailing existing files through an external collector's
+  `filelog` receiver is outside this binary.
+
+## Amendment — on-disk dumps are withdrawn
+
+The earlier `--dump-dir` file sink (file rotation, write-timeout/`truncated`
+header, and unwritable-directory fallback) is withdrawn. A tmpfs guard cannot be
+made reliable when mounts can overlap in non-DAG ways, and fault dumps into
+RAM-backed or constrained media can turn into an OOM, disk-full, or write-wear
+incident. A stderr/structured-log helper does not own a filesystem retention
+policy: it writes its bounded projection to stderr (journal text under systemd),
+and durable capture belongs to the surrounding log pipeline. A deployment that
+can absorb the telemetry load belongs on the native OTLP path. R14's file-write
+budget and `recorder.truncated` header are withdrawn with the file sink; R15's
+NDJSON/OTLP contract remains.

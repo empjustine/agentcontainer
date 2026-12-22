@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -45,20 +46,68 @@ func logReq(traceID string, severity logspb.SeverityNumber, body string, attrs .
 const traceA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const traceB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
-func newTestRecorder(t *testing.T, perSlot int) (*Recorder, string) {
+type dumpCapture struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (d *dumpCapture) out(b []byte) {
+	d.mu.Lock()
+	d.lines = append(d.lines, string(b))
+	d.mu.Unlock()
+}
+
+func (d *dumpCapture) lineStrings() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := make([]string, len(d.lines))
+	for i, line := range d.lines {
+		out[i] = strings.TrimSuffix(line, "\n")
+	}
+	return out
+}
+
+func (d *dumpCapture) text() string {
+	return strings.Join(d.lineStrings(), "\n") + "\n"
+}
+
+func (d *dumpCapture) dumpCount() int {
+	n := 0
+	for _, line := range d.lineStrings() {
+		if strings.Contains(line, `"recorder.trigger"`) {
+			n++
+		}
+	}
+	return n
+}
+
+func newTestRecorder(t *testing.T, perSlot int) (*Recorder, *dumpCapture) {
 	t.Helper()
-	dir := t.TempDir()
+	sink := &dumpCapture{}
 	r := newRecorder(recorderConfig{
-		maxSlots:    4,
-		perSlot:     perSlot,
-		dumpDir:     dir,
-		dumpToFile:  true,
-		keepDumps:   5,
-		writeBudget: 2 * time.Second,
-		mode:        "quiet",
-		streamOut:   func([]byte) {},
+		maxSlots:  4,
+		perSlot:   perSlot,
+		mode:      "quiet",
+		streamOut: sink.out,
 	})
-	return r, dir
+	return r, sink
+}
+
+func headerFromText(t *testing.T, text string) map[string]string {
+	t.Helper()
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	if len(lines) == 0 {
+		t.Fatal("empty dump text")
+	}
+	path := filepath.Join(t.TempDir(), "dump.otlp.jsonl")
+	if err := os.WriteFile(path, []byte(lines[0]+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h, err := parseHeader(path)
+	if err != nil {
+		t.Fatalf("dump header is not OTLP JSON: %v", err)
+	}
+	return h
 }
 
 func TestRingKeepsTailPerSlotAndFairShare(t *testing.T) {
@@ -97,30 +146,23 @@ func stringEntryBody(t *testing.T, e ringEntry) string {
 }
 
 func TestWarningDumpsOnlyItsSlotAndPrunes(t *testing.T) {
-	r, _ := newTestRecorder(t, 4)
+	r, sink := newTestRecorder(t, 4)
 	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "a-info"))
 	_, _ = r.exportLogs(context.Background(), logReq(traceB, logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "b-info"))
 	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_WARN, "a-warn"))
 
-	files, _ := filepath.Glob(filepath.Join(r.cfg.dumpDir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want one warning dump, got %v", files)
+	lines := sink.lineStrings()
+	if len(lines) != 3 {
+		t.Fatalf("want one header + 2 records on the stream, got %v", lines)
 	}
-	h, err := parseHeader(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if h["recorder.trigger"] != "warning" || h["recorder.scope"] != "id" || h["recorder.truncated"] != "false" {
+	h := headerFromText(t, lines[0])
+	if h["recorder.trigger"] != "warning" || h["recorder.scope"] != "id" {
 		t.Fatalf("unexpected header: %v", h)
 	}
 	if h["recorder.slot."+traceA+".kept"] != "2" || h["recorder.slot."+traceA+".dropped"] != "0" {
 		t.Fatalf("slot stats wrong: %v", h)
 	}
-	lines, _ := readDumpLines(files[0])
-	if len(lines) != 3 {
-		t.Fatalf("want header + 2 records, got %d lines", len(lines))
-	}
-	raw := string(lines[1]) + string(lines[2])
+	raw := lines[1] + lines[2]
 	if !strings.Contains(raw, "a-info") || !strings.Contains(raw, "a-warn") || strings.Contains(raw, "b-info") {
 		t.Fatalf("scoped projection leaked another slot or dropped evidence: %s", raw)
 	}
@@ -135,26 +177,22 @@ func TestWarningDumpsOnlyItsSlotAndPrunes(t *testing.T) {
 }
 
 func TestGlobalWarningBandDropsTraceChatter(t *testing.T) {
-	r, _ := newTestRecorder(t, 4)
+	r, sink := newTestRecorder(t, 4)
 	_, _ = r.exportLogs(context.Background(), logReq("", logspb.SeverityNumber_SEVERITY_NUMBER_TRACE, "global-trace"))
 	_, _ = r.exportLogs(context.Background(), logReq("", logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "global-info"))
 	_, _ = r.exportLogs(context.Background(), logReq("", logspb.SeverityNumber_SEVERITY_NUMBER_WARN, "global-warn"))
-	files, _ := filepath.Glob(filepath.Join(r.cfg.dumpDir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want one dump, got %v", files)
-	}
-	lines, _ := readDumpLines(files[0])
+	lines := sink.lineStrings()
 	if len(lines) != 3 {
-		t.Fatalf("global warning band should keep header + info + warn: %d lines", len(lines))
+		t.Fatalf("global warning band should keep header + info + warn: %v", lines)
 	}
-	raw := string(lines[1]) + string(lines[2])
+	raw := lines[1] + lines[2]
 	if strings.Contains(raw, "global-trace") || !strings.Contains(raw, "global-info") || !strings.Contains(raw, "global-warn") {
 		t.Fatalf("wrong records kept in global band: %s", raw)
 	}
 }
 
 func TestAppDeclaredFaultUsesItsBandAndSpansCountAsErrors(t *testing.T) {
-	r, _ := newTestRecorder(t, 4)
+	r, sink := newTestRecorder(t, 4)
 	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_DEBUG, "debug-before"))
 	attrs := []*commonpb.KeyValue{
 		{Key: "recorder.dump", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "id"}}},
@@ -162,11 +200,10 @@ func TestAppDeclaredFaultUsesItsBandAndSpansCountAsErrors(t *testing.T) {
 		{Key: "recorder.keep_max", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: 13}}},
 	}
 	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "fault", attrs...))
-	files, _ := filepath.Glob(filepath.Join(r.cfg.dumpDir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want one app-fault dump, got %v", files)
+	if sink.dumpCount() != 1 {
+		t.Fatalf("want one app-fault dump, got %d", sink.dumpCount())
 	}
-	h, _ := parseHeader(files[0])
+	h := headerFromText(t, sink.text())
 	if h["recorder.trigger"] != "app-fault" || h["recorder.keep_max"] != "13" {
 		t.Fatalf("bad app fault header: %v", h)
 	}
@@ -185,9 +222,8 @@ func TestAppDeclaredFaultUsesItsBandAndSpansCountAsErrors(t *testing.T) {
 			}},
 		}},
 	})
-	files, _ = filepath.Glob(filepath.Join(r.cfg.dumpDir, "*.otlp.jsonl"))
-	if len(files) != 2 {
-		t.Fatalf("error span should trigger a dump, got %v", files)
+	if sink.dumpCount() != 2 {
+		t.Fatalf("error span should trigger a second dump, got %d", sink.dumpCount())
 	}
 }
 
@@ -201,12 +237,11 @@ func TestLiveModeRelaysOTLPJSON(t *testing.T) {
 }
 
 func TestCleanRunDiscardLeavesNoDump(t *testing.T) {
-	r, dir := newTestRecorder(t, 4)
+	r, sink := newTestRecorder(t, 4)
 	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "clean"))
 	r.Discard()
-	files, _ := filepath.Glob(filepath.Join(dir, "*.otlp.jsonl"))
-	if len(files) != 0 {
-		t.Fatalf("clean discard wrote a dump: %v", files)
+	if got := sink.lineStrings(); len(got) != 0 {
+		t.Fatalf("clean discard wrote a dump: %v", got)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -215,15 +250,13 @@ func TestCleanRunDiscardLeavesNoDump(t *testing.T) {
 	}
 }
 
-func TestDumpRotationKeepsMostRecent(t *testing.T) {
-	r, dir := newTestRecorder(t, 4)
-	r.cfg.keepDumps = 2
+func TestRepeatedDumpsStayOnStderrStream(t *testing.T) {
+	r, sink := newTestRecorder(t, 4)
 	for i := range 4 {
 		_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_WARN, fmt.Sprintf("w%d", i)))
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.otlp.jsonl"))
-	if len(files) != 2 {
-		t.Fatalf("rotation kept %d files, want 2: %v", len(files), files)
+	if got := sink.dumpCount(); got != 4 {
+		t.Fatalf("want 4 stream dumps, got %d", got)
 	}
 }
 
@@ -255,7 +288,7 @@ func dialOTLP(t *testing.T, sock string) (*grpc.ClientConn, error) {
 }
 
 func TestOTLPWireRoundTripDumpIsJQReadable(t *testing.T) {
-	r, dir := newTestRecorder(t, 4)
+	r, sink := newTestRecorder(t, 4)
 	sock, stop := startRecorderServer(t, r)
 	defer stop()
 	conn, err := dialOTLP(t, sock)
@@ -267,13 +300,153 @@ func TestOTLPWireRoundTripDumpIsJQReadable(t *testing.T) {
 	if _, err := client.Export(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_WARN, "wire-warn")); err != nil {
 		t.Fatal(err)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want one dump, got %v", files)
-	}
-	raw, _ := os.ReadFile(files[0])
-	if !strings.Contains(string(raw), `"resourceLogs"`) || !strings.Contains(string(raw), "wire-warn") {
+	raw := sink.text()
+	if !strings.Contains(raw, `"resourceLogs"`) || !strings.Contains(raw, "wire-warn") {
 		t.Fatalf("dump is not OTLP JSON: %s", raw)
+	}
+}
+
+func TestDumpTriggersDuringActiveDumpCoalesceIntoNextGeneration(t *testing.T) {
+	var mu sync.Mutex
+	var lines []string
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	r := newRecorder(recorderConfig{
+		mode: "quiet",
+		streamOut: func(b []byte) {
+			mu.Lock()
+			lines = append(lines, string(b))
+			mu.Unlock()
+			once.Do(func() {
+				close(started)
+				<-release
+			})
+		},
+	})
+	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "tail-a"))
+
+	row := func(reason string) trigger {
+		row := triggerRow("child-failure")
+		row.reason = reason
+		return row
+	}
+	firstDone := make(chan struct{})
+	go func() {
+		defer close(firstDone)
+		r.Dump(row("gen1"))
+	}()
+	<-started
+
+	waitPending := func(reason string) {
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			r.dumpMu.Lock()
+			pending := r.pending
+			ready := pending != nil && pending.trigger.reason == reason
+			r.dumpMu.Unlock()
+			if ready {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("overlapping trigger %s did not queue", reason)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	secondDone := make(chan struct{})
+	thirdDone := make(chan struct{})
+	go func() {
+		defer close(secondDone)
+		r.Dump(row("gen2"))
+	}()
+	waitPending("gen2")
+	go func() {
+		defer close(thirdDone)
+		r.Dump(row("gen3"))
+	}()
+	waitPending("gen3")
+	close(release)
+	for name, done := range map[string]chan struct{}{"first": firstDone, "second": secondDone, "third": thirdDone} {
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s dump did not finish", name)
+		}
+	}
+
+	mu.Lock()
+	got := append([]string(nil), lines...)
+	mu.Unlock()
+	headers := 0
+	tailCopies := 0
+	var reasons []string
+	for _, line := range got {
+		if strings.Contains(line, `"recorder.trigger"`) {
+			headers++
+			switch {
+			case strings.Contains(line, `"gen1"`):
+				reasons = append(reasons, "gen1")
+			case strings.Contains(line, `"gen3"`):
+				reasons = append(reasons, "gen3")
+			default:
+				reasons = append(reasons, "other")
+			}
+		}
+		if strings.Contains(line, "tail-a") {
+			tailCopies++
+		}
+	}
+	if headers != 2 {
+		t.Fatalf("want 2 dump generations, got %d headers in %q", headers, got)
+	}
+	if len(reasons) != 2 || reasons[0] != "gen1" || reasons[1] != "gen3" {
+		t.Fatalf("coalesced generation triggers = %v, want [gen1 gen3]", reasons)
+	}
+	if tailCopies != 1 {
+		t.Fatalf("tail re-printed %d times across generations", tailCopies)
+	}
+}
+
+func TestSpanEventRecorderDumpTriggersScopedDump(t *testing.T) {
+	r, sink := newTestRecorder(t, 4)
+	_, _ = r.exportLogs(context.Background(), logReq(traceA, logspb.SeverityNumber_SEVERITY_NUMBER_INFO, "before-span"))
+	var tid []byte
+	tid, _ = hex.DecodeString(traceA)
+	_, _ = r.exportTraces(context.Background(), &collecttrace.ExportTraceServiceRequest{
+		ResourceSpans: []*tracepb.ResourceSpans{{
+			ScopeSpans: []*tracepb.ScopeSpans{{
+				Spans: []*tracepb.Span{{
+					TraceId: tid,
+					SpanId:  []byte{1, 2, 3, 4, 5, 6, 7, 8},
+					Name:    "span-with-event",
+					Events: []*tracepb.Span_Event{{
+						Name: "fault",
+						Attributes: []*commonpb.KeyValue{
+							{Key: "recorder.dump", Value: anyString("id")},
+						},
+					}},
+				}},
+			}},
+		}},
+	})
+	lines := sink.lineStrings()
+	if len(lines) != 3 {
+		t.Fatalf("want header + log + span on the stream, got %v", lines)
+	}
+	h := headerFromText(t, lines[0])
+	if h["recorder.trigger"] != reasonAppFault || h["recorder.scope"] != scopeID {
+		t.Fatalf("unexpected header: %v", h)
+	}
+	raw := strings.Join(lines[1:], "\n")
+	if !strings.Contains(raw, "before-span") || !strings.Contains(raw, "span-with-event") {
+		t.Fatalf("scoped span-event dump lost evidence: %s", raw)
+	}
+	r.mu.Lock()
+	entries := len(r.byID[traceA].entries)
+	r.mu.Unlock()
+	if entries != 0 {
+		t.Fatalf("dumped trace slot was not pruned: %d entries left", entries)
 	}
 }
 
@@ -342,46 +515,51 @@ func childRun(mode string) int {
 	return 91
 }
 
+func runCapturingStderr(t *testing.T, args []string) (int, string) {
+	t.Helper()
+	file, err := os.CreateTemp(t.TempDir(), "stderr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = file
+	defer func() { os.Stderr = old }()
+	code := run(args)
+	_ = file.Close()
+	raw, err := os.ReadFile(file.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code, string(raw)
+}
+
 func TestSupervisorDumpsOnChildFailureAndDiscardsOnCleanExit(t *testing.T) {
-	dir := t.TempDir()
 	t.Setenv("OTFR_HELPER", "fail")
-	code := run([]string{"--exec", "--dump-dir", dir, "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"})
+	code, out := runCapturingStderr(t, []string{"--exec", "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"})
 	if code != 7 {
 		t.Fatalf("child exit code = %d, want 7", code)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want failure dump, got %v", files)
+	if !strings.Contains(out, "child-info") || !strings.Contains(out, "child-span") {
+		t.Fatalf("failure dump lost evidence: %s", out)
 	}
-	raw, _ := os.ReadFile(files[0])
-	if !strings.Contains(string(raw), "child-info") || !strings.Contains(string(raw), "child-span") {
-		t.Fatalf("failure dump lost evidence: %s", raw)
-	}
-	cleanDir := t.TempDir()
 	t.Setenv("OTFR_HELPER", "clean")
-	if code := run([]string{"--exec", "--dump-dir", cleanDir, "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"}); code != 0 {
+	if code, out := runCapturingStderr(t, []string{"--exec", "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"}); code != 0 {
 		t.Fatalf("clean child exit = %d", code)
-	}
-	files, _ = filepath.Glob(filepath.Join(cleanDir, "*.otlp.jsonl"))
-	if len(files) != 0 {
-		t.Fatalf("clean run wrote a dump: %v", files)
+	} else if out != "" {
+		t.Fatalf("clean run wrote a dump: %q", out)
 	}
 }
 
 func TestSupervisorWarningTriggerDuringRun(t *testing.T) {
-	dir := t.TempDir()
 	t.Setenv("OTFR_HELPER", "warn")
-	if code := run([]string{"--exec", "--dump-dir", dir, "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"}); code != 0 {
+	code, out := runCapturingStderr(t, []string{"--exec", "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"})
+	if code != 0 {
 		t.Fatalf("warning child exit = %d", code)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want warning dump, got %v", files)
+	if !strings.Contains(out, `"recorder.trigger"`) {
+		t.Fatalf("warning dump missing from stderr: %s", out)
 	}
-	h, err := parseHeader(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := headerFromText(t, out)
 	if h["recorder.trigger"] != "warning" {
 		t.Fatalf("warning trigger missing: %v", h)
 	}

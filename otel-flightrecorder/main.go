@@ -30,14 +30,10 @@ var version = "dev"
 type options struct {
 	exec         bool
 	captureJSONL bool
-	dumpDir      string
-	dumpTo       string
 	mode         string
 	upstream     string
 	maxSlots     int
 	perSlot      int
-	keepDumps    int
-	writeBudget  time.Duration
 	showVersion  bool
 	command      []string
 }
@@ -48,14 +44,10 @@ func parseArgs(args []string) (options, error) {
 	fs.SetOutput(os.Stderr)
 	fs.BoolVar(&o.exec, "exec", false, "run and supervise the command after --")
 	fs.BoolVar(&o.captureJSONL, "capture-jsonl", false, "capture child stdout/stderr, parse d151 JSONL records into OTLP logs, pass other lines through")
-	fs.StringVar(&o.dumpDir, "dump-dir", "", "directory for dump files (empty writes to stderr)")
-	fs.StringVar(&o.dumpTo, "dump-to", "", "dump destination: \"stderr\" or a directory path")
 	fs.StringVar(&o.mode, "mode", "quiet", "emission mode: live (relay as records arrive) or quiet (hold until a trigger)")
 	fs.StringVar(&o.upstream, "upstream", "", "optional OTLP/gRPC upstream endpoint host:port")
 	fs.IntVar(&o.maxSlots, "slots", 1024, "maximum correlation-id slots")
 	fs.IntVar(&o.perSlot, "records-per-slot", 64, "records retained per slot and in the global ring")
-	fs.IntVar(&o.keepDumps, "keep-dumps", 10, "most recent dump files retained")
-	fs.DurationVar(&o.writeBudget, "write-timeout", 2*time.Second, "bounded write budget for one dump")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(), "usage: otel-flightrecorder --exec [flags] -- <command> [args...]")
@@ -65,9 +57,6 @@ func parseArgs(args []string) (options, error) {
 		return o, err
 	}
 	o.command = fs.Args()
-	if o.dumpTo != "" && o.dumpTo != stderrName {
-		o.dumpDir = o.dumpTo
-	}
 	return o, nil
 }
 
@@ -88,22 +77,20 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, "otel-flightrecorder: --exec requires a command after --")
 		return 64
 	}
-	dumpToFile := o.dumpDir != "" && o.dumpTo != stderrName
+	logger := newToolLogger()
+	defer logger.close()
 	rec := newRecorder(recorderConfig{
-		maxSlots:    o.maxSlots,
-		perSlot:     o.perSlot,
-		dumpDir:     o.dumpDir,
-		dumpToFile:  dumpToFile,
-		keepDumps:   o.keepDumps,
-		writeBudget: o.writeBudget,
-		mode:        o.mode,
-		streamOut:   func(b []byte) { _, _ = os.Stderr.Write(b) },
+		maxSlots:  o.maxSlots,
+		perSlot:   o.perSlot,
+		mode:      o.mode,
+		streamOut: func(b []byte) { _, _ = os.Stderr.Write(b) },
+		log:       logger,
 	})
 	var fwd *forwarder
 	if o.upstream != "" {
-		fwd, err = newForwarder(o.upstream, func(s string) { fmt.Fprintln(os.Stderr, s) })
+		fwd, err = newForwarder(o.upstream, func(s string) { logger.warn(s) })
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] upstream: %v\n", err)
+			logger.error("upstream: "+err.Error(), journalField{journalErrorField, err.Error()})
 			return 64
 		}
 		defer fwd.close()
@@ -113,14 +100,14 @@ func run(args []string) int {
 	if o.captureJSONL {
 		capture, err = newJSONLCapture(rec, o.command)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] capture: %v\n", err)
+			logger.error("capture: "+err.Error(), journalField{journalErrorField, err.Error()})
 			return 1
 		}
 	}
 
 	runDir, err := os.MkdirTemp("", "otel-flightrecorder-run-*")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[otel-flightrecorder] socket dir: %v\n", err)
+		logger.error("socket dir: "+err.Error(), journalField{journalErrorField, err.Error()})
 		return 1
 	}
 	defer func() { _ = os.RemoveAll(runDir) }()
@@ -128,7 +115,7 @@ func run(args []string) int {
 	var lc net.ListenConfig
 	lis, err := lc.Listen(context.Background(), "unix", sockPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[otel-flightrecorder] listen: %v\n", err)
+		logger.error("listen: "+err.Error(), journalField{journalErrorField, err.Error()})
 		return 1
 	}
 	grpcServer := grpc.NewServer()
@@ -143,14 +130,14 @@ func run(args []string) int {
 	var captureOut, captureErr, captureOutW, captureErrW *os.File
 	if capture != nil {
 		if captureOut, captureOutW, err = os.Pipe(); err != nil {
-			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] capture stdout: %v\n", err)
+			logger.error("capture stdout: "+err.Error(), journalField{journalErrorField, err.Error()})
 			grpcServer.Stop()
 			return 1
 		}
 		if captureErr, captureErrW, err = os.Pipe(); err != nil {
 			_ = captureOut.Close()
 			_ = captureOutW.Close()
-			fmt.Fprintf(os.Stderr, "[otel-flightrecorder] capture stderr: %v\n", err)
+			logger.error("capture stderr: "+err.Error(), journalField{journalErrorField, err.Error()})
 			grpcServer.Stop()
 			return 1
 		}
@@ -160,7 +147,7 @@ func run(args []string) int {
 	}
 	started := time.Now()
 	if err := cmd.Start(); err != nil {
-		fmt.Fprintf(os.Stderr, "[otel-flightrecorder] start %s: %v\n", o.command[0], err)
+		logger.error("start "+o.command[0]+": "+err.Error(), journalField{journalErrorField, err.Error()})
 		if capture != nil {
 			_ = captureOut.Close()
 			_ = captureErr.Close()
@@ -194,11 +181,10 @@ func run(args []string) int {
 			select {
 			case sig := <-sigs:
 				if sig == syscall.SIGUSR1 {
-					rec.Dump(trigger{reason: "signal-usr1", scope: scopeAll, keepMin: 0, keepMax: 24, prune: false})
+					rec.Dump(triggerRow("signal-usr1"))
 					continue
 				}
-				name := signalName(sig)
-				rec.Dump(trigger{reason: "signal-" + name, scope: scopeAll, keepMin: 0, keepMax: 24, prune: true})
+				rec.Dump(triggerRow("signal-" + signalName(sig)))
 				if sig == syscall.SIGINT || sig == syscall.SIGTERM || sig == syscall.SIGQUIT || sig == syscall.SIGHUP {
 					terminating.Store(true)
 				}
@@ -235,13 +221,13 @@ func run(args []string) int {
 	state := cmd.ProcessState
 	if code != 0 || !state.Success() {
 		if !terminating.Load() {
-			rec.Dump(trigger{reason: "child-failure", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true})
+			rec.Dump(triggerRow("child-failure"))
 		}
 	} else {
 		rec.Discard()
 	}
 	if waitErr != nil && state == nil {
-		fmt.Fprintf(os.Stderr, "[otel-flightrecorder] wait: %v\n", waitErr)
+		logger.error("wait: "+waitErr.Error(), journalField{journalErrorField, waitErr.Error()})
 		return 1
 	}
 	return code

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/hex"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -95,32 +94,31 @@ func TestCaptureAssignsRunTraceWhenRecordHasNone(t *testing.T) {
 }
 
 func TestSupervisorCaptureJSONLRecordsLogsAndPassesPlainLines(t *testing.T) {
-	dir := t.TempDir()
 	t.Setenv("OTFR_HELPER", "capture")
-	oldOut, oldErr := os.Stdout, os.Stderr
+	oldOut := os.Stdout
 	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.Stdout, os.Stderr = devNull, devNull
-	code := run([]string{"--exec", "--capture-jsonl", "--dump-dir", dir, "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"})
-	os.Stdout, os.Stderr = oldOut, oldErr
-	_ = devNull.Close()
+	os.Stdout = devNull
+	defer func() {
+		os.Stdout = oldOut
+		_ = devNull.Close()
+	}()
+	code, out := runCapturingStderr(t, []string{"--exec", "--capture-jsonl", "--mode", "quiet", "--", os.Args[0], "-test.run=^TestHelperChild$"})
 	if code != 5 {
 		t.Fatalf("child exit code = %d, want 5", code)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.otlp.jsonl"))
-	if len(files) != 1 {
-		t.Fatalf("want one failure dump, got %v", files)
+	var records []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if strings.HasPrefix(line, "{") {
+			records = append(records, line)
+		}
 	}
-	raw, err := os.ReadFile(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(raw)
+	text := strings.Join(records, "\n")
 	for _, want := range []string{"capture-stdout", "capture-stderr", "child", "process.exit.code"} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("dump missing %q: %s", want, text)
+			t.Fatalf("dump missing %q: %s", want, out)
 		}
 	}
 	for _, unwanted := range []string{"plain-stdout-line", "plain-stderr-line"} {

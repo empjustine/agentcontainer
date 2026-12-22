@@ -9,7 +9,6 @@ package main
 import (
 	"context"
 	"encoding/hex"
-	"fmt"
 	"sort"
 	"sync"
 	"time"
@@ -31,7 +30,6 @@ const (
 	scopeGlobal    = "global"
 	scopeID        = "id"
 	reasonAppFault = "app-fault"
-	stderrName     = "stderr"
 )
 
 type signalKind uint8
@@ -69,16 +67,34 @@ type trigger struct {
 	prune   bool
 }
 
+// triggerTable is d157 R8's one projection table: static triggers keep their
+// scope, band and pruning in data so a new trigger is a row, not a branch at
+// its call site. Dynamic id and app-declared bands are filled in by the caller.
+var triggerTable = map[string]trigger{
+	"child-failure":    {reason: "child-failure", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true},
+	"signal-int":       {reason: "signal-int", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true},
+	"signal-term":      {reason: "signal-term", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true},
+	"signal-quit":      {reason: "signal-quit", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true},
+	"signal-hup":       {reason: "signal-hup", scope: scopeAll, keepMin: 0, keepMax: 24, prune: true},
+	"signal-usr1":      {reason: "signal-usr1", scope: scopeAll, keepMin: 0, keepMax: 24, prune: false},
+	"warning-id":       {reason: "warning", scope: scopeID, keepMin: 0, keepMax: 24, prune: true},
+	"warning-global":   {reason: "warning", scope: scopeGlobal, keepMin: 5, keepMax: 24, prune: true},
+	"app-fault-all":    {reason: reasonAppFault, scope: scopeAll, keepMin: 0, keepMax: 13, prune: true},
+	"app-fault-id":     {reason: reasonAppFault, scope: scopeID, keepMin: 0, keepMax: 13, prune: true},
+	"app-fault-global": {reason: reasonAppFault, scope: scopeGlobal, keepMin: 0, keepMax: 13, prune: true},
+}
+
+func triggerRow(name string) trigger {
+	return triggerTable[name]
+}
+
 type recorderConfig struct {
-	maxSlots    int
-	perSlot     int
-	dumpDir     string
-	dumpToFile  bool
-	keepDumps   int
-	writeBudget time.Duration
-	mode        string // "live" | "quiet"
-	streamOut   func([]byte)
-	forward     *forwarder
+	maxSlots  int
+	perSlot   int
+	mode      string // "live" | "quiet"
+	streamOut func([]byte)
+	forward   *forwarder
+	log       *toolLogger
 }
 
 // Recorder is the bounded fair-share ring; the two OTLP gRPC services are thin
@@ -93,6 +109,17 @@ type Recorder struct {
 	global   slot // id is "" and dropped is the global ring's drop count
 	seq      uint64
 	slotsOut int // number of occupied slots, kept for the dump header
+
+	// dumpMu serializes dump generations; ring mutexes are never held across
+	// the bounded write, so a slow dump cannot block Consume (d157 R4/R13).
+	dumpMu  sync.Mutex
+	dumping bool
+	pending *queuedDump
+}
+
+type queuedDump struct {
+	trigger trigger
+	done    chan struct{}
 }
 
 func newRecorder(cfg recorderConfig) *Recorder {
@@ -102,14 +129,8 @@ func newRecorder(cfg recorderConfig) *Recorder {
 	if cfg.perSlot <= 0 {
 		cfg.perSlot = 64
 	}
-	if cfg.keepDumps <= 0 {
-		cfg.keepDumps = 10
-	}
-	if cfg.writeBudget <= 0 {
-		cfg.writeBudget = 2 * time.Second
-	}
 	if cfg.mode == "" {
-		cfg.mode = "live"
+		cfg.mode = modeLive
 	}
 	return &Recorder{
 		cfg:   cfg,
@@ -208,7 +229,11 @@ func (r *Recorder) exportLogs(ctx context.Context, req *collectlogs.ExportLogsSe
 				severity := int(lr.GetSeverityNumber())
 				e := ringEntry{kind: signalLog, traceID: traceID, severity: severity, payload: payload, ts: time.Now().UnixMilli()}
 				r.add(e)
-				r.afterRecord(e, lr.GetAttributes())
+				r.afterRecord(e, lr.GetAttributes(), func() {
+					if r.cfg.log != nil {
+						r.cfg.log.emitLog(rl.GetResource(), lr)
+					}
+				})
 			}
 		}
 	}
@@ -242,8 +267,21 @@ func (r *Recorder) exportTraces(ctx context.Context, req *collecttrace.ExportTra
 					severity = severityError
 				}
 				e := ringEntry{kind: signalSpan, traceID: traceIDHex(sp.GetTraceId()), severity: severity, payload: payload, ts: time.Now().UnixMilli()}
+				attrs := sp.GetAttributes()
+				if events := sp.GetEvents(); len(events) > 0 {
+					combined := make([]*commonpb.KeyValue, 0, len(attrs)+len(events))
+					combined = append(combined, attrs...)
+					for _, event := range events {
+						combined = append(combined, event.GetAttributes()...)
+					}
+					attrs = combined
+				}
 				r.add(e)
-				r.afterRecord(e, sp.GetAttributes())
+				r.afterRecord(e, attrs, func() {
+					if r.cfg.log != nil {
+						r.cfg.log.emitSpan(rs.GetResource(), sp)
+					}
+				})
 			}
 		}
 	}
@@ -276,28 +314,32 @@ func traceIDHex(id []byte) string {
 	return hex.EncodeToString(id)
 }
 
-func (r *Recorder) afterRecord(e ringEntry, attrs []*commonpb.KeyValue) {
-	if r.cfg.mode == "live" && r.cfg.streamOut != nil {
-		if line, err := recordLine(e); err == nil {
-			r.cfg.streamOut(append(line, '\n'))
+func (r *Recorder) afterRecord(e ringEntry, attrs []*commonpb.KeyValue, journalOutput func()) {
+	if r.cfg.mode == modeLive {
+		if r.cfg.log != nil && r.cfg.log.hasJournal() && journalOutput != nil {
+			journalOutput()
+		} else if r.cfg.streamOut != nil {
+			if line, err := recordLine(e); err == nil {
+				r.cfg.streamOut(append(line, '\n'))
+			}
 		}
 	}
 	if scope, ok := attrString(attrs, "recorder.dump"); ok {
-		keepMin, keepMax := 0, 13
-		if v, ok := attrInt(attrs, "recorder.keep_min"); ok {
-			keepMin = v
-		}
-		if v, ok := attrInt(attrs, "recorder.keep_max"); ok {
-			keepMax = v
-		}
 		switch scope {
 		case scopeAll:
-			r.dump(trigger{reason: reasonAppFault, scope: scopeAll, keepMin: keepMin, keepMax: keepMax, prune: true})
+			row := triggerRow("app-fault-all")
+			overlayBand(&row, attrs)
+			r.dump(row)
 		case scopeID:
 			if e.traceID != "" {
-				r.dump(trigger{reason: reasonAppFault, scope: scopeID, id: e.traceID, keepMin: keepMin, keepMax: keepMax, prune: true})
+				row := triggerRow("app-fault-id")
+				row.id = e.traceID
+				overlayBand(&row, attrs)
+				r.dump(row)
 			} else {
-				r.dump(trigger{reason: reasonAppFault, scope: scopeGlobal, keepMin: keepMin, keepMax: keepMax, prune: true})
+				row := triggerRow("app-fault-global")
+				overlayBand(&row, attrs)
+				r.dump(row)
 			}
 		}
 		return
@@ -306,10 +348,21 @@ func (r *Recorder) afterRecord(e ringEntry, attrs []*commonpb.KeyValue) {
 		return
 	}
 	if e.traceID != "" {
-		r.dump(trigger{reason: "warning", scope: scopeID, id: e.traceID, keepMin: 0, keepMax: 24, prune: true})
+		row := triggerRow("warning-id")
+		row.id = e.traceID
+		r.dump(row)
 		return
 	}
-	r.dump(trigger{reason: "warning", scope: scopeGlobal, keepMin: 5, keepMax: 24, prune: true})
+	r.dump(triggerRow("warning-global"))
+}
+
+func overlayBand(row *trigger, attrs []*commonpb.KeyValue) {
+	if v, ok := attrInt(attrs, "recorder.keep_min"); ok {
+		row.keepMin = v
+	}
+	if v, ok := attrInt(attrs, "recorder.keep_max"); ok {
+		row.keepMax = v
+	}
 }
 
 func attrString(attrs []*commonpb.KeyValue, key string) (string, bool) {
@@ -443,14 +496,50 @@ func (r *Recorder) prune(t trigger, snap snapshot) {
 }
 
 func (r *Recorder) dump(t trigger) {
-	snap := r.collect(t)
-	_, truncated, err := r.writeDump(t, snap)
-	if err != nil {
-		r.reportError(fmt.Sprintf("[otel-flightrecorder] dump %s failed: %v", t.reason, err))
+	r.dumpMu.Lock()
+	if r.dumping {
+		req := r.pending
+		if req == nil {
+			req = &queuedDump{trigger: t, done: make(chan struct{})}
+			r.pending = req
+		} else {
+			// One pending slot coalesces overlapping triggers into the next
+			// generation; the newest trigger owns that projection (d157 R4).
+			req.trigger = t
+		}
+		r.dumpMu.Unlock()
+		<-req.done
 		return
 	}
-	if truncated {
-		r.reportError("[otel-flightrecorder] dump truncated at write budget")
+	r.dumping = true
+	current := t
+	var done chan struct{}
+	r.dumpMu.Unlock()
+
+	for {
+		r.runDump(current)
+		if done != nil {
+			close(done)
+		}
+		r.dumpMu.Lock()
+		req := r.pending
+		if req == nil {
+			r.dumping = false
+			r.dumpMu.Unlock()
+			return
+		}
+		r.pending = nil
+		current = req.trigger
+		done = req.done
+		r.dumpMu.Unlock()
+	}
+}
+
+func (r *Recorder) runDump(t trigger) {
+	snap := r.collect(t)
+	if err := r.writeDump(t, snap); err != nil {
+		r.reportFailure("dump "+t.reason+" failed: "+err.Error(), journalField{"TRIGGER", t.reason}, journalField{journalErrorField, err.Error()})
+		return
 	}
 	if t.prune {
 		r.prune(t, snap)
@@ -462,9 +551,13 @@ func (r *Recorder) Dump(t trigger) { r.dump(t) }
 
 func (r *Recorder) Discard() { r.discard() }
 
-func (r *Recorder) reportError(msg string) {
+func (r *Recorder) reportFailure(msg string, fields ...journalField) {
+	if r.cfg.log != nil {
+		r.cfg.log.warn(msg, fields...)
+		return
+	}
 	if r.cfg.streamOut != nil {
-		r.cfg.streamOut([]byte(msg + "\n"))
+		r.cfg.streamOut([]byte("[otel-flightrecorder] " + msg + "\n"))
 	}
 }
 
