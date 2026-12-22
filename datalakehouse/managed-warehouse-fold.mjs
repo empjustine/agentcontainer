@@ -416,6 +416,7 @@ SELECT
     // Fail closed: the per-target summary is the only accounting for the
     // staged rows, so a zero exit with empty or malformed output must not
     // clear the spool — the rows were never confirmed inserted.
+    /** @param {string} why */
     const malformed = (why) => {
       process.stderr.write(`managed-warehouse-fold: batch output ${why}; keeping the spool\n`);
       return false;

@@ -118,6 +118,7 @@ test("a 400 is not retried and carries the problem type", async () => {
 
 test("a 200 ack that does not account for every record is a failure", async () => {
   const record = () => makeRecord({ source: "pi", kind: "entry", payload: {} });
+  /** @param {typeof fetch} fakeFetch @param {any[]} [records] */
   const post = (fakeFetch, records = [record(), record()]) =>
     postRecords({
       route: "http://127.0.0.1:8787",
@@ -144,13 +145,15 @@ test("a 200 ack that does not account for every record is a failure", async () =
   );
   // A 200 whose body is not JSON at all.
   await assert.rejects(
-    post(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => {
-        throw new SyntaxError("Unexpected token");
-      },
-    })),
+    post(async () =>
+      /** @type {any} */ ({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new SyntaxError("Unexpected token");
+        },
+      }),
+    ),
     (error) => error instanceof IngestError && error.type === "ack-error",
   );
 });
