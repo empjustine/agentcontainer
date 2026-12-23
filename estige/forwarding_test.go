@@ -71,8 +71,8 @@ func TestLocalForwardEndToEnd(t *testing.T) {
 	upPort := portOf(t, upstream.Listener.Addr().String())
 
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	exit := newHTTPSServer(t, s)
 
@@ -184,7 +184,7 @@ func TestRelayStopsWithEveryListenerUnbound(t *testing.T) {
 		_, _ = w.Write([]byte("release-ok"))
 	}))
 	upPort := portOf(t, upstream.Listener.Addr().String())
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
 	exit := newHTTPSServer(t, s)
 	writeTestRelayJSON(t, "wss://"+exit.Listener.Addr().String()+tunnelPath)
 	t.Setenv(envClientLabel, "release")
@@ -235,7 +235,7 @@ func TestServeErrReleasesEveryListener(t *testing.T) {
 		_, _ = w.Write([]byte("serveerr-ok"))
 	}))
 	upPort := portOf(t, upstream.Listener.Addr().String())
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
 	exit := newHTTPSServer(t, s)
 	writeTestRelayJSON(t, "wss://"+exit.Listener.Addr().String()+tunnelPath)
 	t.Setenv(envClientLabel, "serveerr")
@@ -293,7 +293,7 @@ func TestDrainReportsAnUnfinishedShutdown(t *testing.T) {
 	drainGrace = 100 * time.Millisecond
 	t.Cleanup(func() { drainGrace = oldGrace })
 
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}})
 	exit := newHTTPSServer(t, s)
 	writeTestRelayJSON(t, "wss://"+exit.Listener.Addr().String()+tunnelPath)
 	t.Setenv(envClientLabel, "drain-warn")

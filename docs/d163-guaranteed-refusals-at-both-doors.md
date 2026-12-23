@@ -47,7 +47,7 @@ does not exist in the tree.
   Nothing ordered them, and each carried its own vocabulary.
 - The guaranteed-bogon set [d146](d146-subnet-routes-over-socks5.md) defines
   had no gate behind it. `allowAddr` is operator-allow-wins over the deny
-  table, so one broad `allowCidrs` entry re-enabled a dial into loopback
+  table, so one broad `additionalAllowedCidrs` entry re-enabled a dial into loopback
   space.
 - A `localhost` target spent its lookup before anything said no. The name is
   useless over the network, and the refusal, when it came, arrived
@@ -165,7 +165,13 @@ ordinary destination — so the guarantee is the whole default refusal: loopback
 this-network, limited broadcast, multicast, unspecified, the v4-mapped block
 and discard-only space are refused before any table is consulted, and neither an
 allow CIDR nor a switch can reach them. An operator's `denyCidrs` reservation is
-the table's replacement, with `allowCidrs` its exception list.
+the table's replacement, with `additionalAllowedCidrs` its exception list.
+
+The empty default is a documented known-bad, accepted for this generation: a
+cloud host's `169.254.169.254` and private / ULA ranges stay reachable until the
+operator reserves them in `denyCidrs`. Link-local and private space also carry
+real VPN peers, so refusing them in code would break the VPN's normal job; the
+operator's reservation is the boundary.
 
 ### VPN-R36 restated
 

@@ -48,11 +48,11 @@ guarantee.**
 
 The two layers keep their jobs:
 
-| layer                             | refuses                                                                                        | configurable?                                                                                |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| relay door (`localTargetRefusal`) | the guarantee, always (`0x02` / 403 `guaranteed-…`)                                            | no; plus `-refuse-ip-targets` refuses the whole address form (`0x08` / 403 `target-refused`) |
-| exit gate (`targetVerdict`)       | the guarantee, always (`target-bogon`)                                                         | no                                                                                           |
-| exit policy (after the gate)      | the operator's `denyCidrs`, minus `allowCidrs` exceptions (`egress-denied`), then the port set | yes: the store's `egress`, per process or per relay row                                      |
+| layer                             | refuses                                                                                                    | configurable?                                                                                |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| relay door (`localTargetRefusal`) | the guarantee, always (`0x02` / 403 `guaranteed-…`)                                                        | no; plus `-refuse-ip-targets` refuses the whole address form (`0x08` / 403 `target-refused`) |
+| exit gate (`targetVerdict`)       | the guarantee, always (`target-bogon`)                                                                     | no                                                                                           |
+| exit policy (after the gate)      | the operator's `denyCidrs`, minus `additionalAllowedCidrs` exceptions (`egress-denied`), then the port set | yes: the store's `egress`, per process or per relay row                                      |
 
 - **The guarantee is unchanged and stays code.** `0.0.0.0/8`, `127.0.0.0/8`,
   `255.255.255.255/32`, `224.0.0.0/4`, `::/128`, `::1/128`, the v4-mapped block
@@ -62,7 +62,7 @@ The two layers keep their jobs:
   destination; a refusal there is an operator's judgement about their own
   network, and it is expressed as data.
 - **Reservation is the operator's verb.** `egress.denyCidrs` names the ranges
-  to refuse, `egress.allowCidrs` carves a range back out of a reservation (an
+  to refuse, `egress.additionalAllowedCidrs` carves a range back out of a reservation (an
   explicit allow wins, VPN-R35's rule), `egress.ports` bounds the port set, and
   `egress.refuseIPLiterals` restores the form-level refusal at the exit.
 - **The strict door becomes the visible opt-in.** `-refuse-ip-targets` (argv,
@@ -127,7 +127,7 @@ refused.
 
 `go test ./...` in `estige/` covers: the guarantee refusing under a
 `0.0.0.0/0` allow list (no switch re-enables it), the default admitting public,
-private, link-local and ULA addresses, `denyCidrs` reserving with `allowCidrs`
+private, link-local and ULA addresses, `denyCidrs` reserving with `additionalAllowedCidrs`
 carving exceptions, `refuseIPLiterals` answering before the port set,
 `-refuse-ip-targets` answering at the door in `0x08`/`target-refused`, and both
 doors carrying a literal to the exit's policy by default. A probe through a real

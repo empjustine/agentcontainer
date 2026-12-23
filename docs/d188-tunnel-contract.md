@@ -143,7 +143,7 @@ MITMs.
   loopback, broadcast, multicast, discard-only and the v4-mapped block can
   never answer a connection and are denied always. Every other range —
   link-local, cloud metadata, RFC 1918/ULA included — is admitted unless the
-  operator reserves it with `egress.denyCidrs`, and an `egress.allowCidrs`
+  operator reserves it with `egress.denyCidrs`, and an `egress.additionalAllowedCidrs`
   entry carves a range back out of a reservation (d242).
 - **VPN-R36** — Resolution is pinned and re-checked: policy applies to every
   resolved address, the dial uses a validated address, and redirects/rebinds

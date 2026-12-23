@@ -304,11 +304,10 @@ func TestInnerHandshakeOverCarrier(t *testing.T) {
 	}
 }
 
-// d169's refusal matrix: the library's clock check is the whole guard, so a
-// certificate minted outside its own validity window must fail the handshake —
-// never widen an admission decision, never skip the check.
-func TestChannelRefusesCertificatesOutsideTheValidityWindow(t *testing.T) {
-	relayLocal, relayCert := testChannelMaterial(t, testHostKey(t))
+// d169's refusal matrix: a certificate outside its validity window is refused
+// at store load, so neither the TLS handshake nor admission can be configured
+// with one — never widen an admission decision, never skip the check.
+func TestStoreRefusesCertificatesOutsideTheValidityWindow(t *testing.T) {
 	priv := testHostKey(t)
 	cases := map[string]time.Time{
 		// NotAfter sits 15 years after the mint, so only a mint past that
@@ -323,20 +322,7 @@ func TestChannelRefusesCertificatesOutsideTheValidityWindow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			bad, err := parsePrincipalCertificate(der)
-			if err != nil {
-				t.Fatalf("the shape is valid; only the window is not: %v", err)
-			}
-			local := tls.Certificate{Certificate: [][]byte{der}, PrivateKey: priv}
-			serverCfg, err := serverChannelTLSConfig(local, []*x509.Certificate{relayCert})
-			if err != nil {
-				t.Fatal(err)
-			}
-			pinned, err := clientChannelTLSConfig(relayLocal, []*x509.Certificate{bad})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, _, err := channelHandshake(t, pinned, serverCfg); err == nil {
+			if _, err := parsePrincipalCertificate(der); err == nil {
 				t.Fatal("a channel certificate outside its validity window was accepted")
 			}
 		})

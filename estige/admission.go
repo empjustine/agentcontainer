@@ -6,8 +6,14 @@
 // request, `e-exit-auth` a response, and the signed label still binds the
 // direction, so a proof cannot be reflected.
 //
-// WHY the envelope keeps four segments: d131 pinned the grammar and the signed
-// bytes; only the header names changed.
+// WHY the envelope carries an expiry: a captured proof was once replayable
+// forever once the nonce ring evicted it or a node restarted. The signed expiry
+// bounds a proof's life to proofLifetime, and the ring evicts by the same clock,
+// so a proof outside its own window can neither verify nor occupy a slot.
+//
+// WHY the signed fields are length-prefixed: concatenation made ("ab","c") and
+// ("a","bc") sign identical bytes, so the encoding itself must separate them.
+// Only the header names changed from d131's original four-segment grammar.
 package main
 
 import (
@@ -16,10 +22,12 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -37,11 +45,17 @@ const (
 	// half-understood.
 	authTokenEd25519 = "v2"
 	authTokenMLDSA   = "v3"
-	// replayRingSize is d131's 64 Ki-entry single-use ring. It is consumed
-	// only by proofs that already verified, so only a peer holding a
-	// principal key can fill it; eviction after 64 Ki genuine exchanges is
-	// an accounting bound, not a clock (d104's no-clock auth law).
+	// replayRingSize is d131's 64 Ki-entry single-use ring, now also bounded by
+	// time. It is consumed only by proofs that already verified, so only a peer
+	// holding a principal key can fill it.
 	replayRingSize = 64 << 10
+	// proofLifetime is the signed lifetime of a proof.
+	proofLifetime = 5 * time.Minute
+	// proofSkew is the clock skew a verifier tolerates when judging an expiry
+	// that lies ahead of its own clock, so NTP drift cannot reject fresh proofs.
+	proofSkew = 30 * time.Second
+	// proofExpirySize is the signed expiry's wire width: int64 Unix milliseconds.
+	proofExpirySize = 8
 )
 
 const (
@@ -99,18 +113,23 @@ func verifyProof(pub crypto.PublicKey, msg, sig []byte) bool {
 var errAuthCardinality = errors.New("the auth header must appear exactly once")
 
 type authEnvelope struct {
-	Token string
-	Name  string
-	Nonce []byte
-	Sig   []byte
+	Token  string
+	Name   string
+	Nonce  []byte
+	Expiry int64 // Unix milliseconds, signed by the proof
+	Sig    []byte
 }
 
 func parseEAuthHeader(values []string) (authEnvelope, error) {
+	return parseEAuthHeaderAt(time.Now(), values)
+}
+
+func parseEAuthHeaderAt(now time.Time, values []string) (authEnvelope, error) {
 	if len(values) != 1 {
 		return authEnvelope{}, fmt.Errorf("%w: got %d", errAuthCardinality, len(values))
 	}
 	parts := strings.Split(values[0], ".")
-	if len(parts) != 4 {
+	if len(parts) != 5 {
 		return authEnvelope{}, errors.New("malformed auth envelope")
 	}
 	sigSize, known := proofSignatureSize(parts[0])
@@ -124,11 +143,20 @@ func parseEAuthHeader(values []string) (authEnvelope, error) {
 	if err != nil {
 		return authEnvelope{}, err
 	}
-	sig, err := decodeAuthField(parts[3], sigSize, "signature")
+	expiryBytes, err := decodeAuthField(parts[3], proofExpirySize, "expiry")
 	if err != nil {
 		return authEnvelope{}, err
 	}
-	return authEnvelope{Token: parts[0], Name: parts[1], Nonce: nonce, Sig: sig}, nil
+	expiry := int64(binary.BigEndian.Uint64(expiryBytes))
+	maxExpiry := now.Add(proofLifetime + proofSkew).UnixMilli()
+	if expiry <= now.UnixMilli() || expiry > maxExpiry {
+		return authEnvelope{}, errors.New("auth proof expired or expiry out of range")
+	}
+	sig, err := decodeAuthField(parts[4], sigSize, "signature")
+	if err != nil {
+		return authEnvelope{}, err
+	}
+	return authEnvelope{Token: parts[0], Name: parts[1], Nonce: nonce, Expiry: expiry, Sig: sig}, nil
 }
 
 func decodeAuthField(value string, want int, what string) ([]byte, error) {
@@ -148,25 +176,40 @@ func decodeAuthField(value string, want int, what string) ([]byte, error) {
 	return decoded, nil
 }
 
-func encodeEAuth(token, name string, nonce, sig []byte) string {
+func encodeEAuth(token, name string, nonce []byte, expiry int64, sig []byte) string {
 	return strings.Join([]string{
 		token,
 		name,
 		base64.RawURLEncoding.EncodeToString(nonce),
+		base64.RawURLEncoding.EncodeToString(encodeExpiryInt64(expiry)),
 		base64.RawURLEncoding.EncodeToString(sig),
 	}, ".")
 }
 
+// authMessage length-prefixes every field so no two distinct field tuples can
+// produce the same signed bytes. The expiry rides inside the signature so an
+// observer cannot extend a captured proof by editing the envelope.
 func authMessage(label string, fields ...[]byte) []byte {
 	msg := make([]byte, 0, len(label)+64)
-	msg = append(msg, label...)
+	msg = appendAuthField(msg, []byte(label))
 	for _, field := range fields {
-		msg = append(msg, field...)
+		msg = appendAuthField(msg, field)
 	}
 	return msg
 }
 
+func appendAuthField(msg, field []byte) []byte {
+	var n [4]byte
+	binary.BigEndian.PutUint32(n[:], uint32(len(field)))
+	msg = append(msg, n[:]...)
+	return append(msg, field...)
+}
+
 func mintRelayAuth(priv crypto.Signer, relayName, exitName string, nonce []byte) (string, error) {
+	return mintRelayAuthAt(time.Now(), priv, relayName, exitName, nonce)
+}
+
+func mintRelayAuthAt(now time.Time, priv crypto.Signer, relayName, exitName string, nonce []byte) (string, error) {
 	if len(nonce) != 16 {
 		return "", errors.New("relay nonce must be 16 bytes")
 	}
@@ -174,16 +217,21 @@ func mintRelayAuth(priv crypto.Signer, relayName, exitName string, nonce []byte)
 	if token == "" {
 		return "", errors.New("relay key is not an accepted identity algorithm")
 	}
-	msg := authMessage(proofLabel(token, dirRelayToExit), nonce, []byte(relayName), []byte(exitName))
+	expiry := now.Add(proofLifetime).UnixMilli()
+	msg := authMessage(proofLabel(token, dirRelayToExit), nonce, encodeExpiryInt64(expiry), []byte(relayName), []byte(exitName))
 	sig, err := priv.Sign(rand.Reader, msg, crypto.Hash(0))
 	if err != nil {
 		return "", fmt.Errorf("sign relay proof: %w", err)
 	}
-	return encodeEAuth(token, relayName, nonce, sig), nil
+	return encodeEAuth(token, relayName, nonce, expiry, sig), nil
 }
 
 func verifyRelayAuth(value string, pub crypto.PublicKey, relayName, exitName string) ([]byte, error) {
-	env, err := parseEAuthHeader([]string{value})
+	return verifyRelayAuthAt(time.Now(), value, pub, relayName, exitName)
+}
+
+func verifyRelayAuthAt(now time.Time, value string, pub crypto.PublicKey, relayName, exitName string) ([]byte, error) {
+	env, err := parseEAuthHeaderAt(now, []string{value})
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +241,7 @@ func verifyRelayAuth(value string, pub crypto.PublicKey, relayName, exitName str
 	if env.Token != proofToken(pub) {
 		return nil, errors.New("relay proof token does not match the pinned key")
 	}
-	msg := authMessage(proofLabel(env.Token, dirRelayToExit), env.Nonce, []byte(relayName), []byte(exitName))
+	msg := authMessage(proofLabel(env.Token, dirRelayToExit), env.Nonce, encodeExpiryInt64(env.Expiry), []byte(relayName), []byte(exitName))
 	if !verifyProof(pub, msg, env.Sig) {
 		return nil, errors.New("relay proof signature failed")
 	}
@@ -201,6 +249,10 @@ func verifyRelayAuth(value string, pub crypto.PublicKey, relayName, exitName str
 }
 
 func mintExitAuth(priv crypto.Signer, exitName, relayName string, nonce, relayNonce []byte) (string, error) {
+	return mintExitAuthAt(time.Now(), priv, exitName, relayName, nonce, relayNonce)
+}
+
+func mintExitAuthAt(now time.Time, priv crypto.Signer, exitName, relayName string, nonce, relayNonce []byte) (string, error) {
 	if len(nonce) != 16 || len(relayNonce) != 16 {
 		return "", errors.New("exit and relay nonces must be 16 bytes")
 	}
@@ -208,19 +260,24 @@ func mintExitAuth(priv crypto.Signer, exitName, relayName string, nonce, relayNo
 	if token == "" {
 		return "", errors.New("exit key is not an accepted identity algorithm")
 	}
-	msg := authMessage(proofLabel(token, dirExitToRelay), nonce, relayNonce, []byte(exitName), []byte(relayName))
+	expiry := now.Add(proofLifetime).UnixMilli()
+	msg := authMessage(proofLabel(token, dirExitToRelay), nonce, relayNonce, encodeExpiryInt64(expiry), []byte(exitName), []byte(relayName))
 	sig, err := priv.Sign(rand.Reader, msg, crypto.Hash(0))
 	if err != nil {
 		return "", fmt.Errorf("sign exit proof: %w", err)
 	}
-	return encodeEAuth(token, exitName, nonce, sig), nil
+	return encodeEAuth(token, exitName, nonce, expiry, sig), nil
 }
 
 func verifyExitAuth(value string, pub crypto.PublicKey, exitName, relayName string, relayNonce []byte) ([]byte, error) {
+	return verifyExitAuthAt(time.Now(), value, pub, exitName, relayName, relayNonce)
+}
+
+func verifyExitAuthAt(now time.Time, value string, pub crypto.PublicKey, exitName, relayName string, relayNonce []byte) ([]byte, error) {
 	if len(relayNonce) != 16 {
 		return nil, errors.New("relay nonce must be 16 bytes")
 	}
-	env, err := parseEAuthHeader([]string{value})
+	env, err := parseEAuthHeaderAt(now, []string{value})
 	if err != nil {
 		return nil, err
 	}
@@ -230,20 +287,33 @@ func verifyExitAuth(value string, pub crypto.PublicKey, exitName, relayName stri
 	if env.Token != proofToken(pub) {
 		return nil, errors.New("exit proof token does not match the pinned key")
 	}
-	msg := authMessage(proofLabel(env.Token, dirExitToRelay), env.Nonce, relayNonce, []byte(exitName), []byte(relayName))
+	msg := authMessage(proofLabel(env.Token, dirExitToRelay), env.Nonce, relayNonce, encodeExpiryInt64(env.Expiry), []byte(exitName), []byte(relayName))
 	if !verifyProof(pub, msg, env.Sig) {
 		return nil, errors.New("exit proof signature failed")
 	}
 	return env.Nonce, nil
 }
 
+func encodeExpiryInt64(expiry int64) []byte {
+	var b [proofExpirySize]byte
+	binary.BigEndian.PutUint64(b[:], uint64(expiry))
+	return b[:]
+}
+
 // nonceRing is one end's single-use proof cache. A nonce enters it only
 // after its signature verifies, so a forged proof cannot grow the ring.
+// Entries leave on either of two clocks: proofLifetime+proofSkew or capacity.
+type nonceEntry struct {
+	key string
+	at  time.Time
+}
+
 type nonceRing struct {
 	mu    sync.Mutex
 	seen  map[string]struct{}
-	order []string
+	order []nonceEntry // circular; entries are chronological from head
 	head  int
+	count int
 }
 
 func newNonceRing(size int) *nonceRing {
@@ -252,25 +322,40 @@ func newNonceRing(size int) *nonceRing {
 		// honest reading of "no horizon" is one entry, never none.
 		size = 1
 	}
-	return &nonceRing{seen: make(map[string]struct{}, size), order: make([]string, 0, size)}
+	return &nonceRing{seen: make(map[string]struct{}, size), order: make([]nonceEntry, size)}
 }
 
-// consume reports whether nonce is unused and marks it consumed. The ring
-// evicts the oldest entry at capacity; no wall clock takes part.
+// consume reports whether nonce is unused and marks it consumed. Entries older
+// older than proofLifetime+proofSkew are dropped first: an expired proof can
+// never verify, so keeping its nonce would only evict a live one at capacity.
 func (r *nonceRing) consume(nonce []byte) bool {
+	return r.consumeAt(nonce, time.Now())
+}
+
+func (r *nonceRing) consumeAt(nonce []byte, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	n := len(r.order)
+	// head is the next free slot, so the oldest live entry sits count behind it.
+	oldest := (r.head - r.count + n) % n
+	for r.count > 0 && now.Sub(r.order[oldest].at) >= proofLifetime+proofSkew {
+		delete(r.seen, r.order[oldest].key)
+		r.order[oldest] = nonceEntry{}
+		r.count--
+		oldest = (oldest + 1) % n
+	}
 	key := string(nonce)
 	if _, ok := r.seen[key]; ok {
 		return false
 	}
-	if len(r.order) == cap(r.order) {
-		delete(r.seen, r.order[r.head])
-		r.order[r.head] = key
-		r.head = (r.head + 1) % cap(r.order)
-	} else {
-		r.order = append(r.order, key)
+	if r.count == n {
+		delete(r.seen, r.order[oldest].key)
+		r.order[oldest] = nonceEntry{}
+		r.count--
 	}
+	r.order[r.head] = nonceEntry{key: key, at: now}
+	r.head = (r.head + 1) % n
+	r.count++
 	r.seen[key] = struct{}{}
 	return true
 }

@@ -35,7 +35,7 @@ func runProxyEnv(args []string) {
 	socksAddr := fs.String("socks-listen", "127.0.0.1:1080", "relay role: loopback SOCKS5 listener")
 	_ = fs.Parse(args)
 
-	for _, line := range proxyEnvLines(*proxyAddr, *socksAddr) {
+	for _, line := range proxyEnvLines(*proxyAddr, *socksAddr, nil) {
 		fmt.Println(line)
 	}
 }
@@ -43,14 +43,20 @@ func runProxyEnv(args []string) {
 // proxyEnvLines returns `export KEY='value'` lines: evaluated in the operator's
 // shell, the spelling must reach the child process, and a plain assignment
 // would not. Values are single-quoted so a URL never undergoes shell expansion.
+// A non-nil credential embeds one evaluation's single-use userinfo in both URL
+// legs (estige chain, d304); standalone server mode passes nil.
 //
 // WHY every conventional variable is printed in BOTH cases (docs/d130): there
 // is no agreed case for them — curl and wget disagree on which they read for
 // an http:// URL — so exporting one spelling hands any child reading the other
 // a DIRECT dial past the kill switch (VPN-R26). The table below is the one
 // source of both spellings, so they cannot drift apart.
-func proxyEnvLines(proxyAddr, socksAddr string) []string {
-	httpURL := "http://" + proxyAddr
+func proxyEnvLines(proxyAddr, socksAddr string, cred *chainCredential) []string {
+	userinfo := ""
+	if cred != nil {
+		userinfo = cred.user + ":" + cred.pass + "@"
+	}
+	httpURL := "http://" + userinfo + proxyAddr
 	noProxy := strings.Join(proxyEnvNoProxy, ",")
 
 	// WHY socks5h and not socks5 (docs/d130): the relay's SOCKS listener
@@ -61,7 +67,7 @@ func proxyEnvLines(proxyAddr, socksAddr string) []string {
 	conventional := []struct{ name, value string }{
 		{envHTTPProxy, httpURL},
 		{envHTTPSProxy, httpURL},
-		{"ALL_PROXY", "socks5h://" + socksAddr},
+		{"ALL_PROXY", "socks5h://" + userinfo + socksAddr},
 		{"NO_PROXY", noProxy},
 	}
 

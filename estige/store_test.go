@@ -36,7 +36,7 @@ func newTestStore(t *testing.T) testStore {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, "prv", "exit-home.der")
-	if err := writePrivateKey(path, keyDER, false); err != nil {
+	if err := writeStorePrivateFile(path, keyDER, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "prv", "exit-home.crt"), der, storePrivPerm); err != nil {
@@ -238,8 +238,8 @@ func TestStagedExitRowsShareOnePolicy(t *testing.T) {
 	const (
 		narrow    = `,"egress":{"ports":[443]}`
 		none      = ""
-		reordered = `,"egress":{"ports":[443],"allowCidrs":["10.0.0.0/8"]}`
-		withCIDR  = `,"egress":{"allowCidrs":["10.0.0.0/8"],"ports":[443]}`
+		reordered = `,"egress":{"ports":[443],"additionalAllowedCidrs":["10.0.0.0/8"]}`
+		withCIDR  = `,"egress":{"additionalAllowedCidrs":["10.0.0.0/8"],"ports":[443]}`
 	)
 	cases := []struct {
 		name    string

@@ -25,7 +25,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
-	"net/netip"
 	"net/textproto"
 	"net/url"
 	"os"
@@ -166,7 +165,7 @@ func writeTestRoleFiles(endpoint string, egress *egressConfig) error {
 // egressBlock renders the store's egress member, omitting it for a zero
 // config — absent is what "no opt-ins, use the defaults" means in the grammar.
 func egressBlock(egress *egressConfig) string {
-	if egress == nil || (len(egress.DenyCidrs) == 0 && len(egress.AllowCidrs) == 0 &&
+	if egress == nil || (len(egress.DenyCidrs) == 0 && len(egress.AdditionalAllowedCidrs) == 0 &&
 		len(egress.Ports) == 0 && !egress.RefuseIPLiterals) {
 		return ""
 	}
@@ -258,13 +257,29 @@ func TestMain(m *testing.M) {
 		testTargetAlias: "127.0.0.1",
 		"loopback.test": "127.0.0.1",
 	}
-	// The post-resolution guarantee refuses every resolved loopback address
-	// — exactly where the suite's upstreams live. Engine-level tests dial
-	// past both doors by design, so the suite swaps the check off here next
-	// to the resolver swap; the guarantee's own tests pin the real predicate
-	// (TestDialValidatedGuarantee, egress_test.go).
-	guaranteedBogonDial = func(netip.Addr) bool { return false }
 	os.Exit(m.Run())
+}
+
+// allowLoopbackResolutions disables the post-resolution guarantee on ONE test
+// policy: the suite's upstreams listen on loopback, so an engine-level test
+// cannot leave the real predicate in place. Production policies always keep
+// isGuaranteedBogon (newEgressPolicy), and the guarantee's own suite pins it
+// (TestDialValidatedGuarantee, egress_test.go).
+func allowLoopbackResolutions(p *egressPolicy) {
+	p.bogonDial = nil
+}
+
+func enableTestTunnel(t *testing.T, s *server) {
+	t.Helper()
+	if err := s.enableTunnel(); err != nil {
+		t.Fatalf("enableTunnel: %v", err)
+	}
+	allowLoopbackResolutions(s.vpn.egress)
+	for i := range s.vpn.keys {
+		if s.vpn.keys[i].policy != nil {
+			allowLoopbackResolutions(s.vpn.keys[i].policy)
+		}
+	}
 }
 
 // newTLSFront is a TLS reverse proxy to backend on the suite root: h2 at the
@@ -513,8 +528,8 @@ func tunnelTestBackend(t *testing.T, upstream *httptest.Server) *server {
 	t.Helper()
 	upPort := portOf(t, upstream.Listener.Addr().String())
 	return newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 }
 

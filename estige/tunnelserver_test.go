@@ -26,17 +26,17 @@ func TestExitStoreEgressGrammar(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(store.Egress.AllowCidrs) != 0 || len(store.Egress.Ports) != 0 {
+		if len(store.Egress.AdditionalAllowedCidrs) != 0 || len(store.Egress.Ports) != 0 {
 			t.Fatalf("want zero config, got %+v", store.Egress)
 		}
 	})
 	t.Run("both halves", func(t *testing.T) {
-		writeTestExitJSON(t, &egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{8443}})
+		writeTestExitJSON(t, &egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{8443}})
 		store, err := loadExitStore(mustStoreRoot(t))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(store.Egress.AllowCidrs) != 1 || store.Egress.AllowCidrs[0] != "127.0.0.0/8" ||
+		if len(store.Egress.AdditionalAllowedCidrs) != 1 || store.Egress.AdditionalAllowedCidrs[0] != "127.0.0.0/8" ||
 			len(store.Egress.Ports) != 1 || store.Egress.Ports[0] != 8443 {
 			t.Fatalf("got %+v", store.Egress)
 		}
@@ -47,7 +47,7 @@ func TestExitStoreEgressGrammar(t *testing.T) {
 		`{"allowCidr": ["127.0.0.0/8"]}`,
 		`{"allowIPLiteral": true}`,
 		`{"ports": ["443"]}`,
-		`{"allowCidrs": []}`,
+		`{"additionalAllowedCidrs": []}`,
 		`{}`,
 		`not json`,
 	} {
@@ -71,9 +71,7 @@ func newTunnelServer(t *testing.T, enabled bool, egress egressConfig) *server {
 		// config surface v5 has (d236): the test writes what an operator
 		// writes, and enableTunnel reads it like boot does.
 		writeTestExitJSON(t, &egress)
-		if err := s.enableTunnel(); err != nil {
-			t.Fatalf("enableTunnel: %v", err)
-		}
+		enableTestTunnel(t, s)
 	}
 	return s
 }
@@ -307,9 +305,9 @@ func TestServerAddressTargetsByDefault(t *testing.T) {
 // order is exactly what stops that.
 func TestServerGuaranteedRefusalsAnswerFirst(t *testing.T) {
 	s := newTunnelServer(t, true, egressConfig{
-		RefuseIPLiterals: true,
-		AllowCidrs:       []string{"127.0.0.0/8", "::1/128"},
-		Ports:            []uint16{80, 443},
+		RefuseIPLiterals:       true,
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8", "::1/128"},
+		Ports:                  []uint16{80, 443},
 	})
 	proxy := newHTTPServer(t, s)
 	for _, target := range []string{
@@ -332,7 +330,7 @@ func TestServerGuaranteedRefusalsAnswerFirst(t *testing.T) {
 
 // d242's stated trade: link-local space is admitted by default because real
 // peers live there, so the metadata endpoint is reachable until an operator
-// reserves it — one denyCidrs entry restores the old posture, and allowCidrs
+// reserves it — one denyCidrs entry restores the old posture, and additionalAllowedCidrs
 // carves a range back out of a reservation.
 func TestServerMetadataNeedsAnOperatorReservation(t *testing.T) {
 	for _, tc := range []struct {
@@ -348,7 +346,7 @@ func TestServerMetadataNeedsAnOperatorReservation(t *testing.T) {
 			egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"169.254.0.0/16"}}, errReasonDenied},
 		{"a reservation can carve an exception back out",
 			egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"169.254.0.0/16"},
-				AllowCidrs: []string{"169.254.169.254/32"}}, errReasonPortDenied},
+				AdditionalAllowedCidrs: []string{"169.254.169.254/32"}}, errReasonPortDenied},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newTunnelServer(t, true, tc.egress)
@@ -448,8 +446,8 @@ func TestLifecycleLogIsPayloadFreeAndRedacted(t *testing.T) {
 	logBuf := captureLog(t)
 
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{targetPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{targetPort},
 	})
 	proxy := newHTTPServer(t, s)
 	ws := openRawTunnel(t, mustTunnelURL(t, proxy))

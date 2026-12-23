@@ -13,8 +13,9 @@
 // A node with no store — or one that does not parse — refuses to boot rather
 // than binding a port that answers 404 to everything (docs/d084's kill switch).
 // The operator's own verbs are `keygen`, `public` and `key check` for that
-// store, plus `proxy-env` for the shell chain step (docs/d095); `estige -h`
-// names all four, because a verb the help omits is one nobody discovers.
+// store, `proxy-env` for the shell chain step (docs/d095), and `chain` for a
+// single-use evaluation wrapper (d304); `estige -h` names all five, because a
+// verb the help omits is one nobody discovers.
 //
 // The v2 host-allowlist reverse proxy (docs/d047, legacy allowlist relay) is gone
 // (docs/d108): a TLS-terminating edge sees plaintext provider keys, and no
@@ -35,6 +36,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -91,21 +93,29 @@ func exitRoleRefusal(insecureExit, refuseIPTargets bool, forwards int, exitName 
 // whose error names the socket, not the variable the operator set.
 func portFromEnv() string { return bindPort("PORT", "8080") }
 
-// bindPort validates a bare port number and returns the listen address. A
-// value that is not a bare port is refused by name: "0.0.0.0:8080" or
-// "8080/tcp" would otherwise reach ListenAndServe as a garbled address whose
+// bindPort validates a bare 1..65535 port number and returns the listen
+// address. A value that is not a bare port is refused by name: "0.0.0.0:8080"
+// or "8080/tcp" would otherwise reach ListenAndServe as a garbled address whose
 // error names the socket, not the variable the operator set.
 func bindPort(name, fallback string) string {
 	port := os.Getenv(name)
 	if port == "" {
 		port = fallback
 	}
-	for _, r := range port {
+	return ":" + strconv.Itoa(int(parseBindPort(name, port)))
+}
+
+func parseBindPort(name, value string) uint16 {
+	for _, r := range value {
 		if r < '0' || r > '9' {
-			fatalLine("[estige] %s=%q is not a port number (docs/d110)", name, port)
+			fatalLine("[estige] %s=%q is not a port number (docs/d110)", name, value)
 		}
 	}
-	return ":" + port
+	n, err := strconv.ParseUint(value, 10, 16)
+	if err != nil || n == 0 {
+		fatalLine("[estige] %s=%q is not a port number in 1..65535 (docs/d110)", name, value)
+	}
+	return uint16(n)
 }
 
 // cloudflarePortFromEnv resolves the exit node's second bind, whose connector
@@ -116,12 +126,7 @@ func cloudflarePortFromEnv() string {
 	if port == "" {
 		return ""
 	}
-	for _, r := range port {
-		if r < '0' || r > '9' {
-			fatalLine("[estige] %s=%q is not a port number", envCloudflarePort, port)
-		}
-	}
-	return port
+	return strconv.Itoa(int(parseBindPort(envCloudflarePort, port)))
 }
 
 // ---------------------------------------------------------------------------
@@ -455,6 +460,12 @@ func verbTable() []verb {
 			args:     "[-proxy-listen ADDR] [-socks-listen ADDR]",
 			synopsis: "print the loopback proxy exports for the operator's shell chain step (d095)",
 			run:      runProxyEnv,
+		},
+		{
+			words:    []string{"chain"},
+			args:     "-- <command> [args...]",
+			synopsis: "wrap one evaluation in single-use ephemeral proxy credentials; 404 everything else (d304)",
+			run:      runChain,
 		},
 	}
 }

@@ -244,7 +244,7 @@ func TestNonceRingEvictsAtCapacity(t *testing.T) {
 // impostor that fails to answer with the pinned exit's proof simply gets the
 // session handed to it on the next rung.
 func TestWrongExitPinStopsTheLadder(t *testing.T) {
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{1}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{1}})
 	exit := newHTTPSServer(t, s)
 	exitAddr := exit.Listener.Addr().String()
 
@@ -320,7 +320,7 @@ func TestInnerHandshakeFailureRefusesAndSurvives(t *testing.T) {
 	// A real server is booted only for its admission identity: the fake (srv)
 	// handler below borrows the store's trust map, replay ring and signing
 	// key, so the relay's carrier admission passes exactly as in production.
-	srv := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{1}})
+	srv := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{1}})
 	brokenExit := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		result, err := validateRelayAdmission(r.Header.Values(eKeyHeader), r.Header.Values(eRelayAuthHeader), srv.vpn.admission, srv.vpn.principal, srv.vpn.replay)
 		if err != nil {
@@ -416,7 +416,7 @@ func TestStagedExitRotationPinsEveryRow(t *testing.T) {
 		_, _ = io.WriteString(w, "rotation-ok")
 	}))
 	upPort := portOf(t, upstream.Listener.Addr().String())
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{upPort}})
 	exit := newHTTPSServer(t, s)
 	exitAddr := exit.Listener.Addr().String()
 

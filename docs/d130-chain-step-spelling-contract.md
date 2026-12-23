@@ -51,7 +51,7 @@ against `estige/proxyenv.go`:
 
 Measured against a live exit node + relay node pair (exit `PORT=23400`, relay
 `-proxy-listen 127.0.0.1:23410 -socks-listen 127.0.0.1:23411`, egress
-`{"allowCidrs":["127.0.0.0/8"],"ports":[18100]}`, an origin on
+`{"additionalAllowedCidrs":["127.0.0.0/8"],"ports":[18100]}`, an origin on
 `127.0.0.1:18100`).
 
 ### The SOCKS scheme, same relay, same hostname target

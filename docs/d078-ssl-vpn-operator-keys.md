@@ -225,12 +225,12 @@ credential.
 
 The keyset value is either the token string it always was, or an object:
 
-    VPN_OPERATOR_KEYS='{"laptop":"<token>","relay-a":{"token":"<token>","egress":{"allowCidrs":["10.0.0.0/8"],"ports":[443]}}}'
+    VPN_OPERATOR_KEYS='{"laptop":"<token>","relay-a":{"token":"<token>","egress":{"additionalAllowedCidrs":["10.0.0.0/8"],"ports":[443]}}}'
 
 - A **string** value inherits the process table from VPN_TUNNEL_EGRESS.
   Existing env files need no edit, and an object is never required.
 - An **object** value requires token and may carry egress, whose members are
-  egressConfig's (denyCidrs, allowCidrs, ports, refuseIPLiterals).
+  egressConfig's (denyCidrs, additionalAllowedCidrs, ports, refuseIPLiterals).
 - A per-key table is built by the same newEgressPolicy as the process table,
   so the default-deny set and the CIDR/port checks cannot diverge between
   the two. It can widen the defaults only the way the process table can — by

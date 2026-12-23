@@ -51,9 +51,10 @@ import (
 // (d236), never from the environment.
 
 const (
-	healthPath   = "/healthz"
-	socksVersion = 5
-	socksNoAuth  = 0
+	healthPath        = "/healthz"
+	socksVersion      = 5
+	socksNoAuth       = 0
+	socksAuthUserPass = 2 // RFC 1929 username/password, single-use wrapper mode (d304)
 	// SOCKS handshake phases are bounded before a tunnel exists (VPN-R39's
 	// "bound everything" applied to the local surface).
 	socksHandshakeTimeout = 10 * time.Second
@@ -74,12 +75,13 @@ type relayConfig struct {
 	peerCerts []*x509.Certificate
 	// admission is the same set as a trust map, built once so response
 	// verification does not rebuild it per window.
-	admission admissionTrust
-	selfDER   []byte
-	replay    *nonceRing  // exit proofs already consumed on this relay
-	proxyAddr string      // HTTP CONNECT listener (must be loopback, VPN-R23)
-	socksAddr string      // SOCKS5 listener (must be loopback, VPN-R23)
-	chain     *chainProxy // optional upstream chain for the tunnel leg (docs/d094)
+	admission  admissionTrust
+	selfDER    []byte
+	replay     *nonceRing       // exit proofs already consumed on this relay
+	proxyAddr  string           // HTTP CONNECT listener (must be loopback, VPN-R23)
+	socksAddr  string           // SOCKS5 listener (must be loopback, VPN-R23)
+	chain      *chainProxy      // optional upstream chain for the tunnel leg (docs/d094)
+	credential *chainCredential // single-use wrapper credential; nil = trusted-machine server mode (d304)
 	// refuseIPTargets is the relay's strict door (d242): off by default, so an
 	// address target passes to the exit's policy; on, the address form is
 	// refused at the door before a tunnel exists. The guaranteed-bogon
@@ -101,6 +103,7 @@ type relayConfig struct {
 	// while the context is still live. The same test style already sets
 	// forwards directly.
 	proxyListen net.Listener
+	socksListen net.Listener
 }
 
 // channelHeaders mints one fresh blind proof and pins the paired exit's
@@ -521,10 +524,14 @@ func runRelayNode(runCtx context.Context, cfg relayConfig) error {
 			return fmt.Errorf("http proxy listen: %w", bindErr)
 		}
 	}
-	socksLn, err := lc.Listen(runCtx, "tcp", cfg.socksAddr)
-	if err != nil {
-		_ = proxyLn.Close()
-		return fmt.Errorf("socks5 listen: %w", err)
+	socksLn := cfg.socksListen
+	if socksLn == nil {
+		var err error
+		socksLn, err = lc.Listen(runCtx, "tcp", cfg.socksAddr)
+		if err != nil {
+			_ = proxyLn.Close()
+			return fmt.Errorf("socks5 listen: %w", err)
+		}
 	}
 	c := newRelayNode(cfg)
 	// The log shows WHICH tunnel endpoint (host only): the path embeds the
@@ -1040,6 +1047,13 @@ func (c *relayNode) resumeDial(dialCtx context.Context, id string, recv uint64) 
 // still ride CONNECT as opaque bytes (VPN-R25), and no branch consults a
 // host set — mode-A-only by decision (docs/d080 as narrowed by d103).
 func (c *relayNode) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Single-use wrapper posture (d304): every local door, including /healthz,
+	// answers the same camouflage 404 without this evaluation's credential.
+	// No 407 or 403 oracle distinguishes the relay from an unused port.
+	if c.cfg.credential != nil && !c.cfg.credential.basicOK(r.Header.Get("Proxy-Authorization")) {
+		writeFunnel404(w, r)
+		return
+	}
 	switch {
 	case r.Method == http.MethodConnect:
 		c.handleConnect(w, r)
@@ -1227,12 +1241,13 @@ func (c *relayNode) serveSOCKS(runCtx context.Context, ln net.Listener) {
 	}
 }
 
-// handleSOCKS speaks just enough RFC 1928: no-auth greeting (the listener
-// is loopback-only, VPN-R23 — a credential check here would be theater),
-// CONNECT command, domain or IP address types. Domain names pass through
-// unresolved; an address target is dialed like one unless
-// -refuse-ip-targets turns the strict door on, and the guaranteed refusals
-// answer first either way (localTargetRefusal, d163/d242).
+// handleSOCKS speaks just enough RFC 1928: no-auth in standalone server mode
+// (the listener is loopback-only, VPN-R23 — a credential check there would be
+// theater), RFC 1929 username/password in single-use wrapper mode (d304),
+// then CONNECT with domain or IP address types. Domain names pass through
+// unresolved; an address target is dialed like one unless -refuse-ip-targets
+// turns the strict door on, and the guaranteed refusals answer first either
+// way (localTargetRefusal, d163/d242).
 func (c *relayNode) handleSOCKS(connCtx context.Context, conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(socksHandshakeTimeout))
@@ -1248,12 +1263,22 @@ func (c *relayNode) handleSOCKS(connCtx context.Context, conn net.Conn) {
 	if _, err := io.ReadFull(conn, methods); err != nil {
 		return
 	}
-	if !containsByte(methods, socksNoAuth) {
-		_, _ = conn.Write([]byte{socksVersion, 0xff})
-		return
-	}
-	if _, err := conn.Write([]byte{socksVersion, socksNoAuth}); err != nil {
-		return
+	if c.cfg.credential != nil {
+		if !containsByte(methods, socksAuthUserPass) {
+			_, _ = conn.Write([]byte{socksVersion, 0xff})
+			return
+		}
+		if !c.socksAuth(conn) {
+			return
+		}
+	} else {
+		if !containsByte(methods, socksNoAuth) {
+			_, _ = conn.Write([]byte{socksVersion, 0xff})
+			return
+		}
+		if _, err := conn.Write([]byte{socksVersion, socksNoAuth}); err != nil {
+			return
+		}
 	}
 
 	var req [4]byte
@@ -1338,6 +1363,40 @@ func (c *relayNode) handleSOCKS(connCtx context.Context, conn net.Conn) {
 	live, finish := c.beginRelaySession(ws, target, viaSOCKS, "")
 	stats, _ := relay(ws, appConn, live)
 	finish(stats)
+}
+
+// socksAuth completes RFC 1929 username/password authentication against this
+// evaluation's one credential. A mismatch closes after the failure reply:
+// SOCKS5 has no 404, and no extra detail about the relay is offered.
+func (c *relayNode) socksAuth(conn net.Conn) bool {
+	if _, err := conn.Write([]byte{socksVersion, socksAuthUserPass}); err != nil {
+		return false
+	}
+	var ver [1]byte
+	if _, err := io.ReadFull(conn, ver[:]); err != nil || ver[0] != 1 {
+		return false
+	}
+	var ulen, plen [1]byte
+	if _, err := io.ReadFull(conn, ulen[:]); err != nil {
+		return false
+	}
+	user := make([]byte, ulen[0])
+	if _, err := io.ReadFull(conn, user); err != nil {
+		return false
+	}
+	if _, err := io.ReadFull(conn, plen[:]); err != nil {
+		return false
+	}
+	pass := make([]byte, plen[0])
+	if _, err := io.ReadFull(conn, pass); err != nil {
+		return false
+	}
+	if !c.cfg.credential.matches(string(user), string(pass)) {
+		_, _ = conn.Write([]byte{1, 1})
+		return false
+	}
+	_, err := conn.Write([]byte{1, 0})
+	return err == nil
 }
 
 func socksReply(conn net.Conn, rep byte) {

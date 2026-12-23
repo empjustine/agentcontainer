@@ -42,12 +42,12 @@ func TestEgressDefaultPosture(t *testing.T) {
 }
 
 // The reservation table with its exception list: denyCidrs is what an
-// operator reserves, allowCidrs carves a range back out of it, and the
+// operator reserves, additionalAllowedCidrs carves a range back out of it, and the
 // guarantee still wins over both.
 func TestEgressReservationAndException(t *testing.T) {
 	p, err := newEgressPolicy(egressConfig{
-		DenyCidrs:  []string{"10.0.0.0/8", "169.254.0.0/16"},
-		AllowCidrs: []string{"10.1.2.0/24", "169.254.169.254/32"},
+		DenyCidrs:              []string{"10.0.0.0/8", "169.254.0.0/16"},
+		AdditionalAllowedCidrs: []string{"10.1.2.0/24", "169.254.169.254/32"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -64,8 +64,8 @@ func TestEgressReservationAndException(t *testing.T) {
 	}
 	// The guarantee is not a reservation: no allow list re-enables it.
 	g, err := newEgressPolicy(egressConfig{
-		DenyCidrs:  []string{"0.0.0.0/0"},
-		AllowCidrs: []string{"0.0.0.0/0"},
+		DenyCidrs:              []string{"0.0.0.0/0"},
+		AdditionalAllowedCidrs: []string{"0.0.0.0/0"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -80,8 +80,8 @@ func TestEgressReservationAndException(t *testing.T) {
 // operator did not reserve — those need no permission at all now.
 func TestEgressAllowListIsAnExceptionList(t *testing.T) {
 	p, err := newEgressPolicy(egressConfig{
-		DenyCidrs:  []string{"127.0.0.0/8"},
-		AllowCidrs: []string{"127.0.0.1/32"},
+		DenyCidrs:              []string{"127.0.0.0/8"},
+		AdditionalAllowedCidrs: []string{"127.0.0.1/32"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestEgressPortPolicy(t *testing.T) {
 	if _, err := newEgressPolicy(egressConfig{Ports: []uint16{0}}); err == nil {
 		t.Error("port 0 must be rejected as config")
 	}
-	if _, err := newEgressPolicy(egressConfig{AllowCidrs: []string{"not-a-cidr"}}); err == nil {
+	if _, err := newEgressPolicy(egressConfig{AdditionalAllowedCidrs: []string{"not-a-cidr"}}); err == nil {
 		t.Error("bad CIDR must fail loudly (NFR-2)")
 	}
 }
@@ -200,6 +200,7 @@ func TestDialValidated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	allowLoopbackResolutions(p)
 	dialCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	// The asserted property is the VOCABULARY the relay and the log key on
@@ -213,11 +214,13 @@ func TestDialValidated(t *testing.T) {
 
 	// No reservation: the same name passes the table and the connection lands
 	// — the table path of the default posture is "route it" (the guarantee
-	// half is swapped off for the suite; see TestDialValidatedGuarantee).
+	// half is off on this one policy so the upstream's loopback answers land;
+	// see TestDialValidatedGuarantee).
 	p2, err := newEgressPolicy(egressConfig{Ports: []uint16{port}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	allowLoopbackResolutions(p2)
 	conn, pinned, err := dialValidated(dialCtx, p2, "localhost", port)
 	if err != nil {
 		t.Fatalf("allowed dial failed: %v", err)
@@ -309,7 +312,7 @@ func TestIsBogonName(t *testing.T) {
 // LATER gates would accept the target — the open config allows every address
 // and every port in the row — which is exactly what the order has to defeat.
 func TestTargetVerdictOrder(t *testing.T) {
-	open := egressConfig{AllowCidrs: []string{"0.0.0.0/0"}, Ports: []uint16{80, 443, 8443}}
+	open := egressConfig{AdditionalAllowedCidrs: []string{"0.0.0.0/0"}, Ports: []uint16{80, 443, 8443}}
 	for _, tc := range []struct {
 		name string
 		cfg  egressConfig
@@ -328,7 +331,7 @@ func TestTargetVerdictOrder(t *testing.T) {
 		{"literal by default, link-local is not reserved", egressConfig{Ports: []uint16{443}}, "169.254.1.9", 443, ""},
 		{"literal the operator reserved", egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"169.254.0.0/16"}}, "169.254.169.254", 443, errReasonDenied},
 		{"reserved range carved back out", egressConfig{Ports: []uint16{443},
-			DenyCidrs: []string{"10.0.0.0/8"}, AllowCidrs: []string{"10.1.2.0/24"}}, "10.1.2.3", 443, ""},
+			DenyCidrs: []string{"10.0.0.0/8"}, AdditionalAllowedCidrs: []string{"10.1.2.0/24"}}, "10.1.2.3", 443, ""},
 		{"literal under the strict door", egressConfig{Ports: []uint16{443}, RefuseIPLiterals: true}, "1.2.3.4", 443, errReasonTargetIP},
 		{"literal with the switch, port in set", open, "1.2.3.4", 8443, ""},
 		{"literal with the switch, port out", open, "1.2.3.4", 22, errReasonPortDenied},
@@ -367,15 +370,10 @@ func (r fakeLookup) LookupIPAddr(_ context.Context, host string) ([]net.IPAddr, 
 // TestDialValidatedGuarantee pins the post-resolution half of d163: no path
 // dials a guaranteed-bogon target, so every RESOLVED address is checked
 // before the operator's table — a name is not a literal, and targetVerdict
-// never saw these spellings. The suite swaps guaranteedBogonDial off (its
-// upstreams are loopback), so this test pins the real predicate and drives
-// dialValidated with a fake resolver. The asserted property is the CONNECT_ERR
-// vocabulary (egressFailureReason), the one place the classification lives.
+// never saw these spellings. It drives a production policy and a fake resolver;
+// the asserted property is the CONNECT_ERR vocabulary
+// (egressFailureReason), the one place the classification lives.
 func TestDialValidatedGuarantee(t *testing.T) {
-	prev := guaranteedBogonDial
-	guaranteedBogonDial = isGuaranteedBogon
-	t.Cleanup(func() { guaranteedBogonDial = prev })
-
 	dialCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -398,7 +396,7 @@ func TestDialValidatedGuarantee(t *testing.T) {
 		{"v4-mapped spelling", "::ffff:127.0.0.1", egressConfig{}},
 		// The guarantee is not a reservation: no allow list re-enables it,
 		// resolved or literal alike (d163).
-		{"allow-list exception cannot re-enable", "127.0.0.1", egressConfig{AllowCidrs: []string{"127.0.0.0/8"}}},
+		{"allow-list exception cannot re-enable", "127.0.0.1", egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newPolicy(tc.cfg, map[string][]string{"bogon.test": {tc.answer}})

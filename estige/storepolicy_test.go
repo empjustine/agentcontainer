@@ -45,11 +45,9 @@ func TestPerRelayEgressIsEnforced(t *testing.T) {
 	}()
 
 	// The process default denies loopback: only the relay row can open it.
-	writeRelayRowEgress(t, &egressConfig{AllowCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{port}})
+	writeRelayRowEgress(t, &egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}, Ports: []uint16{port}})
 	s := &server{}
-	if err := s.enableTunnel(); err != nil {
-		t.Fatal(err)
-	}
+	enableTestTunnel(t, s)
 	u := mustTunnelURL(t, newHTTPServer(t, s))
 	addr := net.JoinHostPort(testTargetAlias, strconv.FormatUint(uint64(port), 10))
 	if typ, reason := connectReply(t, u, addr); typ != frameConnected {
@@ -63,9 +61,7 @@ func TestPerRelayEgressIsEnforced(t *testing.T) {
 func TestEgressDefaultAdmitsWithoutARowTable(t *testing.T) {
 	writeTestExitJSON(t, nil)
 	s := &server{}
-	if err := s.enableTunnel(); err != nil {
-		t.Fatal(err)
-	}
+	enableTestTunnel(t, s)
 	u := mustTunnelURL(t, newHTTPServer(t, s))
 	// 443 is in the default port set, so a dial is attempted: the refusal
 	// that proves admission is the dial's, not the address table's.

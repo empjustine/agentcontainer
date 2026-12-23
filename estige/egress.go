@@ -92,17 +92,6 @@ func isGuaranteedBogon(addr netip.Addr) bool {
 	return false
 }
 
-// guaranteedBogonDial is the post-resolution half of the d163 guarantee
-// ("no path dials a guaranteed-bogon target"): targetVerdict sees only the
-// target's spelling, so every RESOLVED address is checked here, before the
-// operator's table — a name is not a literal, and its answers are addresses
-// the door never saw. It is a variable because the engine-level suite dials
-// its loopback upstreams through alias names that resolve into the
-// guaranteed set (TestMain's staticHostLookup) and swaps the check off beside
-// defaultHostLookup; the guarantee's own tests pin the real predicate.
-// Production code never swaps it.
-var guaranteedBogonDial = isGuaranteedBogon
-
 // isBogonName is the DNS half of the same refusal (d163): RFC 6761 reserves
 // localhost, every name under the .localhost TLD resolves inside the host by
 // the same rule, and guaranteedBogonNames carries the /etc/hosts family
@@ -143,12 +132,12 @@ func parseEgressConfig(raw, what string) (egressConfig, error) {
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
-		return egressConfig{}, fmt.Errorf("%s must be a JSON object {\"denyCidrs\": [\"169.254.169.254/32\"], \"allowCidrs\": [\"10.1.2.0/24\"], \"ports\": [443]}: %w", what, err)
+		return egressConfig{}, fmt.Errorf("%s must be a JSON object {\"denyCidrs\": [\"169.254.169.254/32\"], \"additionalAllowedCidrs\": [\"10.1.2.0/24\"], \"ports\": [443]}: %w", what, err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return egressConfig{}, fmt.Errorf("%s has content after the JSON object", what)
 	}
-	if len(cfg.DenyCidrs) == 0 && len(cfg.AllowCidrs) == 0 && len(cfg.Ports) == 0 && !cfg.RefuseIPLiterals {
+	if len(cfg.DenyCidrs) == 0 && len(cfg.AdditionalAllowedCidrs) == 0 && len(cfg.Ports) == 0 && !cfg.RefuseIPLiterals {
 		return egressConfig{}, fmt.Errorf("%s names no range, port or switch — the defaults need no egress block", what)
 	}
 	return cfg, nil
@@ -164,13 +153,13 @@ func parseEgressConfig(raw, what string) (egressConfig, error) {
 // guaranteedBogonCidrs — space that can never answer — and that is code.
 type egressConfig struct {
 	// DenyCidrs reserves ranges: a resolved or literal address inside one is
-	// refused unless AllowCidrs carves it back out. Absent means no
+	// refused unless AdditionalAllowedCidrs carves it back out. Absent means no
 	// reservations, so private and link-local space is reachable.
 	DenyCidrs []string `json:"denyCidrs,omitempty"`
-	// AllowCidrs is the exception list for DenyCidrs (an explicit allow wins
+	// AdditionalAllowedCidrs is the exception list for DenyCidrs (an explicit allow wins
 	// over the operator's own reservation, d073 VPN-R35's rule).
-	AllowCidrs []string `json:"allowCidrs,omitempty"`
-	Ports      []uint16 `json:"ports,omitempty"`
+	AdditionalAllowedCidrs []string `json:"additionalAllowedCidrs,omitempty"`
+	Ports                  []uint16 `json:"ports,omitempty"`
 	// RefuseIPLiterals restores the form-level refusal of address targets
 	// (the pre-v5 default). Absent means address targets are dialed like
 	// names; the guarantee and the reservation table answer either way.
@@ -199,6 +188,11 @@ type egressPolicy struct {
 	ports          map[uint16]bool
 	refuseLiterals bool
 	resolver       hostLookup
+	// bogonDial is the post-resolution half of the d163 guarantee. It lives on
+	// the policy, never in a package global, so one test policy can dial a
+	// loopback upstream without weakening the guarantee for any other policy.
+	// newEgressPolicy always installs isGuaranteedBogon.
+	bogonDial func(netip.Addr) bool
 }
 
 func newEgressPolicy(cfg egressConfig) (*egressPolicy, error) {
@@ -217,10 +211,10 @@ func newEgressPolicy(cfg egressConfig) (*egressPolicy, error) {
 		}
 		p.deny = append(p.deny, prefix)
 	}
-	for _, c := range cfg.AllowCidrs {
+	for _, c := range cfg.AdditionalAllowedCidrs {
 		prefix, err := netip.ParsePrefix(c)
 		if err != nil {
-			return nil, fmt.Errorf("egress allowCidrs %q: %w", c, err)
+			return nil, fmt.Errorf("egress additionalAllowedCidrs %q: %w", c, err)
 		}
 		p.allow = append(p.allow, prefix)
 	}
@@ -236,6 +230,7 @@ func newEgressPolicy(cfg egressConfig) (*egressPolicy, error) {
 	}
 	p.refuseLiterals = cfg.RefuseIPLiterals
 	p.resolver = defaultHostLookup
+	p.bogonDial = isGuaranteedBogon
 	return p, nil
 }
 
@@ -361,7 +356,7 @@ func dialValidated(dialCtx context.Context, p *egressPolicy, host string, port u
 		// routable IPv4 answer along with it. The unmap matches what
 		// allowAddr and the pinned dial already do to these addresses; a v6
 		// answer is unaffected by it.
-		if guaranteedBogonDial(addr.Unmap()) {
+		if p.bogonDial != nil && p.bogonDial(addr.Unmap()) {
 			sawBogon = true
 			continue
 		}

@@ -270,9 +270,9 @@ func TestKeyCheckRefusesEmptyStore(t *testing.T) {
 // key check compiles them too.
 func TestKeyCheckRefusesAStoreBootRefuses(t *testing.T) {
 	for _, block := range []string{
-		`{"allowCidrs":["10.0.0.0/33"]}`, // prefix length out of range
-		`{"ports":[0]}`,                  // no such port
-		`{"allowCidrs":["not-a-cidr"]}`,
+		`{"additionalAllowedCidrs":["10.0.0.0/33"]}`, // prefix length out of range
+		`{"ports":[0]}`, // no such port
+		`{"additionalAllowedCidrs":["not-a-cidr"]}`,
 	} {
 		t.Run(block, func(t *testing.T) {
 			store := newTestStore(t)

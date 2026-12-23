@@ -23,8 +23,8 @@ import (
 func wireForwardFixture(t *testing.T, upPort uint16, forwards []forwardSpec) (string, *syncBuffer) {
 	t.Helper()
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	front := newTLSFront(t, newHTTPServer(t, s), true)
 	writeTestRelayJSON(t, front.URL+tunnelPath)

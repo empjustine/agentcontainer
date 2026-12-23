@@ -221,12 +221,12 @@ and `estige/run.go`:
   with the same explicit `build` subcommand and the same argument order.
 - **Image tag**: `localhost/estige:<packaging/VERSION>`, overridable with
   `IMAGE_TAG`.
-- **How env reaches the container**: `--env-file $ESTIGE_ENV_FILE` when set,
-  otherwise explicit `-e` names for the non-secret knobs (`PORT`,
-  `PORT_CLOUDFLARE`, `VPN_CLIENT_LABEL`). No credential has an env spelling to
-  forward, and `XDG_DATA_HOME` is never forwarded: the image pins it to the
-  directory the store is mounted at, so the host's value would point the
-  container at a path it cannot see.
+- **How env reaches the container**: explicit `-e` names for the non-secret
+  knobs (`PORT`, `PORT_CLOUDFLARE`, `VPN_CLIENT_LABEL`) only. `--env-file`
+  (`ESTIGE_ENV_FILE`) was retired: an env file is a second secret home outside
+  the store's `0700` boundary. `XDG_DATA_HOME` is never forwarded: the image
+  pins it to the directory the store is mounted at, so the host's value would
+  point the container at a path it cannot see.
 - **The mount is a state directory, not the store.** `ESTIGE_STATE_DIR` names
   the HOST directory mounted at `/var/lib/estige`; the store the binary reads
   is `<state>/.local/share/estige`, and `run.go` prints both paths before

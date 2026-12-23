@@ -16,7 +16,7 @@ const wantNoProxy = "127.0.0.1,localhost,::1,registry.npmjs.org,github.com,relea
 func TestProxyEnvLinesNoProxyAndQuotes(t *testing.T) {
 	t.Setenv("NO_PROXY", "internal.test, 127.0.0.1")
 
-	got := proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080")
+	got := proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080", nil)
 	want := []string{
 		"export HTTP_PROXY='http://127.0.0.1:3128'",
 		"export http_proxy='http://127.0.0.1:3128'",
@@ -54,7 +54,7 @@ func TestProxyEnvLinesPairsEveryCase(t *testing.T) {
 	t.Setenv("NO_PROXY", "internal.test")
 
 	values := map[string]string{}
-	for _, line := range proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080") {
+	for _, line := range proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080", nil) {
 		name, value, ok := strings.Cut(strings.TrimPrefix(line, "export "), "=")
 		if !ok {
 			t.Fatalf("not an export assignment: %q", line)
@@ -95,7 +95,7 @@ func TestAllProxySpellsSocks5h(t *testing.T) {
 
 func proxyEnvValue(t *testing.T, name string) string {
 	t.Helper()
-	for _, line := range proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080") {
+	for _, line := range proxyEnvLines("127.0.0.1:3128", "127.0.0.1:1080", nil) {
 		if rest, ok := strings.CutPrefix(line, "export "+name+"="); ok {
 			return rest
 		}

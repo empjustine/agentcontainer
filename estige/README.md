@@ -39,7 +39,10 @@ end to end and never trust the node in the middle.
 > blind `e-relay-auth`/`e-exit-auth` proof pair d104/d131/d236's, and the inner TLS channel
 > d169/d236's. v5 is the generation in this binary: every admitted exchange
 > carries a mutual single-use proof and every carrier runs an inner TLS 1.3
-> session — one per window on h2-post-windowed. The front-door mTLS of d211
+> session — one per window on h2-post-windowed. Each proof is a five-segment
+> envelope (`token.name.nonce.expiry.signature`) whose signed, length-prefixed
+> fields include a 5-minute expiry; the single-use nonce ring evicts on both
+> expiry and capacity (`estige/admission.go`). The front-door mTLS of d211
 > (v6) remains a design on record.
 
 > **Key store (docs/d236).** `estige keygen -principal <name>` mints the host
@@ -54,7 +57,7 @@ end to end and never trust the node in the middle.
 > pre-enable gate cannot answer "ok" for a store the node then refuses.
 >
 > A re-mint is a pin change, not an in-place rotation. `estige -h` lists the two
-> node shapes and all four verbs.
+> node shapes and all five verbs.
 
 Historical reference for the deleted proxy: llama-swap,
 github.com/mostlygeek/llama-swap (`internal/router/peer.go`) — estige was
@@ -113,7 +116,7 @@ $ go build .                     # the one compile
 $ go run build.go                # packages ./estige into localhost/estige:<VERSION>
 $ sudo install -d -o 65532 -g 65532 /var/lib/estige
 $ sudo -u '#65532' XDG_DATA_HOME=/var/lib/estige/.local/share ./estige keygen -principal exit-home
-$ ESTIGE_ENV_FILE=~/.config/estige/exit.env go run run.go -mode exit
+$ PORT=8080 go run run.go -mode exit
 ```
 
 `build.go` and `run.go` are standalone Go files (d236): `go run <file>`
@@ -125,9 +128,11 @@ mounts the host's **state directory** at `/var/lib/estige` (default
 `/var/lib/estige`, `ESTIGE_STATE_DIR` to move it) and prints both paths before
 starting, because the store sits one level below the mount: point it at a store
 root itself and the container would mount nothing it can read.
-Env reaches the container by name from `--env-file` when set, otherwise as
-explicit `-e` names; argv after the image is forwarded to the binary. There
-is no restart policy — the operator's service manager owns supervision.
+Env reaches the container as explicit `-e` names from `forwardedEnv`
+(`PORT`, `PORT_CLOUDFLARE`, `VPN_CLIENT_LABEL`); `--env-file` was retired
+because an env file is a second secret home outside the store. Argv after the
+image is forwarded to the binary. There is no restart policy — the operator's
+service manager owns supervision.
 
 The in-process container launch (`vpn-exit.sh`/`vpn-relay.sh` plus the
 workload library) is deleted: the runtime is the operator's service manager,
@@ -181,16 +186,16 @@ $XDG_DATA_HOME/estige/          0700
     └── <principal>.crt         0600   its self-signed certificate — derived, pinned by peers
 ```
 
-| fact                            | spelling                                                                                                                                                                                |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| arming fact (the capability)    | the store itself; a node with no parseable store refuses to boot (docs/d084/d236), while an exit store that admits nobody boots and refuses every peer (docs/d267)                      |
-| relay dial endpoint             | each `relay.json` `exit[]` row's own `endpoint` — http(s)/ws(s), normalized once (docs/d090/d268)                                                                                       |
-| pinned peers                    | `relay.json` `exit[]` / `exit.json` `relays[]`, each `{"name", "public"}` (+ the row's `endpoint` on the relay side); `public` is the certificate                                       |
-| per-principal egress (optional) | an `exit.json` relay row's own `egress` block (docs/d078)                                                                                                                               |
-| egress policy (VPN-R38/d242)    | `exit.json` `egress`: `{"denyCidrs": ["169.254.169.254/32"], "allowCidrs": ["10.1.2.0/24"], "ports": [443], "refuseIPLiterals": false}`; absent = route everything the guarantee allows |
-| bind (tailscale edge)           | `PORT` (docs/d110): the Funnel-facing port, where h2-post-unbounded is allowed                                                                                                          |
-| bind (capped edge, optional)    | `PORT_CLOUDFLARE`: a second port whose connector fronts an edge that caps a request body; h2-post-unbounded is refused there at request initiation (docs/d222)                          |
-| relay label (optional)          | `VPN_CLIENT_LABEL`, log metadata only (defaults to the hostname)                                                                                                                        |
+| fact                            | spelling                                                                                                                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| arming fact (the capability)    | the store itself; a node with no parseable store refuses to boot (docs/d084/d236), while an exit store that admits nobody boots and refuses every peer (docs/d267)                                  |
+| relay dial endpoint             | each `relay.json` `exit[]` row's own `endpoint` — http(s)/ws(s), normalized once (docs/d090/d268)                                                                                                   |
+| pinned peers                    | `relay.json` `exit[]` / `exit.json` `relays[]`, each `{"name", "public"}` (+ the row's `endpoint` on the relay side); `public` is the certificate                                                   |
+| per-principal egress (optional) | an `exit.json` relay row's own `egress` block (docs/d078)                                                                                                                                           |
+| egress policy (VPN-R38/d242)    | `exit.json` `egress`: `{"denyCidrs": ["169.254.169.254/32"], "additionalAllowedCidrs": ["10.1.2.0/24"], "ports": [443], "refuseIPLiterals": false}`; absent = route everything the guarantee allows |
+| bind (tailscale edge)           | `PORT` (docs/d110): the Funnel-facing port, where h2-post-unbounded is allowed                                                                                                                      |
+| bind (capped edge, optional)    | `PORT_CLOUDFLARE`: a second port whose connector fronts an edge that caps a request body; h2-post-unbounded is refused there at request initiation (docs/d222)                                      |
+| relay label (optional)          | `VPN_CLIENT_LABEL`, log metadata only (defaults to the hostname)                                                                                                                                    |
 
 #### The two role files, verbatim
 
@@ -242,7 +247,7 @@ which boots the exit in a closed posture instead of refusing startup
   ],
   "egress": {
     "denyCidrs": ["169.254.169.254/32"],
-    "allowCidrs": ["10.1.2.0/24"],
+    "additionalAllowedCidrs": ["10.1.2.0/24"],
     "ports": [80, 443],
     "refuseIPLiterals": false
   }
@@ -254,9 +259,10 @@ which boots the exit in a closed posture instead of refusing startup
 - The caps are the relay file's, because they bound rows rather than peers: 32
   `relays[]` rows and 2 per `name`, the second being the staged rotation that
   accepts two certificates for one principal (docs/d133/d267).
-- `egress` absent means "route everything the guarantee allows"; `allowCidrs`
-  beats `denyCidrs`, and `ports` defaults to `[80, 443]` when unset
-  (VPN-R38/d242). `refuseIPLiterals` re-enables the address-target refusal.
+- `egress` absent means "route everything the guarantee allows"; `denyCidrs`
+  reserves ranges, `additionalAllowedCidrs` carves exceptions back out of that
+  reservation (it is not a whitelist), and `ports` defaults to `[80, 443]` when
+  unset (VPN-R38/d242). `refuseIPLiterals` re-enables the address-target refusal.
 - `public` is the unpadded base64url DER of the peer's **certificate**, not its
   SPKI (docs/d132). `estige keygen -principal <name>` prints that pair, so a
   peer's identity is pasted rather than assembled by hand; the relay side adds
@@ -267,6 +273,18 @@ Why: a credential in the environment is a second copy outside the store's
 pinned certificate — belongs in one file readable at a glance, one row per peer
 (docs/d132/d268). Nothing in the environment can _grant_ the capability: only the
 store does, and older env spellings fail closed — no fallback, no downgrade.
+
+#### Known-bad default: cloud metadata and private space
+
+The default egress table is empty by design and the guaranteed-refusal set
+(`estige/egress.go`) covers only space that can never answer. On a cloud host
+with an unreserved `169.254.0.0/16`, an admitted relay can reach the instance
+metadata service (`169.254.169.254`) and RFC 1918 / ULA destinations within the
+default `[80, 443]` port set. This is an accepted known-bad default, not an
+omission: link-local and private space also carry real VPN peers, so reserving
+them is the operator's decision (docs/d163). Reserve `169.254.0.0/16` — and any
+other range the exit host must never dial — in `denyCidrs` before arming an exit
+on a cloud host.
 
 Provisioning is the binary's own verbs:
 
@@ -384,11 +402,25 @@ literal-address target because the exit node owns resolution and pinning
 are docs/d130's, pinned by `estige/proxyenv_test.go` and an end-to-end SOCKS
 case.
 
+`estige chain -- <command> [args...]` is the single-use evaluation wrapper
+(docs/d304), the alternative to the trusted-machine service posture above. It
+binds two ephemeral loopback listeners, mints one random 128-bit user/password
+tuple for the child, and replaces the inherited proxy env with credentialed
+`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` spellings (both cases) plus the fixed
+`NO_PROXY` set. HTTP doors require `Proxy-Authorization: Basic`; SOCKS5 requires
+RFC 1929 auth; every other request, including `/healthz`, answers the identical
+camouflage 404. The credential is single use per evaluation — it ends with the
+child and both listeners close, so another local process cannot ride it. Standalone
+`-mode relay` keeps the trusted-machine posture: no local credential, loopback is
+the boundary (VPN-R23).
+
 Secrets (store-only — VPN-R32/d078/d236): an armed exit node (docs/d084/d085)
 holds its host key and the admitted relays' certificates in `exit.json`; the
 relay holds its own key, the pinned exit certificate and that peer's endpoint in
-its `relay.json` row (docs/d268). No credential has an environment spelling, the
-private half never leaves its host, and only the public certificate crosses the wire.
+its `relay.json` row (docs/d268). No long-lived credential has an environment spelling, the
+private half never leaves its host, and only the public certificate crosses the
+wire. The one exception is `estige chain`'s per-evaluation ephemeral local proxy
+tuple, which exists only in the wrapper's memory and the child's env (docs/d304).
 
 ### Logs and rotation
 

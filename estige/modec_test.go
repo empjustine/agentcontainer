@@ -64,8 +64,8 @@ func TestH2PostUnboundedEndToEndOverHTTP2Front(t *testing.T) {
 	upPort := portOf(t, upstream.Listener.Addr().String())
 
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	backend := newHTTPServer(t, s)
 
@@ -223,7 +223,7 @@ func TestH2UnboundedCloseFlushesQueuedFrames(t *testing.T) {
 }
 
 func TestH2PostUnboundedArrivalIsAuthenticatedAndCamouflaged(t *testing.T) {
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}})
 	backend := newHTTPServer(t, s)
 	target := backend.URL + tunnelPath
 

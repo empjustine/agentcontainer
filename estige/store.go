@@ -353,12 +353,39 @@ func sameEgress(a, b *egressConfig) bool {
 		return false
 	}
 	return sameCidrSet(a.DenyCidrs, b.DenyCidrs) &&
-		sameCidrSet(a.AllowCidrs, b.AllowCidrs) &&
+		sameCidrSet(a.AdditionalAllowedCidrs, b.AdditionalAllowedCidrs) &&
 		samePortSet(a.Ports, b.Ports)
+}
+
+// checkedStorePath stats a store path without following symlinks and enforces
+// its type and permission ceiling: a symlink inside a 0700 store would point
+// key material or policy outside the store's permission boundary (d236).
+func checkedStorePath(path string, dir bool, maxPerm os.FileMode) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a symlink", path)
+	}
+	kind := "file"
+	if dir {
+		kind = "directory"
+	}
+	if info.IsDir() != dir {
+		return fmt.Errorf("%s is not a %s", path, kind)
+	}
+	if info.Mode().Perm()&^maxPerm != 0 {
+		return fmt.Errorf("%s has mode %04o, want at most %04o", path, info.Mode().Perm(), maxPerm)
+	}
+	return nil
 }
 
 func readStoreJSON(root, name string, out any) error {
 	path := filepath.Join(root, name)
+	if err := checkedStorePath(path, false, storePrivPerm); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
@@ -375,21 +402,20 @@ func readStoreJSON(root, name string, out any) error {
 }
 
 func loadStoreIdentity(root string) (string, crypto.Signer, []byte, error) {
-	info, err := os.Stat(root)
-	if err != nil {
+	if err := checkedStorePath(root, true, storeDirPerm); err != nil {
 		return "", nil, nil, fmt.Errorf("store %s: %w", root, err)
 	}
-	if !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
-		return "", nil, nil, fmt.Errorf("store %s must be a directory with mode 0700", root)
-	}
 	prvDir := filepath.Join(root, "prv")
+	if err := checkedStorePath(prvDir, true, storeDirPerm); err != nil {
+		return "", nil, nil, fmt.Errorf("%s: %w", prvDir, err)
+	}
 	entries, err := os.ReadDir(prvDir)
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("%s: %w", prvDir, err)
 	}
 	var keyPath string
 	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".der" {
+		if entry.Type()&os.ModeSymlink != 0 || !entry.Type().IsRegular() || filepath.Ext(entry.Name()) != ".der" {
 			continue
 		}
 		if keyPath != "" {
@@ -400,12 +426,8 @@ func loadStoreIdentity(root string) (string, crypto.Signer, []byte, error) {
 	if keyPath == "" {
 		return "", nil, nil, fmt.Errorf("%s holds no host key", prvDir)
 	}
-	info, err = os.Stat(keyPath)
-	if err != nil {
+	if err := checkedStorePath(keyPath, false, storePrivPerm); err != nil {
 		return "", nil, nil, err
-	}
-	if info.Mode().Perm()&0o077 != 0 {
-		return "", nil, nil, fmt.Errorf("%s is group- or world-readable", keyPath)
 	}
 	der, err := os.ReadFile(keyPath)
 	if err != nil {
@@ -420,6 +442,9 @@ func loadStoreIdentity(root string) (string, crypto.Signer, []byte, error) {
 		return "", nil, nil, fmt.Errorf("%s: %w", keyPath, err)
 	}
 	certPath := filepath.Join(prvDir, principal+keygenCertSuffix)
+	if err := checkedStorePath(certPath, false, storePrivPerm); err != nil {
+		return "", nil, nil, err
+	}
 	certDER, err := os.ReadFile(certPath)
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("%s: %w", certPath, err)

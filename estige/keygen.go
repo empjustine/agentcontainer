@@ -140,11 +140,11 @@ func keygen(dir, principal, keySpec string, force bool) (privPath string, entry 
 	if err != nil {
 		return "", principalEntry{}, "", err
 	}
-	if err := writePrivateKey(privPath, privDER, force); err != nil {
+	if err := writeStorePrivateFile(privPath, privDER, force); err != nil {
 		return "", principalEntry{}, "", err
 	}
 	certPath := filepath.Join(prvDir, principal+keygenCertSuffix)
-	if err := os.WriteFile(certPath, certDER, keygenPrivPerm); err != nil {
+	if err := writeStorePrivateFile(certPath, certDER, force); err != nil {
 		return "", principalEntry{}, "", err
 	}
 	return privPath, entry, principalFingerprint(priv.Public()), nil
@@ -209,10 +209,10 @@ func principalFingerprint(pub crypto.PublicKey) string {
 	return "SHA256:" + base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// writePrivateKey creates the private key with O_EXCL so an existing identity
-// is never silently replaced — rotate, don't move (docs/d132) — unless the
-// operator asked with -force.
-func writePrivateKey(path string, der []byte, force bool) error {
+// writeStorePrivateFile creates a 0600 store file with O_EXCL so an existing
+// identity is never silently replaced — rotate, don't move (docs/d132) — unless
+// the operator asked with -force. -force narrows permissions before writing.
+func writeStorePrivateFile(path string, der []byte, force bool) error {
 	flags := os.O_WRONLY | os.O_CREATE | os.O_EXCL
 	if force {
 		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC

@@ -97,8 +97,8 @@ func TestTunnelClientServerEndToEnd(t *testing.T) {
 	// Server: the tunnel through the production path — no allowlist, no
 	// second face (docs/d108).
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	proxy := newHTTPSServer(t, s)
 

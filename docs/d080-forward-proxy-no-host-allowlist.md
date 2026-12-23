@@ -78,7 +78,7 @@ forward-proxy surfaces carry no host-name policy and must never gain one:**
 3. **The name-based control point survives where it belongs.** IP literals
    are refused server-side (VPN-R22) precisely so policy applies to NAMES
    after a single server-side resolution with pinning. If a deployment ever
-   needs narrower-than-port egress, VPN-R38's operator data (`allowCidrs`,
+   needs narrower-than-port egress, VPN-R38's operator data (`additionalAllowedCidrs`,
    `ports`) is the knob — not an allowlist resurrection.
 
 ## Consequences

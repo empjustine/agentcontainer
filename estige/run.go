@@ -2,9 +2,9 @@
 
 // run.go — run the image built by build.go; no restart policy, no rebuild.
 //
-// WHY the env is forwarded by NAME: an --env-file keeps credentials out of
-// argv and out of this process's logging, while the -e list keeps the set of
-// variables the binary can see explicit (d236's open detail resolved here).
+// WHY the env is forwarded by NAME: the -e list keeps the set of variables
+// the binary can see explicit, and an env file would be a second home for
+// secrets outside the store (d236; the --env-file launcher option was retired).
 package main
 
 import (
@@ -62,6 +62,8 @@ func main() {
 	// /var/lib/estige/.local/share. Pointing this at a store root itself would
 	// hand the container an empty mount and both roles would refuse at boot —
 	// which is why the mount is logged with the store path it produces.
+	// ESTIGE_ENV_FILE was retired: an env file is a second secret home outside
+	// the store (d236), so only the non-secret names in forwardedEnv cross.
 	stateDir := os.Getenv("ESTIGE_STATE_DIR")
 	if stateDir == "" {
 		stateDir = "/var/lib/estige"
@@ -69,13 +71,9 @@ func main() {
 	fmt.Fprintf(os.Stderr, "estige run: mounting %s at /var/lib/estige (store: %s/.local/share/estige)\n",
 		stateDir, strings.TrimSuffix(stateDir, "/"))
 	run := []string{"run", "--rm", "--network", "host", "-v", stateDir + ":/var/lib/estige"}
-	if envFile := os.Getenv("ESTIGE_ENV_FILE"); envFile != "" {
-		run = append(run, "--env-file", envFile)
-	} else {
-		for _, name := range forwardedEnv {
-			if _, ok := os.LookupEnv(name); ok {
-				run = append(run, "-e", name)
-			}
+	for _, name := range forwardedEnv {
+		if _, ok := os.LookupEnv(name); ok {
+			run = append(run, "-e", name)
 		}
 	}
 	run = append(run, tag)

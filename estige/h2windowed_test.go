@@ -105,8 +105,8 @@ func TestH2WindowedEndToEnd(t *testing.T) {
 	upPort := portOf(t, upstream.Listener.Addr().String())
 
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	backend := newHTTPServer(t, s)
 	cappedPort(t, s, backend)
@@ -176,8 +176,8 @@ func TestH2WindowedSlowTargetBackpressures(t *testing.T) {
 	upPort := portOf(t, upstream.Listener.Addr().String())
 
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	backend := newHTTPServer(t, s)
 	cappedPort(t, s, backend)
@@ -248,7 +248,7 @@ func TestH2WindowedWriteBoundSurfacesUndrainedWrite(t *testing.T) {
 // capped-edge listener the exit refuses h2-post-unbounded before reading the
 // body, and a declared window above the ceiling is the camouflage 404.
 func TestH2UnboundedRefusedOnCappedPort(t *testing.T) {
-	s := newTunnelServer(t, true, egressConfig{AllowCidrs: []string{"127.0.0.0/8"}})
+	s := newTunnelServer(t, true, egressConfig{AdditionalAllowedCidrs: []string{"127.0.0.0/8"}})
 	backend := newHTTPServer(t, s)
 	cappedPort(t, s, backend)
 	target := backend.URL + tunnelPath
@@ -352,8 +352,8 @@ func TestH2WindowedRotationDoesNotNeedABusyReader(t *testing.T) {
 	upPort := portOf(t, upstream.Listener.Addr().String())
 
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{upPort},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{upPort},
 	})
 	backend := newHTTPServer(t, s)
 	cappedPort(t, s, backend)

@@ -456,8 +456,8 @@ func echoOnce(t *testing.T, s tunnelStream, body string, recv *uint64) {
 func TestExitSessionResumesOnANewCarrier(t *testing.T) {
 	target := newProbeTarget(t)
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{target.port},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{target.port},
 	})
 	u := mustTunnelURL(t, newHTTPServer(t, s))
 
@@ -530,8 +530,8 @@ func TestExitSessionResumesOnANewCarrier(t *testing.T) {
 func TestExitAbortResetsTheTargetSocket(t *testing.T) {
 	target := newProbeTarget(t)
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{target.port},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{target.port},
 	})
 	u := mustTunnelURL(t, newHTTPServer(t, s))
 	logBuf := captureLog(t)
@@ -588,8 +588,8 @@ func TestExitAbortResetsTheTargetSocket(t *testing.T) {
 func TestExitRefusesAResumeForAnotherKeysSession(t *testing.T) {
 	target := newProbeTarget(t)
 	s := newTunnelServer(t, true, egressConfig{
-		AllowCidrs: []string{"127.0.0.0/8"},
-		Ports:      []uint16{target.port},
+		AdditionalAllowedCidrs: []string{"127.0.0.0/8"},
+		Ports:                  []uint16{target.port},
 	})
 	u := mustTunnelURL(t, newHTTPServer(t, s))
 

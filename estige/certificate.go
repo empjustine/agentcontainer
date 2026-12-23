@@ -138,6 +138,10 @@ func parsePrincipalCertificate(der []byte) (*x509.Certificate, error) {
 	if cert.NotBefore.Year() <= 1 || cert.NotAfter.Year() <= 1 || !cert.NotAfter.After(cert.NotBefore) {
 		return nil, errors.New("certificate validity is missing or inverted")
 	}
+	now := time.Now()
+	if now.Before(cert.NotBefore) || now.After(cert.NotAfter) {
+		return nil, errors.New("certificate is outside its validity window")
+	}
 	if err := cert.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature); err != nil {
 		return nil, fmt.Errorf("certificate self-signature: %w", err)
 	}
