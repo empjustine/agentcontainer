@@ -1,8 +1,8 @@
 /**
  * @fileoverview Pins the pi entry's three contracts: the tool it registers, the
  * refusal that runs nothing, and the delegation that turns a plan into the
- * harness's own calls. A fake pi is the whole host here (the pi-notify-on-settle
- * pattern), which is why the unit needs no install.
+ * harness's own calls. A fake pi is the whole host here, which is why the unit
+ * needs no install.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";

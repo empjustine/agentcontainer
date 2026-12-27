@@ -1,15 +1,20 @@
 ---
 id: d125
 type: module-design
-status: active
+status: deprecated
 title: "d125 — pi-summarized-thinking: human-facing turn summaries, and the context is never touched"
-parent: pi-summarized-thinking
+parent: architecture
 depends-on: [d100, d117]
 references: [d042, d096, d116, d124]
 tags: ["pi-extensions", "reasoning", "cache", "sessions", "thinkrail"]
 ---
 
 # d125 — pi-summarized-thinking: decisions of record
+
+> **Deprecated.** The `pi-summarized-thinking/` folder was pruned: its in-chat
+> extension was already abandoned before it became an installable pi package,
+> and the remaining dependency-free summarizer core had no consumer in this
+> tree. The decisions below stay as the record of the rejected shape.
 
 ## Status
 

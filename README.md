@@ -213,18 +213,7 @@ agentcontainer/
 │   ├── *.test.mjs                           #   → the rules, network-free (injected fetch) — never today's lineup
 │   ├── AGENTS.md / README.md            #   → folder rules · the design record: row/tier filters, the flex pick, alias-expanded thinking levels, registered open items
 │
-├── pi-summarized-thinking/              # end-of-turn reasoning summaries as a pi package (human-facing only): a `custom` entry per completed turn — never in the model's context
-│   ├── README.md                        #   → install + usage: the `custom` entry (not `custom_message`), the two deliveries, the model chain, the commands, the invariants
-│   ├── summarized-thinking.md           #   → the `why`: the two rejected rewrites, the cache rule, the reversals — this unit's living doc (d117)
-│   ├── FINDINGS.md                      #   → the pi 1.5.0 + ThinkRail contracts it rests on, cited by symbol · the cache arithmetic · the superseded claims
-│   ├── AGENTS.md / TODO.md              #   → folder rules (this extension never touches the context) · the open worklist, unbuilt
-│
 ├── pi-session-logs-dw/                  # the LLM session upload as a pi extension (d182): ASSESSMENT ONLY — no code yet; README.md is the folder's spec node and the requirements list
-├── pi-notify-on-settle/                 # one alert when a pi agent loop settles (d096): ONE loadable extension, no generator — in-app notice + terminal BEL/OSC 777, outcome-aware (completed/cancelled/failed)
-│   ├── index.mjs / package.json          #   → the extension entry (the three settle handlers + the OSC 777 writer) + its pi.extensions manifest
-│   ├── *.test.mjs                           #   → a fake `pi` drives the handlers; the mode guards and the OSC sanitization are pinned
-│   ├── AGENTS.md / README.md            #   → folder rules · the design record: event table, channel table, prior art
-│
 ├── pi-acp/                              # ACP prior-art reference only: serve direction (adapters, native modes, JetBrains) and use direction (pi as ACP client)
 │   ├── README.md                       #   → module node: scope, boundary, reading path
 │   ├── SERVE-ACP-PRIOR-ART.md          #   → adapters, native-mode PR refs, registry and JetBrains evidence, gaps

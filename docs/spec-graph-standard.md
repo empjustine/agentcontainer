@@ -105,7 +105,6 @@ goal                        goal-and-requirements — the graph root
     │   └── estige-ci       submodule-design — a subsystem inside the package (estige/CI.md)
     ├── git
     ├── pi-hyper-provider  module-design — one node per `pi-*` package, id = its folder (d141)
-    │   └── summarized-thinking.md      (pi-summarized-thinking's design note, d117)
     └── llm-local-inference
         └── llm-local-inference-cache   (the folded cache pipeline, CACHE-DESIGN.md)
 ```
