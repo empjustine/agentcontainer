@@ -77,15 +77,13 @@ export const PROVIDER_IDS = Object.freeze({
  * throws at load: a loud extension error beats silently using an upstream the
  * operator did not choose.
  * @param {string} apiKeyEnv
- * @param {string|undefined} canonical
+ * @param {string} canonical
  * @param {Record<string, string|undefined>} env
- * @returns {string|undefined}
+ * @returns {string}
  */
 export function baseUrlFromEnv(apiKeyEnv, canonical, env) {
-	const name = apiKeyEnv.endsWith("_API_KEY")
-		? `${apiKeyEnv.slice(0, -"_API_KEY".length)}_BASE_URL`
-		: null;
-	const override = name === null ? undefined : env[name]?.trim();
+	const name = `${apiKeyEnv.slice(0, -"_API_KEY".length)}_BASE_URL`;
+	const override = env[name]?.trim();
 	if (!override) {
 		return canonical;
 	}
@@ -102,8 +100,10 @@ export function baseUrlFromEnv(apiKeyEnv, canonical, env) {
 }
 
 /** @type {string} this unit's effective upstream (the row's canonical by default). */
-export const NEURALWATT_BASE_URL = /** @type {string} */ (
-	baseUrlFromEnv(NEURALWATT.apiKeyEnv, NEURALWATT.baseUrl, process.env)
+export const NEURALWATT_BASE_URL = baseUrlFromEnv(
+	NEURALWATT.apiKeyEnv,
+	NEURALWATT.baseUrl,
+	process.env,
 );
 /** @type {string} the env var holding the real key. */
 export const NEURALWATT_API_KEY_ENV = NEURALWATT.apiKeyEnv;
