@@ -344,12 +344,15 @@ function publishedCompat(value) {
 	) {
 		return rest;
 	}
-	/** @type {Record<string, PiChatTemplateKwargValue>} */
-	const kwargs = {};
+	/** @type {Map<string, PiChatTemplateKwargValue>} */
+	const kwargs = new Map();
 	for (const [member, raw] of Object.entries(chatTemplateKwargs)) {
+		if (member === "__proto__" || member === "constructor" || member === "prototype") {
+			continue;
+		}
 		const checked = piKwargValue(raw);
 		if (checked !== undefined) {
-			kwargs[member] = checked;
+			kwargs.set(member, checked);
 		}
 	}
 	// An EMPTY block is a statement, not an absence: a family whose template takes
@@ -357,8 +360,8 @@ function publishedCompat(value) {
 	// the control, and it names no format". Returning undefined for it would make
 	// the projection fall back to `qwen-chat-template` and send `enable_thinking`
 	// to a template that never reads it (docs/d280).
-	return Object.keys(kwargs).length > 0
-		? { ...rest, chatTemplateKwargs: kwargs }
+	return kwargs.size > 0
+		? { ...rest, chatTemplateKwargs: Object.fromEntries(kwargs) }
 		: rest;
 }
 

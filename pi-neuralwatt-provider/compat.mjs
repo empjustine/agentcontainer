@@ -110,6 +110,9 @@ export function thinkingKwargsFor(huggingfaceId) {
 	if (typeof huggingfaceId !== "string") {
 		return;
 	}
+	if (!Object.hasOwn(THINKING_KWARGS, huggingfaceId)) {
+		return;
+	}
 	const kwargs = THINKING_KWARGS[huggingfaceId];
 	return kwargs ? { ...kwargs } : undefined;
 }

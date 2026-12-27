@@ -47,23 +47,23 @@ import { onOrigin } from "./sources.mjs";
  * here is a surface pi cannot drive, and the row is dropped rather than
  * rerouted: sending an Embeddings or System One request to the OpenAI surface
  * would be a request the vendor never offered.
- * @type {Readonly<Record<string, string>>}
+ * @type {ReadonlyMap<string, string>}
  */
-const SURFACE_TO_PI_API = Object.freeze({
-	"chat-completions": "openai-completions",
-	messages: "anthropic-messages",
-	responses: "openai-responses",
-	"generate-content": "google-generative-ai",
-});
+const SURFACE_TO_PI_API = new Map([
+	["chat-completions", "openai-completions"],
+	["messages", "anthropic-messages"],
+	["responses", "openai-responses"],
+	["generate-content", "google-generative-ai"],
+]);
 
 /**
  * The one SDK-specific exception: a chat-completions row served by Mistral's
  * own dialect. pi has a dedicated adapter for it, and the row says so.
- * @type {Readonly<Record<string, string>>}
+ * @type {ReadonlyMap<string, string>}
  */
-const SDK_TO_PI_API = Object.freeze({
-	"@ai-sdk/mistral": "mistral-conversations",
-});
+const SDK_TO_PI_API = new Map([
+	["@ai-sdk/mistral", "mistral-conversations"],
+]);
 
 /**
  * pi's thinking levels, in order.
@@ -267,15 +267,19 @@ export function surfaceFor(row, surface) {
 		...Object.keys(declared).filter((key) => key !== row.recommended_api),
 	];
 	for (const key of order) {
-		const piApi = SURFACE_TO_PI_API[key];
+		const piApi = SURFACE_TO_PI_API.get(key);
+		if (typeof piApi !== "string") {
+			continue;
+		}
 		const entry = declared[key];
 		const rowBaseUrl = entry?.base_url;
-		if (!piApi || typeof rowBaseUrl !== "string") {
+		if (typeof rowBaseUrl !== "string") {
 			continue;
 		}
 		const sdk = entry?.sdk?.aisdk;
+		const sdkApi = typeof sdk === "string" ? SDK_TO_PI_API.get(sdk) : undefined;
 		return {
-			api: (sdk ? SDK_TO_PI_API[sdk] : undefined) ?? piApi,
+			api: sdkApi ?? piApi,
 			baseUrl: onOrigin(rowBaseUrl, surface),
 		};
 	}

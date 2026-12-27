@@ -327,6 +327,27 @@ test("a row on a surface pi cannot drive is dropped", () => {
 	assert.equal(shapeRow(row({ api: {} }), zen()), undefined);
 });
 
+test("prototype-chain listing keys do not resolve as surfaces or SDKs", () => {
+	const protoSurface = JSON.parse(
+		'{"id":"x","type":"chat","recommended_api":"__proto__","api":{"__proto__":{"base_url":"https://opencode.ai/v1"}}}',
+	);
+	assert.equal(surfaceFor(protoSurface, zen()), undefined);
+	assert.equal(
+		surfaceFor(
+			row({
+				api: {
+					"chat-completions": {
+						base_url: "https://opencode.ai/inference/openai/v1",
+						sdk: { aisdk: "toString" },
+					},
+				},
+			}),
+			zen(),
+		)?.api,
+		"openai-completions",
+	);
+});
+
 test("only chat rows are shaped", () => {
 	assert.equal(shapeRow(row({ type: "embedding" }), zen()), undefined);
 	assert.equal(shapeRow(row({ type: "decision" }), zen()), undefined);

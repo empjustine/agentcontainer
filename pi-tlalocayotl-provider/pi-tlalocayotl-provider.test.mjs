@@ -552,6 +552,22 @@ test("a published compat member this folder cannot honour is dropped", () => {
 	});
 });
 
+test("prototype keys in published chatTemplateKwargs are dropped", () => {
+	const shaped = shapeRow(
+		row({
+			llamaswap: {
+				reasoning: true,
+				compat: {
+					chatTemplateKwargs: JSON.parse(
+						'{"__proto__":{"$var":"thinking.enabled"},"constructor":true,"prototype":1,"keep":true}',
+					),
+				},
+			},
+		}),
+	);
+	assert.deepEqual(shaped?.compat?.chatTemplateKwargs, { keep: true });
+});
+
 test("a published block that names no format adds no format", () => {
 	// A family whose template takes no kwarg this tree can drive publishes an
 	// EMPTY compat block: "here is the control, and it names no format". Falling

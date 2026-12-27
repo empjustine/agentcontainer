@@ -516,6 +516,8 @@ test("the thinking-preservation kwarg is keyed by huggingface_id, so a tracking 
 	});
 	assert.equal(thinkingKwargsFor("zai-org/GLM-5.3"), undefined);
 	assert.equal(thinkingKwargsFor(null), undefined);
+	assert.equal(thinkingKwargsFor("__proto__"), undefined);
+	assert.equal(thinkingKwargsFor("toString"), undefined);
 	// The alias nw-flash points at the DeepSeek model, so it gets its kwarg; the
 	// same row under another family would not.
 	const rows = [
