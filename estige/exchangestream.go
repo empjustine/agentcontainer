@@ -124,24 +124,26 @@ func newExchangeSessions() *exchangeSessions {
 // A nil return means "not a serveable window" — the caller answers the
 // camouflage 404.
 //
-// The session is bound to the key that MINTED it: a window bearing a
-// different (but individually valid) operator key is refused, and the refusal
-// is indistinguishable from every other one (VPN-R34). Without the binding any
-// operator key that learned a trace-id could drive a session it never
-// authenticated for. This is a session-authentication rule, not a per-key
-// right: d078 §1 keeps scopes, egress policy and namespaces out of scope, and
-// this adds none of them.
+// The session is bound to the certificate key id that MINTED it: a window
+// bearing a different (but individually valid, even under the same principal)
+// certificate is refused, and the refusal is indistinguishable from every
+// other one (VPN-R34). Without the binding any admitted certificate that
+// learned a trace-id could drive a session it never authenticated for, which
+// is what a staged rotation's old key would otherwise do to the new key's
+// live sessions (d104/d133). This is a session-authentication rule, not a
+// per-key right: d078 §1 keeps scopes, egress policy and namespaces out of
+// scope, and this adds none of them.
 //
 // A refused window never touches the session it named. The trace-id travels
 // in the clear (Traceparent, logs, traces), so every admitted principal can
 // name every other's session — a refusal that closed the named session would
 // hand each of them a remote kill switch over all the others. The refusal is
 // only the 404; the session keeps serving its minting key.
-func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint64, key *operatorKey) *exchangeStream {
+func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint64, key *operatorKey, certKeyID string) *exchangeStream {
 	t.sessions.mu.Lock()
 	defer t.sessions.mu.Unlock()
 	if s := t.sessions.byTrace[traceID]; s != nil {
-		if s.keyID != key.id {
+		if s.keyID != certKeyID {
 			// Attribution side only: the arriving key is named in the log (it
 			// authenticated), never in the response, and the session's own key
 			// is deliberately NOT logged here — a refusal must not report who
@@ -164,12 +166,12 @@ func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint6
 		logLine(sevWarn, "[estige] tunnel h2-post-windowed: session registry full (%d) — refusing new session", maxExchangeSessions)
 		return nil
 	}
-	s := newExchangeStream(traceID, t.sessions, key.id)
+	s := newExchangeStream(traceID, t.sessions, certKeyID)
 	t.sessions.byTrace[traceID] = s
 	// Attribution lives on the session's own open record now (docs/d106):
 	// the id and key appear there, once, instead of a second line per
 	// session that said almost nothing.
-	go t.runSession(runCtx, s, key)
+	go t.runSession(runCtx, s, key, certKeyID)
 	return s
 }
 
@@ -182,8 +184,8 @@ func (t *tunnelServer) accept(runCtx context.Context, traceID string, span uint6
 type exchangeStream struct {
 	traceID  string
 	sessions *exchangeSessions
-	// keyID is the principal whose credential minted this session. Every
-	// later window must authenticate as the same key (accept enforces it), so
+	// keyID is the certificate key id whose proof minted this session. Every
+	// later window must present the same certificate (accept enforces it), so
 	// the session is as bound to one authentication as a websocket carrier is to
 	// its handshake — the per-connection authentication d104 states as a
 	// security bound, expressed for a multi-request carrier.

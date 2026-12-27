@@ -185,6 +185,10 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 		writeFunnel404(w, r)
 		return
 	}
+	// Sessions are bound to the certificate that authenticated them, not the
+	// principal name: a staged rotation admits two certs under one name, and
+	// neither may re-bind the other's live session (d104/d133/d271).
+	certKeyID := keyIDForCert(result.Cert.Raw)
 	response, err := admissionResponse(t.private, t.principal, t.selfDER, &result)
 	if err != nil {
 		writeProblem(w, r, http.StatusInternalServerError, "admission-response-failed",
@@ -228,7 +232,7 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 	// downgrade. It fails closed here — no carrier answer, no fallback.
 	if r.Method == http.MethodPost && !headerHasToken(r.Header, "Upgrade", "websocket") {
 		if r.Header.Get(windowHeader) != "" {
-			t.serveH2Window(w, r, key, &result, response)
+			t.serveH2Window(w, r, key, certKeyID, &result, response)
 			return
 		}
 		if r.Header.Get("Traceparent") != "" {
@@ -236,7 +240,7 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 			writeFunnel404(w, r)
 			return
 		}
-		t.serveH2Unbounded(w, r, key, id, h2UnboundedRefused, resumeID, &result, response)
+		t.serveH2Unbounded(w, r, key, certKeyID, id, h2UnboundedRefused, resumeID, &result, response)
 		return
 	}
 	// Factor 2: the request must actually be a v13 websocket upgrade with a
@@ -286,10 +290,10 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 		return
 	}
 	if resumeID != "" {
-		go t.runResume(context.WithoutCancel(r.Context()), channel, key, resumeID)
+		go t.runResume(context.WithoutCancel(r.Context()), channel, resumeID, certKeyID)
 		return
 	}
-	go t.runSession(context.WithoutCancel(r.Context()), channel, key)
+	go t.runSession(context.WithoutCancel(r.Context()), channel, key, certKeyID)
 }
 
 // serveH2Unbounded runs an h2-post-unbounded session (docs/d077 §3): the
@@ -297,7 +301,7 @@ func (t *tunnelServer) serveTunnel(w http.ResponseWriter, r *http.Request, h2Unb
 // handler must stay alive for the whole session — returning would end the
 // response body that carries it. Attribution happens at the same point the
 // 101 path does it: after auth, before any session work (docs/d078 §5).
-func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, key *operatorKey, id string, refused bool, resumeID string, peer *admissionResult, response http.Header) {
+func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, key *operatorKey, certKeyID, id string, refused bool, resumeID string, peer *admissionResult, response http.Header) {
 	lw := &loggingResponseWriter{ResponseWriter: w, start: time.Now()}
 	// The port decides, not a per-request header (docs/d222): the exit
 	// serves an edge whose connector caps a single request body, and on that
@@ -349,11 +353,11 @@ func (t *tunnelServer) serveH2Unbounded(w http.ResponseWriter, r *http.Request, 
 	// this handler alive until the session it re-bound ends: returning would
 	// end the response body that carries it (d271).
 	if resumeID != "" {
-		t.runResume(context.WithoutCancel(r.Context()), channel, key, resumeID)
+		t.runResume(context.WithoutCancel(r.Context()), channel, resumeID, certKeyID)
 		logAccess(r, http.StatusOK, lw.size, lw.start)
 		return
 	}
-	t.runSession(context.WithoutCancel(r.Context()), channel, key)
+	t.runSession(context.WithoutCancel(r.Context()), channel, key, certKeyID)
 	logAccess(r, http.StatusOK, lw.size, lw.start)
 }
 
@@ -429,7 +433,7 @@ func (p *h2UnboundedServerStream) Close() error {
 // open/close records (VPN-R16's frame set, VPN-R20's remote resolution). It
 // is carrier-agnostic (docs/d077 §5): the same session over the 101 path and
 // over a h2-post-unbounded body.
-func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, key *operatorKey) {
+func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, key *operatorKey, certKeyID string) {
 	start := time.Now()
 	var (
 		label   string
@@ -536,7 +540,7 @@ func (t *tunnelServer) runSession(sessionCtx context.Context, s tunnelStream, ke
 	// existence only from that frame and may break right after reading it: a
 	// resume that beat the map insert would be a terminal refusal for a session
 	// that is in fact healthy.
-	session := newResumeStreamExit(s.sessionID(), key.id, s)
+	session := newResumeStreamExit(s.sessionID(), certKeyID, s)
 	t.registerResumable(session)
 	defer t.unregisterResumable(session)
 	if err := sendFrame(s, frameConnected, nil); err != nil {
@@ -578,9 +582,9 @@ func (t *tunnelServer) unregisterResumable(s *resumeStream) {
 }
 
 // heldSession is the session a resume carrier names, if this exit still holds
-// it under the key that admitted the carrier. The key check is the point: a
-// session id is visible to whoever can read a carrier request, and only the
-// relay that opened the session may re-bind it (d271).
+// it under the certificate that admitted the carrier. The key check is the
+// point: a session id is visible to whoever can read a carrier request, and
+// only the certificate that opened the session may re-bind it (d271).
 func (t *tunnelServer) heldSession(id, keyID string) *resumeStream {
 	t.resumeMu.Lock()
 	defer t.resumeMu.Unlock()
@@ -597,9 +601,9 @@ func (t *tunnelServer) heldSession(id, keyID string) *resumeStream {
 // side's direction the relay holds. The session layer answers with the offset
 // the relay must replay from and takes the carrier over — this function's only
 // remaining job is to keep the carrier's response open until the session ends.
-func (t *tunnelServer) runResume(sessionCtx context.Context, s tunnelStream, key *operatorKey, id string) {
+func (t *tunnelServer) runResume(sessionCtx context.Context, s tunnelStream, id, certKeyID string) {
 	defer func() { _ = s.Close() }()
-	held := t.heldSession(id, key.id)
+	held := t.heldSession(id, certKeyID)
 	refuse := func(reason byte) {
 		_ = sendFrame(s, frameResumeErr, []byte{reason})
 		// One line, no session name: a refused resume must not become a probe

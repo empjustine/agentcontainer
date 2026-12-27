@@ -10,11 +10,16 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -602,14 +607,15 @@ func TestExitRefusesAResumeForAnotherKeysSession(t *testing.T) {
 		t.Fatalf("CONNECTED: typ=%d err=%v", typ, err)
 	}
 
-	// The same session id under a key the exit did not admit the session for.
+	// The same session id under a certificate the exit did not admit the session for.
+	admittingKeyID := keyIDForCert(testV5CertDER)
 	rs := s.vpn.heldSession(resumeTestSession, "not-the-admitting-key")
 	if rs != nil {
-		t.Fatal("a session is reachable under a key that did not open it")
+		t.Fatal("a session is reachable under a certificate that did not open it")
 	}
-	rs = s.vpn.heldSession(resumeTestSession, testV5Principal)
+	rs = s.vpn.heldSession(resumeTestSession, admittingKeyID)
 	if rs == nil {
-		t.Fatal("the session was not registered for the key that opened it")
+		t.Fatal("the session was not registered for the certificate that opened it")
 	}
 	_ = first.Close()
 	// The pause holds the session open; closing the wrapper is what ends it, so
@@ -620,10 +626,112 @@ func TestExitRefusesAResumeForAnotherKeysSession(t *testing.T) {
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if s.vpn.heldSession(resumeTestSession, testV5Principal) == nil {
+		if s.vpn.heldSession(resumeTestSession, admittingKeyID) == nil {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("a closed session stayed in the resume registry")
+}
+
+// TestStagedRotationCannotRebindAnotherCertificatesSession: d133 admits two
+// certificates under one principal name so a peer can rotate without a cut.
+// Both certs may open NEW sessions, but the old one must not re-bind a live
+// session that the new one opened — the name alone is not the session's
+// authentication (d104/d271).
+func TestStagedRotationCannotRebindAnotherCertificatesSession(t *testing.T) {
+	oldDir := t.TempDir()
+	if _, _, _, err := keygen(oldDir, "staged_old", "ed25519", false); err != nil {
+		t.Fatal(err)
+	}
+	oldDER, err := os.ReadFile(filepath.Join(oldDir, "prv", "staged_old"+keygenCertSuffix))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPrivDER, err := os.ReadFile(filepath.Join(oldDir, "prv", "staged_old"+keygenPrivSuffix))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPriv, err := parseHostKey(oldPrivDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Pin both certificates under the same principal the suite identity uses.
+	first := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeCert(testV5CertDER))
+	staged := fmt.Sprintf(`"name":%q,"public":%q`, testV5Principal, encodeCert(oldDER))
+	writeTestRoleFile(t, "exit.json", fmt.Sprintf(`{"relays":[{%s},{%s}]}`, first, staged))
+	target := newProbeTarget(t)
+	s := &server{}
+	enableTestTunnel(t, s)
+	s.vpn.egress.ports[target.port] = true
+	u := mustTunnelURL(t, newHTTPServer(t, s))
+
+	// A session opened by the current certificate is registered under its key id.
+	opened := dialExitCarrier(t, u, false)
+	_ = opened.setReadDeadline(time.Now().Add(10 * time.Second))
+	if err := sendFrame(opened, frameConnect, []byte(target.addr())); err != nil {
+		t.Fatalf("CONNECT: %v", err)
+	}
+	if typ, _, err := readSessionFrame(opened); err != nil || typ != frameConnected {
+		t.Fatalf("CONNECTED: typ=%d err=%v", typ, err)
+	}
+	newID := keyIDForCert(testV5CertDER)
+	oldID := keyIDForCert(oldDER)
+	if s.vpn.heldSession(resumeTestSession, newID) == nil {
+		t.Fatal("the session was not registered under its certificate key id")
+	}
+	if s.vpn.heldSession(resumeTestSession, oldID) != nil {
+		t.Fatal("the staged old certificate could reach the new certificate's session")
+	}
+
+	// Present the old certificate's proof on a resume carrier and confirm the
+	// exit refuses the re-bind end to end, not just in the registry.
+	hdr, nonce, err := channelRequestHeaders(oldPriv, testV5Principal, testV5Principal, oldDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hdr.Set(sessionIDHeader, resumeTestSession)
+	hdr.Set(resumeHeader, resumeTestSession)
+	ws, err := wsDial(t.Context(), u, hdr, nil, false)
+	if err != nil {
+		t.Fatalf("resume wsDial: %v", err)
+	}
+	defer ws.Close()
+	peerCert, err := parsePrincipalCertificate(testV5CertDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exitTrust := admissionTrust{testV5Principal: pinCerts([]*x509.Certificate{peerCert})}
+	if err := validateExitAdmission(ws.respHeader.Values(eKeyHeader), ws.respHeader.Values(eExitAuthHeader),
+		exitTrust, testV5Principal, testV5Principal, nonce, newNonceRing(8)); err != nil {
+		t.Fatalf("exit admission of a pinned staged certificate: %v", err)
+	}
+	local := tls.Certificate{Certificate: [][]byte{oldDER}, PrivateKey: oldPriv}
+	conn, err := clientChannelHandshake(t.Context(), ws, local, []*x509.Certificate{peerCert})
+	if err != nil {
+		t.Fatalf("resume inner handshake: %v", err)
+	}
+	channel := newTLSTunnelStream(conn, ws)
+	_ = channel.setReadDeadline(time.Now().Add(10 * time.Second))
+	hello, err := encodeHello("staged-old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sendFrame(channel, frameHello, hello); err != nil {
+		t.Fatalf("resume HELLO: %v", err)
+	}
+	if typ, _, err := readSessionFrame(channel); err != nil || typ != frameHelloOK {
+		t.Fatalf("resume HELLO_OK: typ=%d err=%v", typ, err)
+	}
+	if err := sendFrame(channel, frameResume, encodeOffset(0)); err != nil {
+		t.Fatalf("resume RESUME: %v", err)
+	}
+	typ, payload, err := readSessionFrame(channel)
+	if err != nil {
+		t.Fatalf("resume RESUME_ERR: %v", err)
+	}
+	if typ != frameResumeErr || payload != string([]byte{resumeErrUnknown}) {
+		t.Fatalf("resume answer = typ %d payload %v, want RESUME_ERR unknown", typ, []byte(payload))
+	}
 }

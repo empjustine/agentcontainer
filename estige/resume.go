@@ -88,7 +88,7 @@ func (r carrierSide) logName() string {
 type resumeStream struct {
 	role    carrierSide
 	id      string
-	keyID   string // exit only: the principal the session was admitted under
+	keyID   string // exit only: the certificate key id that admitted the session
 	carrier string // the carrier the session opened on (d105's one value)
 
 	mu   sync.Mutex

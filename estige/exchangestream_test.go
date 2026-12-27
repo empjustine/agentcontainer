@@ -109,34 +109,47 @@ func TestWindowedSessionAdmission(t *testing.T) {
 	// fixture builds the minimum server around the registry.
 	server := &tunnelServer{sessions: newExchangeSessions()}
 	const (
-		alice   = "relay_alice"
-		mallory = "relay_mallory"
-		traceID = "0123456789abcdef0123456789abcdef"
-		other   = "fedcba9876543210fedcba9876543210"
+		alice       = "relay_alice"
+		mallory     = "relay_mallory"
+		aliceCert   = "alice-cert-key-id"
+		aliceOld    = "alice-old-cert-key-id" // staged rotation under the same name
+		malloryCert = "mallory-cert-key-id"
+		traceID     = "0123456789abcdef0123456789abcdef"
+		other       = "fedcba9876543210fedcba9876543210"
 	)
 	ctx := t.Context()
+	aliceKey := &operatorKey{id: alice}
 
-	t.Run("span 1 mints a session bound to its key", func(t *testing.T) {
-		session := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice})
+	t.Run("span 1 mints a session bound to its certificate", func(t *testing.T) {
+		session := server.accept(ctx, traceID, firstWindowSpan, aliceKey, aliceCert)
 		if session == nil {
 			t.Fatal("accept = nil, want a minted session")
 		}
 		t.Cleanup(func() { _ = session.Close() })
-		if session.keyID != alice {
-			t.Fatalf("session key = %q, want %q", session.keyID, alice)
+		if session.keyID != aliceCert {
+			t.Fatalf("session key = %q, want %q", session.keyID, aliceCert)
 		}
-		// A continuation on the same trace-id from the same key is the session.
-		if again := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice}); again != session {
-			t.Fatal("a same-key continuation minted a second session")
+		// A continuation on the same trace-id with the same certificate is the session.
+		if again := server.accept(ctx, traceID, firstWindowSpan, aliceKey, aliceCert); again != session {
+			t.Fatal("a same-certificate continuation minted a second session")
 		}
 		// A different (individually valid) key must not drive it — and the
 		// refusal must not destroy it either: the trace-id travels in the
 		// clear, so a kill-on-refusal would hand every admitted principal a
-		// remote kill switch over everyone else's sessions.
-		if foreign := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: mallory}); foreign != nil {
-			t.Fatal("a foreign key was allowed to reach another principal's session")
+		// remote kill switch over everyone else's sessions. A staged rotation's
+		// other certificate under the SAME name is refused too.
+		for _, foreign := range []struct {
+			name string
+			cert string
+		}{
+			{"relay_mallory", malloryCert},
+			{alice, aliceOld},
+		} {
+			if got := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: foreign.name}, foreign.cert); got != nil {
+				t.Fatalf("a foreign certificate (%s/%s) reached another session", foreign.name, foreign.cert)
+			}
 		}
-		if again := server.accept(ctx, traceID, firstWindowSpan, &operatorKey{id: alice}); again != session {
+		if again := server.accept(ctx, traceID, firstWindowSpan, aliceKey, aliceCert); again != session {
 			t.Fatal("a foreign-key refusal destroyed the session it named")
 		}
 	})
@@ -144,14 +157,14 @@ func TestWindowedSessionAdmission(t *testing.T) {
 	t.Run("a continuation on an unknown trace-id is refused", func(t *testing.T) {
 		// Span > 1 with no state is a misrouted window, not a new session:
 		// answering "minting works" would be an oracle (VPN-R34).
-		if session := server.accept(ctx, other, firstWindowSpan+1, &operatorKey{id: alice}); session != nil {
+		if session := server.accept(ctx, other, firstWindowSpan+1, aliceKey, aliceCert); session != nil {
 			t.Fatal("a continuation without state minted a session")
 		}
 	})
 
 	t.Run("only the next span in sequence is admitted, one at a time", func(t *testing.T) {
 		id := "000000000000000000000000000000aa"
-		session := server.accept(ctx, id, firstWindowSpan, &operatorKey{id: alice})
+		session := server.accept(ctx, id, firstWindowSpan, aliceKey, aliceCert)
 		if session == nil {
 			t.Fatal("fresh session not minted")
 		}
