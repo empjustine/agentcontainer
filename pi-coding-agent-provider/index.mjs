@@ -76,7 +76,7 @@ export default function piCodingAgentProvider(pi) {
 			errors.push(new Error(`${provider}: ${result.message}`, { cause: result }));
 			continue;
 		}
-		if (!(apiKey in process.env)) {
+		if (!process.env[apiKey]?.trim()) {
 			continue;
 		}
 		if (result) {

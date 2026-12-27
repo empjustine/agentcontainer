@@ -143,6 +143,28 @@ test("a provider without a key is not registered", async () => {
 	);
 });
 
+test("a blank key, including an accidental newline, is not a key", async () => {
+	for (const blank of ["", "   ", "\n", "\t\r\n"]) {
+		await withEnv(
+			{ ...cleanEnv, ...keyed, MISTRAL_API_KEY: blank, MISTRAL_BASE_URL: "https://gateway.example/v1" },
+			async () => {
+				assert.deepEqual((await load()).configs, {});
+			},
+		);
+	}
+});
+
+test("a trailing newline on the base URL does not survive the trim", async () => {
+	await withEnv(
+		{ ...cleanEnv, ...keyed, MISTRAL_BASE_URL: "https://gateway.example/v1\r\n" },
+		async () => {
+			assert.deepEqual((await load()).configs.mistral, {
+				baseUrl: "https://gateway.example/v1",
+			});
+		},
+	);
+});
+
 test("every override name follows its key env", async () => {
 	const values = Object.fromEntries(
 		OVERRIDES.map((name) => [name, `https://${name.toLowerCase()}.example/v1`]),
