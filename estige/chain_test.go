@@ -15,6 +15,20 @@ import (
 	"time"
 )
 
+// Unauthenticated probes of the chain wrapper write an access record too;
+// it must carry this process's role, not hardcode the exit's (d304/d155).
+func TestChain404AccessRecordRole(t *testing.T) {
+	prev := nodeRole
+	nodeRole = roleRelay
+	t.Cleanup(func() { nodeRole = prev })
+	buf := captureLog(t)
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:3128"+healthPath, nil)
+	writeFunnel404(httptest.NewRecorder(), req)
+	if !strings.Contains(buf.String(), "role=relay event=request status=404") {
+		t.Fatalf("relay 404 access record had the wrong role: %s", buf.String())
+	}
+}
+
 func TestChainCredential(t *testing.T) {
 	c, err := newChainCredential()
 	if err != nil {

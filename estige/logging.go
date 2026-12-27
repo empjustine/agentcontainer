@@ -224,7 +224,7 @@ func (r sessionRecord) text() string {
 // longer read this edge — and the alternative was two disciplines in one file
 // (d134's Squid precedent), which d269 rejected.
 type accessRecord struct {
-	Role       string // exit: the access surface is the exit's (the relay's local door writes session records only)
+	Role       string // exit | relay (the chain wrapper's camouflage 404 door also writes one)
 	Status     int
 	Bytes      int
 	DurationMS int64

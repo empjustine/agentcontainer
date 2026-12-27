@@ -305,7 +305,7 @@ func logAccess(r *http.Request, status int, size int, start time.Time) {
 	traceID, spanID := spanIDsForRequest(r)
 	elapsed := time.Since(start)
 	accessRecord{
-		Role:       roleExit,
+		Role:       nodeRole,
 		Status:     status,
 		Bytes:      size,
 		DurationMS: elapsed.Milliseconds(),
