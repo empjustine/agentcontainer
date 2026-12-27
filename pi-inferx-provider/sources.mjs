@@ -29,6 +29,8 @@
  *     unit takes — this folder carries no relay or route machinery.
  */
 
+import { createHash } from "node:crypto";
+
 /**
  * The fact-table row this folder exists for (docs/d024): the ONE place the
  * upstream and the key env are declared here. A one-row copy rather than a
@@ -226,6 +228,38 @@ export function storeIsFresh(checkedAt) {
  */
 
 /**
+ * A stable identity for this provider's stored catalog: provider, effective
+ * base URL and the current key hash. A key or base-URL change invalidates the
+ * snapshot instead of serving another endpoint/account's lineup.
+ * @param {Record<string,string|undefined>} [env]
+ * @returns {string}
+ */
+export function storeFingerprint(env = process.env) {
+	return createHash("sha256")
+		.update(
+			JSON.stringify([
+				INFERX.id,
+				INFERX_BASE_URL,
+				env[INFERX_API_KEY_ENV]?.trim() ?? null,
+			]),
+		)
+		.digest("hex");
+}
+
+/**
+ * Whether a persisted catalog was written for this provider configuration.
+ * @param {RefreshModelsContext["stored"]} stored
+ * @param {Record<string,string|undefined>} [env]
+ * @returns {boolean}
+ */
+export function storeMatches(stored, env = process.env) {
+	return (
+		/** @type {{fingerprint?: unknown} | undefined} */ (stored)?.fingerprint ===
+		storeFingerprint(env)
+	);
+}
+
+/**
  * The lineup pi stored for this provider on its last verified read, or
  * `undefined` when nothing usable is there.
  *
@@ -239,6 +273,9 @@ export function storeIsFresh(checkedAt) {
  * @returns {ProviderModelConfig[]|undefined}
  */
 export function storedLineup(stored) {
+	if (!storeMatches(stored)) {
+		return;
+	}
 	const rows = stored?.models;
 	if (!Array.isArray(rows)) {
 		return;
@@ -259,7 +296,8 @@ export function storedLineup(stored) {
  * a persisted row as its own `AnyModel`, while the payload stays this folder's
  * model config — the registration owns `api` and `baseUrl`, and both are
  * env-overridable, so a snapshot that froze them would keep sending requests to
- * an upstream the operator moved away from.
+ * an upstream the operator moved away from; the fingerprint makes that snapshot
+ * expire when either changes.
  * @param {RefreshModelsContext} context
  * @param {ProviderModelConfig[]} models
  * @returns {Promise<void>}
@@ -267,7 +305,11 @@ export function storedLineup(stored) {
 export async function persistLineup(context, models) {
 	await context.publish({
 		persist: /** @type {PersistedCatalog} */ (
-			/** @type {unknown} */ ({ models, checkedAt: Date.now() })
+			/** @type {unknown} */ ({
+				models,
+				checkedAt: Date.now(),
+				fingerprint: storeFingerprint(),
+			})
 		),
 	});
 }

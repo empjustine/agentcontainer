@@ -30,6 +30,7 @@
  * `NEURALWATT_BASE_URL` (optional upstream override).
  */
 
+import { createHash } from "node:crypto";
 import { FLEX_TIERS } from "./compat.mjs";
 
 /**
@@ -253,6 +254,40 @@ export function storeIsFresh(checkedAt) {
  */
 
 /**
+ * A stable identity for one tier's stored catalog: provider id, effective base
+ * URL and the current key hash. A key or base-URL change invalidates the
+ * snapshot instead of serving another endpoint/account's lineup.
+ * @param {string} providerId
+ * @param {Record<string,string|undefined>} [env]
+ * @returns {string}
+ */
+export function storeFingerprint(providerId, env = process.env) {
+	return createHash("sha256")
+		.update(
+			JSON.stringify([
+				providerId,
+				NEURALWATT_BASE_URL,
+				env[NEURALWATT_API_KEY_ENV]?.trim() ?? null,
+			]),
+		)
+		.digest("hex");
+}
+
+/**
+ * Whether a persisted catalog was written for this provider configuration.
+ * @param {RefreshModelsContext["stored"]} stored
+ * @param {string} providerId
+ * @param {Record<string,string|undefined>} [env]
+ * @returns {boolean}
+ */
+export function storeMatches(stored, providerId, env = process.env) {
+	return (
+		/** @type {{fingerprint?: unknown} | undefined} */ (stored)?.fingerprint ===
+		storeFingerprint(providerId, env)
+	);
+}
+
+/**
  * The lineup pi stored for this provider on its last verified read, or
  * `undefined` when nothing usable is there.
  *
@@ -264,9 +299,13 @@ export function storeIsFresh(checkedAt) {
  * crashes pi's own `--list-models` formatter, and a row without an id names
  * nothing.
  * @param {RefreshModelsContext["stored"]} stored
+ * @param {string} providerId
  * @returns {ProviderModelConfig[]|undefined}
  */
-export function storedLineup(stored) {
+export function storedLineup(stored, providerId) {
+	if (!storeMatches(stored, providerId)) {
+		return;
+	}
 	const rows = stored?.models;
 	if (!Array.isArray(rows)) {
 		return;
@@ -287,15 +326,21 @@ export function storedLineup(stored) {
  * a persisted row as its own `AnyModel`, while the payload stays this folder's
  * model config — the registration owns `api` and `baseUrl`, and both are
  * env-overridable, so a snapshot that froze them would keep sending requests to
- * an upstream the operator moved away from.
+ * an upstream the operator moved away from; the fingerprint makes that snapshot
+ * expire when either changes.
  * @param {RefreshModelsContext} context
  * @param {ProviderModelConfig[]} models
+ * @param {string} providerId
  * @returns {Promise<void>}
  */
-export async function persistLineup(context, models) {
+export async function persistLineup(context, models, providerId) {
 	await context.publish({
 		persist: /** @type {PersistedCatalog} */ (
-			/** @type {unknown} */ ({ models, checkedAt: Date.now() })
+			/** @type {unknown} */ ({
+				models,
+				checkedAt: Date.now(),
+				fingerprint: storeFingerprint(providerId),
+			})
 		),
 	});
 }

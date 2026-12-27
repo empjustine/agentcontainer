@@ -21,6 +21,7 @@ const {
 	INFERX_PROVIDER_ID,
 	parseCatalog,
 	storedLineup,
+	storeFingerprint,
 	storeIsFresh,
 } = await import("./sources.mjs");
 
@@ -374,6 +375,7 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 			stored: {
 				models: [storedModel],
 				checkedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
+				fingerprint: storeFingerprint(),
 			},
 			signal: new AbortController().signal,
 		});
@@ -384,6 +386,22 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 	}
 });
 
+test("a stored catalog from another base URL or key is not restored", () => {
+	assert.notEqual(
+		storeFingerprint({ INFERX_API_KEY: "one" }),
+		storeFingerprint({ INFERX_API_KEY: "two" }),
+	);
+	assert.equal(
+		storedLineup(
+			/** @type {any} */ ({
+				models: [{ id: "a", input: ["text"] }],
+				fingerprint: "another-configuration",
+			}),
+		),
+		undefined,
+	);
+});
+
 test("a stored row pi could not render is dropped, not published", () => {
 	// pi's model list formatter reads `input` unconditionally, and a row without
 	// an id names nothing: neither may reach the picker.
@@ -391,6 +409,7 @@ test("a stored row pi could not render is dropped, not published", () => {
 		storedLineup(
 			/** @type {any} */ ({
 				models: [{ name: "no id" }, { id: "no-input" }],
+				fingerprint: storeFingerprint(),
 			}),
 		),
 		undefined,

@@ -212,3 +212,12 @@ What keeps this from being the remembered lineup this record forbids:
 
 A first run with no successful read behind it still offers nothing, which
 remains the truth: no seed, no generator copy, no models.dev slice.
+
+## Amendment: the persisted snapshot is fingerprinted
+
+Each catalog provider stores a fingerprint alongside `models` and `checkedAt`:
+the provider id, effective base URL and a SHA-256 hash of the current key env.
+A snapshot written for a different key or upstream is neither restored in the
+cache-only phase nor treated as fresh in the network phase, so a rotated account
+or moved `*_BASE_URL` cannot serve the previous endpoint's models or opencode's
+stale per-model `baseUrl`s. Only the hash is stored, never the key itself.

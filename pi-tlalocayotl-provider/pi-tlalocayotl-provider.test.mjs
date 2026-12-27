@@ -29,6 +29,7 @@ const {
 	baseUrlFromEnv,
 	fetchListing,
 	listingUrl,
+	storeFingerprint,
 	storeIsFresh,
 	TLALOCAYOTL_API_KEY_ENV,
 	TLALOCAYOTL_BASE_URL,
@@ -743,7 +744,11 @@ test("a fresh store short-circuits the fetch, and a stale one does not", async (
 		assert.equal(
 			await config.refreshModels({
 				allowNetwork: true,
-				stored: { models: [], checkedAt: Date.now() },
+				stored: {
+					models: [],
+					checkedAt: Date.now(),
+					fingerprint: storeFingerprint(),
+				},
 				signal: new AbortController().signal,
 			}),
 			undefined,
@@ -751,7 +756,11 @@ test("a fresh store short-circuits the fetch, and a stale one does not", async (
 		assert.equal(calls, 0, "a fresh store means no request");
 		const stale = await config.refreshModels({
 			allowNetwork: true,
-			stored: { models: [], checkedAt: Date.now() - 5 * 60 * 60 * 1000 },
+			stored: {
+				models: [],
+				checkedAt: Date.now() - 5 * 60 * 60 * 1000,
+				fingerprint: storeFingerprint(),
+			},
 			signal: new AbortController().signal,
 			publish: async () => true,
 		});
@@ -798,6 +807,7 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 			stored: {
 				models: [storedModel],
 				checkedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
+				fingerprint: storeFingerprint(),
 			},
 			signal: new AbortController().signal,
 		});
@@ -806,6 +816,35 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 	} finally {
 		globalThis.fetch = realFetch;
 	}
+});
+
+test("a stored catalog from another base URL or key is not restored", async () => {
+	assert.notEqual(
+		storeFingerprint({ TLALOCAYOTL_API_KEY: "one" }),
+		storeFingerprint({ TLALOCAYOTL_API_KEY: "two" }),
+	);
+	const { default: entry } = await import("./index.mjs");
+	/** @type {any} */
+	let config;
+	entry(
+		/** @type {any} */ ({
+			registerProvider: (/** @type {string} */ _id, /** @type {any} */ c) => {
+				config = c;
+			},
+		}),
+	);
+	assert.equal(
+		await config.refreshModels({
+			allowNetwork: false,
+			stored: {
+				models: [{ id: "a", input: ["text"] }],
+				checkedAt: Date.now(),
+				fingerprint: "another-configuration",
+			},
+			signal: new AbortController().signal,
+		}),
+		undefined,
+	);
 });
 
 test("a stored row pi could not render is dropped, not published", async () => {
@@ -824,7 +863,11 @@ test("a stored row pi could not render is dropped, not published", async () => {
 			allowNetwork: false,
 			// pi's model list formatter reads `input` unconditionally, and a row
 			// without an id names nothing: neither may reach the picker.
-			stored: { models: [{ name: "no id" }, { id: "no-input" }], checkedAt: 1 },
+			stored: {
+				models: [{ name: "no id" }, { id: "no-input" }],
+				checkedAt: 1,
+				fingerprint: storeFingerprint(),
+			},
 			signal: new AbortController().signal,
 		}),
 		undefined,

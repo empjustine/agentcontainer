@@ -28,6 +28,7 @@ const {
 	HYPER,
 	HYPER_BASE_URL,
 	HYPER_PROVIDER_ID,
+	storeFingerprint,
 	storeIsFresh,
 } = await import("./sources.mjs");
 // The folder's own row: the one place the upstream and the key env are spelled
@@ -544,6 +545,7 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 			stored: {
 				models: [storedModel],
 				checkedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
+				fingerprint: storeFingerprint(),
 			},
 			signal: new AbortController().signal,
 		});
@@ -552,6 +554,41 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 	} finally {
 		globalThis.fetch = realFetch;
 	}
+});
+
+test("a stored catalog from another base URL or key is not restored", async () => {
+	assert.notEqual(
+		storeFingerprint({ HYPER_API_KEY: "one" }),
+		storeFingerprint({ HYPER_API_KEY: "two" }),
+	);
+	const { default: entry } = await import("./index.mjs");
+	/** @type {any} */
+	let config;
+	entry(
+		/** @type {any} */ ({
+			registerProvider: (/** @type {string} */ _id, /** @type {any} */ c) => {
+				config = c;
+			},
+		}),
+	);
+	const storedModel = {
+		id: "restored",
+		name: "Restored",
+		input: ["text"],
+		cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
+	};
+	assert.equal(
+		await config.refreshModels({
+			allowNetwork: false,
+			stored: {
+				models: [storedModel],
+				checkedAt: Date.now(),
+				fingerprint: "another-configuration",
+			},
+			signal: new AbortController().signal,
+		}),
+		undefined,
+	);
 });
 
 test("a stored row pi could not render is dropped, not published", async () => {
@@ -570,7 +607,11 @@ test("a stored row pi could not render is dropped, not published", async () => {
 			allowNetwork: false,
 			// pi's model list formatter reads `input` unconditionally, and a row
 			// without an id names nothing: neither may reach the picker.
-			stored: { models: [{ name: "no id" }, { id: "no-input" }], checkedAt: 1 },
+			stored: {
+				models: [{ name: "no id" }, { id: "no-input" }],
+				checkedAt: 1,
+				fingerprint: storeFingerprint(),
+			},
 			signal: new AbortController().signal,
 		}),
 		undefined,

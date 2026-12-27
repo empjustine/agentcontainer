@@ -22,6 +22,7 @@ const {
 	originFromEnv,
 	persistLineup,
 	storedLineup,
+	storeFingerprint,
 	storeIsFresh,
 	surfacesFromEnv,
 } = await import("./sources.mjs");
@@ -498,15 +499,42 @@ test("the store is fresh for half an hour and stale after it", () => {
 });
 
 test("a stored row pi could not render is dropped, not published", () => {
-	assert.equal(storedLineup(undefined), undefined);
-	assert.equal(storedLineup(/** @type {any} */ ({ models: [] })), undefined);
+	assert.equal(storedLineup(undefined, zen()), undefined);
+	assert.equal(
+		storedLineup(/** @type {any} */ ({ models: [] }), zen()),
+		undefined,
+	);
 	assert.deepEqual(
 		storedLineup(
 			/** @type {any} */ ({
 				models: [{ id: "a", input: ["text"] }, { name: "no id" }, { id: "no-input" }],
+				fingerprint: storeFingerprint(zen()),
 			}),
+			zen(),
 		),
 		[{ id: "a", input: ["text"] }],
+	);
+});
+
+test("the store fingerprint follows the key and the resolved origin", () => {
+	const proxied = /** @type {import("./sources.mjs").ResolvedSurface} */ (
+		surfacesFromEnv({ OPENCODE_ZEN_BASE_URL: "https://proxy.example/oc" })[0]
+	);
+	assert.notEqual(
+		storeFingerprint(zen(), { OPENCODE_ZEN_API_KEY: "one" }),
+		storeFingerprint(zen(), { OPENCODE_ZEN_API_KEY: "two" }),
+	);
+	assert.notEqual(storeFingerprint(zen()), storeFingerprint(proxied));
+	assert.equal(
+		storedLineup(
+			/** @type {any} */ ({
+				models: [{ id: "a", input: ["text"] }],
+				fingerprint: storeFingerprint(proxied),
+			}),
+			zen(),
+		),
+		undefined,
+		"a store written through another origin is not restored",
 	);
 });
 
@@ -521,10 +549,12 @@ test("a stored catalog is published under the store contract", async () => {
 			},
 		}),
 		/** @type {any} */ (models),
+		zen(),
 	);
 	assert.equal(published.length, 1);
 	assert.deepEqual(published[0].persist.models, models);
 	assert.ok(published[0].persist.checkedAt > 0);
+	assert.equal(published[0].persist.fingerprint, storeFingerprint(zen()));
 });
 
 /* --------------------------------- the entry ------------------------------- */
@@ -624,6 +654,22 @@ test("the origin override moves the registration and the listing together", asyn
 	assert.equal(seen, "https://proxy.example/go/inference/go/v1/models");
 });
 
+test("a stored catalog from another origin or key is not restored", async () => {
+	const config = (await load({ OPENCODE_ZEN_API_KEY: "sk-zen" })).get("opencode-zenf");
+	assert.equal(
+		await config.refreshModels({
+			allowNetwork: false,
+			stored: {
+				models: [{ id: "a", input: ["text"] }],
+				checkedAt: Date.now(),
+				fingerprint: "another-configuration",
+			},
+			signal: new AbortController().signal,
+		}),
+		undefined,
+	);
+});
+
 test("a stored catalog is restored without touching the network", async () => {
 	const config = (await load({ OPENCODE_ZEN_API_KEY: "sk-zen" })).get("opencode-zenf");
 	const realFetch = globalThis.fetch;
@@ -645,7 +691,11 @@ test("a stored catalog is restored without touching the network", async () => {
 		};
 		const restored = await config.refreshModels({
 			allowNetwork: false,
-			stored: { models: [storedModel], checkedAt: Date.now() - 7 * 24 * 60 * 60 * 1000 },
+			stored: {
+				models: [storedModel],
+				checkedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
+				fingerprint: storeFingerprint(zen()),
+			},
 			signal: new AbortController().signal,
 		});
 		assert.deepEqual(restored, [storedModel]);
@@ -668,7 +718,11 @@ test("a stored catalog inside the TTL is not re-read", async () => {
 	try {
 		const models = await config.refreshModels({
 			allowNetwork: true,
-			stored: { models: [{ id: "a", input: ["text"] }], checkedAt: Date.now() },
+			stored: {
+				models: [{ id: "a", input: ["text"] }],
+				checkedAt: Date.now(),
+				fingerprint: storeFingerprint(zen()),
+			},
 			signal: new AbortController().signal,
 		});
 		assert.equal(models, undefined, "pi published it in the cache phase already");

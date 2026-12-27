@@ -58,6 +58,7 @@ import {
 	PROVIDER_IDS,
 	storedLineup,
 	storeIsFresh,
+	storeMatches,
 } from "./sources.mjs";
 
 /**
@@ -93,14 +94,14 @@ function providerIdFor(lineupKey) {
  */
 async function refresh(context, lineupKey) {
 	context.signal.throwIfAborted();
+	const providerId = providerIdFor(lineupKey);
 	const stored = context.stored;
 	if (context.allowNetwork === false) {
-		return storedLineup(stored);
+		return storedLineup(stored, providerId);
 	}
-	if (stored && storeIsFresh(stored.checkedAt ?? 0)) {
+	if (stored && storeMatches(stored, providerId) && storeIsFresh(stored.checkedAt ?? 0)) {
 		return;
 	}
-	const providerId = providerIdFor(lineupKey);
 	/** @type {ProviderModelConfig[]} */
 	let models;
 	try {
@@ -126,7 +127,7 @@ async function refresh(context, lineupKey) {
 			{ cause: err },
 		);
 	}
-	await persistLineup(context, models);
+	await persistLineup(context, models, providerId);
 	return models;
 }
 

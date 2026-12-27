@@ -48,6 +48,7 @@ import {
 	persistLineup,
 	storedLineup,
 	storeIsFresh,
+	storeMatches,
 	surfacesFromEnv,
 } from "./sources.mjs";
 
@@ -74,9 +75,9 @@ async function refresh(surface, context) {
 	context.signal.throwIfAborted();
 	const stored = context.stored;
 	if (context.allowNetwork === false) {
-		return storedLineup(stored);
+		return storedLineup(stored, surface);
 	}
-	if (stored && storeIsFresh(stored.checkedAt ?? 0)) {
+	if (stored && storeMatches(stored, surface) && storeIsFresh(stored.checkedAt ?? 0)) {
 		return;
 	}
 	/** @type {ProviderModelConfig[]} */
@@ -95,7 +96,7 @@ async function refresh(surface, context) {
 			{ cause: err },
 		);
 	}
-	await persistLineup(context, models);
+	await persistLineup(context, models, surface);
 	return models;
 }
 

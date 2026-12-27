@@ -58,8 +58,10 @@ lineup (docs/d096/d100) — read that one first; only the deltas are below.
 - No other compat member. None is verified for this gateway, and a flag set on a
   hunch changes what pi sends.
 
-## The store is key-scoped by TTL only
+## The store is scoped by key and resolved origin
 
-It records no fingerprint of the key that produced it, so the refresh TTL is one
-hour (the siblings use four): a swapped key converges inside that window instead
-of serving the previous key's rows for an afternoon.
+Each persisted catalog carries a fingerprint of the provider id, resolved
+origin and current key hash. A swapped key or moved `OPENCODE_*_BASE_URL`
+invalidates the stored rows (including the per-model `baseUrl`s) instead of
+serving the previous account/endpoint's lineup; the refresh TTL is thirty
+minutes.

@@ -27,6 +27,7 @@ const {
 	NEURALWATT_API_KEY_ENV,
 	NEURALWATT_BASE_URL,
 	PROVIDER_IDS,
+	storeFingerprint,
 	storeIsFresh,
 } = await import("./sources.mjs");
 const {
@@ -760,10 +761,13 @@ test("a fresh store short-circuits the fetch, and a stale one does not", async (
 		}
 	);
 	try {
+		const fingerprint = storeFingerprint(
+			/** @type {string} */ (PROVIDER_IDS.standard),
+		);
 		assert.equal(
 			await config.refreshModels({
 				allowNetwork: true,
-				stored: { models: [], checkedAt: Date.now() },
+				stored: { models: [], checkedAt: Date.now(), fingerprint },
 				signal: new AbortController().signal,
 			}),
 			undefined,
@@ -771,7 +775,11 @@ test("a fresh store short-circuits the fetch, and a stale one does not", async (
 		assert.equal(calls, 0, "a fresh store means no request");
 		const stale = await config.refreshModels({
 			allowNetwork: true,
-			stored: { models: [], checkedAt: Date.now() - 5 * 60 * 60 * 1000 },
+			stored: {
+				models: [],
+				checkedAt: Date.now() - 5 * 60 * 60 * 1000,
+				fingerprint,
+			},
 			signal: new AbortController().signal,
 			publish: async () => true,
 		});
@@ -819,6 +827,7 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 				stored: {
 					models: [storedModel],
 					checkedAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
+					fingerprint: storeFingerprint(id),
 				},
 				signal: new AbortController().signal,
 			});
@@ -828,6 +837,41 @@ test("pi's cache-only phase restores the catalog the last verified read stored",
 	} finally {
 		globalThis.fetch = realFetch;
 	}
+});
+
+test("a stored catalog from another tier, base URL or key is not restored", async () => {
+	const standardId = /** @type {string} */ (PROVIDER_IDS.standard);
+	const flex10Id = /** @type {string} */ (PROVIDER_IDS["flex-10"]);
+	assert.notEqual(
+		storeFingerprint(standardId, { NEURALWATT_API_KEY: "one" }),
+		storeFingerprint(standardId, { NEURALWATT_API_KEY: "two" }),
+	);
+	assert.notEqual(
+		storeFingerprint(standardId),
+		storeFingerprint(flex10Id),
+	);
+	const entry = await import("./index.mjs");
+	/** @type {any} */
+	let config;
+	entry.default(
+		/** @type {any} */ ({
+			registerProvider: (/** @type {string} */ _id, /** @type {any} */ c) => {
+				config = c;
+			},
+		}),
+	);
+	assert.equal(
+		await config.refreshModels({
+			allowNetwork: false,
+			stored: {
+				models: [{ id: "a", input: ["text"] }],
+				checkedAt: Date.now(),
+				fingerprint: "another-configuration",
+			},
+			signal: new AbortController().signal,
+		}),
+		undefined,
+	);
 });
 
 test("a stored row pi could not render is dropped, not published", async () => {
@@ -846,7 +890,13 @@ test("a stored row pi could not render is dropped, not published", async () => {
 			allowNetwork: false,
 			// pi's model list formatter reads `input` unconditionally, and a row
 			// without an id names nothing: neither may reach the picker.
-			stored: { models: [{ name: "no id" }, { id: "no-input" }], checkedAt: 1 },
+			stored: {
+				models: [{ name: "no id" }, { id: "no-input" }],
+				checkedAt: 1,
+				fingerprint: storeFingerprint(
+					/** @type {string} */ (PROVIDER_IDS.standard),
+				),
+			},
 			signal: new AbortController().signal,
 		}),
 		undefined,

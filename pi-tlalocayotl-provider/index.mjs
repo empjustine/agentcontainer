@@ -43,6 +43,7 @@ import {
 	persistLineup,
 	storedLineup,
 	storeIsFresh,
+	storeMatches,
 	TLALOCAYOTL_API_KEY_ENV,
 	TLALOCAYOTL_BASE_URL,
 	TLALOCAYOTL_PROVIDER_ID,
@@ -72,7 +73,7 @@ async function refresh(context) {
 	if (context.allowNetwork === false) {
 		return storedLineup(stored);
 	}
-	if (stored && storeIsFresh(stored.checkedAt ?? 0)) {
+	if (stored && storeMatches(stored) && storeIsFresh(stored.checkedAt ?? 0)) {
 		return;
 	}
 	/** @type {ProviderModelConfig[]} */

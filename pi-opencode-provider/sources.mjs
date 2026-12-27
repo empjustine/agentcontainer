@@ -27,6 +27,8 @@
  * `OPENCODE_GO_BASE_URL` (the origin override, see `originFromEnv`).
  */
 
+import { createHash } from "node:crypto";
+
 /**
  * The canonical origin every opencode surface hangs off. One constant rather
  * than four URLs: the override below replaces this prefix, so a proxy catches
@@ -258,6 +260,41 @@ export function storeIsFresh(checkedAt) {
 /** @typedef {NonNullable<Parameters<RefreshModelsContext["publish"]>[0]["persist"]>} PersistedCatalog */
 
 /**
+ * A stable identity for this surface's stored catalog: provider id, resolved
+ * origin and the current key hash. A key or origin change invalidates the
+ * snapshot instead of serving another endpoint/account's models (including
+ * the stale per-model `baseUrl`s the listing shaped).
+ * @param {ResolvedSurface} surface
+ * @param {Record<string,string|undefined>} [env]
+ * @returns {string}
+ */
+export function storeFingerprint(surface, env = process.env) {
+	return createHash("sha256")
+		.update(
+			JSON.stringify([
+				surface.providerId,
+				surface.origin,
+				env[surface.apiKeyEnv]?.trim() ?? null,
+			]),
+		)
+		.digest("hex");
+}
+
+/**
+ * Whether a persisted catalog was written for this surface configuration.
+ * @param {RefreshModelsContext["stored"]} stored
+ * @param {ResolvedSurface} surface
+ * @param {Record<string,string|undefined>} [env]
+ * @returns {boolean}
+ */
+export function storeMatches(stored, surface, env = process.env) {
+	return (
+		/** @type {{fingerprint?: unknown} | undefined} */ (stored)?.fingerprint ===
+		storeFingerprint(surface, env)
+	);
+}
+
+/**
  * The lineup pi stored for this provider on its last verified read, or
  * `undefined` when nothing usable is there.
  *
@@ -268,9 +305,13 @@ export function storeIsFresh(checkedAt) {
  * `input` crashes pi's `--list-models` formatter, and a row without an id names
  * nothing.
  * @param {RefreshModelsContext["stored"]} stored
+ * @param {ResolvedSurface} surface
  * @returns {ProviderModelConfig[]|undefined}
  */
-export function storedLineup(stored) {
+export function storedLineup(stored, surface) {
+	if (!storeMatches(stored, surface)) {
+		return;
+	}
 	const rows = stored?.models;
 	if (!Array.isArray(rows)) {
 		return;
@@ -291,15 +332,21 @@ export function storedLineup(stored) {
  * a persisted row as its own `AnyModel`, while the payload stays this folder's
  * model config — the registration owns `api` and `baseUrl`, both
  * env-overridable, so a snapshot that froze them would keep requests on an
- * upstream the operator moved away from.
+ * upstream the operator moved away from; the fingerprint makes that snapshot
+ * expire when either changes.
  * @param {RefreshModelsContext} context
  * @param {ProviderModelConfig[]} models
+ * @param {ResolvedSurface} surface
  * @returns {Promise<void>}
  */
-export async function persistLineup(context, models) {
+export async function persistLineup(context, models, surface) {
 	await context.publish({
 		persist: /** @type {PersistedCatalog} */ (
-			/** @type {unknown} */ ({ models, checkedAt: Date.now() })
+			/** @type {unknown} */ ({
+				models,
+				checkedAt: Date.now(),
+				fingerprint: storeFingerprint(surface),
+			})
 		),
 	});
 }

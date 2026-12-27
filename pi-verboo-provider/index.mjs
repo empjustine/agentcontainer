@@ -48,6 +48,7 @@ import {
 	persistLineup,
 	storedLineup,
 	storeIsFresh,
+	storeMatches,
 	VERBOO_API_KEY_ENV,
 	VERBOO_BASE_URL,
 	VERBOO_PROVIDER_ID,
@@ -77,7 +78,7 @@ async function refresh(context) {
 	if (context.allowNetwork === false) {
 		return storedLineup(stored);
 	}
-	if (stored && storeIsFresh(stored.checkedAt ?? 0)) {
+	if (stored && storeMatches(stored) && storeIsFresh(stored.checkedAt ?? 0)) {
 		return;
 	}
 	/** @type {ProviderModelConfig[]} */
