@@ -325,9 +325,19 @@ func newNonceRing(size int) *nonceRing {
 	return &nonceRing{seen: make(map[string]struct{}, size), order: make([]nonceEntry, size)}
 }
 
+// seenNonce reports whether nonce is in the ring without consuming it. It
+// lets a verifier reject a replay before paying for a public-key verification;
+// consume remains the authoritative single-use gate.
+func (r *nonceRing) seenNonce(nonce []byte) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.seen[string(nonce)]
+	return ok
+}
+
 // consume reports whether nonce is unused and marks it consumed. Entries older
-// older than proofLifetime+proofSkew are dropped first: an expired proof can
-// never verify, so keeping its nonce would only evict a live one at capacity.
+// than proofLifetime+proofSkew are dropped first: an expired proof can never
+// verify, so keeping its nonce would only evict a live one at capacity.
 func (r *nonceRing) consume(nonce []byte) bool {
 	return r.consumeAt(nonce, time.Now())
 }

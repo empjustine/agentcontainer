@@ -94,6 +94,11 @@ func validateRelayAdmission(eKey, eAuth []string, trust admissionTrust, peerName
 	if pinned == nil {
 		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, &untrustedPeerError{Name: env.Name, Key: keyID})
 	}
+	// Reject a captured proof before verifying its signature, so a replay
+	// cannot spend CPU on the Funnel-public face.
+	if replay.seenNonce(env.Nonce) {
+		return admissionResult{}, fmt.Errorf("%w: replayed relay proof", errAdmission)
+	}
 	if _, err := verifyRelayAuth(eAuth[0], pinned.PublicKey, env.Name, peerName); err != nil {
 		return admissionResult{}, fmt.Errorf("%w: %w", errAdmission, err)
 	}
@@ -123,6 +128,9 @@ func validateExitAdmission(eKey, eAuth []string, trust admissionTrust, exitName,
 	}
 	if env.Name != exitName {
 		return fmt.Errorf("%w: exit proof names another principal", errAdmission)
+	}
+	if replay.seenNonce(env.Nonce) {
+		return fmt.Errorf("%w: replayed exit proof", errAdmission)
 	}
 	nonce, err := verifyExitAuth(eAuth[0], pinned.PublicKey, exitName, relayName, relayNonce)
 	if err != nil {

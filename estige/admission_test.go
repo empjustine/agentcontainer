@@ -10,6 +10,25 @@ import (
 	"time"
 )
 
+// A captured proof must be rejected before its signature is verified; the
+// cheap ring lookup cannot consume the nonce itself.
+func TestNonceRingSeenNonceDoesNotConsume(t *testing.T) {
+	r := newNonceRing(4)
+	nonce := bytes.Repeat([]byte{0x42}, 16)
+	if r.seenNonce(nonce) {
+		t.Fatal("unused nonce reported as seen")
+	}
+	if !r.consume(nonce) {
+		t.Fatal("first consume failed")
+	}
+	if !r.seenNonce(nonce) {
+		t.Fatal("consumed nonce not reported as seen")
+	}
+	if r.consume(nonce) {
+		t.Fatal("seenNonce consumed the nonce")
+	}
+}
+
 func eAuthTestKey(t *testing.T) (ed25519.PrivateKey, ed25519.PublicKey) {
 	t.Helper()
 	priv := testHostKey(t)
