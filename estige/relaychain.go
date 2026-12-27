@@ -27,7 +27,6 @@ import (
 	"io"
 	"net"
 	"net/netip"
-	"net/textproto"
 	"net/url"
 	"os"
 	"strconv"
@@ -241,7 +240,7 @@ func (p *chainProxy) httpConnect(raw net.Conn, addr string) (net.Conn, error) {
 	if len(fields) < 2 || fields[1] != "200" {
 		return nil, fmt.Errorf("chain proxy %s: CONNECT %s: %q", p.addr, addr, strings.TrimSpace(statusLine))
 	}
-	if _, err := textproto.NewReader(br).ReadMIMEHeader(); err != nil {
+	if _, err := readBoundedMIMEHeader(br); err != nil {
 		return nil, fmt.Errorf("chain proxy %s: CONNECT response headers: %w", p.addr, err)
 	}
 	return &bufferedConn{Conn: raw, br: br}, nil

@@ -225,7 +225,7 @@ func wsDial(dialCtx context.Context, tunnelURL *url.URL, extraHeaders http.Heade
 		_ = raw.Close()
 		return nil, fmt.Errorf("tunnel handshake: expected 101, got %q", statusLine)
 	}
-	respHeader, err := textproto.NewReader(br).ReadMIMEHeader()
+	respHeader, err := readBoundedMIMEHeader(br)
 	if err != nil {
 		_ = raw.Close()
 		return nil, fmt.Errorf("tunnel handshake: reading response headers: %w", err)
@@ -254,6 +254,39 @@ func wsDial(dialCtx context.Context, tunnelURL *url.URL, extraHeaders http.Heade
 // A status line is a few dozen bytes; this cap is orders of magnitude above any
 // real one and still refuses the unbounded case.
 const maxStatusLine = 8 << 10
+
+// maxResponseHeaderBytes bounds the raw handshake headers a relay reads from
+// an edge or a chain proxy. Go's http.Transport caps response headers, but the
+// raw WebSocket and CONNECT handshakes bypass it; the handshake deadline bounds
+// time, not memory, so without this a hostile upstream could stream unbounded
+// header lines and OOM the relay (VPN-R39).
+const maxResponseHeaderBytes = 64 << 10
+
+// boundedHeaderReader fails closed once more than maxResponseHeaderBytes have
+// been consumed, so textproto's header parser cannot grow past that budget.
+type boundedHeaderReader struct {
+	r io.Reader
+	n int64
+}
+
+func (b *boundedHeaderReader) Read(p []byte) (int, error) {
+	if b.n >= maxResponseHeaderBytes {
+		return 0, fmt.Errorf("%w: response headers exceed %d bytes", errProtocol, maxResponseHeaderBytes)
+	}
+	if int64(len(p)) > maxResponseHeaderBytes-b.n {
+		p = p[:maxResponseHeaderBytes-b.n]
+	}
+	n, err := b.r.Read(p)
+	b.n += int64(n)
+	return n, err
+}
+
+// readBoundedMIMEHeader is the one header reader for the relay's raw
+// handshakes (WebSocket 101 and chain CONNECT), shared so neither can drift
+// into an unbounded read.
+func readBoundedMIMEHeader(br *bufio.Reader) (textproto.MIMEHeader, error) {
+	return textproto.NewReader(&boundedHeaderReader{r: br}).ReadMIMEHeader()
+}
 
 func readLine(br *bufio.Reader) (string, error) {
 	var line []byte

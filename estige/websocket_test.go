@@ -28,6 +28,20 @@ func TestWSAcceptKeyRFC6455Sample(t *testing.T) {
 	}
 }
 
+// The raw WebSocket and chain-CONNECT handshakes bypass http.Transport's
+// response-header cap, so the shared reader must enforce one itself.
+func TestBoundedMIMEHeader(t *testing.T) {
+	small := bufio.NewReader(strings.NewReader("Upgrade: websocket\r\nSec-WebSocket-Accept: abc\r\n\r\n"))
+	hdr, err := readBoundedMIMEHeader(small)
+	if err != nil || hdr.Get("Upgrade") != "websocket" {
+		t.Fatalf("small headers: hdr=%v err=%v", hdr, err)
+	}
+	big := bufio.NewReader(strings.NewReader("X-Pad: " + strings.Repeat("a", maxResponseHeaderBytes+1) + "\r\n\r\n"))
+	if _, err := readBoundedMIMEHeader(big); err == nil {
+		t.Fatal("an oversized header block was accepted")
+	}
+}
+
 func TestWSAcceptValidatesUpgrade(t *testing.T) {
 	valid := func() *http.Request {
 		key := make([]byte, 16)
