@@ -107,6 +107,16 @@ documentation ranges are possible bogons a real network does allocate and
 stay with the pinhole review, while space that can never answer a connection
 does not.
 
+**Amended — link-local joins the guarantee.** `169.254.0.0/16` (RFC 3927) and
+`fe80::/10` (RFC 4291) are added to `guaranteedBogons` beside loopback, so both
+doors refuse cloud metadata and credential endpoints (`169.254.169.254`,
+`169.254.170.2`, `169.254.170.23`, on-link IPv6 neighbors) before any dial, and
+no `additionalAllowedCidrs` entry re-enables them. The reason is topological:
+link-local's normal protection is that routers do not forward it, and an exit
+dialing on an admitted relay's behalf is already on the link, so the protection
+does not apply. RFC 1918 and ULA remain possible bogons left to the operator's
+reservation table.
+
 ### Address targets are the default (reversed by d242)
 
 **Superseded:** this section's "opt-in at each door" is reversed by d242. An
@@ -167,11 +177,11 @@ and discard-only space are refused before any table is consulted, and neither an
 allow CIDR nor a switch can reach them. An operator's `denyCidrs` reservation is
 the table's replacement, with `additionalAllowedCidrs` its exception list.
 
-The empty default is a documented known-bad, accepted for this generation: a
-cloud host's `169.254.169.254` and private / ULA ranges stay reachable until the
-operator reserves them in `denyCidrs`. Link-local and private space also carry
-real VPN peers, so refusing them in code would break the VPN's normal job; the
-operator's reservation is the boundary.
+The empty default is a documented known-bad, accepted for this generation:
+private / ULA ranges stay reachable until the operator reserves them in
+`denyCidrs`. **Amended:** link-local is no longer part of that trade — it is
+guaranteed-refused in code, because cloud control planes place credential
+services there on every link.
 
 ### VPN-R36 restated
 

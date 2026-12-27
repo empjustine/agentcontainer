@@ -186,16 +186,16 @@ $XDG_DATA_HOME/estige/          0700
     └── <principal>.crt         0600   its self-signed certificate — derived, pinned by peers
 ```
 
-| fact                            | spelling                                                                                                                                                                                            |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| arming fact (the capability)    | the store itself; a node with no parseable store refuses to boot (docs/d084/d236), while an exit store that admits nobody boots and refuses every peer (docs/d267)                                  |
-| relay dial endpoint             | each `relay.json` `exit[]` row's own `endpoint` — http(s)/ws(s), normalized once (docs/d090/d268)                                                                                                   |
-| pinned peers                    | `relay.json` `exit[]` / `exit.json` `relays[]`, each `{"name", "public"}` (+ the row's `endpoint` on the relay side); `public` is the certificate                                                   |
-| per-principal egress (optional) | an `exit.json` relay row's own `egress` block (docs/d078)                                                                                                                                           |
-| egress policy (VPN-R38/d242)    | `exit.json` `egress`: `{"denyCidrs": ["169.254.169.254/32"], "additionalAllowedCidrs": ["10.1.2.0/24"], "ports": [443], "refuseIPLiterals": false}`; absent = route everything the guarantee allows |
-| bind (tailscale edge)           | `PORT` (docs/d110): the Funnel-facing port, where h2-post-unbounded is allowed                                                                                                                      |
-| bind (capped edge, optional)    | `PORT_CLOUDFLARE`: a second port whose connector fronts an edge that caps a request body; h2-post-unbounded is refused there at request initiation (docs/d222)                                      |
-| relay label (optional)          | `VPN_CLIENT_LABEL`, log metadata only (defaults to the hostname)                                                                                                                                    |
+| fact                            | spelling                                                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| arming fact (the capability)    | the store itself; a node with no parseable store refuses to boot (docs/d084/d236), while an exit store that admits nobody boots and refuses every peer (docs/d267)                          |
+| relay dial endpoint             | each `relay.json` `exit[]` row's own `endpoint` — http(s)/ws(s), normalized once (docs/d090/d268)                                                                                           |
+| pinned peers                    | `relay.json` `exit[]` / `exit.json` `relays[]`, each `{"name", "public"}` (+ the row's `endpoint` on the relay side); `public` is the certificate                                           |
+| per-principal egress (optional) | an `exit.json` relay row's own `egress` block (docs/d078)                                                                                                                                   |
+| egress policy (VPN-R38/d242)    | `exit.json` `egress`: `{"denyCidrs": ["10.0.0.0/8"], "additionalAllowedCidrs": ["10.1.2.0/24"], "ports": [443], "refuseIPLiterals": false}`; absent = route everything the guarantee allows |
+| bind (tailscale edge)           | `PORT` (docs/d110): the Funnel-facing port, where h2-post-unbounded is allowed                                                                                                              |
+| bind (capped edge, optional)    | `PORT_CLOUDFLARE`: a second port whose connector fronts an edge that caps a request body; h2-post-unbounded is refused there at request initiation (docs/d222)                              |
+| relay label (optional)          | `VPN_CLIENT_LABEL`, log metadata only (defaults to the hostname)                                                                                                                            |
 
 #### The two role files, verbatim
 
@@ -246,7 +246,7 @@ which boots the exit in a closed posture instead of refusing startup
     { "name": "relay-laptop", "public": "<base64url DER>", "egress": { "ports": [443] } }
   ],
   "egress": {
-    "denyCidrs": ["169.254.169.254/32"],
+    "denyCidrs": ["10.0.0.0/8"],
     "additionalAllowedCidrs": ["10.1.2.0/24"],
     "ports": [80, 443],
     "refuseIPLiterals": false
@@ -274,17 +274,20 @@ pinned certificate — belongs in one file readable at a glance, one row per pee
 (docs/d132/d268). Nothing in the environment can _grant_ the capability: only the
 store does, and older env spellings fail closed — no fallback, no downgrade.
 
-#### Known-bad default: cloud metadata and private space
+#### Guaranteed link-local refusal and the private-space default
 
-The default egress table is empty by design and the guaranteed-refusal set
-(`estige/egress.go`) covers only space that can never answer. On a cloud host
-with an unreserved `169.254.0.0/16`, an admitted relay can reach the instance
-metadata service (`169.254.169.254`) and RFC 1918 / ULA destinations within the
-default `[80, 443]` port set. This is an accepted known-bad default, not an
-omission: link-local and private space also carry real VPN peers, so reserving
-them is the operator's decision (docs/d163). Reserve `169.254.0.0/16` — and any
-other range the exit host must never dial — in `denyCidrs` before arming an exit
-on a cloud host.
+The default egress table is empty by design, and the guaranteed-refusal set
+(`estige/egress.go`) refuses never-answerable space plus the link-local ranges
+`169.254.0.0/16` and `fe80::/10` beside loopback. No `denyCidrs` entry or
+`additionalAllowedCidrs` exception can re-enable them: link-local is on every
+interface, and cloud metadata and credential endpoints (`169.254.169.254`,
+`169.254.170.2`, `169.254.170.23`, `fe80::/10` neighbors) sit there, so an exit
+dialing on an admitted relay's behalf would otherwise cross the local link
+that routers normally keep off-limits (docs/d163/d242).
+
+RFC 1918 and ULA space stays ordinary routed traffic: an admitted relay can
+reach private and ULA destinations within the default `[80, 443]` port set
+until the operator reserves them in `denyCidrs` before arming an exit.
 
 Provisioning is the binary's own verbs:
 

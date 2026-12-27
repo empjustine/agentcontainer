@@ -58,7 +58,11 @@ The two layers keep their jobs:
   `255.255.255.255/32`, `224.0.0.0/4`, `::/128`, `::1/128`, the v4-mapped block
   and `100::/64` can never answer a connection, so no switch and no allow list
   reaches them. The reserved `localhost` name family stays refused beside them.
-- **`defaultDenyCidrs` empties.** Private, link-local and ULA space is a normal
+  **Amended:** `169.254.0.0/16` and `fe80::/10` join that code-level set, so
+  link-local cloud metadata and credential endpoints are refused at both doors
+  and no `additionalAllowedCidrs` entry re-enables them; the exit's dial crosses
+  the local link that routers normally keep off-limits.
+- **`defaultDenyCidrs` empties.** Private and ULA space is a normal
   destination; a refusal there is an operator's judgement about their own
   network, and it is expressed as data.
 - **Reservation is the operator's verb.** `egress.denyCidrs` names the ranges
@@ -72,18 +76,15 @@ The two layers keep their jobs:
 
 ### The trade, stated
 
-`169.254.169.254` (cloud metadata) is reachable through the tunnel by default,
-because link-local is also where real peers live and the record refuses to
-guess which link-local address an operator's network uses. The mitigation is
-the reservation table, one entry per endpoint:
+**Amended:** link-local (`169.254.0.0/16`, `fe80::/10`) is no longer part of
+this trade — it moved into the guaranteed refusal set beside loopback, so an
+admitted relay cannot reach cloud metadata or credential endpoints even under
+an open allow list. RFC 1918 and ULA stay reachable by default; an operator
+reserves them with one `denyCidrs` entry per range:
 
 ```text
-"egress": {"denyCidrs": ["169.254.169.254/32", "fd00:ec2::254/128"]}
+"egress": {"denyCidrs": ["10.0.0.0/8", "fd00::/8"]}
 ```
-
-The pre-d242 posture is likewise one block: the d242 record's own test list
-carries the exact ranges (`TestEgressReservationAndException` and the README's
-example), and an operator who wants it gets it by data, not by a code change.
 
 `d130`'s `socks5h` spelling stays the default in `proxy-env`: a name still
 gives the exit the resolution and the pinning (`VPN-R36`), so a client that can

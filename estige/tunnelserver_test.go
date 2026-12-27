@@ -328,32 +328,32 @@ func TestServerGuaranteedRefusalsAnswerFirst(t *testing.T) {
 	}
 }
 
-// d242's stated trade: link-local space is admitted by default because real
-// peers live there, so the metadata endpoint is reachable until an operator
-// reserves it — one denyCidrs entry restores the old posture, and additionalAllowedCidrs
-// carves a range back out of a reservation.
-func TestServerMetadataNeedsAnOperatorReservation(t *testing.T) {
+// Link-local is in the guaranteed bogon sink beside loopback: metadata and
+// credential endpoints on the exit's own link are refused before any dial, and
+// no operator allow entry can re-enable them (d163/d242 amendment).
+func TestServerLinkLocalIsGuaranteedRefused(t *testing.T) {
+	open := egressConfig{
+		DenyCidrs:              []string{"0.0.0.0/0"},
+		AdditionalAllowedCidrs: []string{"0.0.0.0/0"},
+		Ports:                  []uint16{80, 443},
+	}
 	for _, tc := range []struct {
 		name   string
 		egress egressConfig
-		want   string
+		target string
 	}{
-		// The port set answers after the address gate and before any dial, so
-		// a permitted port here would make the suite dial link-local space —
-		// the refusal that proves admission is the port's.
-		{"metadata is reachable by default", egressConfig{Ports: []uint16{443}}, errReasonPortDenied},
-		{"an operator reservation refuses it",
-			egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"169.254.0.0/16"}}, errReasonDenied},
-		{"a reservation can carve an exception back out",
-			egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"169.254.0.0/16"},
-				AdditionalAllowedCidrs: []string{"169.254.169.254/32"}}, errReasonPortDenied},
+		{"metadata by default", egressConfig{}, "169.254.169.254:80"},
+		{"ECS task credentials", egressConfig{}, "169.254.170.2:80"},
+		{"IPv6 link-local", egressConfig{}, "[fe80::1]:80"},
+		{"metadata under an open allow list", open, "169.254.169.254:80"},
+		{"IPv6 link-local under an open allow list", open, "[fe80::1]:443"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newTunnelServer(t, true, tc.egress)
 			proxy := newHTTPServer(t, s)
 			ws := openRawTunnel(t, mustTunnelURL(t, proxy))
-			if reason := connectErrReason(t, ws, "169.254.169.254:80"); reason != tc.want {
-				t.Fatalf("reason = %q, want %q", reason, tc.want)
+			if reason := connectErrReason(t, ws, tc.target); reason != errReasonBogon {
+				t.Fatalf("reason = %q, want %q", reason, errReasonBogon)
 			}
 		})
 	}

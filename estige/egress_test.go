@@ -10,10 +10,10 @@ import (
 )
 
 // d242's default as behavior: the ONLY refusal out of the box is the
-// guarantee — space that can never answer a connection — while private,
-// link-local and ULA space is a normal destination a VPN carries. This test
-// IS the posture, so a change that silently starts denying a private range
-// (or silently admits loopback) fails here.
+// guarantee — never-answerable space and on-link link-local — while private
+// and ULA space is a normal destination a VPN carries. This test IS the
+// posture, so a change that silently starts denying a private range (or
+// silently admits loopback or link-local) fails here.
 func TestEgressDefaultPosture(t *testing.T) {
 	p, err := newEgressPolicy(egressConfig{})
 	if err != nil {
@@ -24,8 +24,7 @@ func TestEgressDefaultPosture(t *testing.T) {
 	// itself reserves nothing.
 	for _, s := range []string{
 		"1.1.1.1", "8.8.8.8", "2606:4700::1111", "93.184.216.34",
-		"10.0.0.1", "172.16.0.1", "192.168.1.1", "fc00::1",
-		"169.254.169.254", "fe80::1", "fd00:ec2::254",
+		"10.0.0.1", "172.16.0.1", "192.168.1.1", "fc00::1", "fd00:ec2::254",
 	} {
 		ip := netip.MustParseAddr(s)
 		if !p.allowAddr(ip) {
@@ -33,7 +32,10 @@ func TestEgressDefaultPosture(t *testing.T) {
 		}
 	}
 	// And the guarantee still refuses, whatever the table says.
-	for _, s := range []string{"127.0.0.1", "::1", "0.0.0.0", "::", "224.0.0.1", "::ffff:127.0.0.1"} {
+	for _, s := range []string{
+		"127.0.0.1", "::1", "0.0.0.0", "::", "224.0.0.1",
+		"::ffff:127.0.0.1", "169.254.169.254", "fe80::1",
+	} {
 		ip := netip.MustParseAddr(s)
 		if got := p.targetVerdict(ip.String(), 443); got != errReasonBogon {
 			t.Errorf("%s: targetVerdict = %q, want %q", s, got, errReasonBogon)
@@ -46,23 +48,24 @@ func TestEgressDefaultPosture(t *testing.T) {
 // guarantee still wins over both.
 func TestEgressReservationAndException(t *testing.T) {
 	p, err := newEgressPolicy(egressConfig{
-		DenyCidrs:              []string{"10.0.0.0/8", "169.254.0.0/16"},
-		AdditionalAllowedCidrs: []string{"10.1.2.0/24", "169.254.169.254/32"},
+		DenyCidrs:              []string{"10.0.0.0/8", "192.168.0.0/16"},
+		AdditionalAllowedCidrs: []string{"10.1.2.0/24"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"10.1.2.3", "169.254.169.254", "1.1.1.1", "192.168.1.1"} {
+	for _, s := range []string{"10.1.2.3", "1.1.1.1", "172.16.0.1"} {
 		if !p.allowAddr(netip.MustParseAddr(s)) {
 			t.Errorf("%s: expected ADMITTED (not reserved, or carved back out)", s)
 		}
 	}
-	for _, s := range []string{"10.9.9.9", "169.254.1.1"} {
+	for _, s := range []string{"10.9.9.9", "192.168.1.1"} {
 		if p.allowAddr(netip.MustParseAddr(s)) {
 			t.Errorf("%s: expected DENIED by the operator's reservation", s)
 		}
 	}
-	// The guarantee is not a reservation: no allow list re-enables it.
+	// The guarantee is not a reservation: no allow list re-enables it, not
+	// for loopback and not for link-local.
 	g, err := newEgressPolicy(egressConfig{
 		DenyCidrs:              []string{"0.0.0.0/0"},
 		AdditionalAllowedCidrs: []string{"0.0.0.0/0"},
@@ -70,8 +73,10 @@ func TestEgressReservationAndException(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := g.targetVerdict("127.0.0.1", 443); got != errReasonBogon {
-		t.Errorf("loopback under a 0.0.0.0/0 allow: %q, want %q", got, errReasonBogon)
+	for _, s := range []string{"127.0.0.1", "169.254.169.254", "169.254.170.2", "fe80::1"} {
+		if got := g.targetVerdict(s, 443); got != errReasonBogon {
+			t.Errorf("%s under a 0.0.0.0/0 allow: %q, want %q", s, got, errReasonBogon)
+		}
 	}
 }
 
@@ -242,16 +247,18 @@ func TestDialValidated(t *testing.T) {
 	}
 }
 
-// d163's door predicate: the guaranteed set is the NO-ANSWER space, and the
-// complementary half of the test is what keeps it that narrow — RFC 1918,
-// link-local, the metadata address and the documentation ranges are admitted
-// by default (d242), because a refusal for one of those is a reviewable
-// operator decision while the guarantee must not be one.
+// d163's door predicate: the guaranteed set is never-answerable space plus
+// on-link link-local, where cloud metadata and credential endpoints live; the
+// complementary half of the test keeps it from growing into ordinary private
+// or ULA space, which stays a reviewable operator decision (d242).
 func TestGuaranteedRefusals(t *testing.T) {
 	for _, s := range []string{
 		"0.0.0.1", "127.0.0.1", "127.1.2.3", "255.255.255.255",
 		"224.0.0.1", "239.1.2.3",
+		"169.254.0.1", "169.254.1.1", "169.254.169.254",
+		"169.254.170.2", "169.254.170.23", "169.254.0.23",
 		"::", "::1", "::ffff:127.0.0.1", "::ffff:1.2.3.4", "100::1",
+		"fe80::1", "febf::1",
 	} {
 		addr, err := netip.ParseAddr(s)
 		if err != nil {
@@ -263,9 +270,8 @@ func TestGuaranteedRefusals(t *testing.T) {
 	}
 	for _, s := range []string{
 		"10.0.0.1", "172.16.0.1", "192.168.1.1",
-		"169.254.169.254",
 		"240.0.0.1", "192.0.2.1", "203.0.113.7",
-		"fe80::1", "fc00::1", "2001:db8::1",
+		"fc00::1", "fd00:ec2::254", "2001:db8::1",
 		"8.8.8.8", "2001:4860:4860::8888",
 	} {
 		addr, err := netip.ParseAddr(s)
@@ -328,8 +334,10 @@ func TestTargetVerdictOrder(t *testing.T) {
 		// An address target is the default (d242): no switch needed.
 		{"literal by default, port in set", egressConfig{Ports: []uint16{443}}, "1.2.3.4", 443, ""},
 		{"literal by default, a private range is not reserved", egressConfig{Ports: []uint16{443}}, "10.0.0.5", 443, ""},
-		{"literal by default, link-local is not reserved", egressConfig{Ports: []uint16{443}}, "169.254.1.9", 443, ""},
-		{"literal the operator reserved", egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"169.254.0.0/16"}}, "169.254.169.254", 443, errReasonDenied},
+		{"link-local literal is a guaranteed refusal", open, "169.254.1.9", 443, errReasonBogon},
+		{"cloud metadata is a guaranteed refusal", open, "169.254.169.254", 443, errReasonBogon},
+		{"IPv6 link-local is a guaranteed refusal", open, "fe80::1", 443, errReasonBogon},
+		{"literal the operator reserved", egressConfig{Ports: []uint16{443}, DenyCidrs: []string{"10.0.0.0/8"}}, "10.9.9.9", 443, errReasonDenied},
 		{"reserved range carved back out", egressConfig{Ports: []uint16{443},
 			DenyCidrs: []string{"10.0.0.0/8"}, AdditionalAllowedCidrs: []string{"10.1.2.0/24"}}, "10.1.2.3", 443, ""},
 		{"literal under the strict door", egressConfig{Ports: []uint16{443}, RefuseIPLiterals: true}, "1.2.3.4", 443, errReasonTargetIP},

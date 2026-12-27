@@ -32,34 +32,35 @@ import (
 )
 
 // defaultDenyCidrs is the operator's reservation table when none is
-// configured, and it is EMPTY by design: a VPN carries IP traffic, so private,
-// link-local and ULA space is a normal destination and only space that can
-// never answer a connection is refused out of the box — that set is
-// guaranteedBogonCidrs, which is code and answers before any table (d163).
-//
-// The trade is stated in the record that owns this default: 169.254.169.254
-// (cloud metadata) is reachable until an operator reserves it, because
-// link-local is also where real peers live. An operator restores the old
-// posture with one denyCidrs entry per range.
+// configured, and it is EMPTY by design: a VPN carries IP traffic, so private
+// and ULA space is a normal destination. The code-level guarantee is
+// guaranteedBogonCidrs, which answers before any table and cannot be lifted by
+// one (d163/d242): never-answerable space plus link-local, which is ambient on
+// every interface and where cloud metadata and credential endpoints live.
 var defaultDenyCidrs = []string{}
 
 // defaultEgressPorts is VPN-R37's default port policy. Ports are the
 // operator's data when configured; 80/443 only when they are not.
 var defaultEgressPorts = []uint16{80, 443}
 
-// guaranteedBogonCidrs is d146's exit-owned set, now enforced by the relay
-// door as well as the exit's dial (d163): space that can never answer a
-// connection, so neither end spends a lookup or a socket on it. It is
-// deliberately narrower than defaultDenyCidrs — RFC 1918, link-local and the
-// documentation ranges are d146's "possible bogons", left to the pinhole
-// review because a real network does allocate them.
+// guaranteedBogonCidrs is d146's exit-owned set, now enforced by both doors
+// (d163): never-answerable space plus the link-local ranges, which no tunnel
+// session should dial. Link-local is automatically on every interface and is
+// where cloud metadata and credential services answer (169.254.169.254,
+// 169.254.170.2, 169.254.170.23, fe80::/10 neighbors); because an exit dials
+// from its own link, the usual "routers do not forward link-local" boundary
+// does not protect it, so refusing it in code closes the confused-deputy path
+// for every admitted relay. RFC 1918 and ULA remain ordinary operator
+// reservations, because they are legitimate VPN destinations.
 var guaranteedBogonCidrs = []string{
 	"0.0.0.0/8",          // this network
 	"127.0.0.0/8",        // loopback
+	"169.254.0.0/16",     // IPv4 link-local (RFC 3927): cloud metadata and credential endpoints
 	"255.255.255.255/32", // limited broadcast
 	"224.0.0.0/4",        // multicast — no TCP dial answers it
 	"::/128",             // unspecified v6
 	"::1/128",            // loopback v6
+	"fe80::/10",          // IPv6 link-local (RFC 4291)
 	"::ffff:0:0/96",      // v4-mapped: an IPv4 target has the plain spelling only
 	"100::/64",           // discard-only
 }
@@ -132,7 +133,7 @@ func parseEgressConfig(raw, what string) (egressConfig, error) {
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&cfg); err != nil {
-		return egressConfig{}, fmt.Errorf("%s must be a JSON object {\"denyCidrs\": [\"169.254.169.254/32\"], \"additionalAllowedCidrs\": [\"10.1.2.0/24\"], \"ports\": [443]}: %w", what, err)
+		return egressConfig{}, fmt.Errorf("%s must be a JSON object {\"denyCidrs\": [\"10.0.0.0/8\"], \"additionalAllowedCidrs\": [\"10.1.2.0/24\"], \"ports\": [443]}: %w", what, err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return egressConfig{}, fmt.Errorf("%s has content after the JSON object", what)
@@ -149,12 +150,14 @@ func parseEgressConfig(raw, what string) (egressConfig, error) {
 //
 // WHY reservations are opt-in data rather than a default table: the default is
 // "route IP traffic" (a VPN's job), so refusing a range is an operator
-// decision about their own network. The one refusal that is not a decision is
-// guaranteedBogonCidrs — space that can never answer — and that is code.
+// decision about their own network. The refusal that is not a decision is
+// guaranteedBogonCidrs — never-answerable space and on-link link-local — and
+// that is code.
 type egressConfig struct {
 	// DenyCidrs reserves ranges: a resolved or literal address inside one is
 	// refused unless AdditionalAllowedCidrs carves it back out. Absent means no
-	// reservations, so private and link-local space is reachable.
+	// reservations, so private and ULA space is reachable (link-local is always
+	// refused by the guarantee).
 	DenyCidrs []string `json:"denyCidrs,omitempty"`
 	// AdditionalAllowedCidrs is the exception list for DenyCidrs (an explicit allow wins
 	// over the operator's own reservation, d073 VPN-R35's rule).
@@ -191,7 +194,8 @@ type egressPolicy struct {
 	// bogonDial is the post-resolution half of the d163 guarantee. It lives on
 	// the policy, never in a package global, so one test policy can dial a
 	// loopback upstream without weakening the guarantee for any other policy.
-	// newEgressPolicy always installs isGuaranteedBogon.
+	// newEgressPolicy always installs isGuaranteedBogon, which includes
+	// link-local; an allow list cannot override it.
 	bogonDial func(netip.Addr) bool
 }
 

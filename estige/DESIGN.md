@@ -82,9 +82,10 @@ path" is exactly the oracle the 404 policy exists to remove.
   inside the tunnel's TLS and are never seen by the exit node's policy layer.
 - No egress without policy: the exit node resolves and pins a named target and
   enforces the egress table before the first byte leaves. The default posture
-  routes IP traffic (d242): only space that can never answer a connection is
-  refused out of the box, private and link-local ranges are ordinary
-  destinations, and an operator reserves ranges with `exit.json`'s
+  routes IP traffic (d242): never-answerable space and the link-local ranges
+  (`169.254.0.0/16`, `fe80::/10`) are guaranteed refusals beside loopback, while
+  private and ULA ranges are ordinary destinations an operator reserves with
+  `exit.json`'s
   `egress.denyCidrs` (with `additionalAllowedCidrs` as its exception list, and a relay row
   able to narrow its own — docs/d078/d236/d242). The port set defaults to
   80/443.
