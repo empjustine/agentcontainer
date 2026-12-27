@@ -1,0 +1,14 @@
+{
+  "repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+  "manifestCommit": "e91443894077fb5c48c426c242fe05e277bf9137",
+  "entries": [
+    "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF"
+  ],
+  "files": [
+    "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf",
+    "mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf",
+    "mtp-NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf"
+  ],
+  "optional": [],
+  "bytes": 43915196640
+}

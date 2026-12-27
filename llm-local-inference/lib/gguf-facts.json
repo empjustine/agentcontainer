@@ -1,18 +1,28 @@
 {
-	"ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF": {
-		"arch": "deepseek41",
-		"ctx-native": 1048576,
-		"params": 280050558064
-	},
 	"ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF": {
 		"arch": "inkling2_loop",
 		"ctx-native": 1048576,
 		"params": 26070385152
 	},
+	"ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF": {
+		"arch": "muse-glimmer",
+		"ctx-native": 1048576,
+		"params": 27854794240
+	},
+	"ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF": {
+		"arch": "nemochonk",
+		"ctx-native": 1048576,
+		"params": 95192439439
+	},
 	"ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF": {
 		"arch": "qwen4exp",
 		"ctx-native": 262144,
 		"params": 116514464640
+	},
+	"ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF": {
+		"arch": "qwen4exp",
+		"ctx-native": 262144,
+		"params": 176943899520
 	},
 	"ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF": {
 		"arch": "qwen4exp",
@@ -37,11 +47,6 @@
 	"unsloth/Muse-Glimmer-1.5-30B-GGUF": {
 		"arch": "muse-glimmer",
 		"ctx-native": 1048576,
-		"params": 27854794240
-	},
-	"unsloth/Muse-Glimmer-30B-GGUF": {
-		"arch": "muse-glimmer",
-		"ctx-native": 131072,
 		"params": 27854794240
 	},
 	"unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF": {

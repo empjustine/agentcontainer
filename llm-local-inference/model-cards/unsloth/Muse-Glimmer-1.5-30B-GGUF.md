@@ -13,10 +13,10 @@ base_model:
 
 ## Read our How to [Run Muse Glimmer 1.5 Guide!](https://unsloth.ai/docs/models/muse-glimmer)
 
-<div>
   <p style="margin-top: 0;margin-bottom: 0;">
-    <em><a href="https://unsloth.ai/docs/basics/dynamic-3.0-ggufs">Unsloth Dynamic v3.1 GGUFs</a> achieve superior accuracy for local inference.</em>
+    Muse Glimmer UD-Q4_K_XL runs at <b>200 to 300 tokens / s</b> on a RTX 5090 via <a href="https://github.com/unslothai/unsloth">Unsloth Desktop</a>!
   </p>
+<div>
   <div style="display: flex; gap: 5px; align-items: center; ">
     <a href="https://github.com/unslothai/unsloth/">
       <img src="https://github.com/unslothai/unsloth/raw/main/images/unsloth%20new%20logo.png" width="133" alt="Unsloth">
@@ -29,14 +29,15 @@ base_model:
     </a>
   </div>
   <ul style="margin: 0;">
+    <li><a href="https://unsloth.ai/docs/basics/dynamic-3.0-ggufs">Unsloth Dynamic v3.1 GGUFs</a> achieve superior accuracy for local inference.</em></li>
     <li>See our <a href="https://unsloth.ai/docs/models/muse-glimmer">Muse Glimmer 1.5 guide</a> for RAM/VRAM requirements and how to run locally with Unsloth or llama.cpp.</li>
     <li>Our <code>UD-Q4_K_XL</code> and <code>NVFP4</code> GGUFs are near-lossless conversions of Meta’s INT4 and NVFP4 QAT models (<a href="https://unsloth.ai/docs/models/muse-glimmer#int4-qat-analysis">details</a>).</li>
     <li>Run Muse Glimmer in <a href="https://unsloth.ai/docs/desktop">Unsloth Desktop</a> and adjust how much it thinks with a toggle. Muse Glimmer 1.5 defaults to <code>xhigh</code>.</li>
-    <li>See 2-bit Muse Glimmer 1.0 make 100+ tool calls in Unsloth Desktop below!</li>
+    <li>See 2-bit Muse Glimmer 1.5 in Unsloth Desktop below!</li>
   </ul>
 </div>
 
-<img width="600" alt="2-bit Muse Glimmer 1.0 making tool calls in Unsloth Desktop" src="https://3215535692-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2FxhOjnexMCB3dmuQFQ2Zq%2Fuploads%2Fw02045vWPT8A7cDuXSnS%2Fsksdklklds.gif?alt=media&amp;token=8fdd1a6f-733e-4dcc-87d3-a42e0a5bf98d" />
+<img width="600" alt="2-bit Muse Glimmer 1.5 making tool calls in Unsloth Desktop" src="https://unsloth.ai/docs/~gitbook/image?url=https%3A%2F%2F3215535692-files.gitbook.io%2F%7E%2Ffiles%2Fv0%2Fb%2Fgitbook-x-prod.appspot.com%2Fo%2Fspaces%252FxhOjnexMCB3dmuQFQ2Zq%252Fuploads%252Fldx9Y3ots4cnk04LeI7N%252Ffinal%2520giff%2520compressed%2520v3.gif%3Falt%3Dmedia%26token%3D2248c133-4e04-44d0-9c79-59f3b70cd04f&width=768&dpr=3&quality=100&sign=0dfa2723c7e10bffb71332e339b8a7d2&sv=3" />
 
 ---
 

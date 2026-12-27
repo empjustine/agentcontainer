@@ -1,0 +1,14 @@
+{
+  "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+  "manifestCommit": "c3e6af47c7b11706ce9e81bf93044468c696c2aa",
+  "entries": [
+    "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
+  ],
+  "files": [
+    "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf",
+    "mmproj-Qwen3.8-Flash-Next-BF16.gguf"
+  ],
+  "optional": [],
+  "bytes": 84525205664
+}

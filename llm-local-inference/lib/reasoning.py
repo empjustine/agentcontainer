@@ -12,11 +12,14 @@ Every entry is quoted from the family's own model card under model-cards/.
 import re
 from typing import Any
 
+# A family with no published ladder is registered as one-rung (max, "on"):
+# the fleet does not offer off — off would send enable_thinking: false to a
+# quantized backend that serves thinking-first (docs/d280).
 SWITCH_ONLY = {
     "reasoning": True,
     "compat": {"thinkingFormat": "qwen-chat-template"},
     "thinkingLevelMap": {
-        "off": "off",
+        "off": None,
         "minimal": None,
         "low": None,
         "medium": None,
@@ -68,10 +71,12 @@ FAMILIES: list[tuple[re.Pattern[str], dict[str, Any]]] = [
         },
     ),
     (
-        # Qwen3.6/3.8 templates read both keys: enable_thinking switches the
-        # mode, preserve_thinking keeps prior turns' reasoning, and
-        # reasoning_effort is what the qwen38 macro already passes at launch.
-        re.compile(r"/Qwen3\.[68]-"),
+        # Qwen3.6 templates read enable_thinking, preserve_thinking and
+        # reasoning_effort; the launch macro pins only preserve_thinking and
+        # the mode, and per-request requests drive the effort. The farm does
+        # not offer off: quantized weights with quantized KV cache serve
+        # thinking-first, so pi sends enable_thinking true with the effort.
+        re.compile(r"/Qwen3\.6-"),
         {
             "reasoning": True,
             "compat": {
@@ -83,7 +88,7 @@ FAMILIES: list[tuple[re.Pattern[str], dict[str, Any]]] = [
                 },
             },
             "thinkingLevelMap": {
-                "off": "off",
+                "off": None,
                 "minimal": None,
                 "low": None,
                 "medium": "medium",
@@ -94,8 +99,83 @@ FAMILIES: list[tuple[re.Pattern[str], dict[str, Any]]] = [
         },
     ),
     (
-        # Qwen4's template takes effort as a string and turns thinking off with
-        # enable_thinking; preserve_thinking matches the qwen4 launch macro.
+        # Qwen3.8: the cards measure or default at xhigh, so the ladder offers
+        # xhigh only — the session-default medium clamps up to it (docs/d285).
+        # The vendor documents a switch to disable thinking, but the farm does
+        # not offer off.
+        re.compile(r"/Qwen3\.8-"),
+        {
+            "reasoning": True,
+            "compat": {
+                "thinkingFormat": "chat-template",
+                "chatTemplateKwargs": {
+                    "enable_thinking": {"$var": "thinking.enabled"},
+                    "preserve_thinking": True,
+                    "reasoning_effort": {"$var": "thinking.effort", "omitWhenOff": True},
+                },
+            },
+            "thinkingLevelMap": {
+                "off": None,
+                "minimal": None,
+                "low": None,
+                "medium": None,
+                "high": None,
+                "xhigh": "xhigh",
+                "max": None,
+            },
+        },
+    ),
+    (
+        # Muse-Glimmer: the cards publish low/medium/high/xhigh (default xhigh)
+        # and the launch macro pins xhigh to match the card's default.
+        re.compile(r"/Muse-Glimmer-1\.5-30B-"),
+        {
+            "reasoning": True,
+            "compat": {
+                "thinkingFormat": "chat-template",
+                "chatTemplateKwargs": {
+                    "reasoning_effort": {"$var": "thinking.effort", "omitWhenOff": True},
+                },
+            },
+            "thinkingLevelMap": {
+                "off": None,
+                "minimal": None,
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": None,
+            },
+        },
+    ),
+    (
+        # NemoChonk: the cards publish low/high/max (default high); the launch
+        # macro pins high to match the card's default.
+        re.compile(r"/NemoChonk-Nano-95B-A7B-"),
+        {
+            "reasoning": True,
+            "compat": {
+                "thinkingFormat": "chat-template",
+                "chatTemplateKwargs": {
+                    "reasoning_effort": {"$var": "thinking.effort", "omitWhenOff": True},
+                },
+            },
+            "thinkingLevelMap": {
+                "off": None,
+                "minimal": None,
+                "low": "low",
+                "medium": None,
+                "high": "high",
+                "xhigh": None,
+                "max": "max",
+            },
+        },
+    ),
+    (
+        # Qwen4's template takes effort as a string; preserve_thinking matches
+        # the qwen4 launch macro. The vendor documents enable_thinking as an
+        # off switch equivalent to reasoning_effort=off — the farm does not
+        # offer it.
         re.compile(r"/Qwen4-"),
         {
             "reasoning": True,
@@ -108,7 +188,7 @@ FAMILIES: list[tuple[re.Pattern[str], dict[str, Any]]] = [
                 },
             },
             "thinkingLevelMap": {
-                "off": "off",
+                "off": None,
                 "minimal": None,
                 "low": "low",
                 "medium": None,

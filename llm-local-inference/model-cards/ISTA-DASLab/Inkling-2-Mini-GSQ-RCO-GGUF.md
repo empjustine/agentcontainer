@@ -230,3 +230,9 @@ These quantized weights inherit the license of the base model (**Inkling-2-Mini*
 <div align="center">
 <sub>Built with <b>GSQ</b> and <b>RCO</b> at the <a href="https://github.com/IST-DASLab">Deep Algorithms and Systems Lab</a> &middot; Institute of Science and Technology Austria</sub>
 </div>
+
+---
+
+## More from DASLab
+
+<a href="https://panza-pilot.com/"><img src="assets/panza-hf-banner.png" alt="Panza: a Mac app that fine-tunes a local model on your own writing" width="100%"/></a>

@@ -1,0 +1,14 @@
+{
+  "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+  "manifestCommit": "910b6e20c9764098ef08b708df2e2be98a3c8394",
+  "entries": [
+    "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF"
+  ],
+  "files": [
+    "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+    "dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+    "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"
+  ],
+  "optional": [],
+  "bytes": 19179138592
+}

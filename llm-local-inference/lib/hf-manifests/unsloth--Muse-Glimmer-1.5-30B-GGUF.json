@@ -1,17 +1,17 @@
 {
 	"repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
-	"commit": "2dd5a0f81302c37277e463196ef0f0fe71d331ee",
+	"commit": "3fd47b689ebdc2e160b537717cae869a85e1811a",
 	"gguf": {
 		"total": 27854794240,
 		"totalFileSize": 55725521120,
 		"architecture": "muse-glimmer"
 	},
-	"fetched_at": "2026-12-19T05:26:29+00:00",
+	"fetched_at": "2026-12-26T00:44:37+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "e898d6e5f7e2b0058fde8752fc5160f2978f89af",
-			"size": 3127
+			"oid": "82afb0ce9d09ffb6feb8b6747a657bb492a6a6aa",
+			"size": 3261
 		},
 		{
 			"path": "Muse-Glimmer-1.5-30B-BF16.gguf",
@@ -54,6 +54,11 @@
 			"size": 13124419872
 		},
 		{
+			"path": "Muse-Glimmer-1.5-30B-UD-IQ4_XS.gguf",
+			"oid": "99ffe674d68fe1fa100f27b635cf7f75387f08a1660accad96a27609b89f412b",
+			"size": 15678766368
+		},
+		{
 			"path": "Muse-Glimmer-1.5-30B-UD-Q2_K_XL.gguf",
 			"oid": "757a054e63a25605232c29a333909737d67536b99e1ba04416fdcd706ce95b26",
 			"size": 12439331104
@@ -90,8 +95,8 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "02ff0d607222bd5e82ed02206caabca0de4e3818",
-			"size": 13626
+			"oid": "020f2fb9e3807f138d4e3f2be7b05c298b3c5d47",
+			"size": 13935
 		},
 		{
 			"path": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
@@ -112,6 +117,11 @@
 			"path": "dflash/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf",
 			"oid": "39f9f578c3a57b6280387c65c9f7092ec25d9c72239a3656506bd666c2d2e164",
 			"size": 2959526912
+		},
+		{
+			"path": "imatrix_unsloth.gguf_file",
+			"oid": "154313c14878098a17c43e6a2b014847cb95671c6fe892865c07a0944ca92138",
+			"size": 13422912
 		},
 		{
 			"path": "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf",

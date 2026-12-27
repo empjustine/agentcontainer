@@ -1,15 +1,14 @@
 {
   "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
-  "manifestCommit": "2dd5a0f81302c37277e463196ef0f0fe71d331ee",
+  "manifestCommit": "3fd47b689ebdc2e160b537717cae869a85e1811a",
   "entries": [
-    "unsloth/Muse-Glimmer-1.5-30B-GGUF:Q8_0",
-    "unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q3_K_XL"
+    "unsloth/Muse-Glimmer-1.5-30B-GGUF"
   ],
   "files": [
     "Muse-Glimmer-1.5-30B-Q8_0.gguf",
-    "Muse-Glimmer-1.5-30B-UD-Q3_K_XL.gguf",
+    "dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf",
     "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"
   ],
   "optional": [],
-  "bytes": 47580921216
+  "bytes": 35349756288
 }

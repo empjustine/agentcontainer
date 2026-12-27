@@ -1,0 +1,97 @@
+{
+	"repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+	"commit": "910b6e20c9764098ef08b708df2e2be98a3c8394",
+	"gguf": {
+		"total": 27854794240,
+		"totalFileSize": 11805729024,
+		"architecture": "muse-glimmer"
+	},
+	"fetched_at": "2026-12-26T00:44:28+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "c9566d1e6df6ffd971f3f4d58e457902d9a5af2f",
+			"size": 2388
+		},
+		{
+			"path": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S.gguf",
+			"oid": "fe871ecf9420538c62023caaa024f77c023e8df0509a75ae6e57b7282d2281d0",
+			"size": 11805729024
+		},
+		{
+			"path": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf",
+			"oid": "06ad2611f6118d314d478f52d9b99bc74e58e6185b6f7fe923e3d97ce81f9484",
+			"size": 10989277440
+		},
+		{
+			"path": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+			"oid": "646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5",
+			"size": 13442362880
+		},
+		{
+			"path": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf",
+			"oid": "744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762",
+			"size": 12627774976
+		},
+		{
+			"path": "README.md",
+			"oid": "dc682639ffb4d2e6876e6e3cb910377185705a5c",
+			"size": 17286
+		},
+		{
+			"path": "assets/banner.png",
+			"oid": "f20f573927364536e5e276dd281c4b8c8f63ca07186907e8a1c635e83f898801",
+			"size": 2288935
+		},
+		{
+			"path": "assets/banner.webp",
+			"oid": "9834cc5db667fa0fbd2027d4247e5ebad8cff449d3862d41380f01e6fe7a11ce",
+			"size": 1328732
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
+		},
+		{
+			"path": "assets/plots/Muse-Glimmer-1.5-30B-benchmarks_bars.png",
+			"oid": "da06a1c4a271f9477873fd8f1295e4430115b8706a6d7cfc86e3fec8551157f2",
+			"size": 318732
+		},
+		{
+			"path": "dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf",
+			"oid": "0293c28e24edb27727b0609e0bcf26a19dc1b9b3d19bdf5f34274e08a0be1745",
+			"size": 1883988992
+		},
+		{
+			"path": "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf",
+			"oid": "e2d4f01783e217eae84af452d05ffbaf069dedd753752cdf75d47b3f607867a1",
+			"size": 3852786720
+		},
+		{
+			"path": "mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf",
+			"oid": "8934867026bc5c3a34ae42a2fc56b122c30c4e3e8c6724c3ec5ab598371dc107",
+			"size": 2055298080
+		},
+		{
+			"path": "tensor-allocation/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_S.rco-allocation.txt",
+			"oid": "d539f8b4a256c489886820ca1f42be2a28565f56",
+			"size": 22899
+		},
+		{
+			"path": "tensor-allocation/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.rco-allocation.txt",
+			"oid": "dbd2412a1fcc23c708e9b50f01cf563057550245",
+			"size": 22915
+		},
+		{
+			"path": "tensor-allocation/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.rco-allocation.txt",
+			"oid": "a3e4b9652feb7ca39cc9cd4be725db685b1c3bed",
+			"size": 22875
+		},
+		{
+			"path": "tensor-allocation/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+			"oid": "c87020aacfa13a32f0e8b7872a2ce057dc270aaa",
+			"size": 22873
+		}
+	]
+}

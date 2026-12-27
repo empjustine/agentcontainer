@@ -20,7 +20,7 @@ class ReasoningTest(unittest.TestCase):
         self.assertEqual(
             facts["thinkingLevelMap"],
             {
-                "off": "off",
+                "off": None,
                 "minimal": None,
                 "low": None,
                 "medium": None,
@@ -50,7 +50,7 @@ class ReasoningTest(unittest.TestCase):
             },
         )
 
-    def test_qwen38_family_switch_off_is_selectable_without_sending_off(self):
+    def test_qwen38_family_offers_no_off(self):
         facts = reasoning_facts("unsloth/Qwen3.8-27B-GGUF:Q6_K")
         self.assertEqual(facts["compat"]["thinkingFormat"], "chat-template")
         self.assertEqual(
@@ -61,12 +61,12 @@ class ReasoningTest(unittest.TestCase):
                 "reasoning_effort": {"$var": "thinking.effort", "omitWhenOff": True},
             },
         )
-        self.assertEqual(facts["thinkingLevelMap"]["off"], "off")
-        self.assertEqual(facts["thinkingLevelMap"]["medium"], "medium")
+        self.assertIsNone(facts["thinkingLevelMap"]["off"])
+        self.assertIsNone(facts["thinkingLevelMap"]["medium"])
         self.assertEqual(facts["thinkingLevelMap"]["xhigh"], "xhigh")
         self.assertIsNone(facts["thinkingLevelMap"]["max"])
 
-    def test_qwen4_publishes_four_rungs(self):
+    def test_qwen4_publishes_three_rungs(self):
         facts = reasoning_facts("unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K")
         self.assertEqual(facts["compat"]["thinkingFormat"], "chat-template")
         self.assertEqual(
@@ -80,7 +80,7 @@ class ReasoningTest(unittest.TestCase):
         self.assertEqual(
             facts["thinkingLevelMap"],
             {
-                "off": "off",
+                "off": None,
                 "minimal": None,
                 "low": "low",
                 "medium": None,

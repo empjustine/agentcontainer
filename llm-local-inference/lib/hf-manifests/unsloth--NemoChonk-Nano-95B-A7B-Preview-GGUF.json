@@ -1,22 +1,42 @@
 {
 	"repo": "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
-	"commit": "25d0e9572ce7fec24a70273d1b1e745f5f052290",
+	"commit": "230bd63684ec5070de38c6feecec8ce2767de429",
 	"gguf": {
 		"total": 95192439439,
-		"totalFileSize": 53382844864,
+		"totalFileSize": 26760020512,
 		"architecture": "nemochonk"
 	},
-	"fetched_at": "2026-12-19T05:26:30+00:00",
+	"fetched_at": "2026-12-26T00:44:39+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "d3230784b41b2237a5543b296ae46632c1ecde63",
-			"size": 2226
+			"oid": "3007bb29af53cc46dd544f8ce125d9943e71555b",
+			"size": 3056
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-UD-IQ2_XXS.gguf",
+			"oid": "72a642e0b534291b6af359d08813d31d674d33cd0c5312ee035c0dc081b55839",
+			"size": 26760020512
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-UD-IQ3_XXS.gguf",
+			"oid": "188ff74867fc4e4658269c961164232537bb8a7bc1666b6d91a780c1a5861e29",
+			"size": 41400149536
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-UD-Q2_K_XL.gguf",
+			"oid": "fd09188dc98e3e33729367362be9d7287440c0c5a727de7b8f621d54efbad329",
+			"size": 38325811744
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-UD-Q3_K_XL.gguf",
+			"oid": "47fc2bff47fa9bfa7298aac15229bb436e843fd4d1340b29928a1d7f48687821",
+			"size": 49906151968
 		},
 		{
 			"path": "README.md",
-			"oid": "9617ec5dbb2c32be12017b66809565e849b999c2",
-			"size": 8961
+			"oid": "cde82a798a86e011ef360ad001ac58b1bb5070bd",
+			"size": 10354
 		},
 		{
 			"path": "UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf",
@@ -37,6 +57,11 @@
 			"path": "UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00002-of-00002.gguf",
 			"oid": "9186494fce5b6b12c1dd8a3dfc8ce05d28cc10bd8b6d5e82c95be21d1b286c26",
 			"size": 8061577568
+		},
+		{
+			"path": "imatrix_unsloth.gguf_file",
+			"oid": "65ddce80173fe6dc3c0922c0481f25e8546d986293157d7e714c9879676fb406",
+			"size": 284306944
 		},
 		{
 			"path": "mmproj-BF16.gguf",

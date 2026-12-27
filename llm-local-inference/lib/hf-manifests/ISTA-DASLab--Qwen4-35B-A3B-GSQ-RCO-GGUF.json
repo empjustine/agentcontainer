@@ -1,16 +1,16 @@
 {
 	"repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
-	"commit": "38e9fe264223145a2c0b52e77d569da0a1161e9f",
+	"commit": "5b8788d17dd22efd7ba0b78c05ac2d02ce35a121",
 	"gguf": {
 		"total": 20480458752,
 		"totalFileSize": 40960917696
 	},
-	"fetched_at": "2026-12-19T05:26:23+00:00",
+	"fetched_at": "2026-12-26T00:44:31+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "39b28323e0b0ddbbfc2d3249dac6d02679d07746",
-			"size": 3060
+			"oid": "f1046312938f6a1d44503231b94f09b7e61ff5d9",
+			"size": 3123
 		},
 		{
 			"path": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
@@ -54,8 +54,8 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "f9fb623e59e90fbca87ae7478a26d1b96aee3b99",
-			"size": 23322
+			"oid": "d4967c8d4b3bb5bad94344833e482c90de3ff471",
+			"size": 23514
 		},
 		{
 			"path": "assets/banner.png",
@@ -66,6 +66,11 @@
 			"path": "assets/banner.webp",
 			"oid": "cb343316d80f7466c96f744ffc68206058a8a177f6ba8e6f77fd04a3cd5de8f9",
 			"size": 1120570
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
 		},
 		{
 			"path": "assets/plots/Qwen4-35B-A3B-benchmarks_bars.png",

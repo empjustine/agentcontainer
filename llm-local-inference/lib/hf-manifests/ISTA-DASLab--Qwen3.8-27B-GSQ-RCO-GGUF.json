@@ -1,17 +1,17 @@
 {
 	"repo": "ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF",
-	"commit": "d562806dbafae37109975e970aae91b43e73b440",
+	"commit": "b00a77081c17303af762b6166ebfe0f07d0bfc90",
 	"gguf": {
 		"total": 26895998464,
 		"totalFileSize": 9259510912,
 		"architecture": "qwen35"
 	},
-	"fetched_at": "2026-12-19T05:26:22+00:00",
+	"fetched_at": "2026-12-26T00:44:29+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "4ddbc3a5d040c8de8d42ba1489f4b4dae14739aa",
-			"size": 2347
+			"oid": "2b9ea6be98da268f223249e44ee51bdfbc531e76",
+			"size": 2410
 		},
 		{
 			"path": "Qwen3.8-27B-GSQ-RCO-IQ2_S-mtp.gguf",
@@ -55,13 +55,18 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "4bcd3a025766a09308f3bf23002cd270bf7ac211",
-			"size": 11620
+			"oid": "e747377c2c4c4025db2bb2208a80258501bd05f9",
+			"size": 11812
 		},
 		{
 			"path": "assets/banner.png",
 			"oid": "42ce97689e7497dcc46a2fe4701e70ee39ad856f9edffaae3b3220ea5628e076",
 			"size": 309501
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
 		},
 		{
 			"path": "assets/plots/Qwen3.8-27B-aime25_vs_avg_bit_width.png",

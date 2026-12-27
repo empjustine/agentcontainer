@@ -20,9 +20,9 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "lib"))
 from model_entries import all_shards
 
-MODEL_DATA = ROOT / "llm-local-inference" / "07-model-entries.json"
-MANIFESTS = ROOT / "llm-local-inference" / "lib" / "hf-manifests"
-SERVED_CONFIG = ROOT / "llm-local-inference" / "config.d" / "10-local-llm-inference.yaml"
+MODEL_DATA = ROOT / "07-model-entries.json"
+MANIFESTS = ROOT / "lib" / "hf-manifests"
+SERVED_CONFIG = ROOT / "config.d" / "10-local-llm-inference.yaml"
 OUT = HERE / "model-facts.json"
 
 GGML_TYPE = {

@@ -1,17 +1,17 @@
 {
 	"repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
-	"commit": "f0da1097633dd7c2f5733e4077cff861be122245",
+	"commit": "8b0c21abbd86a247864dfe7053506a0cd05441bb",
 	"gguf": {
 		"total": 26070385152,
 		"totalFileSize": 8975863424,
 		"architecture": "inkling2_loop"
 	},
-	"fetched_at": "2026-12-19T05:26:21+00:00",
+	"fetched_at": "2026-12-26T00:44:28+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "27fcaf9655143130c467e2a4b17b8fa6c6604031",
-			"size": 2146
+			"oid": "3b53ab5adb8308ff158022c425cd4d2cf3265cdb",
+			"size": 2209
 		},
 		{
 			"path": "Inkling-2-Mini-GSQ-RCO-IQ2_S.gguf",
@@ -35,13 +35,18 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "9eb3f63709ac93cb1a55a1afff12605053458019",
-			"size": 14478
+			"oid": "0857f5e71b93c2cf216e2409af34bf536e606a74",
+			"size": 14670
 		},
 		{
 			"path": "assets/banner.webp",
 			"oid": "f954043f7bedff793247d7deffb83d8742c3408dbaef45b9f6101221298e6dd6",
 			"size": 1304962
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
 		},
 		{
 			"path": "assets/plots/Inkling-2-Mini-benchmarks_bars.png",

@@ -1,16 +1,16 @@
 {
 	"repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF",
-	"commit": "54229d38d588a66d1c6cff08af7b281b9326c656",
+	"commit": "dbc771c5553d03c9539037bba2fd7805ad8c4501",
 	"gguf": {
 		"total": 196613849600,
 		"totalFileSize": 110595290816
 	},
-	"fetched_at": "2026-12-19T05:26:20+00:00",
+	"fetched_at": "2026-12-26T00:44:27+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "10244243d66efb2307a042d4674af54ae2144262",
-			"size": 2377
+			"oid": "7f50c620e9e74b8bc0f4ee166f8ed876042ddec8",
+			"size": 2440
 		},
 		{
 			"path": "DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf",
@@ -44,13 +44,18 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "659065bbf9034272ba3a705d36fa24115a5c5588",
-			"size": 15067
+			"oid": "8da1afd9f92e636e8107ab437a4d9796e9b1f555",
+			"size": 15259
 		},
 		{
 			"path": "assets/banner.png",
 			"oid": "8887fb4880f1d8f597ba801d68210bb7d967c5c4ad5b09641760ebd800012e63",
 			"size": 1975806
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
 		},
 		{
 			"path": "assets/pelican.svg",

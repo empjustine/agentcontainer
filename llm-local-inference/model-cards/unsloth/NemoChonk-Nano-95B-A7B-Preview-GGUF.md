@@ -59,7 +59,32 @@ base_model:
   - mistralai/NemoChonk-Nano-95B-A7B-Preview
 ---
 
-# Run NemoChonk 95B fast in [Unsloth Desktop](https://github.com/unslothai/unsloth)
+## Read our How to [Run Mistral 5 Nano (NemoChonk 95B) Guide!](https://unsloth.ai/docs/models/mistral-5-nemochonk)
+
+<div>
+  <p style="margin: 0 0 8px;">
+    <em><a href="https://unsloth.ai/docs/basics/dynamic-3.0-ggufs">Unsloth Dynamic v3.1 GGUFs</a> achieve superior accuracy for local inference.</em>
+  </p>
+  <div style="display: flex; gap: 5px; align-items: center; ">
+    <a href="https://github.com/unslothai/unsloth/">
+      <img style="margin: 0;" src="https://github.com/unslothai/unsloth/raw/main/images/unsloth%20new%20logo.png" width="133" alt="Unsloth">
+    </a>
+    <a href="https://discord.gg/unsloth">
+      <img style="margin: 0;" src="https://github.com/unslothai/unsloth/raw/main/images/Discord%20button.png" width="173" alt="Join our Discord">
+    </a>
+    <a href="https://unsloth.ai/docs/models/mistral-5-nemochonk">
+      <img style="margin: 0;" src="https://raw.githubusercontent.com/unslothai/unsloth/refs/heads/main/images/documentation%20green%20button.png" width="143" alt="Mistral 5 Nano (NemoChonk 95B) documentation">
+    </a>
+  </div>
+  <ul style="margin: 0;">
+    <li>Run NemoChonk 95B at <strong>172 tok/s</strong> on an <strong>RTX 5090</strong> with <a href="https://unsloth.ai/docs/desktop">Unsloth Desktop</a>.</li>
+    <li>See our <a href="https://unsloth.ai/docs/models/mistral-5-nemochonk">NemoChonk guide</a> for RAM/VRAM requirements and how to run locally with Unsloth or llama.cpp.</li>
+  </ul>
+</div>
+
+---
+
+# Mistral 5 Nano Preview
 
 Mistral 5 Nano Preview, part of the NemoChonk family, matches the frontier performance of other open-source frontier models in a mixture-of-experts package with 95.2B total parameters and 6.7B active parameters, small enough to serve on a single GPU.
 

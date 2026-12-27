@@ -1,0 +1,117 @@
+{
+	"repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+	"commit": "e91443894077fb5c48c426c242fe05e277bf9137",
+	"gguf": {
+		"total": 95192439439,
+		"totalFileSize": 34051706464,
+		"architecture": "nemochonk"
+	},
+	"fetched_at": "2026-12-26T00:44:29+00:00",
+	"files": [
+		{
+			"path": ".gitattributes",
+			"oid": "335e976499a419f675a9afe46806099490cf63e0",
+			"size": 2559
+		},
+		{
+			"path": "LICENSE.md",
+			"oid": "a0e01412ef0def8fae1dc2772b80685783f19c87",
+			"size": 3010
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf",
+			"oid": "b069ce9b8cccaf8d7fd03c632e9558d175b5d6b530da5990813cab950755816d",
+			"size": 34051706464
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf",
+			"oid": "4ad38de37c7f537aa6ee4d23699a890f2b1fd05d9c91f53325353e8ebc15997a",
+			"size": 31086095968
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf",
+			"oid": "b989bc6f1353aae89e4678e8c46031fb3d699c4a245674e8d875a4c1f46b7906",
+			"size": 28141301344
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf",
+			"oid": "39f1a2f2c07d827973a198e65a7ede995d5e137cf6562e0012c11c0c21276409",
+			"size": 39965122144
+		},
+		{
+			"path": "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf",
+			"oid": "2cf406d8e2e4d1ac09012c77a5e47a0933ff91d2a80b174dffa053b067285276",
+			"size": 37009231456
+		},
+		{
+			"path": "README.md",
+			"oid": "d696ede6d40fe60248d9ce0f4ee77312353c80c0",
+			"size": 18826
+		},
+		{
+			"path": "assets/banner.png",
+			"oid": "c8db2bceefe30c0c1af0aae6f139d310902aa96345b39b3d97406e1f60f69fea",
+			"size": 1947666
+		},
+		{
+			"path": "assets/banner.webp",
+			"oid": "647fca228583ad43ae999416cb98aaf0d63f5008e0d3b6ce9bd29712d15277dc",
+			"size": 110058
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
+		},
+		{
+			"path": "assets/plots/NemoChonk-Nano-95B-A7B-agentic_tokens.png",
+			"oid": "e46331df42663bc5456a4a7959dc88bc85f1b0c2f723508f8f69bccebf149184",
+			"size": 308148
+		},
+		{
+			"path": "assets/plots/NemoChonk-Nano-95B-A7B-benchmarks_bars.png",
+			"oid": "fda6bee18cfd04fa98bdd46ae345f3d849174f5306918329f4993702a65ef6f5",
+			"size": 398601
+		},
+		{
+			"path": "mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf",
+			"oid": "73afb1538d1e1d8a46d317aab9096f86b02ca5f00cb0146cf77f840000cd74cf",
+			"size": 3375478720
+		},
+		{
+			"path": "mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf",
+			"oid": "fb2f2b7bd583683da7ed12e3db68cc5c8ce62071a074860758d26be878e9beac",
+			"size": 1827190720
+		},
+		{
+			"path": "mtp-NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf",
+			"oid": "4942af977da20f2b75220d138f9bbbf43196831cc9ce42111c9b803b9dc879fd",
+			"size": 3530486464
+		},
+		{
+			"path": "tensor-allocation/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.rco-allocation.txt",
+			"oid": "8375f0ddf95400042aa42287c49dc61384414ca5",
+			"size": 33052
+		},
+		{
+			"path": "tensor-allocation/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.rco-allocation.txt",
+			"oid": "2a7bac36cff675759aa14cad2543839429f26a80",
+			"size": 33040
+		},
+		{
+			"path": "tensor-allocation/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.rco-allocation.txt",
+			"oid": "e5a1f9a6c5af126eaee5508c5bf2f878dd27459a",
+			"size": 33120
+		},
+		{
+			"path": "tensor-allocation/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.rco-allocation.txt",
+			"oid": "dd4c4847eda5900d3bed5f214d6081931d9360ac",
+			"size": 33016
+		},
+		{
+			"path": "tensor-allocation/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.rco-allocation.txt",
+			"oid": "27eb0e3364dcfb8388fe958d1239c4b8de42952b",
+			"size": 33075
+		}
+	]
+}

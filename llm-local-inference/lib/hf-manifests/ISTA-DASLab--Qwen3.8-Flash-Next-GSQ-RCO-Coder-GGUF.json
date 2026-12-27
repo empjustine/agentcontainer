@@ -1,17 +1,17 @@
 {
 	"repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
-	"commit": "bba88856f8c3c0c9e40e45f82d05e228b814ac43",
+	"commit": "9f47b00b7e93105076cd26ec6bb67c5c2db96d04",
 	"gguf": {
 		"total": 116514464640,
 		"totalFileSize": 58408584928,
 		"architecture": "qwen4exp"
 	},
-	"fetched_at": "2026-12-19T05:26:22+00:00",
+	"fetched_at": "2026-12-26T00:44:30+00:00",
 	"files": [
 		{
 			"path": ".gitattributes",
-			"oid": "53cfcbd4a473d7936ba957212ef8e319b7d46f2c",
-			"size": 1835
+			"oid": "a8589f3281853287ab305e7f501e114dae4029c4",
+			"size": 1898
 		},
 		{
 			"path": "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf",
@@ -25,13 +25,18 @@
 		},
 		{
 			"path": "README.md",
-			"oid": "70e52cbe5454e508c1a21df63f0b596eac53c88f",
-			"size": 11346
+			"oid": "6b75cd3e4850f504a0fe6466cf43d8d6c5771734",
+			"size": 11538
 		},
 		{
 			"path": "assets/banner.png",
 			"oid": "42ce97689e7497dcc46a2fe4701e70ee39ad856f9edffaae3b3220ea5628e076",
 			"size": 309501
+		},
+		{
+			"path": "assets/panza-hf-banner.png",
+			"oid": "ff727ecbc37328dd79c27e7cf660defd4eee0c875bf10d6eef046c5c77d6c516",
+			"size": 1693977
 		},
 		{
 			"path": "assets/pelican-on-bike.svg",

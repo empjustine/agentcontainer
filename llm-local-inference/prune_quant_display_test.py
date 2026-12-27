@@ -613,7 +613,7 @@ class PruneQuantDisplayTest(unittest.TestCase):
         for heavy in (
             "byteshape/Qwen3.8-27B-GGUF",
             "byteshape/Qwen3.6-35B-A3B-GGUF",
-            "ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF",
+            "unsloth/Qwen3.8-27B-GGUF",
         ):
             self.assertEqual(ctx(heavy), KV_BOUND_CTX)
         table = json.loads(
